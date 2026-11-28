@@ -52,3 +52,33 @@ take them in any order; each task gets a heading below when it starts.
     - Candidate fix:
 
 ## Log
+
+## The user's plan (2026-11-27, before starting)
+
+The user's own order, which differs from the rough task list above:
+
+1. Set up the project.
+2. Add the FPGA ports for the interfaces to the external devices.
+3. Add the PS ("assuming this is a Zynq").
+4. Create Gherkin scenario titles and map them to the requirements:
+   "This helps me get feedback from the system engineer to know if I
+   understand the overall behavior."
+5. Create the subsystems and connections.
+6. Actions to match the Gherkin scenario titles: "This helps me
+   communicate to the system engineer that I have covered every Gherkin
+   Scenario."
+7. Clocks and resets.
+8. Memory map.
+9. And so on: "we will see if the plan holds."
+
+Notes before starting:
+
+- The user plans scenarios *before* the subsystems, as a way to check
+  their reading of the package with systems engineering. The rough task
+  list had no such step.
+- **HA has no scenarios yet.** The roadmap lists "scenarios (Gherkin)"
+  under Features (F), in `.feature` files, as not started, and
+  requirement IDs and tags under RQ, also not started. Step 4 will
+  happen outside HA, and how it is done is a finding in itself.
+- The package names no FPGA vendor. "Assuming Zynq" is the user's
+  choice.
