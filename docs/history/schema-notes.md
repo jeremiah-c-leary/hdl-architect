@@ -314,5 +314,15 @@ A design's own interfaces go in its `<Top>Interfaces` package
 (`<top>_interfaces.json`), created by the first `add_interface`; the copy of
 the standard library in `library/` is not changed.
 
-SysON check: not done yet (SysON was not running). To do: the generated
-text of a design with a family, a new interface and an excluded port.
+SysON check (2026-11-28, project `schema-0-11-check`, SysON v2026.11): a
+scratch copy of the drone design with a new family (`MotorControl`), a new
+interface (`DshotOut`/`DshotIn`, made with `add_interface`) and an excluded
+port (`ddr : BitOut`, `active = "high"`, `@ExcludeFromHdl`), generated with
+`ha gen sysml` and inserted as one text (FpgaDevices as an empty package: it
+did not change, and the top only imports it): no messages. Read back with
+AQL: 13 abstract port defs (the 11 library families, MemoryMappedManager,
+MotorControl); all 16 port def specializations resolve to their families,
+both of Axi4LiteManager's included, and `DshotOut :> MotorControl` resolves
+into `DroneControlFPGAInterfaces`; the four ports are typed from the right
+packages; `ddr`'s metadata usage resolves to `PartMetadata::ExcludeFromHdl`,
+and its `active` redefines `BitOut::active`.
