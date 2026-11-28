@@ -735,3 +735,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - 37 actions: software_updates_watchdog (FC-12's everyday signal) and
     system_releases_reset_to_fpga (FC-13) added. Every requirement and
     part now has an action. `ha check`: model ok.
+- 15:27 At the user's request, Claude removed the 17 unused action defs
+  (left by deleting performs) with a scripted edit of
+  drone_control_fpga.json, after checking nothing referred to them;
+  `ha check`: model ok. Second edit outside HA 2 in the trial.

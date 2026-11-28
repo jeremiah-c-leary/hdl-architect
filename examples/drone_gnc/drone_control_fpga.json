@@ -507,19 +507,10 @@
     ],
     "actionDefs": [
       {
-        "name": "Start_the_motors"
-      },
-      {
         "name": "Receiver_Communications_Lost"
       },
       {
-        "name": "Watchdog_expires"
-      },
-      {
         "name": "Software_starts_watchdog"
-      },
-      {
-        "name": "Reading_IMU_Sample"
       },
       {
         "name": "PPS_asserts"
@@ -535,21 +526,6 @@
       },
       {
         "name": "Data_received_on_telemetry_radio"
-      },
-      {
-        "name": "Startup_sequence"
-      },
-      {
-        "name": "Software_Commands_ESC_1"
-      },
-      {
-        "name": "Software_Commands_ESC_2"
-      },
-      {
-        "name": "Software_Commands_ESC_3"
-      },
-      {
-        "name": "Software_Commands_ESC_4"
       },
       {
         "name": "Software_enables_buzzer"
@@ -576,22 +552,10 @@
         "name": "Software_clears_fault_indicator"
       },
       {
-        "name": "software_writes_to_an_IMU_register"
-      },
-      {
-        "name": "software_reads_from_IMU_register"
-      },
-      {
-        "name": "Software_Enables_FPGA_IMU_sampling"
-      },
-      {
         "name": "Software_writes_to_magnetometer_register"
       },
       {
         "name": "software_reads_from_magnetometer_register"
-      },
-      {
-        "name": "software_enables_FPGA_sampling_magnetometer"
       },
       {
         "name": "software_writes_to_barometer"
@@ -600,22 +564,7 @@
         "name": "Software_reads_from_barometer"
       },
       {
-        "name": "software_enables_FPGA_Sampling_of_barometer"
-      },
-      {
         "name": "message_received_from_gnss"
-      },
-      {
-        "name": "software_writes_to_IMU"
-      },
-      {
-        "name": "software_reads_from_IMU"
-      },
-      {
-        "name": "software_command_FPGA_to_monitor_IMU"
-      },
-      {
-        "name": "software_commands_scheduled_IMU_reads"
       },
       {
         "name": "software_commands_scheduled_barometer_reads"

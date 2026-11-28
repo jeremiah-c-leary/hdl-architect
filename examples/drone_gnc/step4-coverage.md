@@ -41,14 +41,7 @@ when it is settled.
 - [x] The FC numbers: kept in this catalogue's requirements table for now
       (decided 2026-11-28); into each action's description once actions
       have Properties… (with the step 6 work).
-- [ ] Seventeen action defs nothing performs (the nine below, `Software_Commands_ESC_1` to `_4`,
-      `Start_the_motors`, `Watchdog_expires`, `Startup_sequence`, `software_commands_scheduled_IMU_reads`) (left by Delete): `Reading_IMU_Sample`,
-      `software_writes_to_an_IMU_register`, `software_reads_from_IMU_register`,
-      `Software_Enables_FPGA_IMU_sampling`,
-      `software_enables_FPGA_sampling_magnetometer`,
-      `software_enables_FPGA_Sampling_of_barometer`, `software_writes_to_IMU`,
-      `software_reads_from_IMU`, `software_command_FPGA_to_monitor_IMU`.
-      Reuse, or remove outside HA 2.
+- [x] The 17 unused action defs: removed outside HA 2 (2026-11-28).
 
 ## Decisions
 
@@ -64,5 +57,5 @@ Every requirement (FC-01 to FC-20, revision B) and every part has an
 action: 37 actions. FC-02 to FC-05 are decided to sit inside
 `software_commands_scheduled_read_of_IMU`, and FC-11's two steps inside
 `software_arms_motors`: both to confirm when broken down in step 6. The
-mapping stays in this file until actions have descriptions in HA 2. Left:
-17 unused action defs (housekeeping).
+mapping stays in this file until actions have descriptions in HA 2. The 17 unused action defs
+are removed.
