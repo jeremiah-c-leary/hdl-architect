@@ -207,3 +207,93 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 08:07 Systems engineering answer: the IMU SPI is 4-wire (SCLK, MOSI, MISO, CS) → `Spi4WireController`; data-ready → `BitIn`. Then the user pauses.
 - 08:09 Paused: the user asks for dummy datasheets for each part, with just the interface definitions, "that would simulate looking for the datasheet and extracting information from it." (Finding: a real package comes with a parts list and datasheets; this one had neither.)
 - 08:10 Added `datasheets/` (12 made-up datasheets plus an index, interface information only) and a parts list in section 3 of the design package. The IMU sheet answers the 3- or 4-wire question (4-wire: SCLK, SDI, SDO, CS_N). Resuming step 2.
+- 08:12 Resumed step 2 (paused 08:09 to now for the datasheets).
+- 08:12 Opens `datasheets/ex-imu6.md` for the SPI details.
+- 08:13 From the datasheet: "the SPI is a four wire."
+- 08:14 Adding the IMU SPI port on the FPGA sheet's left edge ("arbitrarily").
+- 08:14 Right-click on the left edge: four items (Add a port to DroneControlFPGA (left edge); Add a clock input…; Add a reset input…; Add a SYSREF input…). "The first is the only one that applies", so picks it.
+- 08:15 Names the port `IMU_SPI`.
+- 08:17 "So now I need to make it a SPI somehow. It isn't obvious what I
+  need to do next. I know because of previous experience, but it should be
+  obvious. Or maybe I don't care at this point... but I think at bid time I
+  do care and it should be simple to assign if only I knew how."
+  - Finding: the new port is drawn hollow (no interface yet), but nothing
+    says how to give it one. The ways (right-click → Set interface…, or
+    drag from the Interfaces panel) are only in the guide and the quick
+    start.
+  - Candidate fixes: the "New port" dialog asks for the interface as well
+    as the name (a picker, with "none yet" as its default); or the hint
+    after adding a port says how to set one.
+- 08:21 Three points from the user:
+  - "When adding a port can we bring up a window that gives the option to
+    set the interface type." (The same as the candidate fix above: one
+    New-port window with the name and the interface.)
+  - "From an aesthetic point of view, it is jarring to have the name be in
+    a different style than the rest of the app." The name is asked with the
+    browser's own `prompt()` (`dialogs.askName`), and a bad name gets an
+    `alert()`. The newer dialogs (memory map, Start box) are HA 2's own.
+    Candidate fix: replace `prompt`/`alert` everywhere with one HA 2
+    dialog style (name, live check, Enter = OK).
+  - "I think we can remove the dragging feature. The right clicking is the
+    better option." Candidate fix: drop drag-an-interface-onto-a-port; keep
+    right-click → Set interface….
+- 08:21 Pretending not to know about right-clicking: looking for the
+  answer in the documentation.
+- 08:21 Looks in `docs/quick-start.md`.
+- 08:21 Finds quick start section 3, "A first drawing" (step 2 there: give a port an interface).
+- 08:22 Quick start section 3, step 2 "tells me how to set the interface". Found in under a minute.
+- 08:22 Reads quick start section 3, steps 3 to 5, "while I am here".
+- 08:22 Paused.
+- 09:01 (During the pause) "Why don't we have a menu bar at the top? I was
+  thinking we could put the help up there instead of in an md file in the
+  install directory."
+  - Finding: help lives only in Markdown files in the repo; nothing in
+    HA 2 points to it. The top bar has buttons but no menus.
+  - Candidate fix: a menu bar, including Help (Quick start, Guide,
+    Shortcuts) that shows the docs inside HA 2.
+- 09:02 Resumed step 2 (paused 08:22 to now).
+- 09:03 Right-click on `IMU_SPI` to set its interface (SPI).
+- 09:05 In the Set interface… menu: "I wonder if it would be useful to
+  group the interfaces based on type. For example: SPI 3 wire and SPI 4
+  wire would be a group under SPI. Then I don't need to search through an
+  entire list that will end up growing over time."
+  - Why it is long: the menu groups port defs by package, and the whole
+    standard library is one package (`PortDefs`), so the result is one flat
+    list of 29.
+  - Candidate fix: families as nested packages in the library
+    (`PortDefs::Spi`, `PortDefs::I2c`, `PortDefs::Uart`, clocks and
+    resets, discrete, AXI, ...), each shown as a submenu. Nested packages
+    are SysML's own grouping; the menu already groups by package.
+- 09:05 `IMU_SPI` typed `Spi4WireController` (first port done: 08:14 to 09:05, minus the 08:22 to 09:02 pause, about 11 minutes, most of it on discovering how to set an interface).
+- 09:05 Next: the IMU's data-ready, "a discrete coming back" (into the FPGA).
+- 09:06 Creating the IMU data-ready port.
+- 09:09 "Is there anything that guides me to use BitIn? I don't know if
+  there is something not defined or if I should use something already in
+  the list. I know I need to use BitIn... maybe the grouping would help
+  with the BitIn (mirror of BitOut) so we wouldn't need the (mirror of
+  BitOut). At the moment I'm not sure what to do as it is not obvious."
+  - Finding: the menu shows only names, plus "(mirror of X)" for a
+    conjugate role. Nothing says what an interface is for, which way the
+    data goes from this block's side, or whether the right one is missing.
+  - Candidate fixes: group each pair under its family, with the direction
+    in words ("Discrete: BitIn, a bit into this block / BitOut, a bit out
+    of it") in place of "(mirror of ...)"; show each port def's doc in the
+    menu or as a tooltip; and an "it's not here" hint (how to add a port
+    def).
+  - Note: the port defs do have docs ("BitIn: Receives one signal.", "BitOut: Drives one signal (interrupts, alerts).") but the menu does not show them.
+- 09:10 `IMU_DRDY` added and typed `BitIn` (09:06 to 09:10).
+- 09:10 Next: the magnetometer and barometer I²C (one shared bus in the package).
+- 09:10 "They share an I2C bus, so I will create an I2C port" (one port for both devices).
+- 09:11 Paused.
+- 09:20 (Paused) The user proposes, as prose, interface-first port creation: right-click the edge → "Add a port ▸" → family ▸ (SPI, Discrete, I2C, ...) → role (I2C Controller / I2C Target) → a window for the new port's properties (the name; for some interfaces more, e.g. a discrete's active level). Also: drop "to DroneControlFPGA (left edge)" from the label, since the user already knows the context. "This feels more natural instead of create and then assign."
+- 09:25 (Paused) The user predicts a blocker: DDR, QSPI, DShot600 and SBUS have no port def in the library, and HA 2 has no way to define one (confirmed: no op or menu creates a port def). Asks whether to fix it now with the interface-first port menu, or wait until hitting it.
+- 09:34 (Paused) DDR and QSPI: "for Vivado you do not set the DDR and QSPI
+  at the top level. For several Altera parts I did have to put the DDR
+  ports on the top level entity and wire it up. Depending on the part, AMD
+  allows you to use the STARTUPE3 primitive to read and write the QSPI the
+  FPGA uses to boot from. So being able to show these exceptions is
+  important. Plus we will need a way to indicate not to include them in
+  the VHDL entity when it is built."
+  - Decision: fix the blocker now (defining port defs in HA 2), together
+    with the interface-first port menu. Mockups first.
+- 09:43 Decided: families by specialization; working name `@ExcludeFromHdl` (user unsure of the name; "Entity is a VHDL construct... would end up being @ExcludeFromModule"); a divider between library interfaces and the design's own. Building.
