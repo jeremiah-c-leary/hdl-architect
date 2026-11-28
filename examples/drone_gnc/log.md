@@ -153,3 +153,7 @@ Notes before starting:
 - 22:41 Device: "I don't know the device", so leaves it at "set it later". (The package names no device; the Zynq is the user's assumption.)
 - 22:41 Named it `DroneControlFPGA`, pressed Create: "I now have an FPGA sheet." Created `ha.toml`, `library/` (4 files), `drone_control_fpga.json`; `ha check` says model ok.
 - End of step 1: 22:35 to 22:41, about 6 minutes (from opening the README).
+
+## 22:55 End of session 1 (2026-11-27)
+
+Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
