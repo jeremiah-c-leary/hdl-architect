@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "0.10",
+  "package": {
+    "name": "DroneControlFPGASys",
+    "doc": "The DroneControlFPGA FPGA: its boundary and what is inside it.",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "FpgaDevices::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "DroneControlFPGA",
+        "specializes": [
+          "FpgaPart"
+        ]
+      }
+    ]
+  }
+}

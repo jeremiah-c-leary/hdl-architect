@@ -137,3 +137,19 @@ Notes before starting:
   and found only the full guide, the roadmap, and old material.)
 - 22:23 Decided: the Start box creates the files (a `POST /api/new-design` route calling the same core function as `ha new`); the design gets a copy of the standard library.
 - 22:30 Built and merged into this branch: the Start box, `ha new`, the shipped standard library, `docs/quick-start.md` (branch `new-design`, aa1b554; 198 pytest, 101 HA 2 tests pass). Ready to redo step 1.
+
+## 22:35 Step 1 (redo): set up the project
+
+- Start 22:35. Closed the HA 2 tab; starting over in a new shell.
+- 22:35 In the hdl-architect folder; sees `README.md` and `docs/`; opens the README.
+- 22:36 Sees the quick-start link in the README; follows it. (Before the fix: no starting point found here.)
+- 22:37 Quick start: skips 1. Install (already installed).
+- 22:37 Quick start: reading 2. Start a new design.
+- 22:38 Runs `scripts/ha2 --path examples/drone_gnc` (the design package's folder, instead of the quick start's `mkdir designs/...`).
+- 22:40 A Chrome window opened this time (a fresh start, not a
+  restart). "I guess if chrome is not open then I would have to open it and
+  then go to the server address." The page shows the **Start a new
+  design** box; entering the name and so on.
+- 22:41 Device: "I don't know the device", so leaves it at "set it later". (The package names no device; the Zynq is the user's assumption.)
+- 22:41 Named it `DroneControlFPGA`, pressed Create: "I now have an FPGA sheet." Created `ha.toml`, `library/` (4 files), `drone_control_fpga.json`; `ha check` says model ok.
+- End of step 1: 22:35 to 22:41, about 6 minutes (from opening the README).
