@@ -531,3 +531,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   and reset supervisor's PL pins go unused: a point to tell systems
   engineering, since the board connects them.)
 - 12:32 Retrospective 1 written (`retrospective-1.md`). User: the prose walkthrough of the submenus "communicated the intent well"; "93 minutes seems like a long time... the only way it would be quicker is if there were library part defs for the external parts... then it would have been just connecting ports to the FPGA." Fixing group A (6 bugs) before step 3.
+- 12:33 Found while fixing group A: `ha gen vhdl` on the drone design exits 0 and writes nothing, silently (the FPGA has no output location: no @HdlSource). For step 9.
+- 12:38 Group A fixed and merged (branch `trial-fixes-a`; 230 pytest, 110 HA 2 tests pass): excluded ports need no interface, instance names keep acronyms whole, `ha check` refuses unknown settings, New interface… default fields by type, + Add focus, a main OK button, the New family fields hidden when not needed (a bug found while fixing). Ready for step 3.
