@@ -1,5 +1,6 @@
 """`ha`: one command for the editor, the model and every generator.
 
+    ha new DIR --top NAME [--device D]         start a new design
     ha serve    --path DIR ...                 HA 2, the drawing editor
     ha check    --path DIR ...                 check the model (schema, names, imports)
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
@@ -320,6 +321,10 @@ def main(argv=None) -> int:
         print(__doc__)
         return 0
     cmd, rest = argv[0], argv[1:]
+    if cmd == "new":
+        from hdl_architect.core.new_design import main as run
+
+        return run(rest)
     if cmd == "serve":
         from hdl_architect.editor.server import main as run
 

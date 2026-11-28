@@ -21,6 +21,14 @@ or, with the venv active:
 Then open http://127.0.0.1:8765 (add `#SheetName` to open a sheet). Every
 edit saves within half a second; the status at the top right says when.
 
+**A new design:** run HA 2 on an empty folder (`scripts/ha2 --path DIR`) and
+the sheet area shows **Start a new design**: the FPGA's name and its device
+(or "set it later"). Create writes `ha.toml`, `library/` (a copy of the
+standard library: part kinds, port defs, devices; the design owns it) and
+the FPGA's empty part def, then opens its sheet. It works only in a folder
+with no model files, so it never overwrites anything. From a terminal:
+`ha new DIR --top NAME [--device D]`. Step by step: [quick-start.md](quick-start.md).
+
 ## The model behind the picture
 
 | On the canvas | In the model JSON |

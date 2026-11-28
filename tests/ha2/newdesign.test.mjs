@@ -1,0 +1,88 @@
+// The Start box (newdesign.js): HA 2 on a folder with no model offers to
+// start a new design, and Create writes it (core.new_design) and opens it.
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { E, openPage, startServer, status, waitFor } from "./harness.mjs";
+
+let emptyFolder;
+let server;
+before(async () => {
+  emptyFolder = mkdtempSync(join(tmpdir(), "ha2-new-"));
+  server = await startServer(emptyFolder);
+});
+after(async () => {
+  await server.stop();
+  rmSync(emptyFolder, { recursive: true, force: true });
+});
+
+const startBoxShown = (page) =>
+  E(page, "!document.getElementById('startBox').hidden");
+
+test("an empty folder: the Start box replaces the sheet", async () => {
+  const page = await openPage(server.url, "");
+  await waitFor(() => startBoxShown(page), "the Start box");
+  const devices = await E(
+    page,
+    "[...document.getElementById('ndDevice').options].map((o) => o.value)",
+  );
+  assert.equal(devices[0], "", "the first choice is 'set it later'");
+  assert.ok(devices.includes("XCZU3EG"));
+  const text = await E(page, "document.getElementById('startBox').innerText");
+  assert.match(text, /This folder has no model yet/);
+  assert.match(text, /ha\.toml/);
+  assert.match(text, /library\/ \(4 files\)/);
+  assert.equal(
+    await E(page, "document.getElementById('canvas').style.display"),
+    "none",
+  );
+  assert.deepEqual(page.errors, []);
+});
+
+test("a name that is not a name: Create says so and writes nothing", async () => {
+  const page = await openPage(server.url, "");
+  await waitFor(() => startBoxShown(page), "the Start box");
+  await page.fill("#ndName", "2fast");
+  await page.click("#ndCreate");
+  const problem = await E(
+    page,
+    "document.querySelector('.nd-problem').textContent",
+  );
+  assert.match(problem, /a letter, then letters, digits/);
+  assert.equal(existsSync(join(server.dir, "ha.toml")), false);
+});
+
+test("Create writes the design and opens the FPGA's sheet", async () => {
+  const page = await openPage(server.url, "");
+  await waitFor(() => startBoxShown(page), "the Start box");
+  await page.fill("#ndName", "DroneGncFpga");
+  await page.selectOption("#ndDevice", "XCZU3EG");
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.press("#ndName", "Enter"),
+  ]);
+  await waitFor(async () => (await status(page)) === "ready", "the reload");
+  assert.equal(await E(page, "editor.sheet"), "DroneGncFpga");
+  assert.equal(await startBoxShown(page), false);
+  const top = JSON.parse(
+    readFileSync(join(server.dir, "drone_gnc_fpga.json"), "utf-8"),
+  );
+  const fpga = top.package.partDefs[0];
+  assert.deepEqual(fpga.specializes, ["FpgaPart"]);
+  assert.equal(fpga.attributes[0].type, "XCZU3EG");
+  assert.match(
+    readFileSync(join(server.dir, "ha.toml"), "utf-8"),
+    /top = "DroneGncFpga"/,
+  );
+  assert.ok(existsSync(join(server.dir, "library", "port_defs.json")));
+  assert.deepEqual(page.errors, []);
+});
+
+test("a folder with a model: no Start box", async () => {
+  // the folder now holds the design the last test made
+  const page = await openPage(server.url, "");
+  assert.equal(await startBoxShown(page), false);
+  assert.equal(await E(page, "editor.sheet"), "DroneGncFpga");
+});
