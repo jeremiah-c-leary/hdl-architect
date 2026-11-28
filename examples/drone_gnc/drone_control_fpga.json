@@ -74,16 +74,8 @@
         ],
         "performs": [
           {
-            "name": "start_the_motors",
-            "type": "Start_the_motors"
-          },
-          {
             "name": "receiver_Communications_Lost",
             "type": "Receiver_Communications_Lost"
-          },
-          {
-            "name": "watchdog_expires",
-            "type": "Watchdog_expires"
           },
           {
             "name": "software_starts_watchdog",
@@ -108,26 +100,6 @@
           {
             "name": "data_received_on_telemetry_radio",
             "type": "Data_received_on_telemetry_radio"
-          },
-          {
-            "name": "startup_sequence",
-            "type": "Startup_sequence"
-          },
-          {
-            "name": "software_Commands_ESC_1",
-            "type": "Software_Commands_ESC_1"
-          },
-          {
-            "name": "software_Commands_ESC_2",
-            "type": "Software_Commands_ESC_2"
-          },
-          {
-            "name": "software_Commands_ESC_3",
-            "type": "Software_Commands_ESC_3"
-          },
-          {
-            "name": "software_Commands_ESC_4",
-            "type": "Software_Commands_ESC_4"
           },
           {
             "name": "software_enables_buzzer",
@@ -162,14 +134,6 @@
             "type": "Software_clears_fault_indicator"
           },
           {
-            "name": "software_writes_to_an_IMU_register",
-            "type": "software_writes_to_an_IMU_register"
-          },
-          {
-            "name": "software_reads_from_IMU_register",
-            "type": "software_reads_from_IMU_register"
-          },
-          {
             "name": "software_writes_to_magnetometer_register",
             "type": "Software_writes_to_magnetometer_register"
           },
@@ -190,18 +154,6 @@
             "type": "message_received_from_gnss"
           },
           {
-            "name": "software_writes_to_IMU",
-            "type": "software_writes_to_IMU"
-          },
-          {
-            "name": "software_reads_from_IMU",
-            "type": "software_reads_from_IMU"
-          },
-          {
-            "name": "software_commands_scheduled_IMU_reads",
-            "type": "software_commands_scheduled_IMU_reads"
-          },
-          {
             "name": "software_commands_scheduled_barometer_reads",
             "type": "software_commands_scheduled_barometer_reads"
           },
@@ -216,6 +168,58 @@
           {
             "name": "software_commands_removal_of_reset_to_gnss",
             "type": "software_commands_removal_of_reset_to_gnss"
+          },
+          {
+            "name": "software_reads_scheduled_magnetometer_data",
+            "type": "software_reads_scheduled_magnetometer_data"
+          },
+          {
+            "name": "software_read_scheduled_barometer_data",
+            "type": "software_read_scheduled_barometer_data"
+          },
+          {
+            "name": "software_writes_to_IMU_register",
+            "type": "software_writes_to_IMU_register"
+          },
+          {
+            "name": "software_reads_from_imu_register",
+            "type": "software_reads_from_imu_register"
+          },
+          {
+            "name": "software_commands_scheduled_read_of_IMU",
+            "type": "software_commands_scheduled_read_of_IMU"
+          },
+          {
+            "name": "software_reads_schedule_IMU_data",
+            "type": "software_reads_schedule_IMU_data"
+          },
+          {
+            "name": "software_enables_timestamp_counter",
+            "type": "software_enables_timestamp_counter"
+          },
+          {
+            "name": "software_commands_ESC_1_through_4",
+            "type": "software_commands_ESC_1_through_4"
+          },
+          {
+            "name": "software_arms_motors",
+            "type": "software_arms_motors"
+          },
+          {
+            "name": "software_disarms_motors",
+            "type": "software_disarms_motors"
+          },
+          {
+            "name": "software_lets_watchdog_expire",
+            "type": "software_lets_watchdog_expire"
+          },
+          {
+            "name": "software_updates_watchdog",
+            "type": "software_updates_watchdog"
+          },
+          {
+            "name": "system_releases_reset_to_fpga",
+            "type": "system_releases_reset_to_fpga"
           }
         ],
         "ports": [
@@ -624,6 +628,45 @@
       },
       {
         "name": "software_commands_removal_of_reset_to_gnss"
+      },
+      {
+        "name": "software_reads_scheduled_magnetometer_data"
+      },
+      {
+        "name": "software_read_scheduled_barometer_data"
+      },
+      {
+        "name": "software_writes_to_IMU_register"
+      },
+      {
+        "name": "software_reads_from_imu_register"
+      },
+      {
+        "name": "software_commands_scheduled_read_of_IMU"
+      },
+      {
+        "name": "software_reads_schedule_IMU_data"
+      },
+      {
+        "name": "software_enables_timestamp_counter"
+      },
+      {
+        "name": "software_commands_ESC_1_through_4"
+      },
+      {
+        "name": "software_arms_motors"
+      },
+      {
+        "name": "software_disarms_motors"
+      },
+      {
+        "name": "software_lets_watchdog_expire"
+      },
+      {
+        "name": "software_updates_watchdog"
+      },
+      {
+        "name": "system_releases_reset_to_fpga"
       }
     ]
   }

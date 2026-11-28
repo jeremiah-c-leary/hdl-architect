@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Document | DGNC-SYS-001, revision A |
+| Document | DGNC-SYS-001, revision B |
 | From | Systems engineering |
 | To | FPGA design |
 | Status | Released for FPGA architecture |
@@ -197,8 +197,8 @@ outputs set by the software.
 | FC-01 | All timestamps come from one free-running counter with 1 µs resolution, at least 40 bits wide, so it never wraps while the drone is powered. |
 | FC-02 | A sensor's timestamp is within 1 µs of the event it marks (a data-ready or PPS edge). |
 | FC-03 | No IMU sample is lost at 8 kHz, provided the software services each interrupt within 1 ms. |
-| FC-04 | The software is interrupted within 5 µs of the eighth IMU sample. |
-| FC-05 | From the last IMU sample used to the start of the motor frames takes at most 500 µs. The FPGA's share (reading the sample, interrupting, starting the frames) is under 25 µs, which leaves the software at least 450 µs. |
+| FC-04 | The FPGA shall interrupt the software within 5 µs of storing every eighth IMU sample. |
+| FC-05 | The FPGA shall store an IMU sample within 15 µs of its data-ready edge. Together with FC-04 and FC-06, this keeps the FPGA's share of the control loop under 25 µs. (The loop's budget, from the last IMU sample used to the start of the motor frames, is 500 µs; the rest, at least 475 µs, is the software's: a software requirement, not the FPGA's.) |
 | FC-06 | All four motor frames start within 5 µs of the software's request. |
 | FC-10 | The motor outputs send "stopped" (0) unless the system is armed. |
 | FC-11 | Arming needs a deliberate two-step sequence from the software, so a single stray register write cannot arm the motors. |
@@ -227,3 +227,10 @@ The FPGA designer should answer or raise these during architecture:
 - whether the processor needs a debug path to the registers that does
   not go through software;
 - how much margin each buffer needs beyond the minimums above.
+
+## Revision history
+
+| Revision | Date | Change |
+|---|---|---|
+| A | 2026-11-27 | First release, for FPGA architecture. |
+| B | 2026-11-28 | Parts list and datasheets added (section 3). FC-04 and FC-05 rewritten as things the FPGA shall do: FC-05 stated the loop's end-to-end budget, which the FPGA cannot meet alone (question from FPGA design). |

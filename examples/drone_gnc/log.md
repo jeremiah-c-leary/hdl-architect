@@ -676,3 +676,57 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   catalogue of what is still to cover or ambiguous.
 - 14:46 Catalogue written: `step4-coverage.md` (requirements and parts against the 36 actions: 6 gaps, 7 ambiguities, 2 housekeeping items).
 - 14:47 Paused.
+- 14:53 Resumed step 4 (paused 14:47 to now): working through `step4-coverage.md`.
+- 14:54 Resolves the sensor read ambiguity: "software_reads_<external
+  interface> is the option for software to access the external parts
+  directly... then software_commands_scheduled_monitoring_of_<external
+  interface> is meant for the FPGA to take over reading. I should have
+  added another action which is software_reads_scheduled_data_of_<external
+  interface>." (Three actions per sensor: direct access, start scheduled
+  reads, read the scheduled data.)
+- 14:59 "Does software need direct access to the IMU, magnetometer and barometer?"
+  - Answer from the sources: the IMU yes (package 3.1: the software
+    configures it at start-up over the SPI). The magnetometer: the package
+    is silent, but its datasheet starts it in standby, so someone must
+    write CTRL = 0x13 once: the software (direct access) or the FPGA (when
+    scheduled reading starts). The barometer: no configuration; the FPGA
+    sends CONVERT each time, so direct access is only for checks (ID,
+    reset). A question back to systems engineering, or the designer's
+    choice.
+- 15:01 Decisions: "I prefer software to perform any configurations,
+  otherwise I waste gates on something that happens once during
+  operation." So the magnetometer is configured by the software (direct
+  access stays). "I will leave the access for the barometer. It could help
+  during integration."
+- 15:05 Review requested: IMU actions updated, "reads scheduled data" actions added.
+  - 38 actions. IMU direct access is one pair now; the three
+    "reads scheduled data" actions are in. New duplicate:
+    software_commands_scheduled_IMU_reads and
+    software_commands_scheduled_read_of_IMU. Unperformed action defs left
+    behind: 9 (up from 5): renaming by delete-and-re-add leaves one each
+    time. More weight for Rename and for deleting action defs.
+- 15:08 Duplicate removed. Decision: FC-02 to FC-04 (the IMU data-ready
+  flow) are part of software_commands_scheduled_read_of_IMU: "I guess we
+  will see when I break it down."
+- 15:10 Decision: telemetry flow control (CTS, RTS) is part of the transmit and receive actions.
+- 15:12 Merged the four ESC actions into one (FC-06). Asks whether to remove the four individual ESC actions.
+- 15:13 "How do I set the descriptions?" (of the actions, for the FC mapping)
+  - Not possible in HA 2: no action view edits a description (the Performs
+    menu, the Actions tab and the sequence view have none). From the
+    command line, `ha op set_doc def=<ActionDef> text="..."` sets one.
+    Same candidate fix as Rename: Properties… for an action.
+- 15:15 Decision: the FC mapping stays in `step4-coverage.md` until actions have Properties… (step 6 work).
+- 15:15 Removed the four individual ESC actions (FC-06: one request for all four).
+- 15:18 Review requested after several updates.
+  - 35 actions. Removed: Start_the_motors, Watchdog_expires,
+    Startup_sequence. Added: software_arms_motors, software_disarms_motors,
+    software_lets_watchdog_expire, software_enables_timestamp_counter.
+    Unperformed action defs: 17. `ha check`: model ok.
+- 15:24 "FC-05 is ambiguous on what I need to do. It is more of a
+  statement. Can you rewrite it?" As systems engineering, Claude issued
+  revision B of the package: FC-05 now says what the FPGA shall do (store
+  an IMU sample within 15 µs of its data-ready edge); the end-to-end
+  500 µs budget is explained as the loop's, with the software's share a
+  software requirement. FC-04 tightened to "within 5 µs of storing every
+  eighth sample". Revision history added (B also records the parts list
+  and datasheets).
