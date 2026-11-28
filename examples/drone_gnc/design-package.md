@@ -47,6 +47,25 @@ interrupts. The register layout is the FPGA designer's to choose.
 
 ## 3. The parts around the FPGA
 
+Each part's datasheet (pins, levels, interface timing) is in
+[`datasheets/`](datasheets/README.md). Where this section and a datasheet
+disagree, ask systems engineering.
+
+| Part | Part number |
+|---|---|
+| IMU | EX-IMU6 |
+| Magnetometer | EX-MAG3 |
+| Barometer | EX-BAR1 |
+| GNSS receiver | EX-GNSS10 |
+| RC receiver | EX-RCV16 |
+| Telemetry radio | EX-TLM57 |
+| ESCs (four) | EX-ESC30 |
+| Status LEDs and buzzer | EX-LED-G, EX-LED-B, EX-LED-R, EX-BZ3K |
+| Oscillator | EX-OSC50 |
+| Reset supervisor | EX-RST200 |
+| DDR memory | EX-DDR4-8G16 |
+| Boot flash | EX-QSPI256 |
+
 ### 3.1 IMU (accelerometer and gyroscope)
 
 The IMU is the most important sensor: the control loop runs on its data.
