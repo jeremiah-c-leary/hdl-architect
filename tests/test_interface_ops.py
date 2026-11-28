@@ -11,7 +11,13 @@ import pytest
 
 from hdl_architect.core import ops
 from hdl_architect.core.files import read_model_files, write_model_file
-from hdl_architect.core.model import check_model, load_ir, to_dict
+from hdl_architect.core.model import (
+    ModelError,
+    check_model,
+    load_ir,
+    snake_name,
+    to_dict,
+)
 from hdl_architect.core.new_design import create_design
 from hdl_architect.core.ops import OpError
 from hdl_architect.generators.sysml import main as gen_sysml
@@ -303,3 +309,59 @@ def test_sysml_text_shows_the_metadata(design, tmp_path_factory):
     assert gen_sysml(["--path", str(design), "--out", str(out)]) == 0
     text = (out / "DroneFpgaSys.sysml").read_text()
     assert "@ExcludeFromHdl;" in text
+
+
+# ---------------------------------------------------------------- group A fixes
+
+
+def test_an_excluded_port_needs_no_interface(design):
+    run(design, "new_port", {"def": TOP, "name": "ddr", "excludeFromHdl": True})
+    run(design, "new_port", {"def": TOP, "name": "led", "type": "BitOut"})
+    instance = load_ir([design], TOP)
+    assert [p.name for p in instance.ports] == ["ddr", "led"]
+    assert instance.ports[0].signals == []
+    text = "\n".join(entity_block(instance))
+    assert "ddr :" not in text and "led" in text
+
+
+def test_an_untyped_port_that_is_not_excluded_still_stops_the_hdl(design):
+    run(design, "new_port", {"def": TOP, "name": "later"})
+    with pytest.raises(ModelError, match="has no port def yet"):
+        load_ir([design], TOP)
+
+
+@pytest.mark.parametrize(
+    "name, instance",
+    [
+        ("DroneControlFPGA", "drone_control_fpga"),
+        ("FpgaOne", "fpga_one"),
+        ("WifiPacketRouterFpga", "wifi_packet_router_fpga"),
+    ],
+)
+def test_instance_names_keep_acronyms_whole(name, instance):
+    assert snake_name(name) == instance
+
+
+def test_check_refuses_a_setting_the_interface_does_not_have(design):
+    run(design, "new_port", {"def": TOP, "name": "d", "type": "BitIn"})
+    path = design / "drone_fpga.json"
+    doc = json.loads(path.read_text())
+    doc["package"]["partDefs"][0]["ports"][0]["redefines"] = {"actve": "low"}
+    write_model_file(path, doc)
+    with pytest.raises(ModelError, match="'actve' is not an attribute of BitIn"):
+        check_model([design])
+
+
+def test_check_finds_settings_through_the_mirror_and_specializations(design):
+    run(
+        design,
+        "add_interface",
+        {**DSHOT, "settings": [{"name": "rate", "type": "Integer"}]},
+    )
+    run(design, "new_port", {"def": TOP, "name": "e", "type": "DshotIn"})
+    run(
+        design,
+        "set_port_properties",
+        {"def": TOP, "port": "e", "settings": {"rate": 600}},
+    )
+    check_model([design])

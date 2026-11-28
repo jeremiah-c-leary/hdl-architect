@@ -286,6 +286,8 @@ class _JsonModel:
                             need(a["type"], f"{d['name']}.{u['name']}.{a['name']}")
                         for m in u.get("metadata", []):  # a port's (0.11)
                             need(m["type"], f"{d['name']}.{u['name']} @{m['type']}")
+                    for u in d.get("ports", []):
+                        errors += self._unknown_settings(f, d, u)
                     for c in d.get("connections", []):  # a window (0.10)
                         for a in c.get("attributes", []):
                             ends = " to ".join(c["ends"])
@@ -303,6 +305,40 @@ class _JsonModel:
                 "unresolved references (missing import?):\n  " + "\n  ".join(errors)
             )
 
+    def _unknown_settings(self, f: Path, owner: dict, usage: dict) -> list[str]:
+        """A port's redefined values must be attributes of its interface (a
+        typo such as `buad` for `baud` would otherwise pass silently)."""
+        if "type" not in usage or not usage.get("redefines"):
+            return []
+        known = self._port_attribute_names(usage["type"].split("::")[-1])
+        if known is None:
+            return []  # the port def itself is missing: reported elsewhere
+        return [
+            f"{f.name}: {owner['name']}.{usage['name']}: '{key}' is not an "
+            f"attribute of {usage['type']} (it has: {', '.join(sorted(known))})"
+            for key in usage["redefines"]
+            if key not in known
+        ]
+
+    def _port_attribute_names(self, name: str, seen=None) -> set[str] | None:
+        """The attributes of a port def: its own, its base's (conjugateOf) and
+        those of what it specializes. None if there is no such port def."""
+        entry = self.defs.get(name)
+        if entry is None or entry[0] != "portDefs":
+            return None
+        seen = seen or set()
+        if name in seen:
+            return set()
+        seen.add(name)
+        definition = entry[1]
+        names = {a["name"] for a in definition.get("attributes", [])}
+        related = list(definition.get("specializes", []))
+        if "conjugateOf" in definition:
+            related.append(definition["conjugateOf"])
+        for other in related:
+            names |= self._port_attribute_names(other.split("::")[-1], seen) or set()
+        return names
+
     def get(self, name: str, kind: str, where: str) -> tuple[dict, Path]:
         entry = self.defs.get(name.split("::")[-1])
         if entry is None or entry[0] != kind:
@@ -314,6 +350,8 @@ class _JsonModel:
 
 def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
     """Resolve a port usage into concrete signals (direction from this side, width)."""
+    if "type" not in usage and EXCLUDE_FROM_HDL in _metadata_names(usage):
+        return _untyped_excluded_port(usage)
     if "type" not in usage:
         raise ModelError(
             f"{owner_path}.{usage['name']}: the port has no port def yet "
@@ -383,6 +421,28 @@ def _metadata_names(usage: dict) -> set[str]:
     return {m["type"].split("::")[-1] for m in usage.get("metadata", [])}
 
 
+def _untyped_excluded_port(usage: dict) -> Port:
+    """A port the HDL leaves out needs no interface: it has no signals."""
+    ident = usage.get("shortName") or usage["name"]
+    title = usage["name"] if "shortName" in usage else ""
+    return Port(
+        ident,
+        "",
+        False,
+        [],
+        {},
+        doc=usage.get("doc", ""),
+        title=title,
+        exclude_from_hdl=True,
+    )
+
+
+def snake_name(name: str) -> str:
+    """DroneControlFPGA -> drone_control_fpga; FpgaOne -> fpga_one."""
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", name)
+    return words.lower()
+
+
 def _jvalue(v):
     return v["expr"] if isinstance(v, dict) else v
 
@@ -436,7 +496,7 @@ def _load_ir_json(search_path, top: str, instance_name: str | None = None) -> In
     entry = model.defs.get(top)
     if entry is None or entry[0] != "partDefs":
         raise ModelError(f"top-level definition '{top}' not found on the search path")
-    name = instance_name or re.sub(r"(?<!^)(?=[A-Z])", "_", top).lower()
+    name = instance_name or snake_name(top)
     return _jelaborate(model, entry[1], entry[3], name, name)
 
 
