@@ -26,6 +26,52 @@
         "specializes": [
           "FpgaPart"
         ],
+        "parts": [
+          {
+            "name": "PS",
+            "type": "PS"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "ps_ref_clk",
+              "PS.ref_clk"
+            ]
+          },
+          {
+            "ends": [
+              "ps_rst_n",
+              "PS.reset_n"
+            ]
+          },
+          {
+            "ends": [
+              "DDR",
+              "PS.DDR"
+            ]
+          },
+          {
+            "ends": [
+              "BOOT_FLASH_QSPI",
+              "PS.BOOT_SPI_QSPI"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "PS.sys_clk_100mhz",
+              "PS.FPD_CSR_1_CLK"
+            ]
+          },
+          {
+            "ends": [
+              "PS.sys_clk_50mhz",
+              "PS.FPD_CSR_2_CLK"
+            ]
+          }
+        ],
         "ports": [
           {
             "name": "IMU_SPI",
@@ -90,7 +136,7 @@
             "doc": "Reference clock for the Processing Subsystem",
             "redefines": {
               "frequency_hz": 50000000.0,
-              "duty_cycle": 50.0
+              "duty_cycle": 0.5
             },
             "metadata": [
               {
@@ -215,6 +261,96 @@
               "stop_bits": 2,
               "inverted": true
             }
+          }
+        ]
+      },
+      {
+        "name": "PS",
+        "specializes": [
+          "HardMacro"
+        ],
+        "ports": [
+          {
+            "name": "ref_clk",
+            "type": "ClockIn",
+            "redefines": {
+              "frequency_hz": 50000000.0,
+              "duty_cycle": 0.5
+            },
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "sys_clk_100mhz",
+            "type": "ClockOut",
+            "doc": "100 MHz system clock",
+            "redefines": {
+              "frequency_hz": 100000000.0,
+              "duty_cycle": 50.0
+            }
+          },
+          {
+            "name": "reset_n",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "low"
+            },
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "sys_clk_50mhz",
+            "type": "ClockOut",
+            "redefines": {
+              "frequency_hz": 50000000.0,
+              "duty_cycle": 50.0
+            }
+          },
+          {
+            "name": "FPD_CSR_1",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "FPD_CSR_2",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "DDR",
+            "doc": "External DDR Access",
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "BOOT_SPI_QSPI",
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "sys_rst",
+            "type": "ResetOut",
+            "redefines": {
+              "active": "high"
+            }
+          },
+          {
+            "name": "FPD_CSR_1_CLK",
+            "type": "ClockIn"
+          },
+          {
+            "name": "FPD_CSR_2_CLK",
+            "type": "ClockIn"
           }
         ]
       }

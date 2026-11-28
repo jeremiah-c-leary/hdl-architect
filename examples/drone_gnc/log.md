@@ -533,3 +533,73 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 12:32 Retrospective 1 written (`retrospective-1.md`). User: the prose walkthrough of the submenus "communicated the intent well"; "93 minutes seems like a long time... the only way it would be quicker is if there were library part defs for the external parts... then it would have been just connecting ports to the FPGA." Fixing group A (6 bugs) before step 3.
 - 12:33 Found while fixing group A: `ha gen vhdl` on the drone design exits 0 and writes nothing, silently (the FPGA has no output location: no @HdlSource). For step 9.
 - 12:38 Group A fixed and merged (branch `trial-fixes-a`; 230 pytest, 110 HA 2 tests pass): excluded ports need no interface, instance names keep acronyms whole, `ha check` refuses unknown settings, New interface… default fields by type, + Add focus, a main OK button, the New family fields hidden when not needed (a bug found while fixing). Ready for step 3.
+- 12:44 HA 2 restarted on the group A fixes.
+
+## 12:48 Step 3: add the PS
+
+- Start 12:48. The PS (the Zynq processor) as a part inside the FPGA; its fabric clock and reset outputs will drive the PL.
+- 12:48 "The PS is a hard macro, so I use the HardMacro kind."
+- 12:49 Naming the new HardMacro: "It would be nice to use HA2's windows
+  instead of the browser's window for assigning the name of the hard
+  macro. That is true everywhere." (Retrospective C.16: prompt()/alert()
+  for names of parts and definitions; now asked for everywhere.)
+- 12:50 Adding ports to the PS: "the Add a port menus are working well" (on a block, as on the sheet edge).
+- 12:54 PS added (part PS : PS, HardMacro) with 8 ports: ref_clk
+  (ClockIn, excluded), reset_n (ResetIn, excluded), sys_clk_100mhz and
+  sys_clk_50mhz (ClockOut), FPD_CSR_1 and FPD_CSR_2 (Axi4LiteManager), DDR
+  and BOOT_SPI_QSPI (no interface, not excluded). `ha check`: model ok.
+  - Noticed: no reset output for the PL yet (the plan: the PS's clock and
+    reset outputs drive the PL); the PS's DDR and BOOT_SPI_QSPI are not
+    excluded from the HDL, so with no interface they would stop
+    `ha gen vhdl` as the edge ports did before the fix.
+- 12:56 "I need some way to assign a clock to FPD_CSR_1 and FPD_CSR_2...
+  I need two more clock inputs too." (The PS's AXI ports each run on a
+  clock the PL gives them.)
+  - Finding: HA 2 can say which clock samples a port ("Sampled by…") only
+    for SYSREF and reset ports: the port menu offers it where the
+    interface has a `clock_port` setting and the port is in the sysref or
+    reset category. The AXI4-Lite port defs have no `clock_port`, and
+    the menu would not offer it anyway. Adding the two clock inputs works
+    today (Add a port ▸ ClocksAndResets ▸ ClockIn); saying which bus each
+    one clocks does not.
+  - Candidate fix: a `clock_port` setting on every synchronous interface
+    in the library (AXI4-Lite, AXI4-Stream, ...), and "Sampled by…" on any
+    port whose interface has one. It also gives the clock-domain checks
+    what they need (which clock each bus is on).
+- 12:58 PS ports done (clock-to-bus pairing left as a gap). Next: assign clocks and resets, then connect the PS to the FPGA's edge ports.
+  - PS now has 11 ports: DDR and BOOT_SPI_QSPI excluded, sys_rst_n (ResetOut) added, FPD_CSR_1_CLK and FPD_CSR_2_CLK (ClockIn) added; ref_clk duty cycle corrected to 0.5. Noticed: sys_rst_n is set active "high" while its name says active low (_n).
+- 13:00 Renamed sys_rst_n to sys_rst (active high): "UltraScale+ likes active high resets."
+- 13:01 Assigning clocks: "I'm looking around for how to assign the clocks and it is not obvious. I feel like I am looking for a button to press. I see Clock tree... let me press it."
+- 13:01 "The clock tree doesn't let me do anything." (It is read-only by
+  design; clocks are put on nets in the sidebar's Clocks & resets panel,
+  by clicking a net and then ports. Nothing in the clock tree says so.)
+  - Finding: the natural place to look (the Clock tree button) is a
+    view only, and the way to assign clocks (the sidebar panel) is not
+    discovered.
+- 13:02 "Maybe the help will work?" Looking for help (HA 2 has no Help; the docs are the Markdown files).
+- 13:03 Finds the "Clocks, resets and SYSREF" link in the quick start's Next section; follows it into ha2.md.
+- 13:04 "The section is kind of confusing. I don't need the add
+  clock/reset ports." (ha2.md's "Clocks, resets and SYSREF" opens with how
+  nets are modelled, then "Add clock/reset ports"; the answer, "Put ports
+  on a net", is the second bullet of a dense list.)
+  - Candidate fix (docs): lead with the task ("To put a port on a clock or
+    reset: ..."), short steps; the model details and the checks after.
+- 13:04 Reading ha2.md as a plain text file; opening it in the browser instead (rendered Markdown). Another point for help inside HA 2.
+- 13:05 Installed a Markdown viewer in the browser: "it is easier to read when it is rendered."
+- 13:06 "Put ports on a net is not what I would name that section. It should be something like 'assigning clocks'." (The docs use the tool's model word, net; the designer's task is assigning a clock, or a reset, to a port.) Adds to the docs candidate fix: name sections for the task.
+- 13:07 "I do wonder if doing this in the clock tree would be better, or in
+  its own window so it has space to 'breathe'. The side panel seems a
+  little cramped."
+  - Candidate fix: assign clocks and resets where they are seen: the clock
+    and reset trees become editable (each clock input listed under its
+    clock, unassigned ones under "No clock", a picker on each), in the
+    dock like the memory map's Define tab.
+- 13:09 Assigning clocks in the side panel. "The description should use clock instead of net. The Clocks & resets panel shows clocks." (The panel's text says net; the user sees clocks.) Adds to the wording fix.
+- 13:10 Clocks and resets assigned. "Once I understood what needed to be done, it was fairly easy." (Time 13:01 to 13:10, most of it finding where to do it.)
+- 13:11 Moved DDR and BOOT_FLASH_QSPI to the other side of the sheet and connected them to the PS. "It was quick, but probably only because I knew what to do." (Click a port, then the other: from earlier HA 2 use.)
+- End of step 3: 12:48 to 13:12, about 24 minutes, no pauses. The PS (HardMacro, 11
+  ports: two clock outputs, a reset output, two AXI4-Lite managers with
+  their two clock inputs, the reference clock and reset in, DDR and QSPI),
+  its clocks assigned, and its dedicated pins bound to the FPGA's edge.
+  Most of the time went to finding where clocks are assigned (Clock tree
+  first, then the docs). `ha check`: model ok.

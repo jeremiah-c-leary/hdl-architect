@@ -2,6 +2,14 @@
   "layoutVersion": 1,
   "ports": {
     "DroneControlFPGA": {
+      "BOOT_FLASH_QSPI": {
+        "offset": 50,
+        "side": "left"
+      },
+      "DDR": {
+        "offset": 50,
+        "side": "left"
+      },
       "GNSS_RESET_N": {
         "offset": 50,
         "side": "left"
@@ -12,6 +20,52 @@
       },
       "ps_rst_n": {
         "offset": 50,
+        "side": "right"
+      }
+    },
+    "PS": {
+      "BOOT_SPI_QSPI": {
+        "offset": 116,
+        "side": "left"
+      },
+      "DDR": {
+        "offset": 94,
+        "side": "left"
+      },
+      "FPD_CSR_1": {
+        "offset": 96,
+        "side": "right"
+      },
+      "FPD_CSR_1_CLK": {
+        "offset": 138,
+        "side": "left"
+      },
+      "FPD_CSR_2": {
+        "offset": 131,
+        "side": "right"
+      },
+      "FPD_CSR_2_CLK": {
+        "offset": 160,
+        "side": "left"
+      },
+      "ref_clk": {
+        "offset": 50,
+        "side": "left"
+      },
+      "reset_n": {
+        "offset": 72,
+        "side": "left"
+      },
+      "sys_clk_100mhz": {
+        "offset": 50,
+        "side": "right"
+      },
+      "sys_clk_50mhz": {
+        "offset": 72,
+        "side": "right"
+      },
+      "sys_rst": {
+        "offset": 160,
         "side": "right"
       }
     }
@@ -25,16 +79,16 @@
           "y": 232.265625
         },
         "BOOT_FLASH_QSPI": {
-          "side": "right",
-          "y": 165.265625
+          "side": "left",
+          "y": 194.265625
         },
         "BUZZER": {
           "side": "right",
           "y": 197.265625
         },
         "DDR": {
-          "side": "right",
-          "y": 105.265625
+          "side": "left",
+          "y": 172.265625
         },
         "ESC_1_COM": {
           "side": "right",
@@ -78,15 +132,15 @@
         },
         "IMU_DRDY": {
           "side": "left",
-          "y": 172.265625
+          "y": 240.265625
         },
         "IMU_SPI": {
           "side": "left",
-          "y": 127.265625
+          "y": 217.265625
         },
         "MB_I2C": {
           "side": "left",
-          "y": 250.265625
+          "y": 262.265625
         },
         "RCVR_UART_RX": {
           "side": "right",
@@ -117,7 +171,13 @@
           "y": 374.265625
         }
       },
-      "parts": {}
+      "parts": {
+        "PS": {
+          "col": 1,
+          "h": 222,
+          "y": 78.265625
+        }
+      }
     }
   }
 }
