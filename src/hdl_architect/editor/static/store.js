@@ -2,6 +2,7 @@
 import { MODEL_SAVED_EVENT, editor } from "./state.js";
 import { setStatus, showHint } from "./statusbar.js";
 import {
+  addSysmlPackage,
   allSysmlPackages,
   indexSysmlDefinitions,
   packageInFile,
@@ -113,6 +114,7 @@ function announceModelSaved() {
 /** Take the files an operation changed: they are now saved as they are. */
 export function takeChanged(changed) {
   for (const c of changed) {
+    if (!packageInFile(c.file)) addCreatedPackage(c);
     const p = packageInFile(c.file);
     p.model = c.model;
     p.version = c.version;
@@ -122,6 +124,32 @@ export function takeChanged(changed) {
   }
   indexSysmlDefinitions();
   announceModelSaved();
+}
+/** A file the operation created: the page has had no package for it. */
+function addCreatedPackage(created) {
+  addSysmlPackage({
+    file: created.file,
+    model: created.model,
+    layout: null,
+    version: created.version,
+    layoutVersion: "",
+  });
+}
+/**
+ * Undo restores packages by position, so a file an operation created is
+ * added to the snapshot taken before it, emptied: undo leaves the file with
+ * no definitions in it.
+ */
+function withCreatedPackages(snap, countBefore) {
+  const entries = JSON.parse(snap);
+  for (const p of allSysmlPackages().slice(countBefore))
+    entries.push([emptiedModel(p.model), null]);
+  return JSON.stringify(entries);
+}
+function emptiedModel(fileModel) {
+  const pkg = { ...fileModel.package };
+  for (const key of Object.keys(pkg)) if (key.endsWith("Defs")) pkg[key] = [];
+  return { ...fileModel, package: pkg };
 }
 /**
  * Run a model operation as one undoable edit: save pending edits, run it on
@@ -136,6 +164,7 @@ export async function applyOp(op, args, after) {
     showHint("Not done: save the open changes first.");
     return null;
   }
+  const countBefore = allSysmlPackages().length;
   const res = await runOp(op, args);
   if (res.error) {
     if (res.error.code === "interfaces") alert(res.error.message);
@@ -145,7 +174,7 @@ export async function applyOp(op, args, after) {
   }
   takeChanged(res.changed);
   if (after) after(res);
-  editor.undo.push(snap);
+  editor.undo.push(withCreatedPackages(snap, countBefore));
   if (editor.undo.length > 200) editor.undo.shift();
   editor.redo = [];
   changed();

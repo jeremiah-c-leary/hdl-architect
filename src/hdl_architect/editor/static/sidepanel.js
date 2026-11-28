@@ -81,14 +81,11 @@ function interfaceItem(name) {
   const mirrorOf = model.portDef(name).conjugateOf;
   const item = sideItem(name);
   if (mirrorOf) item.textContent += ` ↔ ${mirrorOf}`;
-  item.draggable = true;
   item.title =
     (model.portDef(name).doc || "") +
     "\n" +
     signalSummary(name) +
-    "\nDrag onto a port to set its interface.";
-  item.ondragstart = (event) =>
-    event.dataTransfer.setData("text/x-portdef", name);
+    "\nTo set a port's interface: right-click the port, Set interface.";
   return item;
 }
 

@@ -12,6 +12,7 @@
 // view; numbers are typed as 0x4000_1000, 4096, 4K or 4 KiB.
 import * as addresses from "./addresses.js";
 import * as dom from "./dom.js";
+import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
 import * as store from "./store.js";
 
@@ -24,7 +25,7 @@ const MAP_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 export async function editRoot(defName, portName) {
   const root = { defName, portName, current: currentRoot(defName, portName) };
   root.fields = rootFields(root);
-  const answer = await askInDialog(rootDialog(root));
+  const answer = await formDialog.askInDialog(rootDialog(root));
   if (answer === "remove") return removeRoot(root);
   if (answer !== "ok") return null;
   return store.applyOp("set_root", {
@@ -59,15 +60,15 @@ function rootFields(root) {
 function rootDialog(root) {
   const { defName, portName, fields } = root;
   const problem = dom.element("div", "mm-dlg-problem");
-  const check = () => showProblems(problem, rootProblems(fields));
+  const check = () => formDialog.showProblems(problem, rootProblems(fields));
   fields.name.oninput = check;
   fields.base.oninput = check;
   return {
     title: `Memory map root: ${defName}.${portName}`,
     hint: `Sets ${defName}.${portName}, so every instance of ${defName} is this map's root. The base is the address the manager sees the map at.`,
     body: [
-      labelled("Name", fields.name),
-      labelled("Base", fields.base),
+      formDialog.labelled("Name", fields.name),
+      formDialog.labelled("Base", fields.base),
       problem,
     ],
     extraButtons: root.current ? [["remove", "Remove root"]] : [],
@@ -96,7 +97,8 @@ export async function editWindows(sheet, part, focusPort) {
   const crossbar = addresses.crossbarBlock(sheet, part);
   const rows = windowRows(sheet, part);
   const context = { sheet, part, rows, crossbar, focusPort };
-  if ((await askInDialog(windowsDialog(context))) !== "ok") return null;
+  if ((await formDialog.askInDialog(windowsDialog(context))) !== "ok")
+    return null;
   const windows = changedWindows(rows);
   if (!windows.length) return null;
   return store.applyOp("set_windows", { sheet, windows });
@@ -160,7 +162,7 @@ function windowsDialog(context) {
   const problem = dom.element("div", "mm-dlg-problem");
   const check = () => {
     refreshAbsolutes(rows, crossbar);
-    showProblems(problem, windowProblems(rows, crossbar));
+    formDialog.showProblems(problem, windowProblems(rows, crossbar));
   };
   watchFields(rows, check);
   return {
@@ -324,75 +326,4 @@ function changedWindow(row) {
 function sameWindow(before, typed) {
   if (!before) return false;
   return before.base === typed.base && before.size === typed.size;
-}
-
-// ------------------------------------------------------------------ the dialog itself
-
-function labelled(text, input) {
-  const label = dom.element("label", "est-field");
-  label.append(document.createTextNode(text), input);
-  return label;
-}
-
-function showProblems(holder, problems) {
-  holder.textContent = problems.join(" ");
-}
-
-/**
- * Show a dialog {title, hint, body, extraButtons, canSave, focus}; resolves
- * to the button pressed: "ok", "cancel", or an extra button's value. Save
- * does nothing while canSave() is false.
- */
-function askInDialog(spec) {
-  const dialog = dom.element("dialog", "mm-dialog");
-  dialog.append(dialogForm(dialog, spec));
-  document.body.append(dialog);
-  dialog.showModal();
-  if (spec.focus) spec.focus.focus();
-  return new Promise((resolve) => {
-    dialog.onclose = () => {
-      dialog.remove();
-      resolve(dialog.returnValue || "cancel");
-    };
-  });
-}
-
-function dialogForm(dialog, spec) {
-  const form = dom.element("form");
-  form.method = "dialog";
-  form.append(
-    dom.element("b", "", spec.title),
-    dom.element("div", "hint-s", spec.hint),
-    ...spec.body,
-    dialogButtons(spec.extraButtons),
-  );
-  form.onsubmit = (event) => refuseUnsavable(event, spec);
-  form.onkeydown = (event) => saveOnEnter(event, dialog, spec);
-  return form;
-}
-
-function refuseUnsavable(event, spec) {
-  const pressed = event.submitter && event.submitter.value;
-  if (pressed === "ok" && !spec.canSave()) event.preventDefault();
-}
-
-/** Enter in a field is Save (never "Remove root", the first button in the form). */
-function saveOnEnter(event, dialog, spec) {
-  if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
-  event.preventDefault();
-  if (spec.canSave()) dialog.close("ok");
-}
-
-function dialogButtons(extra) {
-  const buttons = dom.element("div", "dlg-buttons");
-  for (const [value, text] of extra)
-    buttons.append(dialogButton(value, text, "mm-danger"));
-  buttons.append(dialogButton("cancel", "Cancel"), dialogButton("ok", "Save"));
-  return buttons;
-}
-
-function dialogButton(value, text, className) {
-  const button = dom.element("button", className || "", text);
-  Object.assign(button, { value, type: "submit" });
-  return button;
 }

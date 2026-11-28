@@ -59,10 +59,13 @@ with no model files, so it never overwrites anything. From a terminal:
 - **Wire an existing port to a new one:** click the port, then click a
   component (a new port there, of the mirror interface if the port has one)
   or a sheet edge (a new sheet port, bound to it). Esc cancels.
-- **Edge ports:** right-click an edge band, "Add a port". Click it, then a
-  component, to bind it.
-- **Interfaces:** right-click a port, "Set interface…", or drag an
-  interface from the Interfaces panel onto a port. An untyped port at the
+- **Add a port:** right-click an edge band (a port of the sheet) or a
+  block (a port of its part def), then **Add a port ▸ family ▸
+  interface**, and fill in the **New port** window (see
+  [Interfaces](#interfaces)). Click an edge port, then a component, to bind
+  it.
+- **Interfaces:** right-click a port, **Set interface ▸ family ▸
+  interface** (or **No interface (untyped)**). An untyped port at the
   other end of its wire is typed too: the mirror role across a connect
   (Axi4StreamTransmitter -> Axi4StreamReceiver), the same interface across a
   bind. A wire whose two ends do not match is flagged.
@@ -92,6 +95,36 @@ left end sets the height and the right end follows; an edge port follows the
 component port it is bound to. Two components in the same column cannot be
 wired ("maybe a level of hierarchy is missing", as HA 1 says).
 
+## Interfaces
+
+An interface is a pair of port defs, one per role: the side that drives the
+signals (`Spi4WireController`) and its mirror (`Spi4WireTarget`,
+`conjugateOf` the first). Each belongs to a **family**: an abstract port def
+its driving role specializes (`Spi4WireController :> SPI`). The menus list
+interfaces by family; each interface shows its description.
+
+- **Add a port ▸ family ▸ interface** opens the **New port** window: the
+  name (a suggestion is filled in), the interface's **settings** (its
+  undirected attributes, e.g. a discrete's `active` and `differential`;
+  blank keeps the default), **Exclude from the HDL**, and a description.
+  **Add port** (or Enter) adds it all as one step (`new_port`).
+- **Properties…** on a port opens the same window, to change them later
+  (`set_port_properties`).
+- **Exclude from the HDL** (`@ExcludeFromHdl` on the port): the port is
+  drawn (dashed) and documented, but the generated HDL leaves it out of the
+  entity: for pins the device dedicates to a hard block, such as a Zynq
+  processor's DDR and boot flash. A block bound to it inside (a STARTUPE3,
+  say) meets an internal signal instead.
+- **New interface…** (at the bottom of the families) defines one: the
+  family (a library family, one of the design's, or a new one), the two
+  sides' names (the other side is suggested: Out/In, Tx/Rx,
+  Controller/Target), a description, the signals (name, direction from the
+  driving side, width) and optional settings (name, type, default). It goes
+  in the design's own package, `<Top>Interfaces` in
+  `<top>_interfaces.json`, created the first time; the standard library
+  copy is never changed. Its families are listed after the library's, under
+  "This design".
+
 ## Clocks, resets and SYSREF: global nets
 
 A port typed `ClockIn`/`ClockOut`, `ResetIn`/`ResetOut` or
@@ -102,10 +135,10 @@ net is still plain SysML: a sheet port bound to the block ports it feeds
 them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
 `sys_reset_f` show up as nets with no change to the model.
 
-- **Add clock/reset ports:** right-click a block (Add a clock input, Add a
-  reset input, Add a clock output) or a sheet edge (Add a clock/reset input
-  to the sheet). They are typed with the model's ClockIn/ResetIn... (or
-  `~ClockIn` where only ClockIn exists, as in FpgaLib).
+- **Add clock/reset ports:** right-click a block or a sheet edge, **Add a
+  port ▸ ClocksAndResets ▸** ClockIn, ClockOut, ResetIn, ... They are
+  typed with the model's ClockIn/ResetIn... (or `~ClockIn` where only
+  ClockIn exists, as in FpgaLib).
 - **Put ports on a net:** in the **Clocks & resets** panel, click a net,
   then click ports (click one already on it to take it off; Esc stops). Or
   click a clock port on the canvas and pick its net from the menu. A net
@@ -153,8 +186,8 @@ every block stays at its depth, so all the blocks one synchroniser resets
 share a column.
 
 Both are read-only: clocks and resets are assigned on the sheets. A
-generated clock: give the PLL block a clock output (right-click, Add a clock
-output), set its frequency in the panel, pick its net, click the ports it
+generated clock: give the PLL block a clock output (right-click, Add a port
+▸ ClocksAndResets ▸ ClockOut), set its frequency in the panel, pick its net, click the ports it
 drives.
 
 ## Resource estimates

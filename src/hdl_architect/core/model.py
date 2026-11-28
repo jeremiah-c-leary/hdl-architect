@@ -49,6 +49,7 @@ class Port:
     title: str = (
         ""  # the readable SysML name when the port has a shortName ("Processing CSR")
     )
+    exclude_from_hdl: bool = False  # @ExcludeFromHdl: drawn, not in the HDL
 
     def hdl_names(self) -> list[tuple[str, Signal]]:
         """(HDL port name, signal): 'clk' for one-signal ports, else 'csr_awaddr'."""
@@ -283,6 +284,8 @@ class _JsonModel:
                             need(u["type"], f"{d['name']}.{u['name']}")
                         for a in u.get("attributes", []):  # a port's own (0.10)
                             need(a["type"], f"{d['name']}.{u['name']}.{a['name']}")
+                        for m in u.get("metadata", []):  # a port's (0.11)
+                            need(m["type"], f"{d['name']}.{u['name']} @{m['type']}")
                     for c in d.get("connections", []):  # a window (0.10)
                         for a in c.get("attributes", []):
                             ends = " to ".join(c["ends"])
@@ -368,7 +371,16 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
         doc=usage.get("doc", ""),
         declared=declared,
         title=title,
+        exclude_from_hdl=EXCLUDE_FROM_HDL in _metadata_names(usage),
     )
+
+
+EXCLUDE_FROM_HDL = "ExcludeFromHdl"
+
+
+def _metadata_names(usage: dict) -> set[str]:
+    """The metadata applied to a usage, by short name: {"ExcludeFromHdl"}."""
+    return {m["type"].split("::")[-1] for m in usage.get("metadata", [])}
 
 
 def _jvalue(v):
@@ -452,6 +464,7 @@ def to_dict(inst: Instance) -> dict:
                 "doc": p.doc,
                 "params": p.params,
                 "signals": [vars(s) for s in p.signals],
+                **({"exclude_from_hdl": True} if p.exclude_from_hdl else {}),
             }
             for p in inst.ports
         ],

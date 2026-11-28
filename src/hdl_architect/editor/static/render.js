@@ -335,7 +335,12 @@ function edgePortX(sheet, side) {
 
 function edgePortText(drawing) {
   const port = drawing.port;
-  const lines = [port.label, `${port.name} : ${interfaceName(port)}`, port.doc];
+  const lines = [
+    port.label,
+    `${port.name} : ${interfaceName(port)}`,
+    port.doc,
+    excludedNote(port),
+  ];
   if (drawing.global) lines.push(edgeNetText(drawing));
   return lines.filter(Boolean).join("\n");
 }
@@ -778,6 +783,7 @@ function portClass(baseClass, drawing) {
   if (drawing.armed) classes.push("armed");
   if (drawing.picked) classes.push("picked");
   if (drawing.global) classes.push("gport", drawing.global.cat);
+  if (model.isExcludedFromHdl(drawing.port)) classes.push("excluded");
   return classes.join(" ");
 }
 
@@ -786,6 +792,11 @@ function isArmed(end) {
   const armed = state.editor.armed;
   if (!armed || armed.kind !== end.kind) return false;
   return armed.part === end.part && armed.port === end.port;
+}
+
+function excludedNote(port) {
+  if (!model.isExcludedFromHdl(port)) return "";
+  return "Not in the generated HDL (@ExcludeFromHdl).";
 }
 
 function interfaceName(port) {
