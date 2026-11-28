@@ -675,3 +675,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   empty). Resumed step 4 (paused 14:24 to now). The user asks for a
   catalogue of what is still to cover or ambiguous.
 - 14:46 Catalogue written: `step4-coverage.md` (requirements and parts against the 36 actions: 6 gaps, 7 ambiguities, 2 housekeeping items).
+- 14:47 Paused.
