@@ -18,8 +18,8 @@ when it is settled.
 | FC-11 | Arming is a deliberate two-step sequence | `software_arms_motors` | **Covered** (the two steps are inside it; step 6) |
 | FC-12 | Software signals the watchdog every loop; 10 ms silence disarms | `Software_starts_watchdog`, `software_lets_watchdog_expire` | **Open**: the everyday flow, the software signalling the watchdog each loop, has no action; "lets it expire" is the failure case |
 | FC-13 | From reset, motors stopped until first armed | none (`Startup_sequence` removed) | **Gap**: what the FPGA does coming out of reset (motor outputs send "stopped"; the ESCs arm on 300 ms of it), with no software involved |
-| FC-14 | Report RC lost | `Receiver_Communications_Lost` | Covered |
-| FC-20 | (An assumption: those inputs are asynchronous) | none | Not an action: a note on the actions that read PPS, RC and GNSS (they synchronise first) |
+| FC-14 | (Rev B) Flag "RC lost" and interrupt the software after 100 ms with no good frame | `Receiver_Communications_Lost` | **Covered** |
+| FC-20 | (Rev B) Synchronise every input no FPGA clock times: IMU data-ready, GNSS PPS and RX, RC SBUS, telemetry RX and CTS_N | (inside the actions that read them) | **Covered** by those actions; shows in step 6 as a synchroniser in each path |
 
 ## Parts
 

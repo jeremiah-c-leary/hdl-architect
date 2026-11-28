@@ -730,3 +730,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   software requirement. FC-04 tightened to "within 5 µs of storing every
   eighth sample". Revision history added (B also records the parts list
   and datasheets).
+- 15:25 Revision B also rewrites FC-14 (a "shall"; the software's job moved to a note) and FC-20 (the FPGA shall synchronise every input no FPGA clock times; the list now includes the IMU data-ready and the telemetry radio's RX and CTS_N, which revision A had missed).

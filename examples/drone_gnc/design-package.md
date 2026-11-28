@@ -204,8 +204,8 @@ outputs set by the software.
 | FC-11 | Arming needs a deliberate two-step sequence from the software, so a single stray register write cannot arm the motors. |
 | FC-12 | The software must signal a safety watchdog every control loop. If it does not for 10 ms, the FPGA disarms on its own: it sends "stopped" to all four ESCs and keeps doing so until the software re-arms. |
 | FC-13 | From reset until the software first arms, the motor outputs send "stopped". |
-| FC-14 | The FPGA reports "RC lost" (section 3.5). Deciding what the drone does then, such as landing, is the software's job. |
-| FC-20 | The PPS input and the RC and GNSS UART inputs are not synchronous to any FPGA clock. |
+| FC-14 | The FPGA shall flag "RC lost" and interrupt the software when no good RC frame has arrived for 100 ms (section 3.5). (What the drone then does, such as landing, is a software requirement.) |
+| FC-20 | The FPGA shall synchronise every input that no FPGA clock times before using it: the IMU's data-ready, the GNSS PPS and UART receive line, the RC receiver's SBUS line, and the telemetry radio's receive line and CTS_N. (These come from parts with their own clocks; the SPI and I²C inputs are timed by the FPGA's own clocks.) |
 
 ## 6. Not in this revision
 
@@ -233,4 +233,4 @@ The FPGA designer should answer or raise these during architecture:
 | Revision | Date | Change |
 |---|---|---|
 | A | 2026-11-27 | First release, for FPGA architecture. |
-| B | 2026-11-28 | Parts list and datasheets added (section 3). FC-04 and FC-05 rewritten as things the FPGA shall do: FC-05 stated the loop's end-to-end budget, which the FPGA cannot meet alone (question from FPGA design). |
+| B | 2026-11-28 | Parts list and datasheets added (section 3). FC-04, FC-05, FC-14 and FC-20 rewritten as things the FPGA shall do (questions from FPGA design): FC-05 stated the loop's end-to-end budget, which the FPGA cannot meet alone; FC-14 gave the software a job; FC-20 stated a fact about the board, and now also names the IMU's data-ready and the telemetry radio's lines, which it had missed. |
