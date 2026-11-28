@@ -739,3 +739,13 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (left by deleting performs) with a scripted edit of
   drone_control_fpga.json, after checking nothing referred to them;
   `ha check`: model ok. Second edit outside HA 2 in the trial.
+- End of step 4: 13:50 to 15:27, about 70 minutes of work (97 less 27
+  of pauses). 37 performed actions, one or more for every requirement
+  (FC-01 to FC-20, revision B) and every part; the mapping in
+  `step4-coverage.md`. Along the way: the design package went to revision
+  B (FC-04, 05, 14, 20 rewritten as "shall"s; FC-20 found two missed
+  inputs), 17 unused action defs were removed outside HA 2, and the
+  actions display and coverage view were left for step 6.
+  - Most time went to deciding what each scenario covers (with the
+    review), not to HA 2. HA 2 friction: no rename or description for an
+    action, Delete leaving action defs, and a crowded Performs panel.
