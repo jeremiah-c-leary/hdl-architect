@@ -16,6 +16,9 @@ only write the leaves.
 
 ## Getting started
 
+New here? Start with the [quick start](docs/quick-start.md): from nothing to
+a first drawing, including starting a design of your own.
+
     scripts/ha2                                   # HA 2 on the Wi-Fi example, in your browser
                                                   # (run it again to restart HA 2 after an update)
 
@@ -23,6 +26,7 @@ The first run creates `.venv` and installs everything. For the other
 commands, activate it:
 
     source .venv/bin/activate
+    ha new designs/my_design --top MyFpga         # start a new design (or HA 2's Start box)
     ha serve --path examples/wifi_router          # HA 2 without the launcher
     ha check --path examples/wifi_router          # check the model
 

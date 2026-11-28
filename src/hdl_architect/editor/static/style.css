@@ -1088,3 +1088,56 @@ svg text {
   color: var(--err);
   margin-right: auto;
 }
+
+/* the Start box (newdesign.js): a new design in a folder with no model */
+#startBox {
+  padding: 24px;
+}
+.nd-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.nd-title {
+  font-size: 15px;
+}
+.nd-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nd-field span {
+  width: 7em;
+}
+.nd-field input,
+.nd-field select {
+  width: 16em;
+  padding: 4px 6px;
+  line-height: 1.5;
+}
+.nd-creates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nd-row {
+  display: flex;
+  gap: 12px;
+}
+.nd-row code {
+  width: 13em;
+}
+.nd-problem {
+  color: var(--err);
+  min-height: 1.2em;
+}
+.nd-create {
+  align-self: flex-end;
+  padding: 4px 16px;
+}

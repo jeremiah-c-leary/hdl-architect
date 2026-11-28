@@ -164,6 +164,13 @@ _DEF_KINDS = (
 )
 
 
+def _folders_text(search_path) -> str:
+    """The search path as a person reads it: folders joined by commas."""
+    if isinstance(search_path, (str, Path)):
+        search_path = [search_path]
+    return ", ".join(str(folder) for folder in search_path)
+
+
 def _json_files(search_path) -> list[Path]:
     if isinstance(search_path, (str, Path)):
         search_path = [search_path]
@@ -224,7 +231,10 @@ class _JsonModel:
                         )
                     self.defs[d["name"]] = (kind, d, pkg["name"], f)
         if not self.packages:
-            raise ModelError(f"no SysML-shaped JSON files found on {search_path}")
+            raise ModelError(
+                f"no model files in {_folders_text(search_path)} yet: "
+                "start a design with `ha new` or HA 2's Start box"
+            )
         self._check_symbols()
 
     def visible(self, package: str) -> set[str]:

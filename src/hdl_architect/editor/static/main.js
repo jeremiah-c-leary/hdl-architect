@@ -46,6 +46,7 @@ import * as sheetMenus from "./sheetmenus.js";
 import * as addresses from "./addresses.js";
 import * as addressDialogs from "./addressdialogs.js";
 import * as memoryMap from "./memorymap.js";
+import * as newDesign from "./newdesign.js";
 
 // Every module's functions and state, by name: for the tests and the browser
 // console (e.g. ha2.partDef('Control')). Not used by HA 2 itself.
@@ -87,6 +88,7 @@ window.ha2 = Object.assign(
   addresses,
   addressDialogs,
   memoryMap,
+  newDesign,
 );
 
 // ------------------------------------------------------------------ start
@@ -105,6 +107,7 @@ function wireButtons() {
 /** Load the model, open the first sheet and draw it. */
 async function start() {
   await loadModel();
+  if (model.hasNoSheets()) await newDesign.offerNewDesign();
   openFirstSheet();
   render.render();
   statusbar.setStatus("ready");

@@ -29,7 +29,7 @@ compile = "hdl_architect.generators.questa_compile:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-hdl_architect = ["core/schema/*.json", "editor/static/*"]
+hdl_architect = ["core/schema/*.json", "editor/static/*", "library/*.json"]
 
 [tool.black]
 # Black's defaults (88 columns); target the oldest Python the package supports
