@@ -12,6 +12,12 @@
       },
       {
         "name": "PortDefs::*"
+      },
+      {
+        "name": "DroneControlFPGAInterfaces::*"
+      },
+      {
+        "name": "PartMetadata::*"
       }
     ],
     "partDefs": [
@@ -28,6 +34,187 @@
           {
             "name": "IMU_DRDY",
             "type": "BitIn"
+          },
+          {
+            "name": "MB_I2C",
+            "type": "I2cController",
+            "doc": "Access to the Magnetometer and Barometer external devices."
+          },
+          {
+            "name": "GNSS_UART_TX",
+            "type": "UartTX",
+            "doc": "Communication link with the GNSS part.",
+            "redefines": {
+              "baud": 115200,
+              "parity": "None"
+            }
+          },
+          {
+            "name": "GNSS_UART_RX",
+            "type": "UartRX",
+            "doc": "Serial communications link to the GNSS part.",
+            "redefines": {
+              "baud": 115200,
+              "parity": "None"
+            }
+          },
+          {
+            "name": "GNSS_PPS",
+            "type": "BitIn",
+            "doc": "Indicates one PPS signal from GPS",
+            "redefines": {
+              "active": "rising edge"
+            }
+          },
+          {
+            "name": "DDR",
+            "doc": "Memory access for the processors.",
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "BOOT_FLASH_QSPI",
+            "doc": "For loading the FPGA image and BSP.",
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "ps_ref_clk",
+            "type": "ClockIn",
+            "doc": "Reference clock for the Processing Subsystem",
+            "redefines": {
+              "frequency_hz": 50000000.0,
+              "duty_cycle": 50.0
+            },
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "ps_rst_n",
+            "type": "ResetIn",
+            "doc": "Reset for the PS.",
+            "redefines": {
+              "active": "low"
+            },
+            "metadata": [
+              {
+                "type": "ExcludeFromHdl"
+              }
+            ]
+          },
+          {
+            "name": "ARMED",
+            "type": "BitOut",
+            "doc": "Indicates something.",
+            "redefines": {
+              "active": "High"
+            }
+          },
+          {
+            "name": "GNSS_FIX",
+            "type": "BitOut",
+            "doc": "Indicates GNSS has lock?",
+            "redefines": {
+              "active": "high"
+            }
+          },
+          {
+            "name": "FAULT",
+            "type": "BitOut",
+            "doc": "Indicates if software has detected an issue.",
+            "redefines": {
+              "active": "High"
+            }
+          },
+          {
+            "name": "BUZZER",
+            "type": "BitOut",
+            "doc": "Enables the buzzer.",
+            "redefines": {
+              "active": "High"
+            }
+          },
+          {
+            "name": "ESC_1_COM",
+            "type": "DShot600Out",
+            "doc": "Communication link for ESC 1"
+          },
+          {
+            "name": "ESC_2_COM",
+            "type": "DShot600Out",
+            "doc": "Communication link for ESC 2"
+          },
+          {
+            "name": "ESC_3_COM",
+            "type": "DShot600Out",
+            "doc": "Communication link for ESC 3"
+          },
+          {
+            "name": "ESC_4_COM",
+            "type": "DShot600Out",
+            "doc": "Communication link for ESC 4"
+          },
+          {
+            "name": "TLM_UART_TX",
+            "type": "UartTX",
+            "doc": "Communication link to the TLM",
+            "redefines": {
+              "baud": 57600,
+              "parity": "None"
+            }
+          },
+          {
+            "name": "TLM_UART_RX",
+            "type": "UartRX",
+            "doc": "Communications link to the TLM",
+            "redefines": {
+              "baud": 57600,
+              "parity": "None"
+            }
+          },
+          {
+            "name": "TLM_CTS_N",
+            "type": "BitIn",
+            "doc": "The TLM can send a message.",
+            "redefines": {
+              "active": "Low"
+            }
+          },
+          {
+            "name": "GNSS_RESET_N",
+            "type": "ResetOut",
+            "doc": "Resets the GNSS device",
+            "redefines": {
+              "active": "Low"
+            }
+          },
+          {
+            "name": "TLM_RTS_N",
+            "type": "BitOut",
+            "doc": "Request to Send data to the TLM",
+            "redefines": {
+              "active": "Low"
+            }
+          },
+          {
+            "name": "RCVR_UART_RX",
+            "type": "UartRX",
+            "doc": "Communications link to the receiver.",
+            "redefines": {
+              "baud": 100000,
+              "parity": "even",
+              "stop_bits": 2,
+              "inverted": true
+            }
           }
         ]
       }

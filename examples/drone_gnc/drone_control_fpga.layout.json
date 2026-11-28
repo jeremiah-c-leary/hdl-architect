@@ -1,10 +1,81 @@
 {
   "layoutVersion": 1,
-  "ports": {},
+  "ports": {
+    "DroneControlFPGA": {
+      "GNSS_RESET_N": {
+        "offset": 50,
+        "side": "left"
+      },
+      "ps_ref_clk": {
+        "offset": 50,
+        "side": "right"
+      },
+      "ps_rst_n": {
+        "offset": 50,
+        "side": "right"
+      }
+    }
+  },
   "sheets": {
     "DroneControlFPGA": {
       "columns": 3,
       "edge": {
+        "ARMED": {
+          "side": "right",
+          "y": 232.265625
+        },
+        "BOOT_FLASH_QSPI": {
+          "side": "right",
+          "y": 165.265625
+        },
+        "BUZZER": {
+          "side": "right",
+          "y": 197.265625
+        },
+        "DDR": {
+          "side": "right",
+          "y": 105.265625
+        },
+        "ESC_1_COM": {
+          "side": "right",
+          "y": 417.265625
+        },
+        "ESC_2_COM": {
+          "side": "right",
+          "y": 446.265625
+        },
+        "ESC_3_COM": {
+          "side": "right",
+          "y": 477.265625
+        },
+        "ESC_4_COM": {
+          "side": "right",
+          "y": 516.265625
+        },
+        "FAULT": {
+          "side": "right",
+          "y": 288.265625
+        },
+        "GNSS_FIX": {
+          "side": "right",
+          "y": 265.265625
+        },
+        "GNSS_PPS": {
+          "side": "left",
+          "y": 383.265625
+        },
+        "GNSS_RESET_N": {
+          "side": "left",
+          "y": 415.265625
+        },
+        "GNSS_UART_RX": {
+          "side": "left",
+          "y": 360.265625
+        },
+        "GNSS_UART_TX": {
+          "side": "left",
+          "y": 312.265625
+        },
         "IMU_DRDY": {
           "side": "left",
           "y": 172.265625
@@ -12,6 +83,38 @@
         "IMU_SPI": {
           "side": "left",
           "y": 127.265625
+        },
+        "MB_I2C": {
+          "side": "left",
+          "y": 250.265625
+        },
+        "RCVR_UART_RX": {
+          "side": "right",
+          "y": 577.265625
+        },
+        "TLM_CTS_N": {
+          "side": "left",
+          "y": 556.265625
+        },
+        "TLM_RTS_N": {
+          "side": "left",
+          "y": 590.265625
+        },
+        "TLM_UART_RX": {
+          "side": "left",
+          "y": 521.265625
+        },
+        "TLM_UART_TX": {
+          "side": "left",
+          "y": 470.265625
+        },
+        "ps_ref_clk": {
+          "side": "right",
+          "y": 326.265625
+        },
+        "ps_rst_n": {
+          "side": "right",
+          "y": 374.265625
         }
       },
       "parts": {}

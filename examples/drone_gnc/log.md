@@ -299,3 +299,228 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 09:43 Decided: families by specialization; working name `@ExcludeFromHdl` (user unsure of the name; "Entity is a VHDL construct... would end up being @ExcludeFromModule"); a divider between library interfaces and the design's own. Building.
 - 10:07 Built and merged (branch `interface-menu`, 5367e81; 223 pytest, 109 HA 2 tests pass): interface families, Add a port ▸ family ▸ interface with the New port window, Set interface ▸, Properties…, New interface…, `@ExcludeFromHdl`, drag-to-set-interface removed. The design's `library/` copy updated to the new standard library (port_defs.json, part_metadata.json) as part of the fix. Ready to resume step 2.
 - 10:23 SysON check of schema 0.11 (user started SysON): the new families, a new interface and an excluded port load and resolve. Recorded in the schema notes.
+- 10:27 Restarted HA 2 on the new code. "Is there a reason to keep the
+  Interfaces list in the side bar?" (With dragging gone, the list only
+  shows names, with a tooltip of each one's signals. The menus now do the
+  choosing, with descriptions.)
+  - Candidate fix: remove the Interfaces list after the trial, unless
+    editing or deleting the design's own interfaces needs a home (then a
+    "This design's interfaces" list with Edit… and Delete…).
+- 10:28 Resumed step 2 (paused 09:11 to now: the interface menu, the
+  New port window, New interface…, @ExcludeFromHdl, and the SysON check).
+  Next: the magnetometer and barometer I²C port.
+- 10:28 Adding the I²C port for the magnetometer and barometer (first port with the new menu).
+- 10:30 I²C port added (10:28 to 10:30). "That felt good. The
+  selection through the expanding submenus. The attributes of the port in
+  the window. That was excellent actually. I can't think of something with
+  less friction, at least for the I2C bus."
+  - Compare: the first port (IMU_SPI) took about 11 minutes, most of it
+    finding out how to set an interface.
+- 10:31 Next: the GNSS receiver. Opens `datasheets/ex-gnss10.md` first.
+- 10:33 From the datasheet: TXD and RXD, the PPS output, and "a reset
+  port that was not in the design-package diagram. I will add them all."
+  - Finding (package): the GNSS module's RESET_N is on its datasheet
+    ("may be left open") but not in the package or its diagram. The
+    designer decides to connect it; in a real project that is a question
+    back to systems engineering.
+- 10:35 "Would I use UartDte? I'm not sure what DTE means. UartDce says
+  the DCE side of a USB-UART bridge, but I don't know what that is. I
+  almost want a simple UART interface... although we could have a UART TX
+  only or a UART RX only interface, so I think having them individual
+  would be good."
+  - Finding (library): UartDte/UartDce use RS-232 jargon (DTE: data
+    terminal equipment, the computer; DCE: data circuit-terminating
+    equipment, the modem); the descriptions do not explain it. An FPGA
+    designer thinks in transmit and receive lines.
+  - Candidate fix (library): replace UartDte/UartDce with a UartTx/UartRx
+    pair (one line each way), with settings for baud, parity, stop bits
+    and inversion, so SBUS is a UartRx with settings.
+- 10:37 Decides to define UartTx/UartRx with New interface… (first real
+  use of it).
+- 10:41 New interface…, setting `inverted` (Boolean): "when I try to set
+  the inverted boolean default value I get a warning. I can't read the
+  default value in the field. I just see 'default (' so I don't know what
+  is allowed in the field."
+  - Bug (new feature): the default box is too narrow for its placeholder
+    ("default (optional)"), and a Boolean default is free text that must be
+    exactly `true` or `false` (lowercase); nothing says so.
+  - Candidate fix: the default field follows the type: a true/false/none
+    picker for a Boolean, a number box for Integer/Real, text for String;
+    wider columns, and column headings over the rows.
+- 10:44 "I created the interface, but I do not see it in the Add a port
+  list." No interfaces file was written: the request failed. The same
+  request works from `ha op`, through a server, and in a headless browser
+  on a copy of the design, so the cause is something in this session.
+  Asking the user for the hint line's message and what was typed.
+- 10:47 Keyboard use in New interface…: "I was using the keyboard to add
+  the settings, using the tab key to move between them. When I needed to
+  add a new setting I hit return when the [+ Add] button was highlighted.
+  After the new attribute row was added I would like the new field setting
+  name to be highlighted. That would let me keep moving without taking my
+  fingers off the keyboard."
+  - Candidate fix: + Add moves the focus to the new row's name field
+    (the usual practice for added rows; it breaks no guideline).
+- 10:48 Tried again: "now after I hit create I get a new port window...
+  maybe I hit cancel instead of create?" The first attempt was most likely
+  cancelled. (Finding: Cancel and Create sit side by side with the same
+  look; nothing marks Create as the main button.)
+- 10:50 Typo in the new interface: the setting `buad` (for `baud`). HA 2
+  cannot edit an interface after New interface… (no operation renames a
+  port def's attribute). At the user's request Claude renamed it with a
+  scripted edit of `drone_control_fpga_interfaces.json` (written in
+  canonical form; `ha check`: model ok). First edit outside HA 2 in the
+  trial.
+  - Candidate fix: Edit interface… (rename, add or remove signals and
+    settings, change defaults) and Delete interface, with the operations
+    behind them; a home for them could be the sidebar's Interfaces list.
+  - The port `GNSS_UART_TX` (already added) redefined `buad` = 115200;
+    renamed there too. `ha check` had not flagged the mismatch.
+  - Finding: `ha check` does not check that a port's redefined setting
+    exists on its interface (`buad` would have stayed a silent typo).
+- 10:52 GNSS UART TX and RX ports in. Next: PPS.
+  - Finding: parity is free text, so GNSS_UART_TX has `none` and
+    GNSS_UART_RX `None`. Candidate fix: settings with a fixed set of
+    values (parity, active) as enumerations (SysML `enum def`), shown as
+    a picker.
+- 10:55 Added PPS and GNSS_RESET_N. Renaming PPS to GNSS_PPS, and making
+  the parity consistent (Properties…).
+- 10:56 "It seems we could remove the rename menu option and allow me to
+  rename it in the properties." (The Properties… window shows the name
+  but greys it out; renaming is a separate menu item.)
+  - Candidate fix: the name is editable in Properties… (Save renames the
+    port with its wires and clock pairings, as rename_port does), and the
+    port menu's rename items go.
+    The port menu also has "Name…" (the readable name) and "Description…",
+    which Properties… already shows or could: all three fold into it.
+- 10:57 Paused.
+- 10:58 (Paused) "Why do I feel the need to group the GNSS signals together
+  into a single interface? That seems wrong though because PPS and reset
+  are different functions than UART TX and RX. But I still feel the need
+  to group them somehow."
+- 11:01 (Paused) "Maybe I didn't understand the 'parts around the FPGA'
+  step. I can't create those parts... or can I? ... and I can't add them to
+  a sheet. Did I misunderstand that step?"
+  - No: the step is not possible in HA 2. A column's menu can add a part of
+    kind HwPart, but only inside the open sheet, and the only sheet is the
+    FPGA; there is no way to make a sheet above the FPGA (a SystemPart
+    holding the FPGA and the parts on the board). The Wi-Fi example's
+    hardware parts were written by hand (spike8). The rough task list in
+    this log assumed HA 2 could do it: Claude's mistake.
+  - Candidate fix: a system level. Either the Start box makes a system
+    (SystemPart) with the FPGA in it, or a "Put this FPGA in a system…"
+    action adds the sheet above; then hardware parts (HwPart) are added on
+    it, each with ports from its datasheet, and connected to the FPGA.
+- 11:03 (Paused) "When the entity is created I want to group the GNSS ports
+  together as a single 'Interface'. So almost like a 'part' grouping. Not
+  sure how that would work yet, but we can log it and move on."
+  - Candidate (generated HDL): group the FPGA entity's ports by the board
+    part they connect to, e.g. a comment block "-- GNSS receiver
+    (EX-GNSS10)" over its four ports. It needs the system level above
+    (which part each FPGA port connects to). A VHDL-2019 record with a
+    mode view could bundle them as one port, but tool support varies.
+- 11:03 Resumed step 2 (paused 10:57 to now). Renaming PPS to GNSS_PPS and fixing the parity.
+- 11:03 GNSS_PPS renamed, parity made consistent. GNSS ports done.
+  - More free-text settings: GNSS_PPS `active` = "rising edge",
+    GNSS_RESET_N `active` = "Low" (the library's doc says "low" or
+    "high"). Edge vs level is a real distinction the interface has no
+    setting for. Adds to the enumeration candidate fix.
+- 11:05 Next: the DDR. "I don't care about the individual signals because in this case they only go to the PS and I do not need to have them added to the VHDL entity, but I do want to include it."
+  - Checked on a scratch copy: a port with no interface and Exclude from
+    the HDL passes `ha check`, but `ha gen vhdl` stops: "DDR: the port
+    has no port def yet (fine while exploring; HDL needs one)". Bug: an
+    excluded port should not need an interface, since the HDL leaves it out.
+  - Also seen: the instance name is `drone_control_f_p_g_a` (the name rule
+    splits every capital of "FPGA"). Minor bug in the IR's default instance
+    name.
+- 11:06 DDR port added.
+- 11:06 Adding the QSPI boot flash port the same way (no interface, excluded from the HDL).
+- 11:07 BOOT_FLASH_QSPI added (no interface, excluded).
+- 11:07 Next: the clock (the 50 MHz oscillator).
+- 11:07 Finds the ClocksAndResets family in Add a port.
+- 11:11 Clock settings in the New port window: "For the frequency and duty
+  cycle, the window should state that these are requirements. Also, I had
+  to type 50000000 to get 50 MHz which is a pain. Any options to make this
+  easier to input."
+  - Candidate fixes: (1) say what the values mean on an input: what the
+    port requires of the clock it receives (they feed the timing
+    constraints), e.g. a "Required of the incoming clock" heading; (2)
+    numbers with units: accept 50 MHz, 50M, 50e6 (SI prefixes, the unit
+    from the setting: frequency_hz is in Hz), and 50 % for a duty cycle
+    stored as 0.5; show them back the same way (50 MHz).
+- 11:12 Clock port added (ps_ref_clk). Next: the reset.
+  - ps_ref_clk: ClockIn, 50 MHz, excluded from the HDL (the PS's dedicated
+    reference pin). Its duty_cycle is 50.0: the library means 0.5 for 50 %
+    (said only in the setting's tooltip), so the value is 100x off. Adds to
+    the units candidate fix (50 % typed, 0.5 stored).
+- 11:13 "Why does the ps_ref_clk port have a dashed line around it?" (It is excluded from the HDL. Finding: nothing on the sheet says what the dashed outline means; only the tooltip does.)
+- 11:14 "Oh yeah, that's right." Adding the reset the same way (excluded from the HDL).
+- 11:14 ps_rst_n added.
+- 11:14 Next: the status LEDs and buzzer.
+- 11:15 Reads `datasheets/ex-status.md`.
+- 11:18 "I do not see a datasheet for those parts. I know LEDs are active
+  high, not sure on the buzzer though, and 3.8 doesn't tell me." Plans to
+  drive them from the PL "so I can test the memory map, but they would
+  probably go to dedicated PS pins in a real design if the PS was the only
+  thing driving it."
+  - Finding (example): the sheet exists as `datasheets/ex-status.md`, one
+    file for four parts; its name matches none of the part numbers
+    (EX-LED-G/B/R, EX-BZ3K), so it was missed. Candidate fix: one file per
+    part number, or the index's link text naming the parts.
+- 11:21 LEDs and buzzer added.
+- 11:22 Next: the ESCs. "I see they are a DShot600. No idea what that is, so I will check the datasheet." Opens `datasheets/ex-esc30.md`.
+- 11:26 New interface created for DShot600.
+  - DShot600 family (new), DShot600Out (signal SIG, out) and DShot600In.
+    About 3 minutes from opening the datasheet, with no help (the UART
+    interface, the first, took about 15 minutes with a cancelled attempt
+    and a typo).
+- 11:28 Adding the second ESC port: "I can't move the New port window and
+  it is covering up what I named the first ESC port."
+  - Finding: HA 2's windows are fixed in the middle of the page and block
+    the sheet behind them (modal), so the designer cannot check a name or
+    copy a pattern while filling one in.
+  - Candidate fixes: windows that can be dragged by their title; and,
+    for repeated ports, Properties… on the previous port showing its
+    name, or the New port window suggesting the next name in a series
+    (ESC_1 -> ESC_2).
+- 11:30 ESC ports in. "I had a copy paste error in the descriptions so I
+  went back and fixed them. I think the description menu option in the
+  right click menu is not needed anymore since we can just use the
+  properties menu option." (Agrees with the earlier candidate fix: fold
+  Name…, Description… and Rename into Properties….) Next: the telemetry
+  radio.
+- 11:31 Telemetry radio: "says it is a uart, but I want to check its datasheet." Opens `datasheets/ex-tlm57.md`.
+- 11:32 "I see the UART pins, a discrete and a reset pin. I will add them
+  all." (The sheet's extra pins are CTS_N, out of the radio, and RTS_N,
+  into it: the two flow-control lines. Neither is a reset; RTS_N was read
+  as one.)
+- 11:35 "I added the TLM RST as a reset port this time. I am going to redo
+  the GNSS_RESET_N port to be the same." (A reset port: ResetOut, in the
+  clock and reset nets, rather than BitOut.)
+- 11:37 GNSS_RESET_N rebuilt as a reset port. On TLM_RST_N vs RTS_N:
+  "possibly... it really is a discrete to an external device which would
+  be nice to see on the block diagram. It would also be nice to see in
+  the reset tree. Is there an option to allow for both?"
+  - Finding: a port is either a drawn wire (an interface like BitOut) or a
+    global net (ClockIn/ResetOut...: a coloured tag, in the clock/reset
+    trees). A reset to an external chip is both a discrete wire and a
+    reset.
+  - Candidate fix: draw a global net's ports with a wire as well when they
+    leave the sheet (or at the system level, once it exists), so a reset
+    to a chip shows on the drawing and in the reset tree.
+- 11:38 "Oh I thought that was a reset. I will correct it." (TLM_RST_N to become RTS_N, a BitOut.)
+- 11:39 TLM_RST_N deleted, TLM_RTS_N added (BitOut). Next: the RC receiver.
+- 11:40 Opens `datasheets/ex-rcv16.md`.
+- 11:41 "SBUS is a UART RX": adding it as a UartRX port with settings (no SBUS interface needed).
+- 11:43 RCVR_UART_RX added (UartRX: 100000 baud, even parity, 2 stop
+  bits, inverted). "I am done with the ports."
+- End of step 2: 08:03 to 11:42, about 93 minutes of work (219 minutes less
+  126 minutes of pauses: datasheets 3, the menu discussion 40, the
+  interface-menu build and SysON check 77, the grouping discussion 6).
+  24 ports: 20 with an interface from the library or the design's own (2
+  new interfaces: UartTX/UartRX, DShot600Out/In), 4 excluded from the HDL
+  (DDR, BOOT_FLASH_QSPI, ps_ref_clk, ps_rst_n). `ha check`: model ok.
+  - Before the new menu (3 ports): about 11, 4 and (I²C, with it) 1
+    minute each. With it, most ports took a minute or two; the time went
+    to datasheets and to defining the two interfaces.
+  - Open: the PL-side clock and reset (the oscillator and the reset
+    supervisor also feed PL pins); not added.
