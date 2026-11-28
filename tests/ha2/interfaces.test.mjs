@@ -194,6 +194,35 @@ test("New interface…: a new family and its two roles, then the port", async ()
   );
 });
 
+test("New interface…: keyboard and defaults (+ Add focus, Boolean picker, main button)", async () => {
+  await E(page, "(setTimeout(() => newInterface(null), 0), 0)");
+  await page.waitForSelector("dialog[open]");
+  const add = page.locator("dialog[open] button", { hasText: "+ Add" }).nth(1);
+  await add.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(
+    await E(page, "document.activeElement.placeholder"),
+    "setting name",
+    "+ Add puts the focus in the new row's name",
+  );
+  const settingRow = page
+    .locator("dialog[open] .pd-rows")
+    .nth(1)
+    .locator(".pd-row");
+  await settingRow.locator("select").first().selectOption("Boolean");
+  const options = await settingRow
+    .locator("select")
+    .nth(1)
+    .locator("option")
+    .allTextContents();
+  assert.deepEqual(options, ["no default", "true", "false"]);
+  assert.match(
+    await page.getAttribute("dialog[open] button:text-is('Create')", "class"),
+    /dlg-primary/,
+  );
+  await pressDialogButton("Cancel");
+});
+
 test("the design's families come after the divider", async () => {
   await openEdgeMenu();
   await hoverRow("Add a port");

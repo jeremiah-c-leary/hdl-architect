@@ -353,12 +353,14 @@ function interfaceBody(form, problem) {
 function memberBlocks(form) {
   return [
     rowsBlock(
-      "Signals, seen from the driving side: name, direction, width in bits",
+      { title: "Signals, seen from the driving side", columns: SIGNAL_COLUMNS },
       form.signals,
-      () => addSignalRow(form),
+      () => focusName(addSignalRow(form)),
     ),
-    rowsBlock("Settings (optional): name, type, default", form.settings, () =>
-      addSettingRow(form),
+    rowsBlock(
+      { title: "Settings (optional)", columns: SETTING_COLUMNS },
+      form.settings,
+      () => focusName(addSettingRow(form)),
     ),
   ];
 }
@@ -373,12 +375,27 @@ function newFamilyBlock(fields) {
   return block;
 }
 
-function rowsBlock(title, rows, addRow) {
+const SIGNAL_COLUMNS = ["name", "direction", "width (bits)"];
+const SETTING_COLUMNS = ["name", "type", "default"];
+
+/** A heading, column headings, the rows, and + Add. */
+function rowsBlock(heading, rows, addRow) {
   const block = dom.element("div", "pd-block");
-  const add = dom.button("+ Add", title, addRow);
+  const add = dom.button("+ Add", `Add a row: ${heading.title}`, addRow);
   add.type = "button";
-  block.append(dom.element("div", "hint-s", title), rows, add);
+  block.append(
+    dom.element("div", "hint-s", heading.title),
+    columnHeadings(heading.columns),
+    rows,
+    add,
+  );
   return block;
+}
+
+function columnHeadings(columns) {
+  const row = dom.element("div", "pd-row pd-head");
+  for (const column of columns) row.append(dom.element("span", "", column));
+  return row;
 }
 
 /** Typing the driving side suggests the other side, until it is typed itself. */
@@ -408,7 +425,7 @@ function mirrorName(driver) {
 function addSignalRow(form) {
   const row = memberRow(form.signals);
   row.fields = {
-    name: dom.input("signal", ""),
+    name: dom.input("signal name", ""),
     direction: dom.picker(
       [
         ["out", "out"],
@@ -417,23 +434,56 @@ function addSignalRow(form) {
       ],
       "out",
     ),
-    width: dom.input("width", "1"),
+    width: dom.input("bits", "1"),
   };
   row.prepend(row.fields.name, row.fields.direction, row.fields.width);
+  return row;
 }
 
 function addSettingRow(form) {
   const row = memberRow(form.settings);
-  const types = ["Boolean", "Integer", "Real", "String"].map((type) => [
-    type,
-    type,
-  ]);
+  const types = SETTING_TYPES.map((type) => [type, type]);
   row.fields = {
-    name: dom.input("setting", ""),
+    name: dom.input("setting name", ""),
     type: dom.picker(types, "String"),
-    defaultValue: dom.input("default (optional)", ""),
+    defaultValue: defaultField("String"),
   };
+  row.fields.type.onchange = () => changeDefaultField(row);
   row.prepend(row.fields.name, row.fields.type, row.fields.defaultValue);
+  return row;
+}
+
+const SETTING_TYPES = ["Boolean", "Integer", "Real", "String"];
+
+/** A setting's default: a picker for a Boolean, a text box for the rest. */
+function defaultField(type) {
+  if (type === "Boolean")
+    return dom.picker(
+      [
+        ["", "no default"],
+        ["true", "true"],
+        ["false", "false"],
+      ],
+      "",
+    );
+  const hints = {
+    Integer: "default: a whole number",
+    Real: "default: a number",
+    String: "default: text",
+  };
+  return dom.input(hints[type], "");
+}
+
+/** The type changed: the default field changes with it (and is emptied). */
+function changeDefaultField(row) {
+  const field = defaultField(row.fields.type.value);
+  row.fields.defaultValue.replaceWith(field);
+  row.fields.defaultValue = field;
+}
+
+/** After + Add: the new row's name field, so typing can go on. */
+function focusName(row) {
+  row.fields.name.focus();
 }
 
 /** A row with a ✕ that removes it; its fields go in front. */

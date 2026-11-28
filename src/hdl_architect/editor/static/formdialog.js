@@ -67,7 +67,7 @@ function dialogButtons(spec) {
     buttons.append(dialogButton(value, text, "mm-danger"));
   buttons.append(
     dialogButton("cancel", "Cancel"),
-    dialogButton("ok", spec.okText || "Save"),
+    dialogButton("ok", spec.okText || "Save", "dlg-primary"),
   );
   return buttons;
 }
