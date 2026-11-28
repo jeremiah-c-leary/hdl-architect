@@ -19,6 +19,16 @@
         "name": "DroneControlFPGA",
         "specializes": [
           "FpgaPart"
+        ],
+        "ports": [
+          {
+            "name": "IMU_SPI",
+            "type": "Spi4WireController"
+          },
+          {
+            "name": "IMU_DRDY",
+            "type": "BitIn"
+          }
         ]
       }
     ]

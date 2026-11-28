@@ -1,0 +1,20 @@
+{
+  "layoutVersion": 1,
+  "ports": {},
+  "sheets": {
+    "DroneControlFPGA": {
+      "columns": 3,
+      "edge": {
+        "IMU_DRDY": {
+          "side": "left",
+          "y": 172.265625
+        },
+        "IMU_SPI": {
+          "side": "left",
+          "y": 127.265625
+        }
+      },
+      "parts": {}
+    }
+  }
+}
