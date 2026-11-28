@@ -524,3 +524,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     to datasheets and to defining the two interfaces.
   - Open: the PL-side clock and reset (the oscillator and the reset
     supervisor also feed PL pins); not added.
+- 11:45 Decision on the PL clock and reset: "I plan to use the clock and
+  reset outputs of the PS to drive the PL logic so I do not need an
+  external clock and reset for the PL on the top level of the FPGA."
+  (The PS's fabric clock and reset outputs feed the PL. The oscillator's
+  and reset supervisor's PL pins go unused: a point to tell systems
+  engineering, since the board connects them.)
