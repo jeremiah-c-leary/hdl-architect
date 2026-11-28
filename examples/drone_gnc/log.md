@@ -660,3 +660,18 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     collapsible, with a filter; or list them in the dock, where there is
     room (like the memory map and the Actions tab).
 - 14:24 Paused.
+- 14:40 (Paused) "Part of the problem is the [action def] and the [action
+  usage] are displayed. We probably only need to show the [action def] or
+  [action usage]. Some of the names are long so they get cut off. I can't
+  get a good overview of the names and the coverage because I can't see
+  them all, or at least a good portion, or a way to see the groups."
+  - Candidate fixes: show one name per action (the usage's, or a
+    readable name); room for long names (the dock); groups; and a coverage
+    view: the FPGA's ports against its actions, marking which ports no
+    action uses yet (and, once mapped, which requirements no action
+    covers). That is the overview the user wants for systems engineering.
+- 14:45 Decision: the actions display and the coverage view wait for step 6
+  (the actions have no steps or ports yet, so a coverage view would be
+  empty). Resumed step 4 (paused 14:24 to now). The user asks for a
+  catalogue of what is still to cover or ambiguous.
+- 14:46 Catalogue written: `step4-coverage.md` (requirements and parts against the 36 actions: 6 gaps, 7 ambiguities, 2 housekeeping items).
