@@ -32,6 +32,11 @@ export function allSysmlPackages() {
   return sysmlPackages;
 }
 
+/** A model file an operation created (the design's interfaces package). */
+export function addSysmlPackage(sysmlPackage) {
+  sysmlPackages.push(sysmlPackage);
+}
+
 /** The model file with this file name. */
 export function packageInFile(file) {
   return sysmlPackages.find((sysmlPackage) => sysmlPackage.file === file);
@@ -131,6 +136,13 @@ export function packageNameOf(name) {
 }
 
 // ------------------------------------------------------------------ lists of definitions
+
+/** A port the generated HDL leaves out (@ExcludeFromHdl): drawn dashed. */
+export function isExcludedFromHdl(port) {
+  return (port.metadata || []).some(
+    (applied) => applied.type.split("::").pop() === "ExcludeFromHdl",
+  );
+}
 
 /** Every definition's name, in alphabetical order. */
 function definitionNames() {

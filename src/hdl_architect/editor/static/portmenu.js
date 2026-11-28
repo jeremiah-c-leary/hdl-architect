@@ -7,10 +7,10 @@ import * as addresses from "./addresses.js";
 import * as descriptions from "./descriptions.js";
 import * as dialogs from "./dialogs.js";
 import * as edits from "./edits.js";
+import * as interfaces from "./interfaces.js";
 import * as menus from "./menus.js";
-import * as model from "./model.js";
 import * as nets from "./nets.js";
-import * as partMenu from "./partmenu.js";
+import * as portDialogs from "./portdialogs.js";
 import * as render from "./render.js";
 import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
@@ -39,16 +39,27 @@ export function portMenu(event, port) {
   const found = descriptions.portOf(port.def, port.name);
   menus.menu(position.x, position.y, [
     { head: portHeading(port, found) },
-    {
-      label: "Set interface…",
-      act: () => portDefMenu(position, { ...port, type: found.type }),
-    },
+    ...interfaceAndPropertyEntries(port, found),
     ...busEntries(event, port, found),
     ...placeEntries(port),
     ...nameEntries(port, found),
     { sep: true },
     deleteEntry(port),
   ]);
+}
+
+/** Set interface ▸ and Properties… */
+function interfaceAndPropertyEntries(port, found) {
+  return [
+    {
+      label: "Set interface",
+      submenu: () => setInterfaceEntries({ ...port, type: found.type }),
+    },
+    {
+      label: "Properties…",
+      act: () => portDialogs.portProperties(port.def, port.name),
+    },
+  ];
 }
 
 function deleteEntry(port) {
@@ -137,40 +148,27 @@ function askAndRenamePort(port) {
 
 // ------------------------------------------------------------------ its interface
 
-/** Choose the port's port def (its interface), grouped by package. */
-export function portDefMenu(position, port) {
-  const entries = [{ head: `Interface of ${port.name}` }];
+/** Choose the port's interface: by family, then none, or a new one. */
+function setInterfaceEntries(port) {
+  const setType = (type) => edits.setPortType(port.def, port.name, type);
+  const choice = { current: port.type, pick: setType };
+  return [
+    { head: `Interface of ${port.name}` },
+    ...interfaces.interfaceEntries(choice, interfaceExtras(port, setType)),
+  ];
+}
+
+/** "No interface (untyped)" if it has one, and "New interface…". */
+function interfaceExtras(port, setType) {
+  const extras = [
+    { label: "New interface…", act: () => portDialogs.newInterface(setType) },
+  ];
   if (port.type)
-    entries.push({
-      label: "(none: untyped)",
-      act: () => edits.setPortType(port.def, port.name, null),
+    extras.unshift({
+      label: "No interface (untyped)",
+      act: () => setType(null),
     });
-  for (const [packageName, names] of portDefsByPackage()) {
-    entries.push({ head: packageName });
-    for (const name of names) entries.push(portDefEntry(port, name));
-  }
-  menus.menu(position.x, position.y, entries);
-}
-
-/** [package, port def names] for every package, sorted by package. */
-function portDefsByPackage() {
-  const groups = new Map();
-  for (const name of model.portDefNames()) {
-    const packageName = model.packageNameOf(name);
-    if (!groups.has(packageName)) groups.set(packageName, []);
-    groups.get(packageName).push(name);
-  }
-  const sorted = [...groups.keys()].sort();
-  return sorted.map((packageName) => [packageName, groups.get(packageName)]);
-}
-
-function portDefEntry(port, name) {
-  const mirrored = model.portDef(name).conjugateOf;
-  const mirror = mirrored ? `  (mirror of ${mirrored})` : "";
-  return {
-    label: partMenu.ticked(name, name === port.type) + mirror,
-    act: () => edits.setPortType(port.def, port.name, name),
-  };
+  return extras;
 }
 
 // ------------------------------------------------------------------ several ports
@@ -185,8 +183,8 @@ function pickedPortsMenu(position) {
       act: flipPicked,
     },
     {
-      label: "Set their interface…",
-      act: () => pickedPortDefMenu(position, count),
+      label: "Set their interface",
+      submenu: () => pickedInterfaceEntries(count),
     },
     { label: "Clear the selection  (Esc)", act: clearPicked },
   ]);
@@ -198,14 +196,12 @@ function flipPicked() {
   edits.flipPorts(picked);
 }
 
-function pickedPortDefMenu(position, count) {
-  const entries = [{ head: `Interface of ${count} ports` }];
-  for (const name of model.portDefNames())
-    entries.push({
-      label: name,
-      act: () => edits.setPortsType(state.editor.picked, name),
-    });
-  menus.menu(position.x, position.y, entries);
+function pickedInterfaceEntries(count) {
+  const setTypes = (type) => edits.setPortsType(state.editor.picked, type);
+  return [
+    { head: `Interface of ${count} ports` },
+    ...interfaces.interfaceEntries({ current: null, pick: setTypes }, []),
+  ];
 }
 
 function clearPicked() {

@@ -2,7 +2,7 @@
 import { GEOMETRY as G, editor } from "./state.js";
 import { $ } from "./svg.js";
 import { showDefaultHint, showHint } from "./statusbar.js";
-import { endStr, isSheet, partDef, partType, portsOfDef } from "./model.js";
+import { endStr, isSheet, partDef, portsOfDef } from "./model.js";
 import {
   assignNet,
   drawnWires,
@@ -32,10 +32,9 @@ import {
   isPicked,
   moveColumn,
   quickConnect,
-  setPortType,
   togglePick,
 } from "./edits.js";
-import { hideMenu } from "./menus.js";
+import { hideMenu, isInMenu } from "./menus.js";
 import { render } from "./render.js";
 
 // ------------------------------------------------------------------ interaction
@@ -337,15 +336,6 @@ canvas.addEventListener("drop", (e) => {
   const D = editor.sheet;
   if (!D) return;
   const def = e.dataTransfer.getData("text/x-partdef");
-  const pd = e.dataTransfer.getData("text/x-portdef");
-  const target = document.elementFromPoint(e.clientX, e.clientY);
-  if (pd && target) {
-    if (target.dataset.port)
-      setPortType(partType(D, target.dataset.part), target.dataset.port, pd);
-    else if (target.dataset.edge) setPortType(D, target.dataset.edge, pd);
-    else showHint("Drop an interface onto a port.");
-    return;
-  }
   if (def)
     addComponent(
       D,
@@ -356,7 +346,7 @@ canvas.addEventListener("drop", (e) => {
     );
 });
 document.addEventListener("click", (e) => {
-  if (!$("menu").contains(e.target)) hideMenu();
+  if (!isInMenu(e.target)) hideMenu();
 });
 document.addEventListener("keydown", (e) => {
   if (["INPUT", "TEXTAREA"].includes(e.target.tagName) || $("textDlg").open)

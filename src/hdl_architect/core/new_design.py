@@ -25,7 +25,7 @@ from hdl_architect.core.files import read_model_files, write_model_file
 STANDARD_LIBRARY = Path(__file__).resolve().parent.parent / "library"
 LIBRARY_FOLDER = "library"
 SETTINGS_FILE = "ha.toml"
-SCHEMA_VERSION = "0.10"
+SCHEMA_VERSION = "0.11"
 NAME_PATTERN = re.compile(r"^[A-Za-z](_?[A-Za-z0-9])*$")  # the schema's Name
 DEVICE_FAMILY_ROOT = "FpgaDevice"
 LIBRARY_IMPORTS = ["PartKinds::*", "FpgaDevices::*", "PortDefs::*"]

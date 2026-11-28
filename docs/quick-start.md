@@ -52,12 +52,16 @@ Everything is a right-click or a click away. Each step names the
 SysML element it makes.
 
 1. **Add a port to the FPGA:** right-click the grey band on the left or
-   right edge, then **Add a port to MyDesignFpga**. This makes a port on the FPGA's part
-   def.
-2. **Give it an interface:** drag an interface from the **Interfaces**
-   panel onto the port, or right-click it, **Set interface…**. This sets
-   the port's type, a port def. A filled port has an interface; a hollow
-   one has none yet.
+   right edge, then **Add a port ▸**, the interface's family (such as
+   **SPI ▸**), then the interface (such as **Spi4WireController**). Each
+   interface shows what it is for. The **New port** window asks for the
+   name and the interface's settings; press **Add port**. This makes a
+   port on the FPGA's part def, typed by a port def.
+2. **Not in the list?** **Add a port ▸ New interface…** defines one: its
+   family, the two sides (such as `DshotOut` and `DshotIn`), and its
+   signals. It goes in your design's own `<top>_interfaces.json`. **No
+   interface yet…** adds a port without one (drawn hollow); right-click
+   it later, **Set interface ▸**.
 3. **Add a block inside:** right-click a white column, then pick a kind,
    such as **Add Subsystem…**. This makes a part usage, with its own new
    part def.

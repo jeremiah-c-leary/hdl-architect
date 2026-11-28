@@ -213,8 +213,13 @@ class Store:
             code = 404 if e.code == "unknown_op" else 422
             return code, {"error": {"code": e.code, "message": e.message}}
         changed = result.changed
+        created = [fid for fid in changed if fid not in self.files]
+        refusal = self.register_new_files(created)
+        if refusal:
+            return 422, {"error": {"code": "bad_file", "message": refusal}}
         bases = body.get("bases") or {}
-        if any(stale(self.files[fid], bases.get(fid)) for fid in changed):
+        edited = [fid for fid in changed if fid not in created]
+        if any(stale(self.files[fid], bases.get(fid)) for fid in edited):
             return 409, {"error": {"code": "stale", "message": STALE}, "stale": True}
         for fid in changed:
             errs = self.errors(docs[fid])
@@ -231,6 +236,21 @@ class Store:
                 }
             )
         return 200, {"changed": out, "notes": result.notes, "data": result.data}
+
+    def register_new_files(self, created: list[str]) -> str | None:
+        """An operation may create a model file (add_interface: the design's
+        interfaces package). Accept it if it is new and inside a --path
+        folder; returns why not, or None."""
+        for fid in created:
+            path = Path(fid) if Path(fid).is_absolute() else ROOT / fid
+            if path.exists() or not self.inside_paths(path):
+                return f"{fid}: not a new file inside the model's folders"
+            self.files[fid] = path
+        return None
+
+    def inside_paths(self, path: Path) -> bool:
+        resolved = path.resolve()
+        return any(resolved.is_relative_to(d.resolve()) for d in self.paths)
 
     def new_design_offer(self) -> dict:
         """What the Start box shows: the folder, the devices, and whether the

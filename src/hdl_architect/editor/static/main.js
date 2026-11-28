@@ -47,6 +47,8 @@ import * as addresses from "./addresses.js";
 import * as addressDialogs from "./addressdialogs.js";
 import * as memoryMap from "./memorymap.js";
 import * as newDesign from "./newdesign.js";
+import * as interfaces from "./interfaces.js";
+import * as portDialogs from "./portdialogs.js";
 
 // Every module's functions and state, by name: for the tests and the browser
 // console (e.g. ha2.partDef('Control')). Not used by HA 2 itself.
@@ -89,6 +91,8 @@ window.ha2 = Object.assign(
   addressDialogs,
   memoryMap,
   newDesign,
+  interfaces,
+  portDialogs,
 );
 
 // ------------------------------------------------------------------ start
