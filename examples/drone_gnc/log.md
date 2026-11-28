@@ -749,3 +749,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Most time went to deciding what each scenario covers (with the
     review), not to HA 2. HA 2 friction: no rename or description for an
     action, Delete leaving action defs, and a crowded Performs panel.
+- 15:30 Break. "That was exhausting. I want to believe they provided good
+  feedback to ensure I understood what the FPGA had to do. They are not
+  full Gherkin scenarios, but at least I have titles. 37 performed actions
+  is a lot for this example."
