@@ -72,6 +72,152 @@
             ]
           }
         ],
+        "performs": [
+          {
+            "name": "start_the_motors",
+            "type": "Start_the_motors"
+          },
+          {
+            "name": "receiver_Communications_Lost",
+            "type": "Receiver_Communications_Lost"
+          },
+          {
+            "name": "watchdog_expires",
+            "type": "Watchdog_expires"
+          },
+          {
+            "name": "software_starts_watchdog",
+            "type": "Software_starts_watchdog"
+          },
+          {
+            "name": "pPS_asserts",
+            "type": "PPS_asserts"
+          },
+          {
+            "name": "software_commands_the_gnss",
+            "type": "Software_commands_the_gnss"
+          },
+          {
+            "name": "data_from_RC_receiver_received",
+            "type": "Data_from_RC_receiver_received"
+          },
+          {
+            "name": "software_transmits_on_telemetry_radio",
+            "type": "Software_transmits_on_telemetry_radio"
+          },
+          {
+            "name": "data_received_on_telemetry_radio",
+            "type": "Data_received_on_telemetry_radio"
+          },
+          {
+            "name": "startup_sequence",
+            "type": "Startup_sequence"
+          },
+          {
+            "name": "software_Commands_ESC_1",
+            "type": "Software_Commands_ESC_1"
+          },
+          {
+            "name": "software_Commands_ESC_2",
+            "type": "Software_Commands_ESC_2"
+          },
+          {
+            "name": "software_Commands_ESC_3",
+            "type": "Software_Commands_ESC_3"
+          },
+          {
+            "name": "software_Commands_ESC_4",
+            "type": "Software_Commands_ESC_4"
+          },
+          {
+            "name": "software_enables_buzzer",
+            "type": "Software_enables_buzzer"
+          },
+          {
+            "name": "software_disables_buzzer",
+            "type": "Software_disables_buzzer"
+          },
+          {
+            "name": "software_set_armed_indicator",
+            "type": "Software_set_armed_indicator"
+          },
+          {
+            "name": "software_clears_armed_indicator",
+            "type": "Software_clears_armed_indicator"
+          },
+          {
+            "name": "software_sets_gnss_fix_indicator",
+            "type": "software_sets_gnss_fix_indicator"
+          },
+          {
+            "name": "software_clears_gnss_fix_indicator",
+            "type": "software_clears_gnss_fix_indicator"
+          },
+          {
+            "name": "software_sets_fault_indicator",
+            "type": "software_sets_fault_indicator"
+          },
+          {
+            "name": "software_clears_fault_indicator",
+            "type": "Software_clears_fault_indicator"
+          },
+          {
+            "name": "software_writes_to_an_IMU_register",
+            "type": "software_writes_to_an_IMU_register"
+          },
+          {
+            "name": "software_reads_from_IMU_register",
+            "type": "software_reads_from_IMU_register"
+          },
+          {
+            "name": "software_writes_to_magnetometer_register",
+            "type": "Software_writes_to_magnetometer_register"
+          },
+          {
+            "name": "software_reads_from_magnetometer_register",
+            "type": "software_reads_from_magnetometer_register"
+          },
+          {
+            "name": "software_writes_to_barometer",
+            "type": "software_writes_to_barometer"
+          },
+          {
+            "name": "software_reads_from_barometer",
+            "type": "Software_reads_from_barometer"
+          },
+          {
+            "name": "message_received_from_gnss",
+            "type": "message_received_from_gnss"
+          },
+          {
+            "name": "software_writes_to_IMU",
+            "type": "software_writes_to_IMU"
+          },
+          {
+            "name": "software_reads_from_IMU",
+            "type": "software_reads_from_IMU"
+          },
+          {
+            "name": "software_commands_scheduled_IMU_reads",
+            "type": "software_commands_scheduled_IMU_reads"
+          },
+          {
+            "name": "software_commands_scheduled_barometer_reads",
+            "type": "software_commands_scheduled_barometer_reads"
+          },
+          {
+            "name": "software_commands_scheduled_magnetometer_reads",
+            "type": "software_commands_scheduled_magnetometer_reads"
+          },
+          {
+            "name": "software_commands_reset_of_gnss",
+            "type": "software_commands_reset_of_gnss"
+          },
+          {
+            "name": "software_commands_removal_of_reset_to_gnss",
+            "type": "software_commands_removal_of_reset_to_gnss"
+          }
+        ],
         "ports": [
           {
             "name": "IMU_SPI",
@@ -353,6 +499,131 @@
             "type": "ClockIn"
           }
         ]
+      }
+    ],
+    "actionDefs": [
+      {
+        "name": "Start_the_motors"
+      },
+      {
+        "name": "Receiver_Communications_Lost"
+      },
+      {
+        "name": "Watchdog_expires"
+      },
+      {
+        "name": "Software_starts_watchdog"
+      },
+      {
+        "name": "Reading_IMU_Sample"
+      },
+      {
+        "name": "PPS_asserts"
+      },
+      {
+        "name": "Software_commands_the_gnss"
+      },
+      {
+        "name": "Data_from_RC_receiver_received"
+      },
+      {
+        "name": "Software_transmits_on_telemetry_radio"
+      },
+      {
+        "name": "Data_received_on_telemetry_radio"
+      },
+      {
+        "name": "Startup_sequence"
+      },
+      {
+        "name": "Software_Commands_ESC_1"
+      },
+      {
+        "name": "Software_Commands_ESC_2"
+      },
+      {
+        "name": "Software_Commands_ESC_3"
+      },
+      {
+        "name": "Software_Commands_ESC_4"
+      },
+      {
+        "name": "Software_enables_buzzer"
+      },
+      {
+        "name": "Software_disables_buzzer"
+      },
+      {
+        "name": "Software_set_armed_indicator"
+      },
+      {
+        "name": "Software_clears_armed_indicator"
+      },
+      {
+        "name": "software_sets_gnss_fix_indicator"
+      },
+      {
+        "name": "software_clears_gnss_fix_indicator"
+      },
+      {
+        "name": "software_sets_fault_indicator"
+      },
+      {
+        "name": "Software_clears_fault_indicator"
+      },
+      {
+        "name": "software_writes_to_an_IMU_register"
+      },
+      {
+        "name": "software_reads_from_IMU_register"
+      },
+      {
+        "name": "Software_Enables_FPGA_IMU_sampling"
+      },
+      {
+        "name": "Software_writes_to_magnetometer_register"
+      },
+      {
+        "name": "software_reads_from_magnetometer_register"
+      },
+      {
+        "name": "software_enables_FPGA_sampling_magnetometer"
+      },
+      {
+        "name": "software_writes_to_barometer"
+      },
+      {
+        "name": "Software_reads_from_barometer"
+      },
+      {
+        "name": "software_enables_FPGA_Sampling_of_barometer"
+      },
+      {
+        "name": "message_received_from_gnss"
+      },
+      {
+        "name": "software_writes_to_IMU"
+      },
+      {
+        "name": "software_reads_from_IMU"
+      },
+      {
+        "name": "software_command_FPGA_to_monitor_IMU"
+      },
+      {
+        "name": "software_commands_scheduled_IMU_reads"
+      },
+      {
+        "name": "software_commands_scheduled_barometer_reads"
+      },
+      {
+        "name": "software_commands_scheduled_magnetometer_reads"
+      },
+      {
+        "name": "software_commands_reset_of_gnss"
+      },
+      {
+        "name": "software_commands_removal_of_reset_to_gnss"
       }
     ]
   }

@@ -603,3 +603,60 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   its clocks assigned, and its dedicated pins bound to the FPGA's edge.
   Most of the time went to finding where clocks are assigned (Clock tree
   first, then the docs). `ha check`: model ok.
+- 13:20 Paused since 13:12 (the end of step 3), per the user.
+- 13:37 (Paused) "If I had the system level view I would have created the
+  actions at that level. Is there something equivalent I can do at the FPGA
+  level? Unfortunately no connections exist."
+  - Finding: the system level (retrospective F.22) is also where the
+    user would start behaviour: actions between the FPGA and the parts on
+    the board.
+- 13:40 Step 4 approach: "let me try the performs. It saves me from writing something else." Asks: "can the names have spaces in them?"
+  - Finding: action def names must be identifiers; SysML allows a readable
+    name ('Run the control loop') with a short name, and HA supports that
+    for ports but not for action defs. Candidate fix: readable names on
+    action defs, shown in the sequence view and reports.
+
+## 13:50 Step 4: scenarios as performed actions
+
+- Start 13:50 (paused 13:12 to now). Plan changed: instead of Gherkin titles
+  outside HA, the FPGA performs one action def per scenario ("it saves me
+  from writing something else"), to be broken down in step 6. Reviewing
+  the requirements (design package section 5) first.
+- 13:53 "Some of the requirements are not really requirements. Like FC-20.
+  Those are more statements than a requirement the FPGA must do
+  something."
+  - Finding (package): FC-20 ("the PPS input and the RC and GNSS UART
+    inputs are not synchronous to any FPGA clock") states a fact about the
+    board, an assumption; FC-14's second sentence assigns a job to the
+    software. As requirements they would read: "the FPGA shall synchronise
+    the PPS, RC and GNSS inputs before use" (FC-20); FC-14 keeps its first
+    sentence. In SysML terms: an assumption (`assume constraint`) vs what
+    the FPGA must do (`require constraint`).
+- 13:57 "What does arming the motors mean?" (Finding, package: FC-10 to FC-13 use "armed" without defining it; the ESC datasheet uses it too, for the ESC's own arming.)
+- 14:13 32 performed actions added (DDR and QSPI left out on purpose). `ha check`: model ok. User asks for a review; reviewed for coverage and dataflow (exploration phase), against the package and the datasheets.
+- 14:16 "Is there a way to delete an action?"
+- 14:21 Review requested after addressing review points 1 to 4.
+  - 36 performed actions now. Added: message_received_from_gnss,
+    software_writes_to_IMU, software_reads_from_IMU,
+    software_commands_scheduled_IMU/barometer/magnetometer_reads,
+    software_commands_reset_of_gnss and ..._removal_of_reset_to_gnss.
+    Deleted: Reading_IMU_Sample, the three "enables FPGA sampling", and
+    software_command_FPGA_to_monitor_IMU.
+  - Finding: the 5 deleted performs left 5 action defs nothing performs;
+    HA 2 cannot delete an action def (as with interfaces: create, but not
+    delete). Candidate fix: Delete also offers to delete the action def
+    when nothing else performs or uses it.
+- 14:23 "Can I rename an action?" No: the Performs menu has Sequence view,
+  Edit actions, Footprint and Delete. `ha rename-def` renames the action
+  def everywhere from the command line, but the perform's own name (e.g.
+  start_the_motors) has no rename operation.
+  - Candidate fix: Rename… in the Performs menu (the action def and its
+    perform together), or Properties… for an action as for a port (name,
+    readable name, description: where the FC mapping would go).
+- 14:24 "There are so many actions they do not display well." (36 rows in
+  the sidebar's Performs panel.)
+  - Candidate fix: group the performed actions, as interfaces are grouped
+    by family: e.g. by the part they concern (IMU, GNSS, ESCs, indicators),
+    collapsible, with a filter; or list them in the dock, where there is
+    room (like the memory map and the Actions tab).
+- 14:24 Paused.
