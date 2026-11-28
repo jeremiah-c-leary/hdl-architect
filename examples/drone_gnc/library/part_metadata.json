@@ -30,6 +30,10 @@
             "type": "String"
           }
         ]
+      },
+      {
+        "name": "ExcludeFromHdl",
+        "doc": "On a port: the device's pins are drawn and documented, but the generated HDL leaves the port out (no VHDL entity port, no Verilog module port). For pins the device dedicates to a hard block, such as a Zynq processor's DDR and boot flash."
       }
     ]
   }

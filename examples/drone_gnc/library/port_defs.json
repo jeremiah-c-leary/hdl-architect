@@ -2,7 +2,7 @@
   "schemaVersion": "0.10",
   "package": {
     "name": "PortDefs",
-    "doc": "Signal types and port definitions. Every interface is a pair of port defs, one per role, named for the role (convention 6): ...Out/...In, ...Tx/...Rx, ...Controller/...Target. The two ports of a connect are the two roles of the same interface. Directed attributes are the signals; undirected ones are parameters. `differential`: the port's signals are differential pairs on the board.",
+    "doc": "Signal types and port definitions. Every interface is a pair of port defs, one per role, named for the role (convention 6): ...Out/...In, ...Tx/...Rx, ...Controller/...Target. The two ports of a connect are the two roles of the same interface. Directed attributes are the signals; undirected ones are parameters. `differential`: the port's signals are differential pairs on the board. Families: each interface's driving role specializes an abstract port def that names its family (SPI, I2C, Discrete, ...); HA 2's menus group interfaces by family.",
     "imports": [
       {
         "name": "ScalarValues::*"
@@ -58,8 +58,66 @@
     ],
     "portDefs": [
       {
+        "name": "ClocksAndResets",
+        "doc": "Clocks, resets and SYSREF: global nets, joined by net rather than by a drawn wire.",
+        "isAbstract": true
+      },
+      {
+        "name": "Discrete",
+        "doc": "One signal, such as an interrupt, an alert or an enable.",
+        "isAbstract": true
+      },
+      {
+        "name": "AnalogSignal",
+        "doc": "An analog signal (not part of the HDL).",
+        "isAbstract": true
+      },
+      {
+        "name": "SPI",
+        "doc": "Serial Peripheral Interface.",
+        "isAbstract": true
+      },
+      {
+        "name": "I2C",
+        "doc": "I²C: a two-wire bus.",
+        "isAbstract": true
+      },
+      {
+        "name": "UART",
+        "doc": "Asynchronous serial.",
+        "isAbstract": true
+      },
+      {
+        "name": "MDIO",
+        "doc": "Ethernet PHY management.",
+        "isAbstract": true
+      },
+      {
+        "name": "RGMII",
+        "doc": "Ethernet MAC to PHY, reduced gigabit media-independent interface.",
+        "isAbstract": true
+      },
+      {
+        "name": "JESD204",
+        "doc": "High-speed serial links to data converters.",
+        "isAbstract": true
+      },
+      {
+        "name": "AXI4Lite",
+        "doc": "AMBA AXI4-Lite: memory-mapped registers.",
+        "isAbstract": true
+      },
+      {
+        "name": "AXI4Stream",
+        "doc": "AMBA AXI4-Stream: a stream of data.",
+        "isAbstract": true
+      },
+      {
         "name": "ClockOut",
         "doc": "Drives a clock (convention 2).",
+        "specializes": [
+          "ClocksAndResets"
+        ],
         "attributes": [
           {
             "name": "differential",
@@ -90,6 +148,9 @@
       {
         "name": "ResetOut",
         "doc": "Drives a reset (convention 3): synchronous to a named clock port, or not.",
+        "specializes": [
+          "ClocksAndResets"
+        ],
         "attributes": [
           {
             "name": "differential",
@@ -125,6 +186,9 @@
       {
         "name": "SysrefOut",
         "doc": "Drives JESD204B SYSREF (convention 4: its own interface, not a clock).",
+        "specializes": [
+          "ClocksAndResets"
+        ],
         "attributes": [
           {
             "name": "differential",
@@ -161,6 +225,9 @@
       {
         "name": "BitOut",
         "doc": "Drives one signal (interrupts, alerts).",
+        "specializes": [
+          "Discrete"
+        ],
         "attributes": [
           {
             "name": "differential",
@@ -187,6 +254,9 @@
       {
         "name": "AnalogOut",
         "doc": "An analog output (the AD9172's DAC outputs). Board-level: usually connects to the board, not the FPGA.",
+        "specializes": [
+          "AnalogSignal"
+        ],
         "attributes": [
           {
             "name": "signal",
@@ -203,6 +273,9 @@
       {
         "name": "Spi3WireController",
         "doc": "SPI, 3-wire: SCLK, CSB, bidirectional SDIO (convention 4: SCLK is a signal inside).",
+        "specializes": [
+          "SPI"
+        ],
         "attributes": [
           {
             "name": "sclk",
@@ -230,6 +303,9 @@
       {
         "name": "Spi4WireController",
         "doc": "SPI, 4-wire: SCLK, CSB, SDI into the target, SDO out of it.",
+        "specializes": [
+          "SPI"
+        ],
         "attributes": [
           {
             "name": "sclk",
@@ -261,6 +337,9 @@
       {
         "name": "I2cController",
         "doc": "I2C controller.",
+        "specializes": [
+          "I2C"
+        ],
         "attributes": [
           {
             "name": "scl",
@@ -282,6 +361,9 @@
       {
         "name": "JesdTx",
         "doc": "JESD204B link, transmit side (an ADC): data lanes and SYNC; SYSREF is separate.",
+        "specializes": [
+          "JESD204"
+        ],
         "attributes": [
           {
             "name": "differential",
@@ -319,6 +401,9 @@
       {
         "name": "RgmiiMac",
         "doc": "RGMII, the MAC side (an FPGA). Clocks are part of the interface: TXC from the MAC, RXC from the PHY, 125 MHz at 1G.",
+        "specializes": [
+          "RGMII"
+        ],
         "attributes": [
           {
             "name": "txc",
@@ -366,6 +451,9 @@
       {
         "name": "MdioController",
         "doc": "MDIO station management: MDC, MDIO.",
+        "specializes": [
+          "MDIO"
+        ],
         "attributes": [
           {
             "name": "mdc",
@@ -387,6 +475,9 @@
       {
         "name": "UartDte",
         "doc": "UART, the DTE side. Signal names from the DTE's side (RS-232): the DTE transmits on txd.",
+        "specializes": [
+          "UART"
+        ],
         "attributes": [
           {
             "name": "txd",
@@ -408,6 +499,9 @@
       {
         "name": "Axi4StreamTransmitter",
         "doc": "AMBA AXI4-Stream, the transmitter side (drives TDATA). Synchronous to the block's ACLK; TKEEP marks the valid bytes, TLAST the end of a packet. TSTRB, TID, TDEST and TUSER are not included (add a variant if a design needs them).",
+        "specializes": [
+          "AXI4Stream"
+        ],
         "attributes": [
           {
             "name": "data_width",
@@ -468,6 +562,7 @@
         "name": "Axi4LiteManager",
         "doc": "AMBA AXI4-Lite, the manager side (issues reads and writes; AXI's old name: master). Synchronous to the block's ACLK. A register bus: one transfer per address, no bursts.",
         "specializes": [
+          "AXI4Lite",
           "MemoryMappedManager"
         ],
         "attributes": [

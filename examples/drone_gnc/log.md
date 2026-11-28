@@ -297,3 +297,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Decision: fix the blocker now (defining port defs in HA 2), together
     with the interface-first port menu. Mockups first.
 - 09:43 Decided: families by specialization; working name `@ExcludeFromHdl` (user unsure of the name; "Entity is a VHDL construct... would end up being @ExcludeFromModule"); a divider between library interfaces and the design's own. Building.
+- 10:07 Built and merged (branch `interface-menu`, 5367e81; 223 pytest, 109 HA 2 tests pass): interface families, Add a port ▸ family ▸ interface with the New port window, Set interface ▸, Properties…, New interface…, `@ExcludeFromHdl`, drag-to-set-interface removed. The design's `library/` copy updated to the new standard library (port_defs.json, part_metadata.json) as part of the fix. Ready to resume step 2.
