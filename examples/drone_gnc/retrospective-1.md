@@ -147,8 +147,22 @@ Grouped by theme. Each was logged as a candidate fix.
   were not tried with the keyboard before handing over.
 - **Open decision:** the name `@ExcludeFromHdl` is a working name.
 
+## The user's view (after reading this)
+
+- "The usage steps I wrote for the cascading submenus seemed to
+  communicate the intent well. The grouping of the interfaces worked
+  well." (The prose walkthrough before building, as with earlier
+  features.)
+- "93 minutes seems like a long time. The only way it would be quicker is
+  if there were library [part defs] for the external parts we are using.
+  Then it would have been just connecting ports to the FPGA." This joins
+  F.22: with a hardware part library (each part's ports from its
+  datasheet, written once) and a system level, the FPGA's ports could come
+  from connecting the parts, not from reading datasheets port by port.
+
 ## Before step 3
 
 Group A is small, in code written this week, and step 9 will hit the
 first item. The rest can wait for the end of the trial, when the log is
-complete and the fixes can be ordered together.
+complete and the fixes can be ordered together. The user agreed: group A
+is fixed before step 3.

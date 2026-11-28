@@ -530,3 +530,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (The PS's fabric clock and reset outputs feed the PL. The oscillator's
   and reset supervisor's PL pins go unused: a point to tell systems
   engineering, since the board connects them.)
+- 12:32 Retrospective 1 written (`retrospective-1.md`). User: the prose walkthrough of the submenus "communicated the intent well"; "93 minutes seems like a long time... the only way it would be quicker is if there were library part defs for the external parts... then it would have been just connecting ports to the FPGA." Fixing group A (6 bugs) before step 3.
