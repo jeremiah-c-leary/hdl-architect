@@ -16,8 +16,8 @@ when it is settled.
 | FC-06 | All four motor frames start within 5 µs of one request | `software_commands_ESC_1_through_4` | **Covered**: one action for the four (the individual ones removed) |
 | FC-10 | Motors stopped unless armed | `software_arms_motors`, `software_disarms_motors` | **Covered** |
 | FC-11 | Arming is a deliberate two-step sequence | `software_arms_motors` | **Covered** (the two steps are inside it; step 6) |
-| FC-12 | Software signals the watchdog every loop; 10 ms silence disarms | `Software_starts_watchdog`, `software_lets_watchdog_expire` | **Open**: the everyday flow, the software signalling the watchdog each loop, has no action; "lets it expire" is the failure case |
-| FC-13 | From reset, motors stopped until first armed | none (`Startup_sequence` removed) | **Gap**: what the FPGA does coming out of reset (motor outputs send "stopped"; the ESCs arm on 300 ms of it), with no software involved |
+| FC-12 | Software signals the watchdog every loop; 10 ms silence disarms | `Software_starts_watchdog`, `software_updates_watchdog`, `software_lets_watchdog_expire` | **Covered**: start, the everyday signal, and the failure case |
+| FC-13 | From reset, motors stopped until first armed | `system_releases_reset_to_fpga` | **Covered**: the FPGA coming out of reset (motor outputs send "stopped"; the ESCs arm on it) |
 | FC-14 | (Rev B) Flag "RC lost" and interrupt the software after 100 ms with no good frame | `Receiver_Communications_Lost` | **Covered** |
 | FC-20 | (Rev B) Synchronise every input no FPGA clock times: IMU data-ready, GNSS PPS and RX, RC SBUS, telemetry RX and CTS_N | (inside the actions that read them) | **Covered** by those actions; shows in step 6 as a synchroniser in each path |
 
@@ -33,7 +33,7 @@ when it is settled.
 | Telemetry radio | `Software_transmits_on_telemetry_radio`, `Data_received_on_telemetry_radio` | **Decided**: flow control (CTS pauses sending, RTS when the receive buffer is full) is part of these two |
 | ESCs | `software_commands_ESC_1_through_4` | Covered (FC-06) |
 | LEDs and buzzer | 8 set/clear actions | Covered |
-| Clock and reset | none | See FC-13 |
+| Clock and reset | `system_releases_reset_to_fpga` | Covered (FC-13) |
 | DDR, QSPI | none | Left out on purpose: the PS's own |
 
 ## Housekeeping
@@ -60,8 +60,9 @@ when it is settled.
 
 ## In short
 
-Gaps: the IMU data-ready flow (FC-02 to 04), the control loop end to end
-(FC-05), disarming (FC-10), the watchdog signal (FC-12). Ambiguous: the
-ESC actions as one request (FC-06), what `Start_the_motors` and
-`Startup_sequence` cover (FC-11, 13), the IMU and sensor read/write pairs,
-the time base (FC-01), and telemetry flow control.
+Every requirement (FC-01 to FC-20, revision B) and every part has an
+action: 37 actions. FC-02 to FC-05 are decided to sit inside
+`software_commands_scheduled_read_of_IMU`, and FC-11's two steps inside
+`software_arms_motors`: both to confirm when broken down in step 6. The
+mapping stays in this file until actions have descriptions in HA 2. Left:
+17 unused action defs (housekeeping).

@@ -731,3 +731,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   eighth sample". Revision history added (B also records the parts list
   and datasheets).
 - 15:25 Revision B also rewrites FC-14 (a "shall"; the software's job moved to a note) and FC-20 (the FPGA shall synchronise every input no FPGA clock times; the list now includes the IMU data-ready and the telemetry radio's RX and CTS_N, which revision A had missed).
+- 15:25 Review requested: watchdog and reset actions added.
+  - 37 actions: software_updates_watchdog (FC-12's everyday signal) and
+    system_releases_reset_to_fpga (FC-13) added. Every requirement and
+    part now has an action. `ha check`: model ok.
