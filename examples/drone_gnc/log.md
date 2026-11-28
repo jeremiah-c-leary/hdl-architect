@@ -136,3 +136,4 @@ Notes before starting:
   towards it." (Finding: the user looked in `docs/` for a starting point
   and found only the full guide, the roadmap, and old material.)
 - 22:23 Decided: the Start box creates the files (a `POST /api/new-design` route calling the same core function as `ha new`); the design gets a copy of the standard library.
+- 22:30 Built and merged into this branch: the Start box, `ha new`, the shipped standard library, `docs/quick-start.md` (branch `new-design`, aa1b554; 198 pytest, 101 HA 2 tests pass). Ready to redo step 1.
