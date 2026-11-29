@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from hdl_architect.core.model import _JsonModel
+from hdl_architect.core.port_items import loader_port_defs, port_items
 from hdl_architect.core.resources import ROLL_UP_KINDS, part_generals
 
 # A step's status: how far its part's side is described.
@@ -164,7 +165,7 @@ class ActionWalk:
     def check_item_port(self, owner: dict, perform_name: str, item: ItemPort) -> None:
         if item.port is None:
             self.problem(no_port_text(owner["name"], perform_name, item))
-        elif not carries(owner, item):
+        elif not carries(owner, item, loader_port_defs(self.model)):
             self.problem(
                 f"{owner['name']}: port {item.port} does not carry "
                 f"{item.direction} item {item.port_item}"
@@ -370,8 +371,9 @@ def port_names(owner: dict) -> set[str]:
     return {usage.get("shortName") or usage["name"] for usage in owner.get("ports", [])}
 
 
-def carries(owner: dict, item: ItemPort) -> bool:
-    """Whether the port declares the item, in the item's direction."""
+def carries(owner: dict, item: ItemPort, port_def_of) -> bool:
+    """Whether the port carries the item, in the item's direction (its own
+    or its interface's)."""
     port = next(
         usage
         for usage in owner.get("ports", [])
@@ -379,7 +381,7 @@ def carries(owner: dict, item: ItemPort) -> bool:
     )
     return any(
         declared["name"] == item.port_item and declared["direction"] == item.direction
-        for declared in port.get("items", [])
+        for declared in port_items(port_def_of, port)
     )
 
 

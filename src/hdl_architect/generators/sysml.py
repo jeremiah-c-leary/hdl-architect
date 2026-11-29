@@ -27,6 +27,7 @@ from pathlib import Path
 import jsonschema
 
 from hdl_architect.core.model import JSON_SCHEMA as SCHEMA  # noqa: E402
+from hdl_architect.core.port_items import interface_items
 
 SWAP = {"in": "out", "out": "in", "inout": "inout"}
 NAME_RE = re.compile(r"^[A-Za-z]\w*$")
@@ -189,6 +190,10 @@ DEFS: dict[str, dict] = {}
 # is written `DroneControlFPGASys::StatusAndControl::Software_arms_motors`.
 NESTED: dict[str, str] = {}
 
+# Every port def of every input file, by name: a conjugate role's items
+# include those its base inherits.
+PORT_DEFS: dict[str, dict] = {}
+
 DEF_KINDS = (
     "attributeDefs",
     "itemDefs",
@@ -205,6 +210,8 @@ def index_defs(pkg: dict, prefix: str = "") -> None:
         for kind in DEF_KINDS:
             for d in pkg.get(kind, []):
                 NESTED[d["name"]] = f"{qname}::{d['name']}"
+    for d in pkg.get("portDefs", []):
+        PORT_DEFS[d["name"]] = d
     for d in pkg.get("partDefs", []):
         DEFS[d["name"]] = {
             "package": qname,
@@ -383,9 +390,9 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
                     "itself a conjugate"
                 )
                 continue
-            attrs, items = conjugate(base.get("attributes", [])), conjugate(
-                base.get("items", [])
-            )
+            attrs = conjugate(base.get("attributes", []))
+            # the base's items, with those it inherits (`:> MemoryMappedManager`)
+            items = conjugate(interface_items(PORT_DEFS.get, base["name"]))
         else:
             attrs, items = pd.get("attributes", []), pd.get("items", [])
         lines += [""] + definition("port def", pd, attrs, IND, items)
@@ -481,6 +488,7 @@ def main(argv=None) -> int:
     failed = False
     DEFS.clear()
     NESTED.clear()
+    PORT_DEFS.clear()
     for f in files:  # first pass: named ports, for references
         model = json.loads(Path(f).read_text(encoding="utf-8"))
         if isinstance(model, dict) and isinstance(model.get("package"), dict):

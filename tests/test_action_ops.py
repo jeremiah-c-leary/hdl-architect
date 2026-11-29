@@ -3,6 +3,7 @@ front end calls them. Each test edits a scratch copy of the frozen Wi-Fi
 fixture, writes it, and reads it back with the walk (core.actions), which
 also validates every file against the schema."""
 
+import copy
 import shutil
 from pathlib import Path
 
@@ -130,21 +131,14 @@ def test_delete_perform_removes_its_flows_and_allocations(wifi):
 # ---------------------------------------------------------------- steps
 
 
-def test_a_step_on_a_subsystem_becomes_an_action_it_must_perform(wifi):
+def test_a_step_needs_its_part_to_perform_the_action_def_first(wifi):
     session = Session(wifi)
-    result = session.run(
-        "add_step",
-        sheet=TOP,
-        perform="readTemperature",
-        name="logReading",
-        part="Control",
-    )
-    assert result.notes == [
-        # Control's def is in the FPGA's file and package
-        "New action def LogReading in package WifiPacketRouterFpgaSys.",
-        "Control now performs logReading : LogReading.",
-    ]
-    assert result.changed == sorted(session.file(f) for f in (BEHAVIOUR, FPGA))
+    step = {"sheet": TOP, "perform": "readTemperature", "name": "logReading"}
+    before = copy.deepcopy(session.docs)
+    assert session.refused("add_step", **step, part="Control") == "not_performed"
+    assert session.docs == before  # define first: nothing made on the way
+    session.run("add_perform", **{"def": "Control", "action": "LogReading"})
+    session.run("add_step", **step, part="Control")
     steps = session.action_def("ReadTemperature")["actions"]
     assert steps[-1] == {"name": "logReading", "type": "LogReading"}
     assert {
@@ -155,32 +149,25 @@ def test_a_step_on_a_subsystem_becomes_an_action_it_must_perform(wifi):
     assert (step.part, step.status) == ("Control", TO_BREAK_DOWN)
 
 
-def test_a_step_on_a_leaf_with_an_existing_action_def_is_performed(wifi):
+def test_a_step_on_a_leaf_that_performs_the_action_def_is_performed(wifi):
     session = Session(wifi)
-    session.run(
-        "add_step",
-        sheet=TOP,
-        perform="readTemperature",
-        name="readAgain",
-        part="uart",
-        action="ReadSensor",
-    )
-    assert {"name": "readSensor", "type": "ReadSensor"} in session.part_def("Uart")[
-        "performs"
-    ]
+    step = {"sheet": TOP, "perform": "readTemperature", "name": "readAgain"}
+    step.update(part="uart", action="ReadSensor")
+    assert session.refused("add_step", **step) == "not_performed"
+    session.run("add_perform", **{"def": "Uart", "action": "ReadSensor"})
+    session.run("add_step", **step)
     step = steps_of(session.report())["readAgain"]
     assert (step.part, step.status) == ("uart", PERFORMED)
 
 
-def test_ip_brings_its_own_actions(wifi):
+def test_ip_is_defined_like_any_part_def(wifi):
     session = Session(wifi)
     session.run("add_part", sheet=TOP, name="macro", **{"def": "HardMacro2"})
     step = {"sheet": TOP, "perform": "readTemperature", "name": "boot", "part": "macro"}
-    assert session.refused("add_step", **step) == "ip_actions"
+    assert session.refused("add_step", **step) == "not_performed"
     assert "Boot" not in session.model.action_defs  # nothing made
-    assert session.refused("add_step", **step, action="ReadSensor") == "ip_actions"
     session.run("add_perform", **{"def": "HardMacro2", "action": "Boot"})
-    session.run("add_step", **step, action="Boot")  # one it performs
+    session.run("add_step", **step, action="Boot")
 
 
 def test_add_step_refusals(wifi):
@@ -196,16 +183,13 @@ def test_add_step_refusals(wifi):
     )
 
 
-def test_set_step_part_moves_the_step_and_its_part_performs_it(wifi):
+def test_set_step_part_moves_the_step_to_a_part_that_performs_it(wifi):
     session = Session(wifi)
-    result = session.run(
-        "set_step_part",
-        sheet=TOP,
-        perform="readTemperature",
-        step="decodeCommand",
-        part="Control",
-    )
-    assert result.notes == ["Control now performs decodeCommand : DecodeCommand."]
+    move = {"sheet": TOP, "perform": "readTemperature", "step": "decodeCommand"}
+    assert session.refused("set_step_part", **move, part="Control") == ("not_performed")
+    session.run("add_perform", **{"def": "Control", "action": "DecodeCommand"})
+    result = session.run("set_step_part", **move, part="Control")
+    assert result.notes == []
     allocations = session.part_def(TOP)["allocations"]
     assert {
         "from": "readTemperature.decodeCommand",
@@ -272,6 +256,7 @@ def test_move_step(wifi):
 
 def test_a_step_with_no_allocation_is_reported(wifi):
     session = Session(wifi)
+    session.run("add_perform", **{"def": "Uart", "action": "X"})
     session.run("add_step", sheet=TOP, perform="readTemperature", name="x", part="uart")
     session.part_def(TOP)["allocations"].pop()
     assert steps_of(session.report())["x"].status == NOT_ALLOCATED
@@ -426,6 +411,8 @@ def test_set_item_port_uses_a_named_port_item_and_can_clear(wifi):
 
 
 def test_ha_op_runs_an_action_operation(wifi, capsys):
+    path = ["--path", str(wifi)]  # options last: Python 3.11's argparse needs it
+    assert ha(["op", "add_perform", "def=Control", "action=LogReading", *path]) == 0
     code = ha(
         [
             "op",
@@ -439,6 +426,6 @@ def test_ha_op_runs_an_action_operation(wifi, capsys):
         ]
     )
     assert code == 0
-    assert "Control now performs logReading : LogReading." in capsys.readouterr().out
+    assert "New action def LogReading" in capsys.readouterr().out
     steps = steps_of(action_report([wifi], TOP))
     assert steps["logReading"].status == TO_BREAK_DOWN

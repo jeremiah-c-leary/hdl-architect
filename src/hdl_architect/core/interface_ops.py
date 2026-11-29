@@ -10,6 +10,9 @@ new interfaces (port defs) a design defines for itself.
                          its mirror (conjugateOf), in the design's own
                          <Top>Interfaces package, in a family (an abstract port
                          def the driving role specializes)
+    set_interface_items  the items an interface carries, from the driving
+                         role's side (2026-11-29): what its ports carry, so a
+                         part's actions can say which item travels by a port
 
 An interface's signals are its directed attributes, seen from the driving
 role; its settings are the undirected ones (Boolean, Integer, Real, String).
@@ -25,6 +28,7 @@ from hdl_architect.core.ops import (
     Model,
     OpError,
     Result,
+    _def_names,
     _port,
     add_global_port,
     add_port,
@@ -355,6 +359,103 @@ def new_interfaces_document(name: str, top: str) -> dict:
 
 # ---------------------------------------------------------------- the table
 
+# ---------------------------------------------------------------- an interface's items
+
+
+def set_interface_items(model: Model, port_def: str, items: list) -> Result:
+    """The items interface `port_def` declares, from the driving role's side:
+    [{"name", "direction", "type"?}]. Given the mirror (conjugateOf), they
+    are set on the driving role, in and out swapped. A new item def is made
+    next to the interface. An item a part's flow uses cannot go."""
+    definition = interface_def(model, port_def)
+    swap = bool(definition.get("conjugateOf"))
+    if swap:
+        definition = interface_def(model, definition["conjugateOf"])
+    wanted = [checked_item(item, swap) for item in items]
+    check_item_defs_free(model, wanted)
+    check_items_kept(model, definition, {item["name"] for item in wanted})
+    file, package, _ = model.port_defs[definition["name"]]
+    for item in wanted:
+        make_item_def(model, (file, package), item)
+    if wanted:
+        definition["items"] = wanted
+    else:
+        definition.pop("items", None)
+    return Result({file})
+
+
+def interface_def(model: Model, name: str) -> dict:
+    entry = model.port_defs.get(short(name))
+    if entry is None:
+        raise OpError("not_found", f"no interface {name}")
+    return entry[2]
+
+
+def checked_item(item: dict, swap: bool) -> dict:
+    name, direction = item.get("name"), item.get("direction")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f'"{name}" is not a legal item name.')
+    if direction not in ("in", "out"):
+        raise OpError("bad_request", 'an item\'s direction is "in" or "out"')
+    if swap:
+        direction = {"in": "out", "out": "in"}[direction]
+    checked = {"name": name, "direction": direction}
+    if item.get("type"):
+        checked["type"] = short(item["type"])
+    return checked
+
+
+def check_item_defs_free(model: Model, items: list) -> None:
+    """A new item def's name must not be another definition's (names are
+    global): the family `Time` and an item def `Time` would clash."""
+    taken = _def_names(model) - set(model.item_defs)
+    for item in items:
+        if item.get("type") in taken:
+            raise OpError(
+                "exists",
+                f"{item['type']} is already the name of another definition: "
+                "choose another item def name",
+            )
+
+
+def check_items_kept(model: Model, definition: dict, kept: set) -> None:
+    """Refuse to drop an item some part def's flow uses (`csr.write`)."""
+    for name in {item["name"] for item in definition.get("items", [])} - kept:
+        user = flow_user(model, definition["name"], name)
+        if user:
+            raise OpError(
+                "in_use",
+                f"{definition['name']}.{name} is used by {user}: remove that first",
+            )
+
+
+def flow_user(model: Model, interface: str, item: str) -> str | None:
+    """A part def with a flow to `port.item` on a port of that interface
+    (either role)."""
+    roles = {interface, model.counterpart(interface)}
+    for _, _, owner in model.part_defs.values():
+        ports = {
+            ident(port)
+            for port in owner.get("ports", [])
+            if short(port.get("type")) in roles
+        }
+        for flow in owner.get("flows", []):
+            for end in (flow["from"], flow["to"]):
+                port, _, name = end.partition(".")
+                if port in ports and name == item:
+                    return owner["name"]
+    return None
+
+
+def make_item_def(model: Model, where: tuple, item: dict) -> None:
+    """The item def, next to the interface, if there is none by that name."""
+    if not item.get("type") or item["type"] in model.item_defs:
+        return
+    file, package = where
+    package.setdefault("itemDefs", []).append({"name": item["type"]})
+    model.item_defs[item["type"]] = (file, package, package["itemDefs"][-1])
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -377,5 +478,10 @@ INTERFACE_OPERATIONS = {
         lambda m, a: add_interface(m, a["top"], a),
         ["top", "family", "driver", "mirror", "signals"],
         ["familyDoc", "doc", "settings"],
+    ),
+    "set_interface_items": (
+        lambda m, a: set_interface_items(m, a["def"], a["items"]),
+        ["def", "items"],
+        [],
     ),
 }

@@ -32,6 +32,7 @@ from hdl_architect.core.action_links import (
     unlink,
 )
 from hdl_architect.core.actions import allocated_part, has_wire
+from hdl_architect.core.port_items import carrying_view, ops_port_defs
 from hdl_architect.core.ops import Model, OpError, Result, _port, short
 
 
@@ -150,7 +151,7 @@ def set_end(model: Model, where: tuple, end: HopEnd, direction: str) -> list[str
     performer = performer_of(model, found, end.step)
     port = _port(model, performer.def_name, end.port)[3]
     line = ActionEnd(direction, port=end.port)
-    carried_item(port, (direction, hop), line)
+    carried_item(carrying_view(ops_port_defs(model), port), (direction, hop), line)
     ip = action_ops.is_ip(model, performer.def_name)
     if ip and line.new_port_item:
         raise OpError(
