@@ -867,3 +867,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 19:15 What went well: "Moving an entire [part def] and having all the
   wires and connected ports move is nice." (The box moved is the [part
   usage]; Claude noted the term.)
+- 19:18 "Accidentally added TLM to the EXTERNAL_SENSOR_SUBSYSTEM." (Click to
+  connect from the edge port onto the wrong part.) When Claude looked,
+  the file had no TLM port on it: undone or not yet saved. Parts now:
+  EXTERNAL_SENSOR_SUBSYSTEM (GNSS, MB_I2C, IMU ports, clk, rst, csr) and
+  EXTERNAL_COMMUNICATION_SUBSYSTEM (no ports yet).
