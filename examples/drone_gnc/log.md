@@ -882,3 +882,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     sys_clk_100mhz and sys_rst): a new part gets clk and rst already on
     them, rst's clock_port set to clk. One choice per sheet, not four
     steps per part.
+- 19:21 "Double clicking does not open the subsystem sheet." Only the part
+  menu's Open its sheet does (and the sheet links). Candidate fix:
+  double-click a part opens its sheet.
