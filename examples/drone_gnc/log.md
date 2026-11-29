@@ -820,3 +820,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   drawing (a clock-domain badge on the block, or clock-domain colouring
   showing crossings); against dropping the ports for a part attribute.
   Open, for after the trial.
+- 19:04 "Motor CTRL part usage created." MOTOR_CTRL : MOTORCTRL (Rtl): clk,
+  rst (clock_port clk), DShot600Out ESC_1_COM to ESC_4_COM connected to
+  the edge, csr (Axi4LiteSubordinate) not yet connected. `ha check`:
+  model ok. Part defs IMUCTRL (Rtl, no ports) and IMUCTRLSUBSYSTEM
+  (Subsystem) also present: the IMU in progress.
+  - Finding: MOTOR_CTRL's rst has no `active`; DISCRETES's says high.
+    Nothing asks for it (the window's settings are all optional).
