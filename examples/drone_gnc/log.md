@@ -1119,3 +1119,20 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   to restart the server (Python changed) and reload.
 - 21:47 "That worked. I was able to select the XCZU5EG and now the estimate option works in a right click popup." The model file has `attribute device : XCZU5EG`. Blocker cleared.
 - 21:49 What went well: "The hierarchy shows which blocks are not estimated also."
+- 21:57 Before estimating, the user's walkthrough of a wanted feature:
+  "One thing that I crave is having a series of examples with resource
+  estimates. I need to estimate the MB_CTRL block. I have never written
+  one before so I have no idea how big it could be. I have read what it
+  needs to do. I click on a [relative estimates] button. <A window comes
+  up and a series of blocks are shown along with their resources (1 GbE
+  MAC, 10 GbE MAC, 40 GbE MAC, QDMA IP, AXI4 crossbar, AXI4 FIFO, SPI
+  controller, UART, I2C master, etc.)> I review the list and look to see
+  what matches best. The 40G MAC (35k LUTs) is too big, so is the 10 GbE
+  MAC (5k LUTs). The AXI4 crossbar doesn't really fit the function I am
+  estimating. The SPI controller is close and so is the UART. There is
+  some coordination between the four motor controllers and there are
+  four of them. So maybe 4 UARTs and half a SPI controller, then round up
+  to the nearest 1000 LUTs and FFs."
+  - Candidate feature: estimating by comparison with reference blocks.
+    Claude's design in the reply. (The example describes MOTOR_CTRL; the
+    user named MB_CTRL.)
