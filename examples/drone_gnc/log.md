@@ -925,3 +925,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     use), as well as the open-on-the-left fix.
 - 19:38 "Okay...I just have to stay to the right side of the submenu and it works better." Confirms the hover cause.
 - 19:39 "Unless the subsubmenu is large enough to cover the right side of the submenu, because the subsubmenu does not go beyond the right side of the window." Both causes together: a wide third-level menu is pushed back over the second level's right side, where the user steers. The open-on-the-left fix is needed for deep menus anywhere near the right.
+- 19:44 "When opening the subsystem sheet, the ports on the subsystem should
+  match the sides on the subsystem." Seen: EXTERNAL_SENSOR_SUBSYSTEM's
+  box has csr on the right; its own sheet put every edge port, csr too,
+  on the left. Cause (layout.js): a new sheet places each edge port on
+  the side of the child part it binds to, else left; it never looks at
+  the def's box (layout "ports"), which is a separate record.
+  - Candidate fix: an edge port with no place yet takes its side and
+    order from the part's box; then (to decide) moving it on one moves
+    it on the other, so the two never drift apart.
