@@ -934,3 +934,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: an edge port with no place yet takes its side and
     order from the part's box; then (to decide) moving it on one moves
     it on the other, so the two never drift apart.
+- 19:49 What went well: "Making a connection to a port on the wrong side moves the port to the correct side."
