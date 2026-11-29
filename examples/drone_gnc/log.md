@@ -924,3 +924,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     into it (a short delay, or the "menu aim" triangle desktop menus
     use), as well as the open-on-the-left fix.
 - 19:38 "Okay...I just have to stay to the right side of the submenu and it works better." Confirms the hover cause.
+- 19:39 "Unless the subsubmenu is large enough to cover the right side of the submenu, because the subsubmenu does not go beyond the right side of the window." Both causes together: a wide third-level menu is pushed back over the second level's right side, where the user steers. The open-on-the-left fix is needed for deep menus anywhere near the right.
