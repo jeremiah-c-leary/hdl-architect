@@ -852,3 +852,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: a part's box shows its name only (the kind still in
     its colour); the part def and kind in a hover tooltip. Long names
     (IMU_CTRL_SUBSYSTEM) then fit, or the box widens to its name.
+- 19:11 "Selecting a wire and hitting delete should delete the wire." A wire
+  can't be selected in HA 2: only its right-click menu has Delete wire.
+  Claude found a hazard in the code: clicking a wire leaves the selected
+  part selected, so Delete then deletes that part (interaction.js, the
+  Delete key acts on editor.sel; a wire has no click handler). All four
+  parts were still in the file when checked.
+  - Candidate fix: a click selects a wire (highlighted); Delete deletes
+    the selection, whatever it is; clicking anything that isn't the
+    selected part clears it.
