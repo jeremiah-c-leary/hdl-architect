@@ -889,3 +889,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   yet confirmed): the first click selects the part and redraws the
   sheet, replacing the box, so the browser never sees a double-click on
   one element. Candidate fix (group A kind: code that promises it).
+- 19:24 "I want to add a crossbar, how do I indicate it is a crossbar?" Not in Add ▸ kinds (Crossbar is not a kind): it is the part menu's "Crossbar (def, every instance)" tick, on a part of any kind. Finding: undiscoverable; the Add menu is where the user looked.
