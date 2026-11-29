@@ -1252,3 +1252,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   4 perform action usages typed by the 3 defs (ForwardWrite twice); all 8
   flows resolved at both levels (S0 to forwardWriteToM0, writeCommand to
   command). Not an HA 2 file; nothing in the drone model changed.
+- 10:29 Learning SysML actions with the user (multiple ins/outs; waiting for a second input). Claude checked a DacConfigure example in SysON (`sensor-xbar-example`): an AcceptActionUsage (`action waitForGo accept go : GoSignal;`) and five successions from start to done all resolved. HA 2's schema has succession flows but no accept action: a candidate if scenarios that wait mid-way are wanted.
