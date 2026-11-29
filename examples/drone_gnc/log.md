@@ -1350,3 +1350,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Now it feels like we need to define them first and then we can use
   them." (A turn from decision 13's top-down "a step on a part makes it
   perform the action" toward define-first.)
+- 14:51 Decided (the user): "I don't think the walkthrough should create new
+  actions on [part defs]." One window to define a part def's actions,
+  for any part def ("so we can work with timestamp"); IP later
+  ("Anything we decide will apply to IP because each IP is also a [part
+  def]"). Claude to write the walkthrough and mockup before building.
