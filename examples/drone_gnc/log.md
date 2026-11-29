@@ -998,3 +998,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Without push down, moving them is by hand: every edge binding,
   interrupt and timestamp connection redone. Push down candidate fix
   (19:07) wanted again.
+- 20:49 "I can fix the timestamps by allowing multiple instances of the
+  timestamp input port. This is something I was allowing in HA1."
+  Claude checked: a port usage has no multiplicity in schema 0.11 (part
+  usages do: part mon : X[4]); SysML allows one (port ts :
+  TimeStampSink[3]), so it would be a schema change. But connect (ops.py)
+  does not limit a port to one wire: one sheet port can already bind to
+  several parts (a fan-out), as a sink here needs.
+- 20:49 Pause.
