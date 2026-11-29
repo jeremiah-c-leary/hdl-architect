@@ -281,6 +281,8 @@ class Store:
 
         try:
             report = resources.resource_report(self.paths, top)
+        except resources.NoTargetDevice as e:
+            return {"error": str(e), "noDevice": True}
         except core_model.ModelError as e:
             return {"error": str(e)}
         return resources.report_as_dict(report)

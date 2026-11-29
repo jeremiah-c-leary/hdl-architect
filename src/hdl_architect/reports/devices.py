@@ -85,6 +85,10 @@ def row(label: str, cells: list[str], verdict: str) -> str:
 
 def legend_lines(report: ResourceReport, fits: list[DeviceFit]) -> list[str]:
     lines = ["", "~ in the margin; ! past the device"]
+    if not report.target.device:
+        lines.append(
+            "no target device yet: choose one (Devices… in HA 2, or ha op set_device)"
+        )
     smallest = smallest_fit(fits)
     if smallest:
         lines.append(f"smallest that fits: {smallest}")
