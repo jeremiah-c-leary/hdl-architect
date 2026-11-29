@@ -1162,3 +1162,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   through the hierarchy searching for [part usages] that are not
   estimated." Candidate fix updated: the banner's "⚠ N not estimated"
   (today it opens Hierarchy…) opens the To estimate list.
+- 22:11 Estimates started: "starting the estimates now".
