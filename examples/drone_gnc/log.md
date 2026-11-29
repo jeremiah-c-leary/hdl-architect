@@ -1023,3 +1023,13 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   `ha check`: model ok. User told to reload HA 2.
 - 21:02 "Of course a problem with multiple fanouts could be timing
   issues."
+- 21:05 "Another option for the timestamps is to have the timestamp block
+  send multiple timestamps. Then the decision on routing could be made
+  at the source in one place instead of in the sinks. If one sink
+  decides to register the timestamp, but the others do not, then the
+  time stamps could be off." Claude: agreed; one source port per reader
+  (5) gives every reader its own wire with the same, source-owned
+  delay. Costs wires on the drawing (each subsystem gets one port per
+  reader inside it); a port multiplicity (TimeStampSource[5]) would
+  draw it as one. A delay setting on TimeStampSource (cycles) would
+  state the delay in the model either way.
