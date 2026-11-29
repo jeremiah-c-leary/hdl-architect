@@ -1312,3 +1312,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   action and move them?" Not yet: candidate (Shift+click / Shift+arrows
   to select several, then Move to group or Alt+arrows for all; the
   walkthrough had promised Shift+click and drag of several).
+- 13:5x Right-click Move to group "is working well". 13:59 All 37
+  actions filed (5 top groups, 1.3 with four device groups); the user
+  will add more groups and asked for Claude's view.
