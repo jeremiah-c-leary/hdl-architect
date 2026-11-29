@@ -949,3 +949,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   IMU_SEQUENCER], MB_CTRL, GNSS_CTRL, TIME_STAMP, SENSOR_XBAR);
   EXTERNAL_COMMUNICATION_SUBSYSTEM (RCVR_CTRL, TLM_CTRL, comm_xbar). 3
   levels, 22 part defs. Claude's dataflow review follows in the reply.
+- 20:06 Claude's review: missing (1) interrupts (none in the design, no
+  interrupt port def in the library), (2) watchdog to MOTOR_CTRL and its
+  clk/rst, (3) the RC receiver's timestamp across subsystems, (4) a
+  driver for GNSS_RESET_N. Questions: IMU_SEQUENCER without clk/rst; six
+  untyped internal ports. Housekeeping: Rtl2 and IMUCTRL unused;
+  comm_xbar and SENSOR_XBAR not ticked Crossbar.
+- 20:08 Pause.
