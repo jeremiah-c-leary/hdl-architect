@@ -782,3 +782,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: when an edit is refused as stale, say so in a window
     or banner with a Reload button, not just the status word; or the
     server notices the change and offers the reload itself.
+- 18:54 Reloaded the page: "I hit refresh in the browser and it worked."
