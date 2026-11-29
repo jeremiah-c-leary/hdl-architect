@@ -1108,7 +1108,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   needs a target to start from. The device can be set only in the Start
   box (the user left it empty in step 1) or by `ha op set_device`.
   Estimate… on a block says "no target device".
-- 21:38 The user chose option 1: a small fix in HA 2 (blocker).
+- (21:36 to 21:42, time not taken) The user chose option 1: a small fix in HA 2 (blocker).
 - 21:42 Fix built on branch `choose-device` (from `trial-fixes-a`, in a
   separate worktree) and merged into the trial branch: with no device,
   the banner says "No target device." with **Choose a device…**, which
