@@ -1355,3 +1355,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   for any part def ("so we can work with timestamp"); IP later
   ("Anything we decide will apply to IP because each IP is also a [part
   def]"). Claude to write the walkthrough and mockup before building.
+- 15:05 On the walkthrough of the part def's Actions window: no shortcut key
+  ("Keyboard shortcuts should be thought of holistically": right-click
+  only); starting the walk at a part's port left for later ("focus on
+  creating the actions first"). Asked: "Where does RegisterWrite get
+  defined?"
