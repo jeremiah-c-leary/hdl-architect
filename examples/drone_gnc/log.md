@@ -783,3 +783,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     or banner with a Reload button, not just the status word; or the
     server notices the change and offers the reload itself.
 - 18:54 Reloaded the page: "I hit refresh in the browser and it worked."
+- 18:55 "If there was an option to add clocks and reset at the time of
+  creation...maybe even the rest of the ports..."
+  - Candidate fix (extends 18:51): the New part window lists the part's
+    ports as rows, like New interface…'s settings (name, side, interface
+    from the family menu), with clock and reset rows already filled in;
+    one window makes the part and all its ports.
