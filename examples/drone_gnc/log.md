@@ -1323,3 +1323,21 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   now ("There are enough here to test out the process"). Interrupts:
   "they will be part of the [action defs]" (each walk shows the
   interrupt it uses). End of the Actions-window tryout, before step 7.
+- 14:3x Before step 7 the user asked whether an action def's first step
+  can come from inside the FPGA (a register read starts at the PS's
+  FPD_CSR_1). Claude: in SysML yes (a step on PS); in HA 2 no, a blocker:
+  the walk starts only at a sheet port, and PS is IP (HardMacro), which
+  "brings its own actions" (decision 13) but performs none, and HA 2 has
+  no way to give it any. Proposed: start the walk at a part's port, and
+  let New action… make actions on IP defined in the design's own files.
+- 14:38 The user: "the AXI4LITE_XBARs are IP also. I'm not sure we have a
+  strategy for handling the creation of IP at the moment. Maybe we
+  address that now...having IP for the xbars would have helped with
+  building the block diagram. I would have had all the ports and the
+  behaviors, etc... Same with the PS. It puts step 7 on pause."
+  Step 7 paused (not started). Facts: the design's four crossbar defs
+  (AXI4LITEXBARS1M2, ControlXBAR, CommXbar, SENSORXBAR) and PS were made
+  by hand in the design's file, ports only, no behaviours; HA's shipped
+  library has kinds and port defs but no IP; examples/fpga_one has one
+  package per IP (ip/axi_crossbar: ports, @IpConfig, @Provenance, no
+  performs).
