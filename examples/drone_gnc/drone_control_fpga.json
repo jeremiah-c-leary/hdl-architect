@@ -30,6 +30,38 @@
           {
             "name": "PS",
             "type": "PS"
+          },
+          {
+            "name": "DISCRETES",
+            "type": "DISCRETES"
+          },
+          {
+            "name": "MOTOR_CTRL",
+            "type": "MOTORCTRL"
+          },
+          {
+            "name": "EXTERNAL_SENSOR_SUBSYSTEM",
+            "type": "EXTERNALSENSORSUBSYSTEM"
+          },
+          {
+            "name": "EXTERNAL_COMMUNICATION_SUBSYSTEM",
+            "type": "EXTERNALCOMMUNICATIONSUBSYSTEM"
+          },
+          {
+            "name": "AXI4LITE_XBAR_S1_M2",
+            "type": "AXI4LITEXBARS1M2"
+          },
+          {
+            "name": "Control_XBAR",
+            "type": "ControlXBAR"
+          },
+          {
+            "name": "watchdog",
+            "type": "Watchdog"
+          },
+          {
+            "name": "timestamp",
+            "type": "TIMESTAMP"
           }
         ],
         "bindings": [
@@ -56,6 +88,126 @@
               "BOOT_FLASH_QSPI",
               "PS.BOOT_SPI_QSPI"
             ]
+          },
+          {
+            "ends": [
+              "BUZZER",
+              "DISCRETES.BUZZER"
+            ]
+          },
+          {
+            "ends": [
+              "ARMED",
+              "DISCRETES.ARMED"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_FIX",
+              "DISCRETES.GNSS_FIX"
+            ]
+          },
+          {
+            "ends": [
+              "FAULT",
+              "DISCRETES.FAULT"
+            ]
+          },
+          {
+            "ends": [
+              "ESC_1_COM",
+              "MOTOR_CTRL.ESC_1_COM"
+            ]
+          },
+          {
+            "ends": [
+              "ESC_2_COM",
+              "MOTOR_CTRL.ESC_2_COM"
+            ]
+          },
+          {
+            "ends": [
+              "ESC_3_COM",
+              "MOTOR_CTRL.ESC_3_COM"
+            ]
+          },
+          {
+            "ends": [
+              "ESC_4_COM",
+              "MOTOR_CTRL.ESC_4_COM"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_PPS",
+              "EXTERNAL_SENSOR_SUBSYSTEM.GNSS_PPS"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_UART_RX",
+              "EXTERNAL_SENSOR_SUBSYSTEM.GNSS_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_UART_TX",
+              "EXTERNAL_SENSOR_SUBSYSTEM.GNSS_UART_TX"
+            ]
+          },
+          {
+            "ends": [
+              "MB_I2C",
+              "EXTERNAL_SENSOR_SUBSYSTEM.MB_I2C"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_DRDY",
+              "EXTERNAL_SENSOR_SUBSYSTEM.IMU_DRDY"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_SPI",
+              "EXTERNAL_SENSOR_SUBSYSTEM.IMU_SPI"
+            ]
+          },
+          {
+            "ends": [
+              "RCVR_UART_RX",
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.RCVR_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_CTS_N",
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.TLM_CTS_N"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_UART_TX",
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.TLM_UART_TX"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_RTS_N",
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.TLM_RTS_N"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_UART_RX",
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.TLM_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "GNS_RESET_N",
+              "DISCRETES.GNS_RESET_N"
+            ]
           }
         ],
         "connections": [
@@ -69,6 +221,120 @@
             "ends": [
               "PS.sys_clk_50mhz",
               "PS.FPD_CSR_2_CLK"
+            ]
+          },
+          {
+            "ends": [
+              "AXI4LITE_XBAR_S1_M2.s1",
+              "PS.FPD_CSR_1"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.CSR",
+              "AXI4LITE_XBAR_S1_M2.M0"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.csr",
+              "AXI4LITE_XBAR_S1_M2.M1"
+            ]
+          },
+          {
+            "ends": [
+              "PS.FPD_CSR_2",
+              "Control_XBAR.S1"
+            ]
+          },
+          {
+            "ends": [
+              "Control_XBAR.M0",
+              "DISCRETES.csr"
+            ]
+          },
+          {
+            "ends": [
+              "Control_XBAR.M1",
+              "MOTOR_CTRL.csr"
+            ]
+          },
+          {
+            "ends": [
+              "Control_XBAR.M2",
+              "watchdog.csr"
+            ]
+          },
+          {
+            "ends": [
+              "watchdog.disable",
+              "MOTOR_CTRL.disable"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp.csr",
+              "AXI4LITE_XBAR_S1_M2.M2"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.Interrupt",
+              "PS.Interrupt_1"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.Interrupt",
+              "PS.Interrupt_0"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.TLM_INT",
+              "PS.Interrupt_2"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.timestamp",
+              "timestamp.timestamp0"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.timestamp",
+              "timestamp.timestamp1"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.gnss_int",
+              "PS.Interrupt_4"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.PPS_INT",
+              "PS.Interrupt_3"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_COMMUNICATION_SUBSYSTEM.timestamp_2",
+              "timestamp.timestamp_2"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.timestamp_2",
+              "timestamp.timestamp_3"
+            ]
+          },
+          {
+            "ends": [
+              "EXTERNAL_SENSOR_SUBSYSTEM.timestamp_3",
+              "timestamp.timestamp_4"
             ]
           }
         ],
@@ -386,14 +652,6 @@
             }
           },
           {
-            "name": "GNSS_RESET_N",
-            "type": "ResetOut",
-            "doc": "Resets the GNSS device",
-            "redefines": {
-              "active": "Low"
-            }
-          },
-          {
             "name": "TLM_RTS_N",
             "type": "BitOut",
             "doc": "Request to Send data to the TLM",
@@ -410,6 +668,13 @@
               "parity": "even",
               "stop_bits": 2,
               "inverted": true
+            }
+          },
+          {
+            "name": "GNS_RESET_N",
+            "type": "BitOut",
+            "redefines": {
+              "active": "Low"
             }
           }
         ]
@@ -501,6 +766,1038 @@
           {
             "name": "FPD_CSR_2_CLK",
             "type": "ClockIn"
+          },
+          {
+            "name": "Interrupt_1",
+            "type": "BitIn"
+          },
+          {
+            "name": "Interrupt_0",
+            "type": "BitIn"
+          },
+          {
+            "name": "Interrupt_2",
+            "type": "BitIn"
+          },
+          {
+            "name": "Interrupt_4",
+            "type": "BitIn"
+          },
+          {
+            "name": "Interrupt_3",
+            "type": "BitIn"
+          }
+        ]
+      },
+      {
+        "name": "DISCRETES",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "BUZZER",
+            "type": "BitOut"
+          },
+          {
+            "name": "ARMED",
+            "type": "BitOut"
+          },
+          {
+            "name": "GNSS_FIX",
+            "type": "BitOut"
+          },
+          {
+            "name": "FAULT",
+            "type": "BitOut"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "high",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "GNS_RESET_N",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "MOTORCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "ESC_1_COM",
+            "type": "DShot600Out"
+          },
+          {
+            "name": "ESC_2_COM",
+            "type": "DShot600Out"
+          },
+          {
+            "name": "ESC_3_COM",
+            "type": "DShot600Out"
+          },
+          {
+            "name": "ESC_4_COM",
+            "type": "DShot600Out"
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "disable",
+            "type": "BitIn",
+            "redefines": {
+              "active": "High"
+            }
+          }
+        ]
+      },
+      {
+        "name": "IMUCTRLSUBSYSTEM",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "SPI_MASTER",
+            "type": "SPI_MASTER"
+          },
+          {
+            "name": "REG_FILE",
+            "type": "REGFILE"
+          },
+          {
+            "name": "IMU_SEQUENCER",
+            "type": "IMUSEQUENCER"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "csr",
+              "REG_FILE.csr"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_SPI",
+              "SPI_MASTER.IMU_SPI"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_DRDY",
+              "IMU_SEQUENCER.IMU_DRDY"
+            ]
+          },
+          {
+            "ends": [
+              "Interrupt",
+              "IMU_SEQUENCER.Interrupt"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp",
+              "IMU_SEQUENCER.timestamp"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "SPI_MASTER.IMU_SEQUENCER",
+              "IMU_SEQUENCER.SPI_MASTER"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_SEQUENCER.REG_FILE",
+              "REG_FILE.IMU_SEQUENCER"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "IMU_SPI",
+            "type": "Spi4WireController"
+          },
+          {
+            "name": "IMU_DRDY",
+            "type": "BitIn"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "EXTERNALSENSORSUBSYSTEM",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "IMU_CONTROL_SUBSYSTEM",
+            "type": "IMUCTRLSUBSYSTEM"
+          },
+          {
+            "name": "MB_CTRL",
+            "type": "MBCTRL"
+          },
+          {
+            "name": "GNSS_CTRL",
+            "type": "GNSSCTRL"
+          },
+          {
+            "name": "SENSOR_XBAR",
+            "type": "SENSORXBAR"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "MB_I2C",
+              "MB_CTRL.MB_I2C"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_PPS",
+              "GNSS_CTRL.GNSS_PPS"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_UART_RX",
+              "GNSS_CTRL.GNSS_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_UART_TX",
+              "GNSS_CTRL.GNSS_UART_TX"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_DRDY",
+              "IMU_CONTROL_SUBSYSTEM.IMU_DRDY"
+            ]
+          },
+          {
+            "ends": [
+              "IMU_SPI",
+              "IMU_CONTROL_SUBSYSTEM.IMU_SPI"
+            ]
+          },
+          {
+            "ends": [
+              "csr",
+              "SENSOR_XBAR.S0"
+            ]
+          },
+          {
+            "ends": [
+              "Interrupt",
+              "IMU_CONTROL_SUBSYSTEM.Interrupt"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp",
+              "GNSS_CTRL.timestamp"
+            ]
+          },
+          {
+            "ends": [
+              "gnss_int",
+              "GNSS_CTRL.gnss_int"
+            ]
+          },
+          {
+            "ends": [
+              "PPS_INT",
+              "GNSS_CTRL.PPS_INT"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp_2",
+              "MB_CTRL.timestamp"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp_3",
+              "IMU_CONTROL_SUBSYSTEM.timestamp"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "IMU_CONTROL_SUBSYSTEM.csr",
+              "SENSOR_XBAR.M0"
+            ]
+          },
+          {
+            "ends": [
+              "MB_CTRL.csr",
+              "SENSOR_XBAR.M1"
+            ]
+          },
+          {
+            "ends": [
+              "GNSS_CTRL.csr",
+              "SENSOR_XBAR.M2"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "GNSS_PPS",
+            "type": "BitIn"
+          },
+          {
+            "name": "GNSS_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "GNSS_UART_TX",
+            "type": "UartTX"
+          },
+          {
+            "name": "MB_I2C",
+            "type": "I2cController"
+          },
+          {
+            "name": "IMU_DRDY",
+            "type": "BitIn"
+          },
+          {
+            "name": "IMU_SPI",
+            "type": "Spi4WireController"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          },
+          {
+            "name": "gnss_int",
+            "type": "BitOut"
+          },
+          {
+            "name": "PPS_INT",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp_2",
+            "type": "TimeStampSink"
+          },
+          {
+            "name": "timestamp_3",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "EXTERNALCOMMUNICATIONSUBSYSTEM",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "comm_xbar",
+            "type": "CommXbar"
+          },
+          {
+            "name": "RCVR_CTRL",
+            "type": "RCVRCTRL"
+          },
+          {
+            "name": "TLM_CTRL",
+            "type": "TLMCTRL"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "CSR",
+              "comm_xbar.s0"
+            ]
+          },
+          {
+            "ends": [
+              "RCVR_UART_RX",
+              "RCVR_CTRL.RCVR_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_CTS_N",
+              "TLM_CTRL.TLM_CTS_N"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_UART_TX",
+              "TLM_CTRL.TLM_UART_TX"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_RTS_N",
+              "TLM_CTRL.TLM_RTS_N"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_UART_RX",
+              "TLM_CTRL.TLM_UART_RX"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_INT",
+              "TLM_CTRL.Interrupt"
+            ]
+          },
+          {
+            "ends": [
+              "Interrupt",
+              "RCVR_CTRL.Interrupt"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp",
+              "TLM_CTRL.timestamp"
+            ]
+          },
+          {
+            "ends": [
+              "timestamp_2",
+              "RCVR_CTRL.timestamp"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "RCVR_CTRL.csr",
+              "comm_xbar.M0"
+            ]
+          },
+          {
+            "ends": [
+              "TLM_CTRL.csr",
+              "comm_xbar.M1"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "RCVR_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "TLM_CTS_N",
+            "type": "BitIn"
+          },
+          {
+            "name": "TLM_UART_TX",
+            "type": "UartTX"
+          },
+          {
+            "name": "TLM_RTS_N",
+            "type": "BitOut"
+          },
+          {
+            "name": "TLM_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "CSR",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut"
+          },
+          {
+            "name": "TLM_INT",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          },
+          {
+            "name": "timestamp_2",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "AXI4LITEXBARS1M2",
+        "specializes": [
+          "VendorIp",
+          "Crossbar"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "s1",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "M0",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M1",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M2",
+            "type": "Axi4LiteManager"
+          }
+        ]
+      },
+      {
+        "name": "ControlXBAR",
+        "specializes": [
+          "VendorIp",
+          "Crossbar"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "S1",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "M0",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M1",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M2",
+            "type": "Axi4LiteManager"
+          }
+        ]
+      },
+      {
+        "name": "Watchdog",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "disable",
+            "type": "BitOut",
+            "redefines": {
+              "active": "High"
+            }
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          }
+        ]
+      },
+      {
+        "name": "CommXbar",
+        "specializes": [
+          "VendorIp",
+          "Crossbar"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "s0",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "M0",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M1",
+            "type": "Axi4LiteManager"
+          }
+        ]
+      },
+      {
+        "name": "RCVRCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "RCVR_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "TLMCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "TLM_CTS_N",
+            "type": "BitIn"
+          },
+          {
+            "name": "TLM_UART_TX",
+            "type": "UartTX"
+          },
+          {
+            "name": "TLM_RTS_N",
+            "type": "BitOut"
+          },
+          {
+            "name": "TLM_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "MBCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "MB_I2C",
+            "type": "I2cController"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "GNSSCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "GNSS_PPS",
+            "type": "BitIn"
+          },
+          {
+            "name": "GNSS_UART_RX",
+            "type": "UartRX"
+          },
+          {
+            "name": "GNSS_UART_TX",
+            "type": "UartTX"
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          },
+          {
+            "name": "gnss_int",
+            "type": "BitOut"
+          },
+          {
+            "name": "PPS_INT",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "SENSORXBAR",
+        "specializes": [
+          "VendorIp",
+          "Crossbar"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "S0",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "M0",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M1",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M2",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "M3",
+            "type": "Axi4LiteManager"
+          }
+        ]
+      },
+      {
+        "name": "SPI_MASTER",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "IMU_SPI",
+            "type": "Spi4WireController"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "IMU_SEQUENCER"
+          }
+        ]
+      },
+      {
+        "name": "REGFILE",
+        "specializes": [
+          "RegisterFile"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "IMU_SEQUENCER"
+          }
+        ]
+      },
+      {
+        "name": "IMUSEQUENCER",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "IMU_DRDY",
+            "type": "BitIn"
+          },
+          {
+            "name": "SPI_MASTER"
+          },
+          {
+            "name": "REG_FILE"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "Interrupt",
+            "type": "BitOut",
+            "redefines": {
+              "active": "High"
+            }
+          },
+          {
+            "name": "timestamp",
+            "type": "TimeStampSink"
+          }
+        ]
+      },
+      {
+        "name": "TIMESTAMP",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "csr",
+            "type": "Axi4LiteSubordinate"
+          },
+          {
+            "name": "timestamp1",
+            "type": "TimeStampSource"
+          },
+          {
+            "name": "timestamp0",
+            "type": "TimeStampSource"
+          },
+          {
+            "name": "timestamp_2",
+            "type": "TimeStampSource"
+          },
+          {
+            "name": "timestamp_3",
+            "type": "TimeStampSource"
+          },
+          {
+            "name": "timestamp_4",
+            "type": "TimeStampSource"
           }
         ]
       }

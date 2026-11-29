@@ -1048,3 +1048,28 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   RCVR_CTRL, timestamp_3 to MB_CTRL, timestamp_4 to IMU_SEQUENCER (through
   IMU_CONTROL_SUBSYSTEM). `ha check`: model ok. The names mix two series
   (timestamp0/1 typed, _2 to _4 from HA 2's taken-name suffix): C.15.
+- 21:18 "I think I am done. I do not want to go through the effort of
+  putting the hierarchy on the left into a subsystem on my own. I think
+  the number of columns could be an architecture smell also. I also
+  moved watchdog to reduce the height of Control_XBAR. I just traded a
+  column for height though. The right side could become a subsystem
+  also. The crossbars entangle the design like a clock or reset."
+  - Finding: without push down (19:07), the user chose not to restructure
+    a design they thought should be restructured. The missing command
+    shaped the architecture.
+  - Top sheet now 7 columns; subsystem sheets 2, 2 and 3.
+- End of step 5: 18:50 to 21:18, 148 minutes, about 106 of work (42 of
+  pauses: 20:08 to 20:43 and 20:49 to 20:56). 3 levels; 18 part defs
+  besides the top and its interfaces: PS, 2 subsystems on the top with
+  DISCRETES, MOTOR_CTRL, watchdog, timestamp and 2 crossbars; 2 more
+  crossbars and an IMU subsystem inside. New interface
+  TimeStampSource/Sink; 5 interrupts; 5 timestamp paths, one per reader.
+  `ha check`: model ok. Clocks and resets not yet assigned (step 7).
+  - HA 2 friction, by weight: no push down; clocks and resets on every
+    part; the stale page after an outside edit; submenus near the right
+    edge and on hover; Name… vs Rename (VHDL name)…; port sides shared
+    between instances and between a box and its sheet; double-click not
+    opening a sheet; no wire selection (and Delete deleting the part).
+  - Design found by the drawing: interrupts follow the csr tree;
+    the time base moved to the top; one timestamp source per reader
+    ("every fan-out has an owner").

@@ -79,6 +79,33 @@
         "name": "DShot600In",
         "doc": "The other end of a DShot600Out.",
         "conjugateOf": "DShot600Out"
+      },
+      {
+        "name": "Time",
+        "doc": "Managing Time",
+        "isAbstract": true
+      },
+      {
+        "name": "TimeStampSource",
+        "doc": "48 bit timestamp",
+        "specializes": [
+          "Time"
+        ],
+        "attributes": [
+          {
+            "name": "time",
+            "direction": "out",
+            "type": "LogicVector",
+            "redefines": {
+              "width": 64
+            }
+          }
+        ]
+      },
+      {
+        "name": "TimeStampSink",
+        "doc": "The other end of a TimeStampSource.",
+        "conjugateOf": "TimeStampSource"
       }
     ]
   }
