@@ -1194,3 +1194,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   resources table in Excel. I can literally watch each row being
   generated so it takes a while." (The roll-up and device fit follow
   every edit.)
+- 22:26 Break. "At this point I would have enough to do the bid. The rest
+  could be done if the bid is won. The architecture could change between
+  the bid and being awarded, that has happened more than once."
+  - Finding: steps 1 to 6 are the bid: ports, PS, scenario titles,
+    breakdown, estimates and device. A milestone the tool could mark.
+  - Candidate: keep the bid's model as a baseline (a git tag, or a saved
+    copy) and show what changed since it (a model compare), for when the
+    architecture changes before award.
