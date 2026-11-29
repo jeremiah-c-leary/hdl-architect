@@ -1369,3 +1369,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   an Items section (New interface…, Properties…); AXI4-Lite gets a
   RegisterWriteResponse item. Interrupt as Level or its own item def: not
   answered yet.
+- 15:18 Interrupt: no item def of its own (nothing needs to tell it apart;
+  the meaning is in the usage's name, like irq : std_logic). The user:
+  update the drone's library port_defs.json; "the walkthrough is good
+  enough to build and then I can provide feedback." Claude builds branch
+  part-actions (from actions-window).
