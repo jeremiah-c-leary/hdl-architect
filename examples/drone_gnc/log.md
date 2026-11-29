@@ -1228,3 +1228,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - The outline also changed the design: telemetry transmit split by CTS
     asserted/deasserted; "Software checks telemetry can be sent" added;
     "what GNSS_FIX actually means" asked.
+- 09:15 "I want to understand the taxonomy of performed actions and actions etc... It doesn't sound like my numbered tree is an [action decomposition]. It is a functional breakdown in MBSE terms, but is it an [action decomposition]? Can you educate me on this so I can assess if this is the way forward?" Claude explains (from knowledge of SysML v2, no source opened): composition vs specialization vs package membership; the tree is partly each.
