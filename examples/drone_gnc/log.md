@@ -1210,3 +1210,21 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   h; about 5.3 h without the blockers and step 6's discussion), 568
   elapsed. The user: "It is definitely easier than the Visio/Excel method
   I have used."
+- 09:10 (Before step 7, designing HA 2's actions view.) The user: an
+  actions banner under the resource banner ("looks good"); "Actions…"
+  opens a window like Devices… ("we will need a lot of real estate");
+  "we should use the SysML term for what the collection of [actions] are
+  and I keep forgetting what it is." A user-made behavioural hierarchy of
+  the actions, numbered (1.0 Status and Control: 1.1 External
+  indicators, 1.2 External control, 1.3 External device configuration
+  by device, 1.4 Communication status; 2.0 PPS; 3.0 Operational; 4.0
+  Communication links: 4.1 Receiver, 4.2 Telemetry), with status and
+  statistics per action: "a single list of actions is not enough for a
+  person to understand what the device does." The Performs side panel
+  and the footprint banner would go. "Is this too much for HA2 to
+  manage? Does it belong somewhere else? ... Honestly, as I wrote out
+  the example above it seems like an overwhelming amount of work for
+  this example."
+  - The outline also changed the design: telemetry transmit split by CTS
+    asserted/deasserted; "Software checks telemetry can be sent" added;
+    "what GNSS_FIX actually means" asked.
