@@ -861,3 +861,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: a click selects a wire (highlighted); Delete deletes
     the selection, whatever it is; clicking anything that isn't the
     selected part clears it.
+- 19:13 What went well: "I like how there is a minimum vertical distance
+  between ports on a [part def]. I can squish them together and they
+  always go to a set distance apart."
