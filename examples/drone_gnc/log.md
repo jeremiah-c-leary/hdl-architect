@@ -1182,3 +1182,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Wanted: estimating by comparison with reference blocks (after the
     trial); a To estimate list by part def, opened from the banner's
     "⚠ N not estimated".
+- 22:19 (After step 6.) The PS's estimate (1000 LUT, 1500 FF) is the AXI4
+  to AXI4-Lite converter: "I usually put the AXI4 to AXI4 Lite converter
+  in the PS block diagram. I should make it a separate entry."
