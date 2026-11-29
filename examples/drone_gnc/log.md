@@ -1096,3 +1096,15 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:29 Retrospective on step 5 requested; written as
   `retrospective-2.md` (candidate fixes 27 to 48).
 - 21:33 The user's view of retrospective 2: went well overall, "a lot better than my Visio diagramming"; clocks and resets "very monotonous"; with one clock on a part, HA 2 could assign it to every port of the part. Added to retrospective-2.md.
+
+## Step 6: estimates and the device
+
+- 21:36 "We might be at a blocking state. I do not see a way to set the
+  target device and I can't apply any estimates without a target device.
+  Is there a way in HA2 to set the target device?" Confirmed blocker:
+  with no device the resource banner shows only the error ("has no
+  target device: add `attribute device : <device>`") and no Devices…
+  button; Devices… compares devices of the target's own family, so it
+  needs a target to start from. The device can be set only in the Start
+  box (the user left it empty in step 1) or by `ha op set_device`.
+  Estimate… on a block says "no target device".
