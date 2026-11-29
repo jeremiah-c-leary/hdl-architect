@@ -1087,3 +1087,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   block, and the leaves are known now; the result picks the device,
   which the clocks step and generation need); refresh in generation. Plan
   change pending the user's decision.
+- 21:29 The user: "Yes, record it." The plan, from here:
+  6. Estimates and the device (new)
+  7. Actions matching the scenarios (was 6)
+  8. Clocks and resets (was 7)
+  9. Memory map (was 8)
+  10. Generation (was 9)
+- 21:29 Retrospective on step 5 requested; written as
+  `retrospective-2.md` (candidate fixes 27 to 48).
