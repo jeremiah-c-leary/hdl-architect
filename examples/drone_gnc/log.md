@@ -1364,3 +1364,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   interface library, "so IP and a project can use the same [item defs] so
   everything will connect"; a project's own (TimeStamp) with its own
   interfaces. (The library's PortDefs has 11 families, no item defs yet.)
+- 15:12 Decided (the user): items declared on the interface (port def), the
+  port picked first in the Actions window; a design's own interfaces get
+  an Items section (New interface…, Properties…); AXI4-Lite gets a
+  RegisterWriteResponse item. Interrupt as Level or its own item def: not
+  answered yet.
