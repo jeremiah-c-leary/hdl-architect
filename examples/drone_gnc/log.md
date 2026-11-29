@@ -806,3 +806,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   model ok. Also a part def Rtl2 (kind Rtl) that no part uses: likely left
   by a first try. Finding: a part def left behind when its part goes, as
   with the action defs in step 4.
+- 19:00 "When assigning the clock for the reset, it should look up the
+  clocks on the [part def]." The reset's `clock_port` setting is a
+  free-text String (rst on DISCRETES: clock_port "clk", typed).
+  - Candidate fix: `clock_port` as a picker of the part def's clock
+    ports (ClockIn/ClockOut), as the Boolean picker; and `ha check`
+    refuses a clock_port that names no clock port of the part. Joins
+    D.17 (enumerations) and the step 3 "Sampled by" idea for AXI.
