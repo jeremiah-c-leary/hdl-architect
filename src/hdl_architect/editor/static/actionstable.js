@@ -7,11 +7,11 @@
 // added by walking the sheet (actionwalk.js); [+ Action] adds one by hand.
 import * as actionHops from "./actionhops.js";
 import * as actions from "./actions.js";
-import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
+import * as partActionsWindow from "./partactionswindow.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -19,7 +19,7 @@ import * as svg from "./svg.js";
 
 const INGRESS = "in";
 const EGRESS = "out";
-const NEW_ACTION_DEF = "(new action def)";
+const DEFINE_ACTIONS = "(define actions)";
 const NOT_PERFORMED = "not performed";
 /** Part kinds that bring their own actions (core/action_ops.py, IP_KINDS). */
 const IP_KINDS = new Set(["VendorIp", "HardMacro"]);
@@ -136,22 +136,15 @@ function actionDefCell(place) {
   return cell;
 }
 
+/** What the part performs (define first: no other action def, nor a new one, here). */
 function actionDefGroups(step) {
-  const performed = performedActionDefs(step.partDef);
-  const groups = [
-    { label: `Performed by ${step.part || "no part"}`, names: performed },
+  return [
+    {
+      label: `Performed by ${step.part || "no part"}`,
+      names: performedActionDefs(step.partDef),
+      extra: [[DEFINE_ACTIONS, `Define actions of ${step.part}…`]],
+    },
   ];
-  if (isIp(step.partDef)) return groups;
-  const others = model
-    .actionDefNames()
-    .filter((name) => !performed.includes(name) && name !== composedName());
-  groups.push({ label: "Other action defs", names: others });
-  groups.push({
-    label: "",
-    names: [],
-    extra: [[NEW_ACTION_DEF, "New action def…"]],
-  });
-  return groups;
 }
 
 function performedActionDefs(defName) {
@@ -419,7 +412,7 @@ function setPart(place, part) {
 }
 
 function setActionDef(place, value) {
-  const actionDef = askedActionDef(value);
+  const actionDef = askedActionDef(value, place.step);
   if (!actionDef) {
     redraw();
     return;
@@ -427,10 +420,11 @@ function setActionDef(place, value) {
   store.applyOp("set_step_action", { ...where(place), action: actionDef });
 }
 
-/** The action def chosen, or the name of a new one asked for. */
-function askedActionDef(value) {
-  if (value === NEW_ACTION_DEF) return dialogs.askName("New action def:", "");
-  return value;
+/** The action def chosen; "Define actions of …" opens the part's Actions window instead. */
+function askedActionDef(value, performer) {
+  if (value !== DEFINE_ACTIONS) return value;
+  partActionsWindow.openPartActions(performer.part, performer.partDef);
+  return null;
 }
 
 /** No port: the line's item no longer says which port it uses, and loses its links. */
@@ -471,8 +465,15 @@ function discardDraft(draft) {
 }
 
 /** The draft's action def makes the action, named after it (ReadFrame: readFrame). */
+function draftPerformer(draft) {
+  return {
+    part: draft.part,
+    partDef: model.partType(state.editor.sheet, draft.part),
+  };
+}
+
 function chooseDraftActionDef(draft, value) {
-  const actionDef = askedActionDef(value);
+  const actionDef = askedActionDef(value, draftPerformer(draft));
   if (!actionDef) {
     redraw();
     return;

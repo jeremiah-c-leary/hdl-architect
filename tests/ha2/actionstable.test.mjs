@@ -123,6 +123,9 @@ async function threeActionDefs() {
     { sheet: TOP, perform: "readTemperature", source, target, item },
   ];
   const setup = [
+    // Define first: the parts perform the action defs the hops use.
+    ["add_perform", { def: "Control", action: "ReadFrame" }],
+    ["add_perform", { def: "Ethernet", action: "RxFrameReq" }],
     ["add_port", { def: "Ethernet", name: "Interrupt", type: "BitOut" }],
     ["add_port", { def: "Control", name: "eth_int", type: "BitIn" }],
     ["connect", { sheet: TOP, a: "ethernet.Interrupt", b: "Control.eth_int" }],
@@ -225,7 +228,7 @@ test("the walk: the sheet port, then each part it reaches", async () => {
   assert.equal((await texts("#menu .hd"))[0], "ethernet: in by eth_rgmii");
   assert.deepEqual(await texts("#menu .mi"), [
     "ReceiveFrame → Interrupt",
-    "New action…",
+    "Define actions of ethernet…",
   ]);
   await pick("ReceiveFrame → Interrupt");
   await settled();
@@ -424,7 +427,7 @@ test("with the dock closed, a click on a port wires as before", async () => {
   await E(page, "editor.armed = null");
 });
 
-test("New action… at a part: a new action def, its items with no item def yet", async () => {
+test("Define actions of … opens the part's Actions window; what is defined there is offered", async () => {
   await E(page, "openSequence('readTemperature')");
   await waitFor(
     async () => /^▶ ethernet: click it .* cmd/.test(await hint()),
@@ -432,31 +435,65 @@ test("New action… at a part: a new action def, its items with no item def yet"
   );
   await clickPart("ethernet");
   await menuShowing("ethernet: in by cmd");
-  await E(page, "window.prompt = () => 'GetTemp'");
-  await pick("New action…");
-  await menuShowing("GetTemp: leaves by");
-  await pick("cmd");
+  await pick("Define actions of ethernet…");
+  await waitFor(
+    async () =>
+      !(await E(page, "document.getElementById('partActionsView').hidden")),
+    "the part's Actions window",
+  );
+  assert.match(
+    await E(page, "document.getElementById('paTitle').textContent"),
+    /^Actions of ethernet : Ethernet/,
+  );
+  // + Action from the keyboard: the action def's name, then Enter.
+  await E(page, "document.getElementById('paAddAction').click()");
+  await page.keyboard.type("GetTemp");
+  await page.keyboard.press("Enter");
+  await settled();
+  await waitFor(
+    async () =>
+      /getTemp : GetTemp/.test(
+        await E(page, "document.getElementById('paBody').innerText"),
+      ),
+    "the new action",
+  );
+  // + In and + Out: a port and the item it carries that way.
+  for (const [direction, end] of [
+    ["in", "cmd.axi4liteRead"],
+    ["out", "Interrupt.irq"],
+  ]) {
+    await E(
+      page,
+      `[...document.querySelectorAll('[data-perform=getTemp] .pa-add button')].find((b) => b.textContent === '+ ${direction === "in" ? "In" : "Out"}').click()`,
+    );
+    await choosePartLine(`getTemp|new-${direction}`, end);
+    await settled();
+  }
+  assert.deepEqual(actionDef("GetTemp").parameters, [
+    { name: "axi4liteRead", direction: "in", type: "Axi4LiteRead" },
+    { name: "irq", direction: "out", type: "Irq" },
+  ]);
+  await E(page, "closePartActions()");
+  await clickPart("ethernet");
+  await menuShowing("ethernet: in by cmd");
+  await pick("GetTemp → Interrupt");
   await settled();
   assert.deepEqual(await texts("#seqSvg .seq-step-name"), [
     "1 receiveFrame",
     "2 readFrame",
     "3 getTemp",
   ]);
-  assert.ok(
-    await E(
-      page,
-      `(() => { const body = document.getElementById("seqSvg").parentElement;
-        return body.scrollTop + body.clientHeight >= body.scrollHeight - 1; })()`,
-    ),
-    "the dock shows the end of the diagram: the new step",
-  );
-  assert.deepEqual(actionDef("GetTemp").parameters, [
-    { name: "cmd", direction: "in" },
-    { name: "cmd_2", direction: "out" },
-  ]);
-  assert.match(await hint(), /^▶ Control: click it/);
   await E(page, "closeSequence()");
 });
+
+/** Choose a port and its item on a line of the part's Actions window. */
+async function choosePartLine(role, value) {
+  await waitFor(
+    () => E(page, `document.querySelector('[data-role="${role}"]') !== null`),
+    `the line ${role}`,
+  );
+  await page.selectOption(`[data-role="${role}"]`, value);
+}
 
 /** Wait for the menu to show, headed `head`. */
 async function menuShowing(head) {

@@ -42,14 +42,28 @@ def add_part_action(model: Model, def_name: str, spec: dict) -> Result:
     """The part def performs action def `spec["action"]` (made if new) as
     perform usage `spec["name"]` (else named after the action def). For an
     action def that has items, `spec["ports"]` ({item: port}) says which
-    port each travels by."""
+    port each travels by: the port must carry an item of that name and
+    direction (checked before any change)."""
+    ports = spec.get("ports") or {}
+    check_ports_carry(model, def_name, (spec["action"], ports))
     added = action_ops.add_perform(model, def_name, spec["action"], spec.get("name"))
     perform = added.data["name"]
     notes = list(added.notes)
-    for item, port in (spec.get("ports") or {}).items():
-        via = {"item": item, "port": port}
+    for item, port in ports.items():
+        via = {"item": item, "port": port, "portItem": item}
         notes += action_ops.set_item_port(model, def_name, perform, via).notes
     return Result([], notes, data={"name": perform})
+
+
+def check_ports_carry(model: Model, def_name: str, wanted: tuple) -> None:
+    """Each item of the action def travels by a port that carries it."""
+    action, ports = wanted
+    if not ports:
+        return
+    definition = action_ops.action_def(model, action)[2]
+    for item, port in ports.items():
+        direction = action_ops.find_parameter(definition, item)["direction"]
+        carried_item(model, (def_name, Line(direction, port, item)))
 
 
 def add_action_line(model: Model, def_name: str, perform: str, line: Line) -> Result:
