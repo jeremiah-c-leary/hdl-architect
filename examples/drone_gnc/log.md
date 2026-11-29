@@ -966,3 +966,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   the PS, or one interrupt wire per subsystem. Candidate fix: global
   nets by family (a GlobalNets family any interface can join), plus a
   collecting kind for interrupts.
+- 20:41 (Pause.) "It almost seems I should have some exceptions, but that is
+  going against my hypothesis that I need a better architecture."
+  Claude: a test for an exception: a signal every block takes the same
+  way (a service: clock, reset, time base) is a net; a signal that is
+  part of one action's dataflow is a wire, and its mess is architecture
+  feedback. The timestamp passes as a service; interrupts could follow
+  the csr crossbar tree (one per subsystem), which keeps the hypothesis.
