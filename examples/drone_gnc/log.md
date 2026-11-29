@@ -991,3 +991,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     connects to (Interrupt, Interrupt_2), not the part.
   - Open: the edge port is now GNS_RESET_N (BitOut, was GNSS_RESET_N,
     ResetOut) and driven by MOTOR_CTRL.
+- 20:45 "It feels like the left side of my diagram should be its own
+  subsystem." Left side now: EXTERNAL_COMMUNICATION_SUBSYSTEM,
+  EXTERNAL_SENSOR_SUBSYSTEM, timestamp, AXI4LITE_XBAR_S1_M2 (all on
+  FPD_CSR_1); right: Control_XBAR, DISCRETES, MOTOR_CTRL, watchdog (FPD_CSR_2).
+  Without push down, moving them is by hand: every edge binding,
+  interrupt and timestamp connection redone. Push down candidate fix
+  (19:07) wanted again.
