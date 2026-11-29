@@ -1136,3 +1136,23 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate feature: estimating by comparison with reference blocks.
     Claude's design in the reply. (The example describes MOTOR_CTRL; the
     user named MB_CTRL.)
+- 22:06 "After the trial. I will just make up numbers here from my
+  experience. The source of the estimates I get from building Vivado code
+  out of context and from past resource estimate reports. But having them
+  all in one place and the ability to filter against what I have done
+  before would be invaluable. Especially if I can compare against like
+  functions."
+  - Decided: estimate by comparison after the trial; references from
+    out-of-context Vivado builds and past resource estimate reports.
+- 22:06 "I wonder if there should be a resource estimate view that shows
+  you all the unique blocks that need estimating. I could instantiate
+  multiple SPI masters, but I only need a single estimate for all of
+  them. Same with crossbars. If I have five 1-subordinate 4-manager
+  crossbars, I only need to estimate one of them. That would be based on
+  the [part def] and the hierarchy probably doesn't matter. I just need
+  the list of things to estimate."
+  - Claude: estimates already belong to the part def (one Estimate… for
+    every instance), and the core already totals by definition
+    (/api/resources "definitions"); the view would be a list of leaf part
+    defs, each with its instance count and status, unestimated first.
+    Candidate fix.
