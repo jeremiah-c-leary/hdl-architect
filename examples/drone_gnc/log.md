@@ -827,3 +827,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (Subsystem) also present: the IMU in progress.
   - Finding: MOTOR_CTRL's rst has no `active`; DISCRETES's says high.
     Nothing asks for it (the window's settings are all optional).
+- 19:05 "The active options of a reset should be a pick list, I'm probably
+  mixing High with high." Joins D.17 (enumerations). The values in the
+  model now: "High" 4, "high" 3, "Low" 3, "low" 2, "rising edge" 1.
+  The library's doc says "low" or "high"; nothing enforces it. Raises
+  D.17 (enumerations) to the top of group D.
