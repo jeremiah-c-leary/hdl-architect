@@ -1011,3 +1011,15 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 20:58 "Look at the external communication subsystem, I just tied timestamp to RCVR_CTRL and TLM_CTRL." Fan-out worked: two bindings from the one timestamp edge port (TLM_CTRL.timestamp, RCVR_CTRL.timestamp), both parts in column 1. `ha check`: model ok.
 - 21:00 "It does" (two wires share one vertical run). Timestamp fanned out in EXTERNAL_SENSOR_SUBSYSTEM too.
   Claude's check: timestamp now reaches every reader: GNSS_CTRL, MB_CTRL, IMU_CONTROL_SUBSYSTEM (and inside it IMU_SEQUENCER), RCVR_CTRL, TLM_CTRL, from the one counter (FC-01). `ha check`: model ok.
+- 21:00 "I fixed #2, that was an error. Could you delete the Rtl2 and
+  IMUCTRL. Could you fix #1."
+- 21:02 At the user's request, Claude, outside HA 2 (third such edit):
+  the seven VHDL names set to the names the user gave (PS Interrupt_0 to
+  4, the crossbar's M2, TLM_CTRL's Interrupt) with HA 2's own operations
+  through `ha op` (set_port_name to drop the readable name, then
+  rename_port, which updates every wire); the unused part defs Rtl2 and
+  IMUCTRL removed by a script, and the renamed ports' layout entries
+  moved. Tried first on a scratch copy; the real result is identical.
+  `ha check`: model ok. User told to reload HA 2.
+- 21:02 "Of course a problem with multiple fanouts could be timing
+  issues."
