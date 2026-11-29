@@ -914,3 +914,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     parent's left instead (as desktop menus do).
   - Workaround: right-click further left (scroll the sheet, or Ctrl+-).
 - 19:36 "Well...I can, but I have to play around with the pixels I am on." Workable, not a blocker: left for after the trial.
+- 19:36 "Hmmm...maybe it is always that way." A second cause, anywhere on
+  the sheet: a submenu opens and closes on hover with no delay, so a
+  pointer moving diagonally from a family's row towards an interface
+  further down the submenu crosses the next family's row, which swaps
+  the submenu. Only a straight move right, then down, works; the last
+  family has no row below it, so it always works.
+  - Candidate fix: keep the open submenu while the pointer is heading
+    into it (a short delay, or the "menu aim" triangle desktop menus
+    use), as well as the open-on-the-left fix.
