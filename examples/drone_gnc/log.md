@@ -1185,3 +1185,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 22:19 (After step 6.) The PS's estimate (1000 LUT, 1500 FF) is the AXI4
   to AXI4-Lite converter: "I usually put the AXI4 to AXI4 Lite converter
   in the PS block diagram. I should make it a separate entry."
+- 22:23 Noted, not done: the AXI4 to AXI4-Lite converter(s) as their own
+  VendorIp part(s) between the PS's FPD_CSR ports and the crossbars, with
+  the PS's estimate moved to them. Library gap: no full AXI4 interface
+  (only AXI4-Lite and AXI4-Stream); candidate fix (group E).
+- 22:23 What went well: "This was one of the quickest steps. In my process
+  this takes a while. I have to run a Visual Basic macro to generate the
+  resources table in Excel. I can literally watch each row being
+  generated so it takes a while." (The roll-up and device fit follow
+  every edit.)
