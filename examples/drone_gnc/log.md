@@ -789,3 +789,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     ports as rows, like New interface…'s settings (name, side, interface
     from the family menu), with clock and reset rows already filled in;
     one window makes the part and all its ports.
+- 18:56 "If we allow adding of a bunch of ports at creation then the fast
+  connection creation by clicking existing ports would be
+  compromised...something to think about."
+  - Note for the candidate fix: ports typed into the New part window
+    would then have to be connected one by one, where clicking a port
+    and then the part makes the matching port and the connection in one
+    step. The window would hold only ports nothing on the sheet already
+    gives (clock, reset); a part's other ports come from clicking. Open.
