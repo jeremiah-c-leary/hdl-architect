@@ -1269,3 +1269,26 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     to the first, so its ports and hops would be wrong for M1 to M3.
   - Candidate fix: allocate to the perform usage (part.perform), and the
     walk records which one (the exit picked).
+- 12:xx to 13:33 (times not taken before 13:04) Design of the step 7
+  blockers with the user: the actions banner and the Actions… window
+  (walkthrough and mockup approved; the user said yes to empty groups, an
+  action next to groups, and Ctrl+Enter to open). Claude built them on
+  branch `actions-window` (from choose-device), 13:04 to 13:33:
+  - the allocation names the perform usage (`part.perform`); the walk
+    menu names each perform usage when a part performs a def more than
+    once; New action… with a def the part already performs makes another
+    perform usage (forwardWriteToM1);
+  - schema 0.12: packages inside packages, a group's name readable text;
+    the generated SysML qualifies references into them; checked in SysON;
+  - the banner (open action, status, "N of M walked", Sequence, Steps,
+    Footprint, ✕) and the window (groups, keyboard outliner, Properties…);
+    the Performs panel and the footprint bar removed.
+  Tried on a scratch copy of the drone model (37 actions, grouped from the
+  keyboard, `ha check` ok). Deviations from the walkthrough, reported: Tab
+  on an action files it into the first group below it (a group's own
+  actions come before its groups); readable action names are shown from
+  the identifier (`Software_arms_motors`), not stored.
+- 13:35 The user: merge it in ("I will restart the server and play with
+  it before starting step 7"), and the drone file may move to schema 0.12
+  when the first group is made. Merged into the trial branch (e1b3774);
+  245 Python tests pass there, `ha check` on the drone model ok.
