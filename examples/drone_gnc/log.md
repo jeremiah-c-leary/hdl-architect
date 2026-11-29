@@ -1007,3 +1007,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   several parts (a fan-out), as a sink here needs.
 - 20:49 Pause.
 - 20:56 Resumed: "start logging again".
+- 20:57 "So I can do a fanout of greater than one? And the lines will draw vertical?" Claude, from the code (not yet tried): yes; each wire is drawn on its own as across, down or up, across, turning just in front of the port it ends at, so wires to parts in one column share one vertical run.
