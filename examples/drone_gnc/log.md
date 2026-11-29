@@ -765,3 +765,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     takes the name and kind, and offers the part's clock and reset ports
     (ClockIn/ResetIn by default), so every new Subsystem, Rtl or vendor
     part starts with them instead of needing two Add a port steps.
+- 18:52 "I can't seem to add an RTL block...is the server running?" The
+  server was running (pid from ss, answering on :8765) and the model's
+  library has Rtl. "Add Rtl…" is only in a sheet column's right-click
+  menu, next to "Add Subsystem…". No new part in the file yet.
+  - Finding: where to add a part isn't discoverable, and a missing menu
+    entry looks like a dead server (B.7, the menu bar).
