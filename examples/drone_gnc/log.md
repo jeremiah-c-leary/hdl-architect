@@ -1244,3 +1244,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     (a package), not an action; the decomposition is the walk below each
     scenario. Recommendation changed from decomposition to packages for
     the tree.
+- 09:59 Claude wrote SENSORXBAR as SysML text (general action defs
+  ForwardWrite, ForwardReadRequest, ReturnReadResponse; port items;
+  perform action usages per manager port; flows) and, with SysON started
+  by the user, checked it in SysON project `sensor-xbar-example`: the
+  part def specializes VendorIp and Crossbar; 5 ports with their items;
+  4 perform action usages typed by the 3 defs (ForwardWrite twice); all 8
+  flows resolved at both levels (S0 to forwardWriteToM0, writeCommand to
+  command). Not an HA 2 file; nothing in the drone model changed.
