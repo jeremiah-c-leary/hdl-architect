@@ -16,9 +16,10 @@ export function showBanner(report) {
 }
 
 function bannerContents(report) {
+  if (report.noDevice) return noDeviceContents();
   if (report.error) return [element("span", report.error, "rb-error")];
   return [
-    devicesButton(),
+    devicesButton("Devices…"),
     element("b", report.device, "rb-device"),
     ...report.resourceNames.map((name) => namedBar(resourceUse(report, name))),
     ...incompleteNote(report),
@@ -62,9 +63,17 @@ function incompleteNote(report) {
   return [note];
 }
 
-function devicesButton() {
-  const button = element("button", "Devices…", "rb-devices");
-  button.title = "The design on every device of this family; choose another";
+/** No device yet: say so, and offer the device view to choose the first one. */
+function noDeviceContents() {
+  return [
+    element("span", "No target device.", "rb-error"),
+    devicesButton("Choose a device…"),
+  ];
+}
+
+function devicesButton(label) {
+  const button = element("button", label, "rb-devices");
+  button.title = "The design on every device of this family; choose one";
   button.onclick = () => deviceView.openDeviceView();
   return button;
 }

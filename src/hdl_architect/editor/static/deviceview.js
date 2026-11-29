@@ -11,6 +11,9 @@ import * as svg from "./svg.js";
 
 let shownFits = null;
 
+const NO_TARGET_NOTE =
+  "No target device yet: Use one to make it the target (undo takes it back).";
+
 const VERDICT_CLASSES = {
   fits: "dv-fits",
   "uses margin": "dv-uses-margin",
@@ -22,6 +25,13 @@ const VERDICT_CLASSES = {
 export async function openDeviceView() {
   svg.$("deviceView").hidden = false;
   await refreshDeviceView();
+  if (shownFits && !shownFits.error && !shownFits.target) focusFirstUse();
+}
+
+/** Choosing a first device from the keyboard: Tab on from the first Use. */
+function focusFirstUse() {
+  const first = svg.$("dvTable").querySelector(".dv-use button");
+  if (first) first.focus();
 }
 
 export function closeDeviceView() {
@@ -60,8 +70,7 @@ function drawDeviceView() {
   table.innerHTML = "";
   svg.$("dvNote").textContent = noteText();
   if (shownFits.error) return;
-  svg.$("dvTitle").textContent =
-    `Devices: ${shownFits.top} on ${shownFits.family}, smallest first`;
+  svg.$("dvTitle").textContent = titleText();
   table.append(headerRow(), ...shownFits.devices.map(deviceRow));
 }
 
@@ -137,12 +146,23 @@ export function useDevice(device) {
   return store.applyOp("set_device", { def: shownFits.top, device });
 }
 
-/** The error, or a warning that the design is not complete yet. */
+function titleText() {
+  const where = `${shownFits.top} on ${shownFits.family}, smallest first`;
+  if (!shownFits.target) return `Choose a target device: ${where}`;
+  return `Devices: ${where}`;
+}
+
+/** The error, or what the comparison does not know yet. */
 function noteText() {
   if (shownFits.error) return shownFits.error;
+  const notes = [];
+  if (!shownFits.target) notes.push(NO_TARGET_NOTE);
   const missing = shownFits.toBreakDown.length + shownFits.notEstimated.length;
-  if (!missing) return "";
-  return `⚠ ${missing} blocks to break down or estimate: the design will grow.`;
+  if (missing)
+    notes.push(
+      `⚠ ${missing} blocks to break down or estimate: the design will grow.`,
+    );
+  return notes.join(" ");
 }
 
 function tag(text) {

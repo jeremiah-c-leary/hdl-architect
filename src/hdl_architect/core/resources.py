@@ -124,14 +124,25 @@ def leaves(block: BlockUse) -> list[BlockUse]:
     return [leaf for child in block.children for leaf in leaves(child)]
 
 
+class NoTargetDevice(ModelError):
+    """The FPGA names no target device yet (HA 2 then offers to choose one)."""
+
+
 def resource_report(search_path, top: str) -> ResourceReport:
     """Roll the estimates up from the leaves of `top` and find its target."""
     model = _JsonModel(search_path)
     top_definition = part_def(model, top)
     target = target_of(model, top_definition)
+    return walk_report(model, top_definition, target)
+
+
+def walk_report(
+    model: _JsonModel, top_definition: dict, target: Target
+) -> ResourceReport:
+    """The roll-up of `top_definition`, counted in `target`'s family."""
     problems: list[str] = []
     walk = HierarchyWalk(model, target, problems)
-    top_use = walk.block(top_definition, path=top)
+    top_use = walk.block(top_definition, path=top_definition["name"])
     return ResourceReport(target, top_use, problems)
 
 
@@ -179,7 +190,7 @@ def device_attribute(model: _JsonModel, fpga: dict) -> str:
         type_name = unqualified(attribute["type"])
         if specializes(model, type_name, DEVICE_ROOT):
             return type_name
-    raise ModelError(
+    raise NoTargetDevice(
         f"{fpga['name']} has no target device: add `attribute device : <device>` "
         f"(a device is an attribute def specializing {DEVICE_ROOT})"
     )
@@ -428,23 +439,75 @@ class DeviceFit:
 
 
 def device_fits(search_path, top: str) -> tuple[ResourceReport, list[DeviceFit]]:
-    """The design against every device of its target's family, smallest first."""
-    report = resource_report(search_path, top)
+    """The design against every device of its target's family, smallest first.
+    With no target yet, against every device of the library's one family, so
+    that a first target can be chosen (its report's target device is "")."""
     model = _JsonModel(search_path)
+    top_definition = part_def(model, top)
+    report = walk_report(
+        model, top_definition, comparison_target(model, top_definition)
+    )
     devices = family_devices(model, report.target.family)
     fits = [device_fit(model, report, device) for device in devices]
     return report, sorted(fits, key=lambda fit: (size_of(fit), fit.device))
 
 
-def family_devices(model: _JsonModel, family: str) -> list[str]:
-    """The devices (non-abstract FpgaDevice specializations) of a family."""
+def comparison_target(model: _JsonModel, fpga: dict) -> Target:
+    """The FPGA's target, or, if it has none yet, an empty one in the only family."""
+    try:
+        return target_of(model, fpga)
+    except NoTargetDevice:
+        return untargeted(model, fpga)
+
+
+def untargeted(model: _JsonModel, fpga: dict) -> Target:
+    """No device yet: the library's one family, with no capacity of its own."""
+    family = only_family(model)
+    names = resource_names(model, family)
+    return Target(
+        device="",
+        family=family,
+        resource_names=names,
+        capacity=with_zeros({}, names),
+        margins=with_zeros(margins_of(model, fpga), names),
+    )
+
+
+def only_family(model: _JsonModel) -> str:
+    """The family of every device in the library; an error if none or several."""
+    families = sorted(
+        {
+            unqualified(family_attribute(model, name)["type"])
+            for name in all_devices(model)
+        }
+    )
+    if len(families) == 1:
+        return families[0]
+    found = ", ".join(families) if families else "none"
+    raise ModelError(
+        f"cannot offer devices to choose from: the device library has one family "
+        f"per design, and has {found}. Set the device with "
+        "`ha op set_device def=<FPGA> device=<device>`."
+    )
+
+
+def all_devices(model: _JsonModel) -> list[str]:
+    """Every device (non-abstract FpgaDevice specialization) in the library."""
     return [
         name
         for name, entry in model.defs.items()
         if entry[0] == "attributeDefs"
         and not entry[1].get("isAbstract")
         and specializes(model, name, DEVICE_ROOT)
-        and unqualified(family_attribute(model, name)["type"]) == family
+    ]
+
+
+def family_devices(model: _JsonModel, family: str) -> list[str]:
+    """The devices of a family."""
+    return [
+        name
+        for name in all_devices(model)
+        if unqualified(family_attribute(model, name)["type"]) == family
     ]
 
 

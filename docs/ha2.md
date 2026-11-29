@@ -209,6 +209,10 @@ never estimated.
   (`attribute resourceMargins : ZynqUltraScalePlusMargins { :>> bram36 = 20; }`;
   the family's defaults apply otherwise). "⚠ 5 to break down" warns that
   the bars leave blocks out. Hover a bar for the numbers.
+- **No device yet** (a new design may leave it empty): the banner says "No
+  target device." and offers **Choose a device…**, the same view as
+  Devices… below, on every device of the library's family, with no target
+  marked and the first **Use** focused (Tab to the next, Enter to use it).
 - **Devices…** (left of the device name) shows the design on every device
   of the family, smallest first, with the same bars and the FPGA's own
   margins: **Use**, the fit, the device, then its bars; the smallest device

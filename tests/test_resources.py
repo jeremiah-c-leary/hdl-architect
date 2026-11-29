@@ -92,16 +92,41 @@ def test_a_design_that_does_not_fit(wifi_copy, capsys):
 
 
 def test_an_fpga_without_a_target_device(wifi_copy, capsys):
-    def remove_device(definition):
-        definition["attributes"] = [
-            a for a in definition["attributes"] if a["name"] != "device"
-        ]
-
     change_def(wifi_copy, FPGA, TOP, remove_device)
     with pytest.raises(ModelError, match="no target device"):
         resource_report([wifi_copy], TOP)
     assert ha(["report", "resources", "--path", str(wifi_copy), "--top", TOP]) == 1
     assert "no target device" in capsys.readouterr().err
+
+
+def remove_device(definition: dict) -> None:
+    definition["attributes"] = [
+        a for a in definition["attributes"] if a["name"] != "device"
+    ]
+
+
+def test_without_a_target_the_devices_are_the_library_s_one_family(wifi_copy, capsys):
+    """A new design may have no device yet: the comparison still lists the
+    family's devices, so HA 2 can offer the first choice."""
+    from hdl_architect.core.resources import device_fits, smallest_fit
+
+    change_def(wifi_copy, FPGA, TOP, remove_device)
+    report, fits = device_fits([wifi_copy], TOP)
+    assert report.target.device == ""
+    assert report.target.family == "ZynqUltraScalePlusResources"
+    assert len(fits) == 25
+    assert smallest_fit(fits) == "XCZU1CG"
+    assert ha(["report", "devices", "--path", str(wifi_copy), "--top", TOP]) == 0
+    assert "no target device yet" in capsys.readouterr().out
+
+
+def test_without_a_target_the_server_says_so(wifi_copy):
+    from hdl_architect.editor.server import Store
+
+    change_def(wifi_copy, FPGA, TOP, remove_device)
+    report = Store([wifi_copy]).resources(TOP)
+    assert report["noDevice"] is True
+    assert "no target device" in report["error"]
 
 
 def add_estimate(definition: dict) -> None:

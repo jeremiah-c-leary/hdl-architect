@@ -40,7 +40,7 @@ async function fetchReport() {
 /** The component menu's estimate item: enter one, or why it cannot have one. */
 export function estimateItems(component) {
   if (!latestReport || latestReport.error) {
-    return [{ head: "Estimate: no target device" }];
+    return [{ head: "Estimate: no target device (Choose a device… above)" }];
   }
   if (isRollUp(component.def)) {
     return [{ head: "Resources: the sum of its parts" }];
