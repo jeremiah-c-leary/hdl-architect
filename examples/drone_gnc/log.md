@@ -973,3 +973,21 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   part of one action's dataflow is a wire, and its mess is architecture
   feedback. The timestamp passes as a service; interrupts could follow
   the csr crossbar tree (one per subsystem), which keeps the hypothesis.
+- 20:43 Resumed (pause 20:08 to 20:43, with discussion). "I think the
+  interrupts are wired up. The watchdog is fixed and the timestamps are
+  almost all done."
+- 20:44 Claude's look: `ha check`: model ok. timestamp (TIMESTAMP, Rtl) on
+  the top sheet with a TimeStampSource for each subsystem (new interface
+  TimeStampSource/Sink); watchdog has clk, rst and disable to MOTOR_CTRL;
+  five interrupt wires to the PS (IMU, GNSS message, PPS, RC, telemetry),
+  each its own wire.
+  - Finding: click-to-connect named the PS's new ports after the other
+    part (EXTERNAL_SENSOR_SUBSYSTEM, ..._2, ..._3); the user then used
+    Name… (Interrupt_0 to 4), which changes the readable name, not the
+    VHDL name (shortName). The same on the crossbar (M2, VHDL timestamp)
+    and TLM_CTRL (Interrupt, VHDL TLM_INT). The C.13 confusion, now
+    with consequences for the generated entity.
+  - Candidate fix: a click-made port is named after the port it
+    connects to (Interrupt, Interrupt_2), not the part.
+  - Open: the edge port is now GNS_RESET_N (BitOut, was GNSS_RESET_N,
+    ResetOut) and driven by MOTOR_CTRL.
