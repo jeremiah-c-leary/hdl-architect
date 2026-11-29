@@ -872,3 +872,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   the file had no TLM port on it: undone or not yet saved. Parts now:
   EXTERNAL_SENSOR_SUBSYSTEM (GNSS, MB_I2C, IMU ports, clk, rst, csr) and
   EXTERNAL_COMMUNICATION_SUBSYSTEM (no ports yet).
+- 19:19 "Adding clocks and resets is a pain because they are on every [part
+  def]." Repeats 18:51/18:56 with use: each part needs Add a port ▸
+  ClocksAndResets twice, then the reset's clock_port and active typed,
+  then both assigned in the Clocks & resets panel. Raises the New part
+  window's clock and reset rows (and the clock badge, 19:03) in the
+  triage.
