@@ -1303,3 +1303,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   HA 2's own windows, not prompt()): + Group, Enter, Rename and + Action
   ask by the browser's prompt today; Properties… is already an HA 2
   window. Not a blocker.
+- 13:48 Asked how to make a group under a group (Claude: Enter, then Tab;
+  no "New group inside" yet: possible candidate). Then: "creating the
+  hierarchy is very keyboard friendly. I appreciate that"
