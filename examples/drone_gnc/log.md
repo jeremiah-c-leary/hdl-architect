@@ -1073,3 +1073,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Design found by the drawing: interrupts follow the csr tree;
     the time base moved to the top; one timestamp source per reader
     ("every fan-out has an owner").
+- 21:23 (After step 5, not step time.) "In previous block diagrams in Visio
+  I have removed the CSR routing because it is not the interesting part
+  of the design. I don't know how you set crossbars if they are not
+  [part usages] in the design. Clocks and reset are ubiquitous and they
+  transcend hierarchy. That is different than a xbar." Claude agrees:
+  crossbars stay parts. Candidate fix: a view choice, "Show register
+  wires" off, hiding csr wires (and optionally the crossbar parts) on the
+  sheet, with each csr port tagged by the crossbar port it hangs off; the
+  model unchanged; the tree in the Memory map panel.
