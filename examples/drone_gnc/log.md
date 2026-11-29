@@ -1082,3 +1082,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   wires" off, hiding csr wires (and optionally the crossbar parts) on the
   sheet, with each csr port tagged by the crossbar port it hangs off; the
   model unchanged; the tree in the Memory map panel.
+- 21:26 "I think we need to add an estimation step before step 6, or would
+  it be after step 8?" Claude: before step 6 (estimates are per leaf
+  block, and the leaves are known now; the result picks the device,
+  which the clocks step and generation need); refresh in generation. Plan
+  change pending the user's decision.
