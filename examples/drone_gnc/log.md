@@ -1341,3 +1341,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   library has kinds and port defs but no IP; examples/fpga_one has one
   package per IP (ip/axi_crossbar: ports, @IpConfig, @Provenance, no
   performs).
+- 14:42 The user, on IP and beyond: "It seems we need something to define the
+  actions of [part defs] like timestamp. It would be the same thing we
+  would use for IP, but I think we need something. I believe we would need
+  to define the [part defs] actions before they can be used in a....forgot
+  the name, but when you chain the [part usages] together. I think before
+  I said we could just create them on the fly, but now I am not so sure.
+  Now it feels like we need to define them first and then we can use
+  them." (A turn from decision 13's top-down "a step on a part makes it
+  perform the action" toward define-first.)
