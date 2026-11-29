@@ -1117,3 +1117,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   device comparison works without a target. Tests: 232 Python, 114
   browser (a new one drives it from the keyboard), all pass. The user
   to restart the server (Python changed) and reload.
+- 21:47 "That worked. I was able to select the XCZU5EG and now the estimate option works in a right click popup." The model file has `attribute device : XCZU5EG`. Blocker cleared.
