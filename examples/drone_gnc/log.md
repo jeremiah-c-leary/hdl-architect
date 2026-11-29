@@ -935,3 +935,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     order from the part's box; then (to decide) moving it on one moves
     it on the other, so the two never drift apart.
 - 19:49 What went well: "Making a connection to a port on the wrong side moves the port to the correct side."
+- 19:57 "A lot of the context menu items for [part usages] could go into a
+  properties window." Extends C.13 (Properties… for a port) to parts.
+  Claude's split: the window holds facts (name, definition, kind,
+  Crossbar, description, the def's name); the menu keeps actions (Open
+  its sheet, Add a port, Flip, Move a column, Memory map windows…,
+  Delete).
