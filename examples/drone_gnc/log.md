@@ -1414,3 +1414,37 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   ports that carry no items yet (TIMESTAMP's five timestamp ports:
   TimeStampSource has none). Tried by keyboard on a copy of the drone
   model; browser tests 123/123.
+- 17:36 The user: "that feels better. How do I set the types on the
+  timestamp [port def]? I thought I did create the timestamp item."
+  TimeStampSource has the signal `out time : LogicVector` (width 64),
+  from step 2, and no items: a signal (a wire) and an item (what travels)
+  look alike in the windows. Claude points to Items of TimeStampSource….
+- 17:44 The user added out time : TimeStamp with Items of TimeStampSource…
+  and saw it offered. Friction: closing the Actions window to find the
+  right-click menu. Idea (the user): "a [package] window with tabs for the
+  parts of the package: [Item] [action def] [part def]", with a tab
+  flagged when something is incomplete (TimeStampSource had no item).
+  Claude mocks it up; nothing built.
+- 17:49 Edit outside HA 2, at the user's request ("could you delete the
+  TimeStamp item I created? I would like to see what it feels like if it
+  is not there and I have to add it"), made with HA's own operations:
+  set_item_port (enableTimeStamp.TimeStamp no longer by timestamp1) and
+  set_interface_items (TimeStampSource: no items). Kept: EnableTimeStamp's
+  out item TimeStamp, now with no port. The user had named the item
+  TimeStamp with no item def (name and item def look alike in Items of …).
+  ha check: ok. Backup in the scratchpad. The user asked for the package
+  window (tabs) to try; Claude builds it.
+- 17:5x The user, mid-build: "it feels as if we arranged the tabs from left
+  to right in the order in which information is defined in the package
+  based on dependencies, then I would know I could work on a tab if
+  everything to the left of it was good." Tabs: Items [item def],
+  Interfaces [port def], Actions [action def], Parts [part def].
+- 17:50 to 17:54 Claude built the package window on package-window (b3b4e8e,
+  merged 4189891): top bar Package; a tab per kind, ✓ or ⚠N, opens on the
+  first tab with a ⚠; To do says why; Items… and Actions… fix a row from
+  there (the Actions window opens over it). Ports no action uses are
+  listed on Parts but not flagged (Claude's default; the user did not
+  answer). On the drone model: Items ✓, Interfaces ⚠3 (UartTX,
+  DShot600Out, TimeStampSource carry no items), Actions ⚠1
+  (EnableTimeStamp's TimeStamp has no item def), Parts ⚠1
+  (enableTimeStamp.TimeStamp travels by no port). Browser tests 126/126.
