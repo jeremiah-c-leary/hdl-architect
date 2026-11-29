@@ -813,3 +813,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     ports (ClockIn/ClockOut), as the Boolean picker; and `ha check`
     refuses a clock_port that names no clock port of the part. Joins
     D.17 (enumerations) and the step 3 "Sampled by" idea for AXI.
+- 19:03 "Is there another way to represent clk and resets than as ports on
+  a block since they are not connected? I had tried to think of something
+  but was unable to find something that was satisfactory. Any thoughts?"
+  Claude's options: keep them as ports in the model and change only the
+  drawing (a clock-domain badge on the block, or clock-domain colouring
+  showing crossings); against dropping the ports for a part attribute.
+  Open, for after the trial.
