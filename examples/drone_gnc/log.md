@@ -845,3 +845,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     and for each connection that now crosses its boundary adds a port on
     it, a connection outside and a binding inside. And the reverse, "Pull
     up". (Hierarchical schematic editors have both.)
+- 19:10 "On the [part usages] we just need to show the [part usage] name. We
+  do not need to show the [part def]. That could come up as part of a
+  hover. So the PS should just say \"PS\" instead of \"PS  PS * HardMacro\".
+  It will be cleaner. Some of the names do not fit into the [part usage]."
+  - Candidate fix: a part's box shows its name only (the kind still in
+    its colour); the part def and kind in a hover tooltip. Long names
+    (IMU_CTRL_SUBSYSTEM) then fit, or the box widens to its name.
