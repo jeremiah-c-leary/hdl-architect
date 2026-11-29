@@ -1404,3 +1404,64 @@ svg text {
 .pa-shared {
   padding-left: 24px;
 }
+
+#packageView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#packageView[hidden] {
+  display: none;
+}
+.pk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pk-tab {
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 4px 12px;
+  background: transparent;
+}
+.pk-tab.pk-open {
+  background: var(--panel);
+  font-weight: bold;
+}
+.pk-tab.pk-todo {
+  color: #b45309;
+}
+#pkBody {
+  padding: 6px 12px 12px;
+  font-size: 13px;
+}
+.pk-hint,
+.pk-empty {
+  padding: 4px 0 8px;
+}
+.pk-table {
+  border-collapse: collapse;
+}
+.pk-table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 12px 2px 0;
+}
+.pk-table td {
+  padding: 3px 12px 3px 0;
+  vertical-align: top;
+}
+.pk-mark,
+.pk-problems {
+  color: #b45309;
+}

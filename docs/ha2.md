@@ -387,6 +387,21 @@ call the actions of a composed action def "steps": `add_step`, ...)
   them some). "used by N steps" counts the
   steps allocated to the action. Clocks and resets are not offered: they
   are nets, not data.
+- **Package** (top bar) lists the design's own definitions (not the
+  library's), a tab per kind, in the order they depend on each other:
+  **Items** [item def], **Interfaces** [port def] (their items are typed by
+  item defs), **Actions** [action def] (theirs too), **Parts** [part def]
+  (ports typed by interfaces; they perform action defs). Each tab says ✓ or
+  ⚠N: when every tab to its left is ✓, it can be worked on. It opens on the
+  first tab with a ⚠. A ⚠ row says why under **To do**: an item def
+  nothing uses; an interface (a driving role, not a clock or reset) that
+  carries no items, or an item with no item def; a part's action def that
+  gets and gives nothing, or has an item with no item def; a part def's
+  action item that travels by no port. **Items…** and **Actions…** on a
+  row fix it from there (the Actions window opens over it; Esc closes one
+  window at a time). Parts also lists the ports no action uses (not a ⚠:
+  a port may need none). Sheets are not listed: their actions are the
+  scenarios.
 - **What a port carries** comes from its interface: the library's
   interfaces declare the standard protocols' items (AXI4-Lite: `write`,
   `writeResponse`, `readRequest`, `readData`; SPI, I2C, UART, MDIO, RGMII,

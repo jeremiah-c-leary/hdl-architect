@@ -61,3 +61,20 @@ export function drivingRole(portDefName) {
     return model.unqualifiedName(definition.conjugateOf);
   return model.unqualifiedName(portDefName);
 }
+
+/** "csr.write": the port end a performed action's item uses, from the part def's flows; "" if none. */
+export function itemPortEnd(defName, perform, item) {
+  const ref = `${perform.name}.${item.name}`;
+  const ports = new Set(model.portsOfDef(defName).map(model.portId));
+  for (const flow of model.partDef(defName).flows || []) {
+    const end = flowPortEnd(flow, ref, item.direction);
+    if (end && ports.has(end.split(".")[0])) return end;
+  }
+  return "";
+}
+
+function flowPortEnd(flow, ref, direction) {
+  if (direction === "in" && flow.to === ref) return flow.from;
+  if (direction === "out" && flow.from === ref) return flow.to;
+  return null;
+}

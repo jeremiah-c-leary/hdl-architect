@@ -74,8 +74,10 @@ document.addEventListener("keydown", (event) => {
     event.key === "Escape" &&
     isOpen() &&
     !document.querySelector("dialog[open]")
-  )
+  ) {
+    event.preventDefault(); // the package window, under it, stays open
     closePartActions();
+  }
 });
 window.addEventListener(state.MODEL_SAVED_EVENT, () => {
   if (isOpen()) drawWindow();
@@ -359,21 +361,9 @@ function onlyItem(portName, direction, name) {
   return "";
 }
 
-/** "csr.write": the port end the action's item uses, from the part def's flows; "" if none. */
+/** "csr.write": the port end the action's item uses on the part shown; "" if none. */
 function portEnd(perform, item) {
-  const ref = `${perform.name}.${item.name}`;
-  const ports = new Set(model.portsOfDef(shown.def).map(model.portId));
-  for (const flow of model.partDef(shown.def).flows || []) {
-    const end = flowPortEnd(flow, ref, item.direction);
-    if (end && ports.has(end.split(".")[0])) return end;
-  }
-  return "";
-}
-
-function flowPortEnd(flow, ref, direction) {
-  if (direction === "in" && flow.to === ref) return flow.from;
-  if (direction === "out" && flow.from === ref) return flow.to;
-  return null;
+  return portItems.itemPortEnd(shown.def, perform, item);
 }
 
 // ------------------------------------------------------------------ uses and sharing
