@@ -1256,3 +1256,16 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 10:31 "Framing action defs in terms of Gherkin is helping me align with the SysML definition. I think I got the action def down."
 - 10:48 The user asked whether DacConfigure needs an in for the discrete. Claude: yes; checked in SysON a DacConfigure2 (in item go; inner flows from each writeRegN.spiFrame to the def's spiFrames, which the first version lacked) and a DacController part def performing it with flows from its ports: all names resolved. Open, not verified in the spec: how an accept with no `via` is tied to the def's `go` input.
 - 10:58 How a step ties to its performer: HA 2's convention (core/actions.py) is an [allocation] in the part def that performs the scenario (`allocate readTemperature.readSensor to temp_if;`), the part's def performing the step's action def. Claude checked a drone-shaped example in SysON: two AllocationUsages (enableImuReads.forward to SENSOR_XBAR, enableImuReads.enable to IMU_CONTROL_SUBSYSTEM) resolved.
+- 11:21 The user: "Wouldn't SysML need to know which [action usage] to use
+  since SENSOR_XBAR is a crossbar?" (SENSORXBAR performs ForwardWrite
+  once per manager port.) Claude: yes; allocating to the part is
+  ambiguous. SysML can allocate the step to the part's performed usage:
+  `allocate enableImuReads.forward to SENSOR_XBAR.forwardWriteToM0;`,
+  checked in SysON (the end resolves to the PerformActionUsage).
+  - Finding (HA 2 bug, likely a step 7 blocker): HA 2 allocates a step to
+    the part only, and core/actions.py performance_of takes the part
+    def's FIRST perform of the step's action def. A part performing one
+    def several times (a crossbar, once per manager port) always resolves
+    to the first, so its ports and hops would be wrong for M1 to M3.
+  - Candidate fix: allocate to the perform usage (part.perform), and the
+    walk records which one (the exit picked).
