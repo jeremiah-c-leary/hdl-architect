@@ -956,3 +956,13 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   untyped internal ports. Housekeeping: Rtl2 and IMUCTRL unused;
   comm_xbar and SENSOR_XBAR not ticked Crossbar.
 - 20:08 Pause.
+- 20:22 (During the pause.) "The timestamp and interrupts are like global
+  signals because they go everywhere and my planar diagram gets messed
+  up." Today only six port defs are global nets (ops.py GLOBAL_DEFS:
+  clock, reset, SYSREF in and out), hard-coded; a new interface can't be
+  one. Claude: the timestamp is a fan-out like a clock (one source, many
+  readers): a global net. Interrupts are a fan-in (many sources, one
+  reader): a global net whose drivers are collected into a vector at
+  the PS, or one interrupt wire per subsystem. Candidate fix: global
+  nets by family (a GlobalNets family any interface can join), plus a
+  collecting kind for interrupts.
