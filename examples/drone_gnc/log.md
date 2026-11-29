@@ -1163,3 +1163,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   estimated." Candidate fix updated: the banner's "⚠ N not estimated"
   (today it opens Hierarchy…) opens the To estimate list.
 - 22:11 Estimates started: "starting the estimates now".
+- 22:16 "I just got lost on what I had estimated and what I didn't, so I
+  had already backtracked." The To estimate list (22:06) needed within
+  five minutes. Claude listed the leaf part defs from the file: 13 of 16
+  estimated; left: CommXbar, RCVRCTRL, TLMCTRL (all in
+  EXTERNAL_COMMUNICATION_SUBSYSTEM).
