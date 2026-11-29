@@ -1393,3 +1393,24 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (14:5x, "Go ahead an update the port_defs.json file"): the drone's
   library/port_defs.json replaced by the new library's (it was identical to
   the old one). `ha check` on the drone model: ok.
+- 16:54 Trying the part's Actions… window, + Action. The user: "i'm not
+  sure the a list of all the existing action defs is useful". The action
+  def field lists every [action def] in the model, the 39 scenarios
+  included, which no part performs. Candidate fix (not a blocker).
+- 17:12 The user added enableTimeStamp on TIMESTAMP (an in line, csr ·
+  write). Friction: "the "csr - write : RegisterWrite" is too confusing."
+  Wants a table (Direction, Port, Item), the [port usage] picked first and
+  then one of the [items] it carries, two clicks, + new. "Part of me wants
+  to follow SysML in this... I just added enableTimeStamp, but that is a
+  [perform action ???] and an [action def]? Maybe that is where I am
+  confused." Claude explains the two elements and mocks up the table.
+- 17:14 to 17:28 The user: "yeah, please build the table...I feel we are in
+  the phase where I'm not sure exactly what I want so we will be
+  prototyping for a bit." Claude built it on part-actions (c2512ef, merged
+  aa71227): a table per action (Direction, Port, Item, Item def), + Item
+  (direction, then port, then the port's item, picked when only one),
+  + Action asks only the action def's name (the list of all action defs
+  dropped: the 16:54 candidate fix), Perform again…, and a note naming the
+  ports that carry no items yet (TIMESTAMP's five timestamp ports:
+  TimeStampSource has none). Tried by keyboard on a copy of the drone
+  model; browser tests 123/123.
