@@ -1315,3 +1315,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 13:5x Right-click Move to group "is working well". 13:59 All 37
   actions filed (5 top groups, 1.3 with four device groups); the user
   will add more groups and asked for Claude's view.
+- 14:20 The user reorganized (3 top groups: status and control,
+  Operational, Initialization; pairs grouped together; 39 actions, two
+  new: "Software checks if telemetry can be sent", "software sends
+  message to GNSS") and asked for a review.
