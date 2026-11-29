@@ -395,15 +395,15 @@ test("the view docks under the sheet, which stays in sight", async () => {
     "the dock does not cover it",
   );
 
-  // The footprint is on with the dock; its button turns it off and on.
+  // The footprint is on with the dock; the banner's button turns it off and on.
   assert.ok((await texts("#canvas .fp-badge")).length > 0, "the footprint");
-  await E(page, "document.getElementById('seqFootprint').click()");
+  await E(page, "document.querySelector('.ab-footprint').click()");
   assert.equal((await texts("#canvas .fp-badge")).length, 0, "off");
   assert.equal(
     await E(page, "document.getElementById('sequenceView').hidden"),
     false,
   );
-  await E(page, "document.getElementById('seqFootprint').click()");
+  await E(page, "document.querySelector('.ab-footprint').click()");
   assert.ok((await texts("#canvas .fp-badge")).length > 0, "on again");
 
   // Another sheet does not perform this action: the dock closes.
@@ -468,31 +468,39 @@ async function menuShowing(head) {
   );
 }
 
-test("+ Perform action… makes the sheet perform a new action def", async () => {
+test("+ Action in the Actions window makes the sheet perform a new action def", async () => {
   await E(page, "openSheet('Control')");
-  await E(page, "window.prompt = () => 'ReportStatus'");
-  await E(page, "document.getElementById('addPerform').click()");
+  await E(page, "openActionsWindow()");
+  await E(page, "window.prompt = () => 'Report status'");
+  await E(page, "document.getElementById('avAddAction').click()");
   await settled();
   await waitFor(
     async () =>
-      /reportStatus : ReportStatus/.test(
-        await E(page, "document.getElementById('performs').innerText"),
+      /Report status/.test(
+        await E(page, "document.getElementById('avTree').innerText"),
       ),
-    "the new perform listed",
+    "the new action listed",
   );
-  // The dock opens on it, footprint on, ready to walk.
+  assert.ok(actionDef("Report_status"), "its action def");
+  // Ctrl+Enter opens it: the window closes, the dock opens on its steps,
+  // footprint on, ready to walk.
+  await page.keyboard.press("Control+Enter");
   await waitFor(
     async () =>
       !(await E(page, "document.getElementById('sequenceView').hidden")),
     "the dock open",
   );
-  assert.match(
-    await E(page, "document.getElementById('seqTitle').textContent"),
-    /^reportStatus : ReportStatus/,
+  assert.equal(
+    await E(page, "document.getElementById('actionsView').hidden"),
+    true,
   );
   assert.equal(
-    await E(page, "document.getElementById('footprintBar').hidden"),
-    false,
+    await E(page, "document.querySelector('.ab-name').textContent"),
+    "Report status",
+  );
+  assert.equal(
+    await E(page, "document.querySelector('.ab-footprint.cur') !== null"),
+    true,
     "footprint on",
   );
 });

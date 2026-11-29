@@ -175,28 +175,45 @@ def test_refusals_change_nothing(wifi):
     assert session.docs == before
 
 
-def test_properties_rename_the_action_def_and_set_its_description(wifi):
+def test_properties_rename_the_action_def_describe_and_file_it(wifi):
     session = grouped(wifi)
     result = session.run(
         "set_action_properties",
-        action="Software_enables_buzzer",
+        sheet=TOP,
+        perform="software_enables_buzzer",
         name="Software sounds the buzzer",
         doc="When software sets the buzzer bit\nThen the buzzer sounds",
+        group=["Timing"],
     )
     assert result.data == {"action": "Software_sounds_the_buzzer"}
-    group = fpga_package(session)["packages"][0]["packages"][0]
-    assert group["actionDefs"] == [
-        {
-            "name": "Software_sounds_the_buzzer",
-            "doc": "When software sets the buzzer bit\nThen the buzzer sounds",
-        }
-    ]
+    timing = fpga_package(session)["packages"][1]
+    assert timing["actionDefs"][-1] == {
+        "name": "Software_sounds_the_buzzer",
+        "doc": "When software sets the buzzer bit\nThen the buzzer sounds",
+    }
     perform = next(
         p
         for p in session.part_def(TOP)["performs"]
         if p["name"] == "software_enables_buzzer"
     )
     assert perform["type"] == "Software_sounds_the_buzzer"
+
+
+def test_a_new_action_from_its_readable_name_in_a_group(wifi):
+    session = grouped(wifi)
+    result = session.run(
+        "add_action", sheet=TOP, name="Software checks telemetry", group=["Timing"]
+    )
+    assert result.data == {"perform": "software_checks_telemetry"}
+    timing = fpga_package(session)["packages"][1]
+    assert [d["name"] for d in timing["actionDefs"]] == [
+        "PPS_asserts",
+        "Software_checks_telemetry",
+    ]
+    assert "Software_checks_telemetry" not in [
+        d["name"] for d in fpga_package(session).get("actionDefs", [])
+    ]
+    assert session.refused("add_action", sheet=TOP, name="1 2 3") == "bad_name"
 
 
 def test_deleting_an_action_deletes_its_def_unless_used_elsewhere(wifi):

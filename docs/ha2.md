@@ -282,16 +282,39 @@ actions, each performed by a part of the sheet; an item an action gets or
 gives travels "via a port" (HANDOFF decision 13). (The core and `ha op`
 call the actions of a composed action def "steps": `add_step`, ...)
 
-- **Performs** (side panel) lists the actions the open sheet performs:
-  how many actions, how many are performed or still to break down, and how
-  many items have no wire to travel on. Click one for its sequence;
-  right-click to edit its actions, show its footprint, or delete it.
-  **+ Perform action…** makes the sheet perform an action def: an existing
-  one, or a new name (made in the sheet's package).
-- **The Actions tab** (in the sequence view, or "Edit actions") is the
-  table that edits it, like timing arcs. It docks under the sheet, which
-  stays in sight (the Footprint, on by default, lights it; its button turns
-  it off and on). It has two kinds of row:
+- **The actions banner** (under the resource banner) shows the open
+  action: its group's number, its name, how far it is walked (○ not walked,
+  ◐ walking, ● walked, ⚠ and a count for steps no part performs and items
+  with no wire), and the same over all the sheet's actions ("9 of 37
+  walked · ⚠ 4"). **Sequence** and **Steps** open the dock under the sheet
+  on that view (pressed again, they close it); **Footprint** lights the
+  action up on the sheet; **✕** closes the action.
+- **Actions…** (on the banner) opens the window of the sheet's actions
+  (its scenarios), filed in **groups** you make: 1.0 Status and control,
+  1.1 External indicators, ... A group is a SysML package inside the file's
+  package (schema 0.12); filing an action moves its action def there, the
+  perform stays on the sheet's part def. The numbers come from the order.
+  In a group its own actions come first, then its groups. All from the
+  keyboard: ↑↓ select, ←→ fold, **Ctrl+Enter** (or double-click) opens an
+  action (the window closes; the banner shows it, its Steps and footprint
+  open), **Enter** makes a group (after the selected one, or first in the
+  selected action's group), **Tab** / **Shift+Tab** move in and out a
+  level (an action: into the first group below it, or out), **Alt+↑↓**
+  move (a group among its neighbours; an action through the outline, into
+  and out of groups), **F2** renames a group or opens an action's
+  **Properties…** (its name, from which the core makes its action def's
+  identifier: "Software arms motors" is `Software_arms_motors`; its group;
+  its description, the Gherkin), **Delete** deletes (a group's contents
+  move up a level; an action's def goes too unless something else uses
+  it). Dragging works too, and right-click has **Move to group**.
+  **+ Action** makes the sheet perform a new action, named in plain words,
+  in the selected group; **+ Group** is Enter. An action whose def is in
+  another file is listed but not filed ("another file"). Every change is
+  one undo step.
+- **The Steps view** (the dock's table, Steps on the banner) is the
+  table that edits the action, like timing arcs. It docks under the sheet,
+  which stays in sight (the Footprint, on by default, lights it). It has
+  two kinds of row:
   - **an action**: **#** with ↑ ↓ to move it and ✕ to delete it; **Part
     usage** that performs it (a part whose def does not perform the action
     def yet is made to; IP only offers what it performs); **Action**;
@@ -310,12 +333,17 @@ call the actions of a composed action def "steps": `add_step`, ...)
     both ends, after asking. A hop from or to the sheet's own port binds
     the action's own item. "nobody yet" and ⚠ mark an egress nothing takes
     and an ingress nothing feeds; ⚠ also marks a hop with no wire.
-  - **Building it: walk the sheet.** With the dock open (it opens by
-    itself after **+ Perform action…**, and its Footprint is on), click the
+  - **Building it: walk the sheet.** With the dock open (Ctrl+Enter in
+    the Actions window opens it, with the Footprint on), click the
     sheet's own port the request comes in by: its wire and the part it
     reaches light up, marked **▶ next**. Click that part: a menu of the
     action defs it performs that come in by that port, one entry per exit
     (`ReceiveFrame → Interrupt`; IP the same, with its own action defs).
+    A part that performs one action def more than once (a crossbar
+    forwarding to each manager) lists each perform usage by name
+    (`forwardWriteToM1 → M1`): the step is allocated to that perform usage
+    (`allocate enableImuReads.forward to xbar.forwardWriteToM1;`), not just
+    to the part.
     Picking one adds the action, fed by what came before (one undo step);
     its exit's wire leads to the next part, ▶ moves there, and the sequence
     diagram grows. The walk is done when an exit leads back to a sheet port.
@@ -324,6 +352,8 @@ call the actions of a composed action def "steps": `add_step`, ...)
     none). The new action def gets an item for the way in and one for the
     exit, named after their ports and with no item def yet
     (`in item temp_if;`): a bid needs the sequence, not the data types.
+    Naming an action def the part already performs, for another exit, gives
+    the part another perform usage of it (`forwardWriteToM1`).
     Type them later in the Actions table (the hop's item list).
     Where the walk is comes from the model (the last action's exit nothing
     takes yet), so it survives undo and a reload. A part the walk is not at,
@@ -344,11 +374,10 @@ call the actions of a composed action def "steps": `add_step`, ...)
   its steps as their sub-steps (1.1, 1.2), the items going on to the
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
-- **Footprint** (the view's button, or right-click in Performs) shows the
-  action on the sheet: the parts that perform its steps with their step
-  numbers, the wires its items travel on thicker, the rest dimmed, and a
-  red dashed line for each item with no wire. ✕ in the bar above the
-  sheet hides it.
+- **Footprint** (the banner's button) shows the action on the sheet: the
+  parts that perform its steps with their step numbers, the wires its items
+  travel on thicker, the rest dimmed, and a red dashed line for each item
+  with no wire. Pressed again, it hides it.
 - All three follow every change; the data is the core's, as
   `ha report actions` prints it.
 

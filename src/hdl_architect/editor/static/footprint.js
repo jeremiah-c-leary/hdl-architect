@@ -1,19 +1,17 @@
 // HA 2: an action's footprint on the sheet: the parts that perform its steps
 // (with their step numbers) and the wires its items travel on stand out, the
 // rest is dimmed, and an item with no wire to travel on is a red dashed line
-// between its two ports. render.js asks this module what to show.
+// between its two ports. render.js asks this module what to show; the
+// actions banner's Footprint button turns it on and off.
 import * as actions from "./actions.js";
 import * as model from "./model.js";
 import * as render from "./render.js";
 import * as state from "./state.js";
-import * as svg from "./svg.js";
 
 /** The footprint shown: {sheet, actionName}; null when none is. */
 let shown = null;
 /** Where the walk is (actionwalk.js): (action) => {part, wire} or null. */
 let walkHere = () => null;
-
-svg.$("footprintClose").onclick = hideFootprint;
 
 /** The walk tells the footprint where it is: that part and wire light up too, with ▶. */
 export function onWalkHere(provider) {
@@ -49,7 +47,6 @@ function currentAction() {
  */
 export function currentFootprint() {
   const action = currentAction();
-  showBar(action);
   if (!action) return null;
   const shownNow = {
     parts: stepNumbersByPart(action.steps),
@@ -100,15 +97,6 @@ function missingLine(flow) {
     `${model.itemText(flow.sourceItem, flow.itemType)}: no wire from ` +
     `${flow.sourceEnd} to ${flow.targetEnd}`;
   return { sourceEnd: flow.sourceEnd, targetEnd: flow.targetEnd, text };
-}
-
-/** Above the sheet: "Footprint: readTemperature" and a button to hide it. */
-function showBar(action) {
-  const bar = svg.$("footprintBar");
-  bar.hidden = !action;
-  if (action)
-    svg.$("footprintTitle").textContent =
-      `Footprint: ${action.name} : ${action.actionDef}`;
 }
 
 // A new report: the footprint shown follows it.

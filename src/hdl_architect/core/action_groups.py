@@ -291,19 +291,44 @@ def is_used(model: Model, action_name: str) -> bool:
     return False
 
 
-def set_action_properties(model: Model, action: str, properties: dict) -> Result:
-    """Properties… of an action: its name (readable text; the identifier is
-    made from it: "Software arms motors" -> `Software_arms_motors`) and its
-    description (doc: the Gherkin)."""
+def add_action(model: Model, sheet: str, spec: dict) -> Result:
+    """A new scenario: the sheet performs a new action def named from
+    `spec["name"]` (readable text: "Software arms motors" ->
+    `Software_arms_motors`), filed in group `spec["group"]` ([] or absent:
+    not grouped)."""
+    filing = filing_of(model, sheet)
+    target = group_at(filing, spec.get("group") or [])
+    action_name = identifier_of(spec["name"])
+    added = action_ops.add_perform(model, sheet, action_name)
+    definition = model.action_defs[action_name][2]
+    if target is not filing.root:
+        filing.root["actionDefs"].remove(definition)
+        action_ops.drop_if_empty(filing.root, "actionDefs")
+        insert_action(target, definition, len(target.get("actionDefs", [])))
+        uses_groups(model, filing)
+        model.reindex()
+    return Result([], added.notes, data={"perform": added.data["name"]})
+
+
+def set_action_properties(
+    model: Model, sheet: str, perform: str, properties: dict
+) -> Result:
+    """Properties… of a scenario the sheet performs: its name (readable text;
+    the action def's identifier is made from it: "Software arms motors" ->
+    `Software_arms_motors`), its description (the action def's doc: the
+    Gherkin) and its group (a list of names). Each is changed only if given."""
+    filing = filing_of(model, sheet)
+    definition = performed_def(model, filing, perform)
     notes = []
-    name = action
     if properties.get("name") is not None:
-        name = identifier_of(properties["name"])
-        notes += rename_def(model, action, name).notes
+        new_name = identifier_of(properties["name"])
+        notes += rename_def(model, definition["name"], new_name).notes
     if "doc" in properties:
-        set_doc(model, name, None, properties["doc"])
+        set_doc(model, definition["name"], None, properties["doc"])
+    if properties.get("group") is not None:
+        file_action(model, sheet, perform, {"group": properties["group"]})
     model.reindex()
-    return Result([], notes, data={"action": name})
+    return Result([], notes, data={"action": definition["name"]})
 
 
 def identifier_of(text: str) -> str:
@@ -359,12 +384,22 @@ GROUP_OPERATIONS = {
         ["sheet", "perform"],
         [],
     ),
+    "add_action": (
+        lambda m, a: add_action(
+            m, a["sheet"], {"name": a["name"], "group": a.get("group")}
+        ),
+        ["sheet", "name"],
+        ["group"],
+    ),
     "set_action_properties": (
         lambda m, a: set_action_properties(
-            m, a["action"], {key: a[key] for key in ("name", "doc") if key in a}
+            m,
+            a["sheet"],
+            a["perform"],
+            {key: a[key] for key in ("name", "doc", "group") if key in a},
         ),
-        ["action"],
-        ["name", "doc"],
+        ["sheet", "perform"],
+        ["name", "doc", "group"],
     ),
 }
 

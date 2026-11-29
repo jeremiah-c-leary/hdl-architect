@@ -19,6 +19,22 @@ export function askName(question, suggestion) {
   }
 }
 
+/**
+ * Ask for a readable name ("Status and control": a group, or an action whose
+ * identifier the core makes from it); null if cancelled or empty.
+ */
+export function askReadableName(question, suggestion) {
+  let offered = suggestion || "";
+  for (;;) {
+    const answer = prompt(question, offered);
+    if (answer === null) return null;
+    const name = answer.trim();
+    if (!/['\\]/.test(name)) return name || null;
+    alert(`"${name}": a name cannot hold quotes or backslashes.`);
+    offered = name.replace(/['\\]/g, "");
+  }
+}
+
 /** The nearest legal name: other characters become single underscores. */
 function legalized(name) {
   return name
