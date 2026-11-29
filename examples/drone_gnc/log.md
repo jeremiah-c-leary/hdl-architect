@@ -1059,7 +1059,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     shaped the architecture.
   - Top sheet now 7 columns; subsystem sheets 2, 2 and 3.
 - End of step 5: 18:50 to 21:18, 148 minutes, about 106 of work (42 of
-  pauses: 20:08 to 20:43 and 20:49 to 20:56). 3 levels; 18 part defs
+  pauses: 20:08 to 20:43 and 20:49 to 20:56). 3 levels; 19 part defs
   besides the top and its interfaces: PS, 2 subsystems on the top with
   DISCRETES, MOTOR_CTRL, watchdog, timestamp and 2 crossbars; 2 more
   crossbars and an IMU subsystem inside. New interface
