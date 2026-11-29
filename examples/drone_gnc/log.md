@@ -941,3 +941,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Crossbar, description, the def's name); the menu keeps actions (Open
   its sheet, Add a port, Flip, Move a column, Memory map windows…,
   Delete).
+- 20:06 "Okay, I believe I have it all broken down." `ha check`: model ok.
+  Top: PS, DISCRETES, MOTOR_CTRL, watchdog, two crossbars
+  (AXI4LITE_XBAR_S1_M2 on FPD_CSR_1: sensors and communication;
+  Control_XBAR on FPD_CSR_2: discretes, motors, watchdog);
+  EXTERNAL_SENSOR_SUBSYSTEM (IMU_CONTROL_SUBSYSTEM [SPI_MASTER, REG_FILE,
+  IMU_SEQUENCER], MB_CTRL, GNSS_CTRL, TIME_STAMP, SENSOR_XBAR);
+  EXTERNAL_COMMUNICATION_SUBSYSTEM (RCVR_CTRL, TLM_CTRL, comm_xbar). 3
+  levels, 22 part defs. Claude's dataflow review follows in the reply.
