@@ -883,5 +883,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     them, rst's clock_port set to clk. One choice per sheet, not four
     steps per part.
 - 19:21 "Double clicking does not open the subsystem sheet." Only the part
-  menu's Open its sheet does (and the sheet links). Candidate fix:
-  double-click a part opens its sheet.
+  menu's Open its sheet works. Claude found double-click is meant to
+  work: render.js sets it and the part's tooltip says "Double-click to
+  open its sheet." So a bug, not a missing feature. Likely cause (not
+  yet confirmed): the first click selects the part and redraws the
+  sheet, replacing the box, so the browser never sees a double-click on
+  one element. Candidate fix (group A kind: code that promises it).
