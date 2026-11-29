@@ -1360,3 +1360,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   only); starting the walk at a part's port left for later ("focus on
   creating the actions first"). Asked: "Where does RegisterWrite get
   defined?"
+- 15:09 Decided (the user): item defs for standard protocols go in HA 2's
+  interface library, "so IP and a project can use the same [item defs] so
+  everything will connect"; a project's own (TimeStamp) with its own
+  interfaces. (The library's PortDefs has 11 families, no item defs yet.)
