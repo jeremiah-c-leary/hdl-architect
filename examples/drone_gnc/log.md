@@ -891,3 +891,15 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   one element. Candidate fix (group A kind: code that promises it).
 - 19:24 "I want to add a crossbar, how do I indicate it is a crossbar?" Not in Add ▸ kinds (Crossbar is not a kind): it is the part menu's "Crossbar (def, every instance)" tick, on a part of any kind. Finding: undiscoverable; the Add menu is where the user looked.
 - 19:31 What went well: connecting an AXI4 manager to another manager was refused with an error. "HA2 gave an error...nice"
+- 19:33 Two parts of AXI4LITEXBARS1M2 (AXI4LITE_XBAR_S1_M2 and
+  axi4_litexbar_s1_m2). "When I swapped ports on one it swapped on the
+  other. They should be independent. The appearance can change but not
+  the underlying data." Cause: the layout file keeps a port's side and
+  offset per [part def] ("ports": {def: ...}), not per [part usage]. The
+  model was not changed; both drawings share one placement.
+  - Candidate fix: port placement per part on its sheet, falling back to
+    the def's when a part has none; Flip and Move to the other side
+    change only that part.
+  - Finding: the two instance names differ only in style
+    (AXI4LITE_XBAR_S1_M2 vs axi4_litexbar_s1_m2): the series-name idea
+    (C.15) would help.
