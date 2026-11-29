@@ -1202,3 +1202,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate: keep the bid's model as a baseline (a git tag, or a saved
     copy) and show what changed since it (a model compare), for when the
     architecture changes before award.
+- 22:35 Tagged `bid` at the user's request (the model as bid: end of step
+  6). "Being able to compare what was bid against what will be executed
+  would be helpful." Candidate: a bid-vs-now compare (parts, connections,
+  estimates, device), against the tag.
