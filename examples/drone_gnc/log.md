@@ -797,3 +797,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     and then the part makes the matching port and the connection in one
     step. The window would hold only ports nothing on the sheet already
     gives (clock, reset); a part's other ports come from clicking. Open.
+- 18:56 "But adding clock and resets could be helpful." The New part window's clock and reset rows stand; the rest of the ports stay with click-to-connect.
