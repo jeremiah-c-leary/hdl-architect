@@ -878,3 +878,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   then both assigned in the Clocks & resets panel. Raises the New part
   window's clock and reset rows (and the clock badge, 19:03) in the
   triage.
+  - Claude's addition: a sheet's default clock and reset (e.g. the PS's
+    sys_clk_100mhz and sys_rst): a new part gets clk and rst already on
+    them, rst's clock_port set to clk. One choice per sheet, not four
+    steps per part.
