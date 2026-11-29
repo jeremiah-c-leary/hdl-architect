@@ -832,3 +832,16 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   model now: "High" 4, "high" 3, "Low" 3, "low" 2, "rising edge" 1.
   The library's doc says "low" or "high"; nothing enforces it. Raises
   D.17 (enumerations) to the top of group D.
+- 19:07 "Do I have a way to put something into a subsystem? I just created
+  the IMU_CTRL_SUBSYSTEM and I want to create a SENSOR_SUBSYSTEM and put
+  the IMU_CTRL_SUBSYSTEM into it. Kind of like a push down." HA 2 has no
+  such command (checked the part menu: Open its sheet, Change
+  definition…, Delete, no move). Workaround in HA 2: new subsystem, add
+  an instance of IMUCTRLSUBSYSTEM on its sheet, delete the one on the
+  top sheet, redo the two connections (IMU_SPI, IMU_DRDY) through the new
+  level.
+  - Candidate fix: "Push down into a new subsystem…" on one or more
+    selected parts: makes the subsystem, moves the parts onto its sheet,
+    and for each connection that now crosses its boundary adds a port on
+    it, a connection outside and a binding inside. And the reverse, "Pull
+    up". (Hierarchical schematic editors have both.)
