@@ -119,7 +119,9 @@ def line_args(session: Session, step: str, line: tuple) -> dict:
 def performer_of(session: Session, step: str) -> str:
     sheet = session.part_def(TOP)
     part = next(
-        a["to"] for a in sheet["allocations"] if a["from"] == f"{PERFORM}.{step}"
+        a["to"].split(".")[0]
+        for a in sheet["allocations"]
+        if a["from"] == f"{PERFORM}.{step}"
     )
     return ops.short(next(p["type"] for p in sheet["parts"] if p["name"] == part))
 

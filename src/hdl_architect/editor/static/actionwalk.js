@@ -5,7 +5,10 @@
 //    a part: that part is where the walk is now (▶ on the footprint).
 // 2. Click that part: a menu of the action defs it performs that come in by
 //    that port, one entry per exit ("ReceiveFrame → Interrupt"). Picking one
-//    adds the action (walk_step, core/action_walk.py, one undo step).
+//    adds the action (walk_step, core/action_walk.py, one undo step),
+//    allocated to that perform usage. A part that performs one action def
+//    more than once (a crossbar forwards to each manager) shows each perform
+//    usage by name ("forwardWriteToM1 → M1").
 // 3. The exit's wire leads to the next part: ▶ moves there. Repeat until an
 //    exit leads back to a sheet port: the path is done.
 //
@@ -13,6 +16,8 @@
 // and asks which port it leaves by. The new action def gets an item for the
 // way in and one for the exit, named after their ports, with no item def yet
 // (a bid needs the sequence; the data types come later, in the table).
+// Naming an action def the part already performs, for another exit, gives
+// the part another perform usage of it.
 //
 // Where the walk is comes from the model (the last action's exit that
 // nothing takes yet), so it survives undo and a reload; only the start,
@@ -212,10 +217,29 @@ function isNet(partName, port) {
   return Boolean(nets.globalInfo(state.editor.sheet, end));
 }
 
-/** "ReceiveFrame → Interrupt": the action def, and the port it leaves by. */
+/**
+ * "ReceiveFrame → Interrupt": the action def, and the port it leaves by; the
+ * perform usage instead of the action def when the part performs it more
+ * than once ("forwardWriteToM1 → M1").
+ */
 function choiceLabel(defName, choice) {
-  if (!choice.exit) return `${choice.actionDef} (leaves by no port)`;
-  return `${choice.actionDef} → ${actionHops.portLabel(defName, choice.exit)}`;
+  const what = performedLabel(defName, choice);
+  if (!choice.exit) return `${what} (leaves by no port)`;
+  return `${what} → ${actionHops.portLabel(defName, choice.exit)}`;
+}
+
+function performedLabel(defName, choice) {
+  if (performCount(defName, choice.actionDef) > 1) return choice.performedAs;
+  return choice.actionDef;
+}
+
+/** How many perform usages of an action def the part def has. */
+function performCount(defName, actionDef) {
+  const definition = model.partDef(defName);
+  const performs = (definition && definition.performs) || [];
+  return performs.filter(
+    (perform) => model.unqualifiedName(perform.type) === actionDef,
+  ).length;
 }
 
 /** The action defs the part def performs that come in by `port`, one per exit. */
@@ -241,14 +265,15 @@ function comesInBy(flows, performName, port) {
 /** The ports the perform's items leave by: `flow from perform.item to port.item;`. */
 function exitsOf(defName, flows, perform) {
   const actionDef = model.unqualifiedName(perform.type);
+  const performedAs = perform.name;
   const ports = new Set(model.portsOfDef(defName).map(model.portId));
   const exits = flows
     .filter((flow) => head(flow.from) === perform.name)
     .map((flow) => head(flow.to))
     .filter((port) => ports.has(port));
   const unique = [...new Set(exits)];
-  if (!unique.length) return [{ actionDef, exit: null }];
-  return unique.map((exit) => ({ actionDef, exit }));
+  if (!unique.length) return [{ actionDef, performedAs, exit: null }];
+  return unique.map((exit) => ({ actionDef, performedAs, exit }));
 }
 
 function head(ref) {
@@ -266,6 +291,7 @@ function walkTo(action, here, choice) {
   };
   if (choice.exit) args.exit = choice.exit;
   if (choice.newItems) args.newItems = true;
+  if (choice.performedAs) args.performedAs = choice.performedAs;
   store.applyOp("walk_step", args, (result) => {
     start = null;
     lastExit = { step: result.data.step, port: choice.exit };
