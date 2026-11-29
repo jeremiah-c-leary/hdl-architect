@@ -1034,3 +1034,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   draw it as one. A delay setting on TimeStampSource (cycles) would
   state the delay in the model either way.
 - 21:07 "I will change it to one source per reader now."
+- 21:10 "I wonder if that enforces my assertion about improving the
+  architecture by not allowing vertical lines: it showed a possible
+  fanout issue and we decided to make the owner of the fanout timing
+  issue the block that sources the timestamp." Claude: evidence for it;
+  the rule it suggests is "every fan-out has an owner" (a clock's is its
+  clock buffer, the interrupts' fan-in is the PS's, the timestamp's is
+  TIMESTAMP). Candidate check: HA 2 / `ha check` lists ports with more
+  than one wire (fan-outs) as review items, not errors.
