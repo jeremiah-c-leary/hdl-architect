@@ -753,3 +753,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   feedback to ensure I understood what the FPGA had to do. They are not
   full Gherkin scenarios, but at least I have titles. 37 performed actions
   is a lot for this example."
+
+## Step 5: subsystems and connections
+
+- 18:50 Step 5 started: "starting step 5, subsystems and connections".
