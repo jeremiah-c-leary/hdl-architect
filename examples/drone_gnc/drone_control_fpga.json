@@ -26,6 +26,12 @@
         "specializes": [
           "FpgaPart"
         ],
+        "attributes": [
+          {
+            "name": "device",
+            "type": "XCZU5EG"
+          }
+        ],
         "parts": [
           {
             "name": "PS",
@@ -684,6 +690,16 @@
         "specializes": [
           "HardMacro"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1000,
+              "ff": 1500
+            }
+          }
+        ],
         "ports": [
           {
             "name": "ref_clk",
@@ -794,6 +810,16 @@
         "specializes": [
           "Rtl"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 200,
+              "ff": 200
+            }
+          }
+        ],
         "ports": [
           {
             "name": "BUZZER",
@@ -837,6 +863,16 @@
         "name": "MOTORCTRL",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1500,
+              "ff": 2500
+            }
+          }
         ],
         "ports": [
           {
@@ -1325,6 +1361,16 @@
           "VendorIp",
           "Crossbar"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 200,
+              "ff": 300
+            }
+          }
+        ],
         "ports": [
           {
             "name": "clk",
@@ -1362,6 +1408,16 @@
           "VendorIp",
           "Crossbar"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 200,
+              "ff": 300
+            }
+          }
+        ],
         "ports": [
           {
             "name": "clk",
@@ -1398,6 +1454,16 @@
         "specializes": [
           "Rtl"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 500,
+              "ff": 500
+            }
+          }
+        ],
         "ports": [
           {
             "name": "csr",
@@ -1430,6 +1496,16 @@
           "VendorIp",
           "Crossbar"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 150,
+              "ff": 200
+            }
+          }
+        ],
         "ports": [
           {
             "name": "clk",
@@ -1461,6 +1537,17 @@
         "name": "RCVRCTRL",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1000,
+              "ff": 2000,
+              "bram36": 5
+            }
+          }
         ],
         "ports": [
           {
@@ -1497,6 +1584,17 @@
         "name": "TLMCTRL",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1500,
+              "ff": 2500,
+              "bram36": 5
+            }
+          }
         ],
         "ports": [
           {
@@ -1546,6 +1644,16 @@
         "specializes": [
           "Rtl"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 300,
+              "ff": 500
+            }
+          }
+        ],
         "ports": [
           {
             "name": "MB_I2C",
@@ -1577,6 +1685,16 @@
         "name": "GNSSCTRL",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1200,
+              "ff": 2400
+            }
+          }
         ],
         "ports": [
           {
@@ -1627,6 +1745,16 @@
           "VendorIp",
           "Crossbar"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 200,
+              "ff": 300
+            }
+          }
+        ],
         "ports": [
           {
             "name": "clk",
@@ -1667,6 +1795,16 @@
         "specializes": [
           "Rtl"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 500,
+              "ff": 1000
+            }
+          }
+        ],
         "ports": [
           {
             "name": "IMU_SPI",
@@ -1694,6 +1832,16 @@
         "specializes": [
           "RegisterFile"
         ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 300,
+              "ff": 600
+            }
+          }
+        ],
         "ports": [
           {
             "name": "clk",
@@ -1720,6 +1868,16 @@
         "name": "IMUSEQUENCER",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 1000,
+              "ff": 1500
+            }
+          }
         ],
         "ports": [
           {
@@ -1761,6 +1919,16 @@
         "name": "TIMESTAMP",
         "specializes": [
           "Rtl"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 500,
+              "ff": 1000
+            }
+          }
         ],
         "ports": [
           {

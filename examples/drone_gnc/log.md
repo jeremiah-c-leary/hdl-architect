@@ -1168,3 +1168,17 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   five minutes. Claude listed the leaf part defs from the file: 13 of 16
   estimated; left: CommXbar, RCVRCTRL, TLMCTRL (all in
   EXTERNAL_COMMUNICATION_SUBSYSTEM).
+- 22:18 "I am done." `ha report resources`: 10,250 LUT, 17,300 FF, 10
+  BRAM36 (RCVR_CTRL 5, TLM_CTRL 5), no DSP: 9% / 7% / 7% of the XCZU5EG.
+  `ha report devices`: fits every device; smallest XCZU1CG (27% LUT). No
+  margins set (budget = whole device). `ha check`: model ok.
+- End of step 6: 21:36 to 22:18, 42 minutes elapsed. In it: the
+  no-device blocker and its fix (21:36 to 21:47, the user waiting), the
+  estimate-by-comparison and To estimate list discussion (21:57 to
+  22:11), and the estimating itself (about 7 minutes: 22:11 to 22:18,
+  16 leaf part defs, with one backtrack for lost track).
+  - HA 2 friction: no way to choose a first device (fixed); no list of
+    what is left to estimate (the user lost track within five minutes).
+  - Wanted: estimating by comparison with reference blocks (after the
+    trial); a To estimate list by part def, opened from the banner's
+    "⚠ N not estimated".
