@@ -36,21 +36,12 @@
       </button>
     </header>
     <div id="resourceBanner"></div>
+    <div id="actionsBanner"></div>
     <main>
       <aside id="side">
         <section>
           <h2>Sheets</h2>
           <div id="sheets"></div>
-        </section>
-        <section>
-          <h2>Performs <small>this sheet</small></h2>
-          <div id="performs"></div>
-          <button
-            id="addPerform"
-            title="This sheet performs an action def: an existing one, or a new one"
-          >
-            + Perform action…
-          </button>
         </section>
         <section>
           <h2>Clocks &amp; resets <small>this sheet</small></h2>
@@ -68,36 +59,19 @@
       </aside>
       <div id="work">
         <div id="canvasWrap">
-          <div id="footprintBar" hidden>
-            <span id="footprintTitle">Footprint</span>
-            <button id="footprintClose" title="Hide the footprint">✕</button>
-          </div>
           <div id="startBox" hidden></div>
           <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
           <div id="hint"></div>
         </div>
-        <!-- the sequence view and the Actions tab, docked under the sheet -->
+        <!-- the sequence view and the Steps tab, docked under the sheet;
+             the actions banner opens it and picks the tab -->
         <div id="sequenceView" hidden>
-          <div class="ct-bar">
-            <b id="seqTitle">Sequence</b>
-            <span class="seq-tabs">
-              <button id="seqTabSequence" class="cur">Sequence</button>
-              <button id="seqTabActions" title="The table to edit this action">
-                Actions
-              </button>
-            </span>
+          <div class="ct-bar seq-bar">
             <span class="rv-spacer"></span>
             <button id="seqExpandAll" title="Expand every lifeline that can be">
               Expand all
             </button>
             <button id="seqCollapseAll">Collapse all</button>
-            <button
-              id="seqFootprint"
-              title="Light up where this action runs on the sheet, or not"
-            >
-              Footprint
-            </button>
-            <button id="seqClose" title="Close (Esc)">Close</button>
           </div>
           <div class="ct-body">
             <svg id="seqSvg" xmlns="http://www.w3.org/2000/svg"></svg>
@@ -162,6 +136,27 @@
       <div class="ct-body">
         <div id="dvNote"></div>
         <table id="dvTable"></table>
+      </div>
+    </div>
+    <div id="actionsView" hidden>
+      <div class="ct-bar">
+        <b id="avTitle">Actions</b>
+        <button id="avAddGroup" title="A new group (Enter)">+ Group</button>
+        <button id="avAddAction" title="A new action this sheet performs">
+          + Action
+        </button>
+        <input id="avFilter" placeholder="filter" />
+        <span class="rv-spacer"></span>
+        <span id="avSummary"></span>
+        <button id="avClose" title="Close (Esc)">Close</button>
+      </div>
+      <div class="ct-body">
+        <div id="avTree" role="tree" aria-label="The sheet's actions"></div>
+      </div>
+      <div class="av-keys hint-s">
+        ↑↓ select · ←→ fold · Ctrl+Enter open · Enter new group · Tab /
+        Shift+Tab in and out a level · Alt+↑↓ move · F2 rename or properties ·
+        Delete
       </div>
     </div>
     <div id="resourceView" hidden>

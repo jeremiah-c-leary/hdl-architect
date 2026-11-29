@@ -167,3 +167,88 @@ def test_the_sketch_reads_back_valid_and_wired_and_prints_untyped(wifi):
     assert unwired == []
     text = "\n".join(sysml.item({"direction": "in", "name": "temp_read"}, ""))
     assert text == "in item temp_read;"
+
+
+# ---------------------------------------------------------------- one action
+# def, performed more than once (a crossbar forwards to each manager)
+
+
+def walked_twice_through_control(wifi) -> Session:
+    """The sketch, then a second path: ReceiveFrame again, and at Control
+    ReadFrame again, this time leaving by ethernet."""
+    session = sketched(wifi)
+    came_from = {"step": None, "port": "eth_rgmii"}
+    result = session.run(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": came_from},
+        at={"part": "ethernet", "port": "eth_rgmii"},
+        action="ReceiveFrame",
+        exit="Interrupt",
+        performedAs="receiveFrame",
+    )
+    came_from = {"step": result.data["step"], "port": "Interrupt"}
+    session.last = session.run(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": came_from},
+        at={"part": "Control", "port": "eth_int"},
+        action="ReadFrame",
+        exit="ethernet",
+        newItems=True,
+    )
+    return session
+
+
+def test_another_exit_of_an_action_def_is_another_perform_usage(wifi):
+    session = walked_twice_through_control(wifi)
+    assert "Control now also performs readFrameToEthernet : ReadFrame." in (
+        session.last.notes
+    )
+    control = session.part_def("Control")
+    read_frames = [p for p in control["performs"] if p["type"] == "ReadFrame"]
+    assert [p["name"] for p in read_frames] == ["readFrame", "readFrameToEthernet"]
+    assert session.action_def("ReadFrame")["parameters"] == [
+        {"name": "eth_int", "direction": "in"},
+        {"name": "temp_if", "direction": "out"},
+    ]
+    allocations = session.part_def(TOP)["allocations"]
+    assert {"from": "readTemperature.readFrame", "to": "Control.readFrame"} in (
+        allocations
+    )
+    assert {
+        "from": "readTemperature.readFrame_2",
+        "to": "Control.readFrameToEthernet",
+    } in allocations
+
+
+def test_the_report_follows_each_step_to_its_own_perform_usage(wifi):
+    session = walked_twice_through_control(wifi)
+    report = session.report()
+    steps = {step.name: step for step in report.actions[0].steps}
+    assert steps["readFrame"].performed_as == "readFrame"
+    assert steps["readFrame_2"].performed_as == "readFrameToEthernet"
+    exits = {
+        name: [item.port for item in steps[name].items if item.direction == "out"]
+        for name in ("readFrame", "readFrame_2")
+    }
+    assert exits == {"readFrame": ["temp_if"], "readFrame_2": ["ethernet"]}
+
+
+def test_a_perform_usage_of_another_action_def_is_refused(wifi):
+    session = sketched(wifi)
+    before = copy.deepcopy(session.docs)
+    refused = session.refused(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": {"step": None, "port": "eth_rgmii"}},
+        at={"part": "ethernet", "port": "eth_rgmii"},
+        action="ReceiveFrame",
+        exit="Interrupt",
+        performedAs="transmitFrame",
+    )
+    assert refused == "not_performed"
+    assert session.docs == before

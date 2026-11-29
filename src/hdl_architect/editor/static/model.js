@@ -59,8 +59,22 @@ export function indexSysmlDefinitions() {
 }
 
 function indexPackage(sysmlPackage) {
+  for (const sysmlModel of packageTree(sysmlPackage.model.package))
+    indexDefinitionsOf(sysmlPackage, sysmlModel);
+}
+
+/**
+ * A file's SysML package and every package inside it (schema 0.12: the
+ * groups of the Actions window). Their definitions belong to the file.
+ */
+function packageTree(sysmlModel) {
+  const inner = sysmlModel.packages || [];
+  return [sysmlModel, ...inner.flatMap(packageTree)];
+}
+
+function indexDefinitionsOf(sysmlPackage, sysmlModel) {
   for (const collection of DEFINITION_COLLECTIONS) {
-    const definitions = sysmlPackage.model.package[collection] || [];
+    const definitions = sysmlModel[collection] || [];
     for (const definition of definitions)
       sysmlDefinitions[definition.name] = {
         pkg: sysmlPackage,
@@ -70,11 +84,12 @@ function indexPackage(sysmlPackage) {
   }
 }
 
-/** Every definition in one package, of every kind. */
+/** Every definition in one package and the packages inside it, of every kind. */
 function definitionsIn(sysmlPackage) {
-  const sysmlModel = sysmlPackage.model.package;
-  return DEFINITION_COLLECTIONS.flatMap(
-    (collection) => sysmlModel[collection] || [],
+  return packageTree(sysmlPackage.model.package).flatMap((sysmlModel) =>
+    DEFINITION_COLLECTIONS.flatMap(
+      (collection) => sysmlModel[collection] || [],
+    ),
   );
 }
 

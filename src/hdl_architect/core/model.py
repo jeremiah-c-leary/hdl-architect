@@ -183,6 +183,19 @@ def _json_files(search_path) -> list[Path]:
     return files
 
 
+def package_definitions(pkg: dict):
+    """(kind, definition) for every definition of a package and of the
+    packages inside it (0.12: HA 2 files action defs in a tree of packages).
+    A definition in a nested package belongs to its file's package for
+    visibility: names are unique in the model, and the SysML text qualifies
+    a reference to one."""
+    for kind in _DEF_KINDS:
+        for definition in pkg.get(kind, []):
+            yield kind, definition
+    for inner in pkg.get("packages", []):
+        yield from package_definitions(inner)
+
+
 class _JsonModel:
     """The definitions of all JSON model files on the search path, by name."""
 
@@ -223,14 +236,13 @@ class _JsonModel:
                     f"{self.packages[pkg['name']][1]} and {f}"
                 )
             self.packages[pkg["name"]] = (pkg, f)
-            for kind in _DEF_KINDS:
-                for d in pkg.get(kind, []):
-                    if d["name"] in self.defs:
-                        raise ModelError(
-                            f"{d['name']} declared in both {self.defs[d['name']][3]} "
-                            f"and {f}"
-                        )
-                    self.defs[d["name"]] = (kind, d, pkg["name"], f)
+            for kind, d in package_definitions(pkg):
+                if d["name"] in self.defs:
+                    raise ModelError(
+                        f"{d['name']} declared in both {self.defs[d['name']][3]} "
+                        f"and {f}"
+                    )
+                self.defs[d["name"]] = (kind, d, pkg["name"], f)
         if not self.packages:
             raise ModelError(
                 f"no model files in {_folders_text(search_path)} yet: "
@@ -266,40 +278,39 @@ class _JsonModel:
                         f"{f.name}: {where}: '{ref}' is not defined or not imported"
                     )
 
-            for kind in _DEF_KINDS:
-                for d in pkg.get(kind, []):
-                    for s in d.get("specializes", []):
-                        need(s, f"{d['name']} :> {s}")
-                    if "conjugateOf" in d:
-                        need(d["conjugateOf"], f"{d['name']} conjugateOf")
-                    for a in d.get("attributes", []):
+            for _, d in package_definitions(pkg):
+                for s in d.get("specializes", []):
+                    need(s, f"{d['name']} :> {s}")
+                if "conjugateOf" in d:
+                    need(d["conjugateOf"], f"{d['name']} conjugateOf")
+                for a in d.get("attributes", []):
+                    need(a["type"], f"{d['name']}.{a['name']}")
+                for i in d.get("items", []) + d.get("parameters", []):
+                    if "type" in i:  # an item with no item def yet is allowed
+                        need(i["type"], f"{d['name']}.{i['name']}")
+                for u in (
+                    d.get("parts", []) + d.get("ports", []) + d.get("performs", [])
+                ):
+                    if "type" in u:  # an untyped port is allowed
+                        need(u["type"], f"{d['name']}.{u['name']}")
+                    for a in u.get("attributes", []):  # a port's own (0.10)
+                        need(a["type"], f"{d['name']}.{u['name']}.{a['name']}")
+                    for m in u.get("metadata", []):  # a port's (0.11)
+                        need(m["type"], f"{d['name']}.{u['name']} @{m['type']}")
+                for u in d.get("ports", []):
+                    errors += self._unknown_settings(f, d, u)
+                for c in d.get("connections", []):  # a window (0.10)
+                    for a in c.get("attributes", []):
+                        ends = " to ".join(c["ends"])
+                        need(a["type"], f"{d['name']}: connect {ends}")
+                for m in d.get("metadata", []):
+                    need(m["type"], f"{d['name']} @{m['type']}")
+                for a in d.get("actions", []):
+                    if "type" in a:
                         need(a["type"], f"{d['name']}.{a['name']}")
-                    for i in d.get("items", []) + d.get("parameters", []):
-                        if "type" in i:  # an item with no item def yet is allowed
-                            need(i["type"], f"{d['name']}.{i['name']}")
-                    for u in (
-                        d.get("parts", []) + d.get("ports", []) + d.get("performs", [])
-                    ):
-                        if "type" in u:  # an untyped port is allowed
-                            need(u["type"], f"{d['name']}.{u['name']}")
-                        for a in u.get("attributes", []):  # a port's own (0.10)
-                            need(a["type"], f"{d['name']}.{u['name']}.{a['name']}")
-                        for m in u.get("metadata", []):  # a port's (0.11)
-                            need(m["type"], f"{d['name']}.{u['name']} @{m['type']}")
-                    for u in d.get("ports", []):
-                        errors += self._unknown_settings(f, d, u)
-                    for c in d.get("connections", []):  # a window (0.10)
-                        for a in c.get("attributes", []):
-                            ends = " to ".join(c["ends"])
-                            need(a["type"], f"{d['name']}: connect {ends}")
-                    for m in d.get("metadata", []):
-                        need(m["type"], f"{d['name']} @{m['type']}")
-                    for a in d.get("actions", []):
-                        if "type" in a:
-                            need(a["type"], f"{d['name']}.{a['name']}")
-                        for i in a.get("parameters", []):
-                            if "type" in i:
-                                need(i["type"], f"{d['name']}.{a['name']}.{i['name']}")
+                    for i in a.get("parameters", []):
+                        if "type" in i:
+                            need(i["type"], f"{d['name']}.{a['name']}.{i['name']}")
         if errors:
             raise ModelError(
                 "unresolved references (missing import?):\n  " + "\n  ".join(errors)

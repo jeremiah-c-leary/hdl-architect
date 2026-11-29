@@ -1315,9 +1315,10 @@ OPERATIONS = {
 
 def operations() -> dict:
     """Every operation: this module's, the performed actions' (action_ops,
-    action_links, action_hops and action_walk), the address map's
+    action_links, action_hops, action_walk and action_groups), the address map's
     (address_ops) and the interfaces' (interface_ops). They build on this
     module, so they are imported here, when first needed."""
+    from hdl_architect.core.action_groups import GROUP_OPERATIONS
     from hdl_architect.core.action_hops import HOP_OPERATIONS
     from hdl_architect.core.address_ops import ADDRESS_OPERATIONS
     from hdl_architect.core.action_links import LINK_OPERATIONS
@@ -1331,6 +1332,7 @@ def operations() -> dict:
         **LINK_OPERATIONS,
         **HOP_OPERATIONS,
         **WALK_OPERATIONS,
+        **GROUP_OPERATIONS,
         **ADDRESS_OPERATIONS,
         **INTERFACE_OPERATIONS,
     }

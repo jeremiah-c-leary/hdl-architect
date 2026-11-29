@@ -713,43 +713,7 @@ svg text {
   color: var(--ink);
 }
 
-/* the Performs section (performspanel.js) */
-.perform {
-  white-space: normal;
-  padding: 3px 6px;
-}
-.perform-head {
-  display: flex;
-  gap: 6px;
-}
-.perform-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
-.perform-summary {
-  color: var(--muted);
-  font-size: 11px;
-}
-.perform-summary.has-missing {
-  color: var(--err);
-}
 /* an action's footprint on the sheet (footprint.js) */
-#footprintBar {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-#footprintBar[hidden] {
-  display: none;
-}
 .fp-dim {
   opacity: 0.3;
 }
@@ -850,12 +814,13 @@ svg text {
   text-anchor: start;
   fill: var(--muted);
 }
-/* the Actions tab of the sequence overlay (actionstable.js) */
+/* tabs (the memory map's) */
 .seq-tabs button.cur {
   background: var(--accent);
   color: #ffffff;
   border-color: var(--accent);
 }
+/* the Steps tab of the dock (actionstable.js) */
 #actionsTable {
   padding: 10px 12px;
 }
@@ -1259,4 +1224,113 @@ svg text {
   border-color: var(--accent);
   color: #ffffff;
   font-weight: 600;
+}
+/* the actions banner (actionsbanner.js) */
+#actionsBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+#actionsBanner:empty {
+  display: none;
+}
+.ab-none,
+.ab-number,
+.ab-summary {
+  color: var(--muted);
+}
+.ab-view.cur {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+/* the Actions window (actionswindow.js) */
+#actionsView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#actionsView[hidden] {
+  display: none;
+}
+#avSummary {
+  color: var(--muted);
+  font-size: 12px;
+}
+#avTree {
+  font-size: 13px;
+  padding: 6px 0;
+}
+.av-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 60px;
+  gap: 8px;
+  padding: 2px 12px 2px 0;
+  cursor: default;
+  white-space: nowrap;
+}
+.av-row:focus {
+  outline: none;
+}
+.av-row.cur {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.av-heading {
+  color: var(--muted);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.av-group {
+  font-weight: 600;
+}
+.av-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.av-fold {
+  display: inline-block;
+  width: 16px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.av-number {
+  margin-right: 8px;
+  color: var(--muted);
+}
+.av-status {
+  color: var(--muted);
+  font-weight: 400;
+}
+.av-status.av-problems {
+  color: var(--err);
+}
+.av-steps {
+  text-align: right;
+  color: var(--muted);
+  font-weight: 400;
+}
+.av-fixed {
+  color: var(--muted);
+}
+.av-empty {
+  padding: 12px;
+}
+.av-keys {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+}
+.ap-doc {
+  width: 100%;
+  font-family: inherit;
 }

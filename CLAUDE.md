@@ -34,7 +34,9 @@ frozen in `~/projects/sysmlpy_spike`).
   links between rows worked out from the wires, and a port's items; and in
   `core/action_hops.py` a hop: one item from one action to the next over a
   wire, both ends and any new action at once; and in `core/action_walk.py`
-  a step of the walk: the action a part performs where the data arrives),
+  a step of the walk: the action a part performs where the data arrives;
+  and in `core/action_groups.py` the Actions window: groups of the sheet's
+  actions, packages inside the file's package, and an action's properties),
   run by the same table from HA 2 (`POST /api/op`; `applyOp` in `store.js`:
   save pending edits, run, take the files, one undo step), from `ha op NAME
   key=value ...` (`ha op --list`; the most used also as `ha connect`,

@@ -147,9 +147,10 @@ def test_a_step_on_a_subsystem_becomes_an_action_it_must_perform(wifi):
     assert result.changed == sorted(session.file(f) for f in (BEHAVIOUR, FPGA))
     steps = session.action_def("ReadTemperature")["actions"]
     assert steps[-1] == {"name": "logReading", "type": "LogReading"}
-    assert {"from": "readTemperature.logReading", "to": "Control"} in session.part_def(
-        TOP
-    )["allocations"]
+    assert {
+        "from": "readTemperature.logReading",
+        "to": "Control.logReading",
+    } in session.part_def(TOP)["allocations"]
     step = steps_of(session.report())["logReading"]
     assert (step.part, step.status) == ("Control", TO_BREAK_DOWN)
 
@@ -206,7 +207,10 @@ def test_set_step_part_moves_the_step_and_its_part_performs_it(wifi):
     )
     assert result.notes == ["Control now performs decodeCommand : DecodeCommand."]
     allocations = session.part_def(TOP)["allocations"]
-    assert {"from": "readTemperature.decodeCommand", "to": "Control"} in allocations
+    assert {
+        "from": "readTemperature.decodeCommand",
+        "to": "Control.decodeCommand",
+    } in allocations
     assert {
         "from": "readTemperature.decodeCommand",
         "to": "processing",

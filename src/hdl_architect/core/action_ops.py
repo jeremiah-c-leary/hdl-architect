@@ -9,8 +9,11 @@ Where things live in the model (examples/wifi_router shows it):
   the items between steps are `flows` of the action def, and its own items
   are `bindings` (`bind receiveFrame.ethFrame = cmdFrame;`).
 - The sheet (the part def that performs the composed action) allocates each
-  step to one of its parts: `allocations`, `readTemperature.readSensor` to
-  `temp_if`. That part's def must perform the step's action def.
+  step to one of its parts' perform usages: `allocations`,
+  `readTemperature.readSensor` to `temp_if.readSensor`. That part's def must
+  perform the step's action def; naming the perform usage says which, when it
+  performs the action def more than once (a crossbar's forward to each
+  manager). An older allocation to the part alone (`temp_if`) means its first.
 - Which port an item of a performed action uses is a flow on the part def,
   between the port's own item and the action's item:
   `flow from temp_read.request to readSensor.request;`.
@@ -283,7 +286,9 @@ def add_step(
     """Add a step to the action that `sheet` performs as `perform`, performed
     by one of the sheet's parts. `step` is {"name", "part", "action"?}: its
     action def is `action`, or one named after the step (`decodeCommand` ->
-    `DecodeCommand`), made in the part's package if there is none."""
+    `DecodeCommand`), made in the part's package if there is none. With
+    "perform", the step is that perform usage of the part's def (one of the
+    step's action def), else its first of the action def."""
     found = performance(model, sheet, perform)
     name = step["name"]
     check_name(name, "step")
@@ -291,33 +296,81 @@ def add_step(
         raise OpError("exists", f"{found.action['name']} already has a step {name}")
     performer = short(find_part(found.owner, step["part"])["type"])
     action_name = step.get("action") or pascal(name)
+    check_chosen_perform(model, performer, (action_name, step.get("perform")))
     notes = action_for(model, performer, action_name)
     notes += ensure_performs(model, performer, action_name)
     found.action.setdefault("actions", []).append(
         {"name": name, "type": short(action_name)}
     )
     model.ensure_def_import(found.action_package, model.action_defs, action_name)
-    allocate(found, name, step["part"])
+    choice = {"part": step["part"], "action": action_name}
+    choice["perform"] = step.get("perform")
+    allocate(found, name, perform_target(model, found, choice))
     return Result([], notes)
 
 
-def allocate(found: Performance, step: str, part: str) -> None:
-    """`allocate perform.step to part;` on the sheet, replacing any other."""
+def allocate(found: Performance, step: str, target: str) -> None:
+    """`allocate perform.step to part.perform;` on the sheet, replacing any
+    other."""
     ref = found.step_ref(step)
     remove_matching(found.owner, "allocations", lambda a: a["from"] == ref)
-    found.owner.setdefault("allocations", []).append({"from": ref, "to": part})
+    found.owner.setdefault("allocations", []).append({"from": ref, "to": target})
+
+
+def perform_target(model: Model, found: Performance, choice: dict) -> str:
+    """`part.perform`: the perform usage of the part's def that does a step.
+    `choice` is {"part", "action", "perform"?}: the named perform usage (it
+    must be of the action def), else the part def's first of the action def."""
+    part = find_part(found.owner, choice["part"])
+    owner = model.part_def(short(part["type"]))[2]
+    perform = chosen_perform(owner, choice["action"], choice.get("perform"))
+    return f"{part['name']}.{perform['name']}"
+
+
+def check_chosen_perform(model: Model, performer: str, chosen: tuple) -> None:
+    """Before any change: a perform usage named for a step must be one of
+    the step's action def. `chosen` is (action def, perform usage or None)."""
+    action_name, perform_name = chosen
+    if perform_name is not None:
+        chosen_perform(model.part_def(performer)[2], action_name, perform_name)
+
+
+def chosen_perform(owner: dict, action_name: str, perform_name: str | None) -> dict:
+    if perform_name is None:
+        return first_perform_of(owner, action_name)
+    perform = find_perform(owner, perform_name)
+    if short(perform["type"]) != short(action_name):
+        raise OpError(
+            "not_performed",
+            f"{owner['name']}.{perform_name} performs {short(perform['type'])}, "
+            f"not {short(action_name)}",
+        )
+    return perform
+
+
+def first_perform_of(owner: dict, action_name: str) -> dict:
+    perform = perform_of(owner, action_name)
+    if perform is None:
+        raise OpError(
+            "not_performed", f"{owner['name']} does not perform {short(action_name)}"
+        )
+    return perform
 
 
 def set_step_part(
-    model: Model, sheet: str, perform: str, step: str, part: str
+    model: Model, sheet: str, perform: str, step: str, choice: dict
 ) -> Result:
     """Another part of the sheet performs the step; its def is made to
-    perform the step's action def if it does not yet (not IP)."""
+    perform the step's action def if it does not yet (not IP). `choice` is
+    {"part", "perform"?}: which of the part def's perform usages does it."""
     found = performance(model, sheet, perform)
     action_name = find_step(found.action, step)["type"]
-    performer = short(find_part(found.owner, part)["type"])
+    performer = short(find_part(found.owner, choice["part"])["type"])
+    check_chosen_perform(model, performer, (action_name, choice.get("perform")))
     notes = ensure_performs(model, performer, action_name)
-    allocate(found, step, part)
+    target = {"part": choice["part"], "action": action_name}
+    target["perform"] = choice.get("perform")
+    allocate(found, step, perform_target(model, found, target))
     return Result([], notes)
 
 
@@ -333,6 +386,7 @@ def set_step_action(
     if performer:
         notes += ensure_performs(model, performer, action)
     the_step["type"] = short(action)
+    reallocate(model, found, the_step)
     model.ensure_def_import(found.action_package, model.action_defs, action)
     kept = {p["name"] for p in action_def(model, action)[2].get("parameters", [])}
     notes += remove_step_ends(found.action, step, kept)
@@ -341,11 +395,29 @@ def set_step_action(
 
 def step_performer(found: Performance, step: str) -> str | None:
     """The def of the part the step is allocated to, if any."""
+    part = allocated_part_name(found, step)
+    if part is None:
+        return None
+    return short(find_part(found.owner, part)["type"])
+
+
+def allocated_part_name(found: Performance, step: str) -> str | None:
+    """The part named by the step's allocation (`part` or `part.perform`)."""
     ref = found.step_ref(step)
     for allocation in found.owner.get("allocations", []):
         if allocation["from"] == ref:
-            return short(find_part(found.owner, allocation["to"])["type"])
+            return allocation["to"].split(".")[0]
     return None
+
+
+def reallocate(model: Model, found: Performance, step: dict) -> None:
+    """A step that changed its action def is done by its part's perform usage
+    of the new one (its first)."""
+    part = allocated_part_name(found, step["name"])
+    if part is None:
+        return
+    choice = {"part": part, "action": step["type"]}
+    allocate(found, step["name"], perform_target(model, found, choice))
 
 
 def remove_step_ends(action: dict, step: str, kept: set[str]) -> list[str]:
@@ -690,10 +762,15 @@ ACTION_OPERATIONS = {
             m,
             a["sheet"],
             a["perform"],
-            {"name": a["name"], "part": a["part"], "action": a.get("action")},
+            {
+                "name": a["name"],
+                "part": a["part"],
+                "action": a.get("action"),
+                "perform": a.get("performedAs"),
+            },
         ),
         ["sheet", "perform", "name", "part"],
-        ["action"],
+        ["action", "performedAs"],
     ),
     "delete_step": (
         lambda m, a: delete_step(m, a["sheet"], a["perform"], a["step"]),
@@ -706,9 +783,15 @@ ACTION_OPERATIONS = {
         [],
     ),
     "set_step_part": (
-        lambda m, a: set_step_part(m, a["sheet"], a["perform"], a["step"], a["part"]),
+        lambda m, a: set_step_part(
+            m,
+            a["sheet"],
+            a["perform"],
+            a["step"],
+            {"part": a["part"], "perform": a.get("performedAs")},
+        ),
         ["sheet", "perform", "step", "part"],
-        [],
+        ["performedAs"],
     ),
     "set_step_action": (
         lambda m, a: set_step_action(

@@ -10,8 +10,13 @@ The model (examples/wifi_router shows it):
   or leaves by: `flow from temp_read.request to readSensor.request;`,
   `flow from readSensor.temperature to temp_read.temperature;`.
 - An action def with steps is composed: each step is allocated to a part of
-  the part def that performs it (`allocate readTemperature.readSensor to
-  temp_if;`), and that part's def must perform the step's action def. A flow
+  the part def that performs it, and that part's def must perform the step's
+  action def. The allocation names the part's perform usage
+  (`allocate readTemperature.readSensor to temp_if.readSensor;`), so a part
+  that performs one action def several times (a crossbar forwarding to each
+  of its managers) says which; an allocation to the part alone
+  (`allocate readTemperature.readSensor to temp_if;`, before schema 0.12)
+  means its first perform of the step's action def. A flow
   between steps on two parts travels on the wire between their ports; an item
   of the action itself enters or leaves at the sheet's edge, on a wire from
   the sheet's port to the step's part.
@@ -34,6 +39,15 @@ DECOMPOSED = "decomposed"  # its action def has steps of its own, on parts
 TO_BREAK_DOWN = "to break down"  # a roll-up block performs it, no steps yet
 NOT_PERFORMED = "not performed"  # its part's def does not perform it
 NOT_ALLOCATED = "not allocated"  # no part does it
+
+
+@dataclass
+class AllocatedStep:
+    """A step's action def, and the perform usage its allocation names
+    (None: the allocation names the part alone)."""
+
+    action_def: str | None
+    performed_as: str | None = None
 
 
 @dataclass
@@ -81,6 +95,7 @@ class Step:
     items: list[ItemPort] = field(default_factory=list)
     steps: list[Step] = field(default_factory=list)  # when DECOMPOSED
     flows: list[ItemFlow] = field(default_factory=list)  # between those steps
+    performed_as: str | None = None  # the part def's perform usage that does it
 
 
 @dataclass
@@ -164,16 +179,18 @@ class ActionWalk:
 
     def step(self, owner: dict, perform_name: str, step: dict) -> Step:
         where = f"{owner['name']}: {perform_name}.{step['name']}"
-        part = allocated_part(owner, f"{perform_name}.{step['name']}")
+        step_ref = f"{perform_name}.{step['name']}"
+        part = allocated_part(owner, step_ref)
         if part is None:
             self.problem(f"{where} is not allocated to a part")
             return Step(step["name"], step.get("type", ""), None, None, NOT_ALLOCATED)
         part_def_name = unqualified(part["type"])
-        performance = self.performance_of(part_def_name, step.get("type"))
+        performed_as = allocated_perform_name(owner, step_ref)
+        performance = self.performance_of(
+            part_def_name, AllocatedStep(step.get("type"), performed_as)
+        )
         if performance is None:
-            self.problem(
-                f"{where}: {part_def_name} does not perform {step.get('type')}"
-            )
+            self.problem(not_performed_text(where, part_def_name, step, performed_as))
             return Step(
                 step["name"],
                 step.get("type", ""),
@@ -183,13 +200,10 @@ class ActionWalk:
             )
         return self.performed_step(step, part, performance)
 
-    def performance_of(self, part_def_name: str, action_def: str | None) -> dict | None:
-        """The part def's perform usage of an action def, or None."""
+    def performance_of(self, part_def_name: str, step: AllocatedStep) -> dict | None:
+        """The part def's perform usage the step is allocated to, or None."""
         definition, _ = self.model.get(part_def_name, "partDefs", part_def_name)
-        for perform in definition.get("performs", []):
-            if action_def and unqualified(perform["type"]) == unqualified(action_def):
-                return perform
-        return None
+        return perform_for_step(definition, step)
 
     def performed_step(self, step: dict, part: dict, perform: dict) -> Step:
         part_def, _ = self.model.get(part["type"], "partDefs", part["type"])
@@ -197,6 +211,7 @@ class ActionWalk:
         made = Step(
             step["name"], action["name"], part["name"], part_def["name"], PERFORMED
         )
+        made.performed_as = perform["name"]
         made.items = self.items_of(part_def, perform["name"], action)
         if action.get("actions"):
             made.status = DECOMPOSED
@@ -368,12 +383,62 @@ def carries(owner: dict, item: ItemPort) -> bool:
     )
 
 
-def allocated_part(owner: dict, step_ref: str) -> dict | None:
-    """The part a step is allocated to: `allocate step_ref to part;`."""
+def allocation_target(owner: dict, step_ref: str) -> tuple[str, str | None] | None:
+    """(part, perform usage) a step is allocated to: `allocate step_ref to
+    part.perform;`, or (part, None) for `allocate step_ref to part;`."""
     for allocation in owner.get("allocations", []):
         if allocation["from"] == step_ref:
-            return find_part(owner, allocation["to"])
+            part, _, perform = allocation["to"].partition(".")
+            return part, perform or None
     return None
+
+
+def allocated_part(owner: dict, step_ref: str) -> dict | None:
+    """The part a step is allocated to."""
+    target = allocation_target(owner, step_ref)
+    if target is None:
+        return None
+    return find_part(owner, target[0])
+
+
+def allocated_perform_name(owner: dict, step_ref: str) -> str | None:
+    """The perform usage of the part a step is allocated to, if it names one."""
+    target = allocation_target(owner, step_ref)
+    if target is None:
+        return None
+    return target[1]
+
+
+def perform_for_step(part_def: dict, step: AllocatedStep) -> dict | None:
+    """The part def's perform usage that does the step: the one its
+    allocation names, else the first of the step's action def."""
+    if not step.action_def:
+        return None
+    for perform in part_def.get("performs", []):
+        if is_performance(perform, step):
+            return perform
+    return None
+
+
+def is_performance(perform: dict, step: AllocatedStep) -> bool:
+    """Whether a perform usage is of the step's action def (and is the one
+    its allocation names, if it names one)."""
+    if unqualified(perform["type"]) != unqualified(step.action_def):
+        return False
+    if step.performed_as is None:
+        return True
+    return perform["name"] == step.performed_as
+
+
+def not_performed_text(
+    where: str, part_def_name: str, step: dict, performed_as: str | None
+) -> str:
+    if performed_as is None:
+        return f"{where}: {part_def_name} does not perform {step.get('type')}"
+    return (
+        f"{where}: {part_def_name} has no perform {performed_as} "
+        f"of {step.get('type')}"
+    )
 
 
 def find_part(owner: dict, name: str) -> dict | None:
@@ -447,6 +512,7 @@ def step_as_dict(step: Step) -> dict:
         "actionDef": step.action_def,
         "part": step.part,
         "partDef": step.part_def,
+        "performedAs": step.performed_as,
         "status": step.status,
         "items": [item_as_dict(item) for item in step.items],
         "steps": [step_as_dict(inner) for inner in step.steps],
