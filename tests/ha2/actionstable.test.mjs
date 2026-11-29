@@ -457,16 +457,13 @@ test("Define actions of … opens the part's Actions window; what is defined the
       ),
     "the new action",
   );
-  // + In and + Out: a port and the item it carries that way.
-  for (const [direction, end] of [
-    ["in", "cmd.axi4liteRead"],
-    ["out", "Interrupt.irq"],
+  // + Item: the direction, the port, then one of the items it carries
+  // that way (picked for you when there is only one).
+  for (const [direction, port, item] of [
+    ["in", "cmd", "axi4liteRead"],
+    ["out", "Interrupt", "irq"],
   ]) {
-    await E(
-      page,
-      `[...document.querySelectorAll('[data-perform=getTemp] .pa-add button')].find((b) => b.textContent === '+ ${direction === "in" ? "In" : "Out"}').click()`,
-    );
-    await choosePartLine(`getTemp|new-${direction}`, end);
+    await addPartRow("getTemp", { direction, port, item });
     await settled();
   }
   assert.deepEqual(actionDef("GetTemp").parameters, [
@@ -486,13 +483,22 @@ test("Define actions of … opens the part's Actions window; what is defined the
   await E(page, "closeSequence()");
 });
 
-/** Choose a port and its item on a line of the part's Actions window. */
-async function choosePartLine(role, value) {
-  await waitFor(
-    () => E(page, `document.querySelector('[data-role="${role}"]') !== null`),
-    `the line ${role}`,
+/** + Item on an action of the part's Actions window, then its direction, port and item. */
+async function addPartRow(perform, row) {
+  await E(
+    page,
+    `document.querySelector('[data-perform=${perform}] .pa-add button').click()`,
   );
-  await page.selectOption(`[data-role="${role}"]`, value);
+  const draft = `[data-perform=${perform}] .pa-draft`;
+  await page.selectOption(`${draft} select >> nth=0`, row.direction);
+  await page.selectOption(`${draft} select >> nth=1`, row.port);
+  await settled();
+  const stillDraft = await E(
+    page,
+    `document.querySelector('${draft}') !== null`,
+  );
+  if (stillDraft)
+    await page.selectOption(`${draft} select >> nth=2`, row.item);
 }
 
 /** Wait for the menu to show, headed `head`. */

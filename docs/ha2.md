@@ -371,15 +371,20 @@ call the actions of a composed action def "steps": `add_step`, ...)
   all**. Esc closes it.
 - **A part's actions: Actions…** (right-click a part) defines what its
   part def can do, before any step uses it (decided 2026-11-29: define
-  first). **+ Action** asks for the action def (a new name makes it; an
-  existing one brings its items, and you say which port each uses) and the
-  action's name (suggested; a second perform usage of the same action def,
-  on another port, needs its own: `sendTimestampToTimestamp1`). **+ In** and
-  **+ Out** add an item line: pick a port and an item it carries that way,
-  `csr · write : RegisterWrite`; the action def gets an item of that name
-  and item def, and a flow says it travels by that port. A line's list
-  changes the port; ✕ removes the item from the action def (every part def
-  that performs it, which the window names). "used by N steps" counts the
+  first). **+ Action** asks only for the [action def]'s name; its [perform
+  action usage] is named after it (`EnableTimeStamp`: `enableTimeStamp`).
+  Each action is a table, one row per item: **Direction**, **Port**,
+  **Item** (one the port carries that way), **Item def** (read only).
+  **+ Item** adds a row: choose the direction, then the port, then its
+  item (picked for you when there is only one). A row is the action def's
+  item (`in item write : RegisterWrite;`) and a flow saying it travels by
+  that port; changing Port or Item moves the flow. A row's direction is
+  fixed (it is the action def's: ✕ and add it again). ✕ removes the item
+  from the action def (every part def that performs it, which the window
+  names). **Perform again…** performs the same action def once more under
+  a name of its own (`sendTimestamp_2`), for its ports to be chosen in the
+  table. Ports that carry no items are named at the top (Items of … gives
+  them some). "used by N steps" counts the
   steps allocated to the action. Clocks and resets are not offered: they
   are nets, not data.
 - **What a port carries** comes from its interface: the library's
