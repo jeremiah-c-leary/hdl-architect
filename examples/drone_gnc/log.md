@@ -1009,3 +1009,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 20:56 Resumed: "start logging again".
 - 20:57 "So I can do a fanout of greater than one? And the lines will draw vertical?" Claude, from the code (not yet tried): yes; each wire is drawn on its own as across, down or up, across, turning just in front of the port it ends at, so wires to parts in one column share one vertical run.
 - 20:58 "Look at the external communication subsystem, I just tied timestamp to RCVR_CTRL and TLM_CTRL." Fan-out worked: two bindings from the one timestamp edge port (TLM_CTRL.timestamp, RCVR_CTRL.timestamp), both parts in column 1. `ha check`: model ok.
+- 21:00 "It does" (two wires share one vertical run). Timestamp fanned out in EXTERNAL_SENSOR_SUBSYSTEM too.
+  Claude's check: timestamp now reaches every reader: GNSS_CTRL, MB_CTRL, IMU_CONTROL_SUBSYSTEM (and inside it IMU_SEQUENCER), RCVR_CTRL, TLM_CTRL, from the one counter (FC-01). `ha check`: model ok.
