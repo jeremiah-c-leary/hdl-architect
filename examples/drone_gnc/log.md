@@ -1374,3 +1374,22 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   update the drone's library port_defs.json; "the walkthrough is good
   enough to build and then I can provide feedback." Claude builds branch
   part-actions (from actions-window).
+- 15:18 to 15:43 Claude built branch part-actions (from actions-window):
+  interface items in the library (17 item defs; AXI4-Lite write,
+  writeResponse, readRequest, readData), core/port_items.py (what a port
+  carries, its interface's included; the mirror swaps them), the part's
+  Actions… window (port first, then an item it carries), Items of … on a
+  port, set_interface_items; define first in the core (a step on a part
+  that does not perform its action def is refused; the walk's New action…
+  became "Define actions of …"); decision 13 revised in HANDOFF.md.
+  Checked in SysON: flows to csr.write on an Axi4LiteSubordinate (the
+  mirror's items written out) and to fpd.write on an Axi4LiteManager (the
+  item inherited from MemoryMappedManager) resolve. Tried on a scratch copy
+  of the drone model: TIMESTAMP's enableCounter (in csr · write, out csr ·
+  writeResponse), ha check ok. Deviation: New interface… does not open the
+  Items window afterwards (it collided with the New port window that
+  follows); use Items of … on the new port.
+- 15:43 Merged into the trial branch. Edit outside HA 2, at the user's request
+  (14:5x, "Go ahead an update the port_defs.json file"): the drone's
+  library/port_defs.json replaced by the new library's (it was identical to
+  the old one). `ha check` on the drone model: ok.
