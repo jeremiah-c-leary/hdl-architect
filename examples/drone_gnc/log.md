@@ -1292,3 +1292,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   it before starting step 7"), and the drone file may move to schema 0.12
   when the first group is made. Merged into the trial branch (e1b3774);
   245 Python tests pass there, `ha check` on the drone model ok.
+- 13:40 Trying the Actions window before step 7 (server restarted). The user
+  asked what ✕ on the actions banner does (closes the action; Esc or the
+  pressed view button only closes the dock). Possible candidate: the ✕
+  reads ambiguously; the user wants to try the rest first. "I do kind of
+  like these banners. The resource banner keeps the resource front and
+  center. We will see how the actions banner works out."
