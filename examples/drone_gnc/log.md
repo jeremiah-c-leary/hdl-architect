@@ -1306,3 +1306,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 13:48 Asked how to make a group under a group (Claude: Enter, then Tab;
   no "New group inside" yet: possible candidate). Then: "creating the
   hierarchy is very keyboard friendly. I appreciate that"
+- 13:52 Filing actions: Tab did not reach 1.3.3 Barometer (it files into
+  the first group below); the user found the key tips at the bottom and
+  used Alt+arrows (one place per press). "can I select more than one
+  action and move them?" Not yet: candidate (Shift+click / Shift+arrows
+  to select several, then Move to group or Alt+arrows for all; the
+  walkthrough had promised Shift+click and drag of several).
