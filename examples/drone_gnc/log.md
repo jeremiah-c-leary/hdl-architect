@@ -1033,3 +1033,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   reader inside it); a port multiplicity (TimeStampSource[5]) would
   draw it as one. A delay setting on TimeStampSource (cycles) would
   state the delay in the model either way.
+- 21:07 "I will change it to one source per reader now."
