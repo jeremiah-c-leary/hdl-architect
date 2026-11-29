@@ -923,3 +923,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: keep the open submenu while the pointer is heading
     into it (a short delay, or the "menu aim" triangle desktop menus
     use), as well as the open-on-the-left fix.
+- 19:38 "Okay...I just have to stay to the right side of the submenu and it works better." Confirms the hover cause.
