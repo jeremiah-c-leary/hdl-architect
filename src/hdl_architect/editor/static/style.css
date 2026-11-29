@@ -1371,20 +1371,29 @@ svg text {
   color: var(--muted);
   font-size: 12px;
 }
-.pa-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 0 0 24px;
-}
-.pa-direction {
-  width: 2.5em;
+.pa-kinds {
   color: var(--muted);
+  font-size: 11px;
 }
-.pa-end {
-  min-width: 22em;
+.pa-table {
+  margin: 4px 0 0 24px;
+  border-collapse: collapse;
 }
-.pa-item {
+.pa-table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 10px 2px 0;
+}
+.pa-table td {
+  padding: 2px 10px 2px 0;
+}
+.pa-table select {
+  min-width: 9em;
+}
+.pa-direction,
+.pa-type {
   color: var(--muted);
 }
 .pa-add {
