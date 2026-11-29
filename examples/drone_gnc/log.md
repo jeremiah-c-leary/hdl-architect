@@ -799,3 +799,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     gives (clock, reset); a part's other ports come from clicking. Open.
 - 18:56 "But adding clock and resets could be helpful." The New part window's clock and reset rows stand; the rest of the ports stay with click-to-connect.
 - 18:58 "Discretes block added."
+- 18:58 Claude's look at the file: DISCRETES is an Rtl part (part def
+  DISCRETES) with BitOut BUZZER, ARMED, GNSS_FIX and FAULT, each
+  connected to the FPGA's edge port; ClockIn clk, ResetIn rst and an
+  Axi4LiteSubordinate csr, not yet connected or on a net. `ha check`:
+  model ok. Also a part def Rtl2 (kind Rtl) that no part uses: likely left
+  by a first try. Finding: a part def left behind when its part goes, as
+  with the action defs in step 4.
