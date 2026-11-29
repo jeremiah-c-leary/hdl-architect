@@ -903,3 +903,13 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Finding: the two instance names differ only in style
     (AXI4LITE_XBAR_S1_M2 vs axi4_litexbar_s1_m2): the series-name idea
     (C.15) would help.
+- 19:35 "Problem with 'add a port' submenu: when it is all the way to the
+  right I can't select anything but clocks and resets." Cause (menus.js,
+  placeInWindow): a submenu that would stick out of the window's right
+  side is pushed left, on top of its own parent menu. Moving the pointer
+  into it crosses the parent's other rows, which close it and open their
+  own; only the last family (ClocksAndResets), below the submenu, can be
+  reached.
+  - Candidate fix: a submenu that doesn't fit on the right opens on the
+    parent's left instead (as desktop menus do).
+  - Workaround: right-click further left (scroll the sheet, or Ctrl+-).
