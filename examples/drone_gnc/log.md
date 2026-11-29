@@ -1156,3 +1156,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     (/api/resources "definitions"); the view would be a list of leaf part
     defs, each with its instance count and status, unestimated first.
     Candidate fix.
+- 22:10 "Maybe there is a button to the right of [Hierarchy] called
+  [estimate], or the button that says '16 not estimated' could go to that
+  view. The list would also help because I don't need to navigate
+  through the hierarchy searching for [part usages] that are not
+  estimated." Candidate fix updated: the banner's "⚠ N not estimated"
+  (today it opens Hierarchy…) opens the To estimate list.
