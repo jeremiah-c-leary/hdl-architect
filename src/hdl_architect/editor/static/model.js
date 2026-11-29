@@ -42,6 +42,30 @@ export function packageInFile(file) {
   return sysmlPackages.find((sysmlPackage) => sysmlPackage.file === file);
 }
 
+/** A library file (under a library/ folder, as `ha new` makes it), not the design's own. */
+export function isLibraryPackage(sysmlPackage) {
+  return /(^|\/)library\//.test(sysmlPackage.file);
+}
+
+/** The design's own model files: every one but the library's. */
+export function designPackages() {
+  return sysmlPackages.filter(
+    (sysmlPackage) => !isLibraryPackage(sysmlPackage),
+  );
+}
+
+/** The name of a model file's SysML package. */
+export function nameOfPackage(sysmlPackage) {
+  return packageName(sysmlPackage);
+}
+
+/** A model file's definitions of one kind ("portDefs", ...), its inner packages' too. */
+export function definitionsOfKind(sysmlPackage, collection) {
+  return packageTree(sysmlPackage.model.package).flatMap(
+    (sysmlModel) => sysmlModel[collection] || [],
+  );
+}
+
 function packageName(sysmlPackage) {
   return sysmlPackage.model.package.name;
 }

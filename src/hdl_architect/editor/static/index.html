@@ -27,6 +27,12 @@
       >
         Memory map
       </button>
+      <button
+        id="packageBtn"
+        title="The design's definitions, a tab per kind, with what is still to do"
+      >
+        Package
+      </button>
       <button id="checkBtn" title="Check the whole model">Check</button>
       <button
         id="exportBtn"
@@ -157,6 +163,17 @@
         ↑↓ select · ←→ fold · Ctrl+Enter open · Enter new group · Tab /
         Shift+Tab in and out a level · Alt+↑↓ move · F2 rename or properties ·
         Delete
+      </div>
+    </div>
+    <div id="packageView" hidden>
+      <div class="ct-bar">
+        <b id="pkTitle">Package</b>
+        <span class="rv-spacer"></span>
+        <button id="pkClose" title="Close (Esc)">Close</button>
+      </div>
+      <div id="pkTabs" class="pk-tabs"></div>
+      <div class="ct-body">
+        <div id="pkBody"></div>
       </div>
     </div>
     <div id="partActionsView" hidden>
