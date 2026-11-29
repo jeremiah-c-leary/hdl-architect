@@ -1042,3 +1042,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   clock buffer, the interrupts' fan-in is the PS's, the timestamp's is
   TIMESTAMP). Candidate check: HA 2 / `ha check` lists ports with more
   than one wire (fan-outs) as review items, not errors.
+- 21:13 "Timestamps have been updated." Claude's check: five source ports on
+  timestamp, one path each, no fan-out left anywhere in the model:
+  timestamp0 to GNSS_CTRL, timestamp1 to TLM_CTRL, timestamp_2 to
+  RCVR_CTRL, timestamp_3 to MB_CTRL, timestamp_4 to IMU_SEQUENCER (through
+  IMU_CONTROL_SUBSYSTEM). `ha check`: model ok. The names mix two series
+  (timestamp0/1 typed, _2 to _4 from HA 2's taken-name suffix): C.15.
