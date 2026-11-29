@@ -186,3 +186,16 @@ and the device**, before the actions; the rest move down one. Nothing here
 blocks it. Push down (31) is the one fix that would change the design
 itself: with it, the user would make the left and right halves into
 subsystems. Whether to build it before going on is the user's call.
+
+## The user's view (after reading this)
+
+- "Even though there were 22 candidate fixes, I think it went well
+  overall. It is a lot better than my Visio diagramming. The catch of the
+  manager-to-manager refusal was good."
+- "Adding all the clocks and resets was very monotonous. One thing that
+  could happen: if a [part usage] has only one clock, then HA 2 could
+  auto-assign that clock to every [port usage] on the [part usage]."
+  This joins 33 and 39: with one clock port, the reset's `clock_port` and
+  every synchronous port's clock ("Sampled by") need no question at all;
+  HA 2 sets them, and asks only when a part has two or more clocks (the
+  PS, a clock-domain crossing).

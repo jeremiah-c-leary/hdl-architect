@@ -1095,3 +1095,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   10. Generation (was 9)
 - 21:29 Retrospective on step 5 requested; written as
   `retrospective-2.md` (candidate fixes 27 to 48).
+- 21:33 The user's view of retrospective 2: went well overall, "a lot better than my Visio diagramming"; clocks and resets "very monotonous"; with one clock on a part, HA 2 could assign it to every port of the part. Added to retrospective-2.md.
