@@ -92,10 +92,15 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     cited to a source only if it was read from it; otherwise it is marked
     unverified (the XCZU9EG was cited to DS891 from memory, 2026-11-25).
 13. **Performed actions** (2026-11-26): what HA 1 called a feature is a
-    SysML `perform action`. Composition is top-down: a step added on a part
-    that is not broken down yet becomes an action that part must perform;
-    IP brings its own performed actions, which the architect uses rather
-    than redefines. A step's inputs and outputs are items carried "via a
+    SysML `perform action`. Revised 2026-11-29 (drone trial): **define
+    first**. A part def's actions (perform usages, their items, the ports
+    they use) are defined on the part def (HA 2's Actions… on a part)
+    before a step uses them; a step on a part that does not perform its
+    action def is refused, and the walk makes none. IP is a part def like
+    any other. The standard protocols' item defs are in HA 2's interface
+    library, declared on the interfaces (port defs), so IP and designs
+    connect. (Until then: top-down, a step made its part perform the
+    action; IP brought its own.) A step's inputs and outputs are items carried "via a
     port": the port declares the item (`out item frame : EthFrame;`) and
     the part def's flow names it (`flow from mac.frame to
     receiveFrame.frame;`); a bare port is not a valid flow end in SysML v2

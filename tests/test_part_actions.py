@@ -1,0 +1,207 @@
+"""A part def's actions, defined first (core.part_actions, interface items
+in core.port_items and core.interface_ops), as HA 2's Actions… on a part
+does them: on a new design (`ha new`), whose library's interfaces carry the
+standard protocols' items, with a TIMESTAMP block like the drone's."""
+
+from __future__ import annotations
+
+import copy
+
+import pytest
+
+from hdl_architect.core import ops
+from hdl_architect.core.actions import action_report
+from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.new_design import create_design
+from hdl_architect.core.port_items import interface_items, ops_port_defs
+from hdl_architect.generators import sysml
+
+TOP = "DroneFpga"
+
+
+class Design:
+    def __init__(self, folder):
+        self.folder = folder
+        self.docs = read_model_files([folder])
+        self.model = ops.Model(self.docs)
+
+    def run(self, operation: str, /, **args) -> ops.Result:
+        return ops.run(self.model, operation, args)
+
+    def refused(self, operation: str, /, **args) -> str:
+        with pytest.raises(ops.OpError) as refusal:
+            self.run(operation, **args)
+        return refusal.value.code
+
+    def part_def(self, name: str) -> dict:
+        return self.model.part_def(name)[2]
+
+    def action_def(self, name: str) -> dict:
+        return self.model.action_defs[name][2]
+
+    def save(self) -> None:
+        for file, doc in self.docs.items():
+            write_model_file(file, doc)
+
+
+@pytest.fixture
+def design(tmp_path):
+    """A new design: TIMESTAMP with a register port and two timestamp
+    outputs (a design's own interface, its items set here), and a PS."""
+    folder = tmp_path / "drone"
+    create_design(folder, TOP, "XCZU5EG")
+    made = Design(folder)
+    made.run(
+        "add_interface",
+        top=TOP,
+        family="Time",
+        driver="TimeStampSource",
+        mirror="TimeStampSink",
+        signals=[
+            {"name": "time", "direction": "out", "type": "LogicVector", "width": 64}
+        ],
+    )
+    made.run(
+        "set_interface_items",
+        **{"def": "TimeStampSource"},
+        items=[{"name": "time", "direction": "out", "type": "TimeStamp"}],
+    )
+    made.run("add_part", sheet=TOP, name="timestamp", kind="Rtl")
+    for port, type_ in (
+        ("csr", "Axi4LiteSubordinate"),
+        ("timestamp0", "TimeStampSource"),
+        ("timestamp1", "TimeStampSource"),
+    ):
+        made.run("add_port", **{"def": "Timestamp", "name": port, "type": type_})
+    return made
+
+
+def test_an_interface_carries_its_familys_items_and_the_mirror_swaps_them(design):
+    port_def_of = ops_port_defs(design.model)
+    names = lambda items: [(i["direction"], i["name"]) for i in items]  # noqa: E731
+    assert names(interface_items(port_def_of, "Axi4LiteManager")) == [
+        ("out", "write"),
+        ("in", "writeResponse"),
+        ("out", "readRequest"),
+        ("in", "readData"),
+    ]
+    assert names(interface_items(port_def_of, "Axi4LiteSubordinate")) == [
+        ("in", "write"),
+        ("out", "writeResponse"),
+        ("in", "readRequest"),
+        ("out", "readData"),
+    ]
+    assert names(interface_items(port_def_of, "TimeStampSink")) == [("in", "time")]
+    assert "TimeStamp" in design.model.item_defs  # made next to the interface
+    taken = [{"name": "time", "direction": "out", "type": "Time"}]  # the family
+    assert (
+        design.refused("set_interface_items", **{"def": "TimeStampSource"}, items=taken)
+        == "exists"
+    )
+
+
+def test_an_action_is_defined_port_first_from_what_the_port_carries(design):
+    design.run("add_part_action", **{"def": "Timestamp", "action": "EnableCounter"})
+    for direction, port_item in (("in", "write"), ("out", "writeResponse")):
+        design.run(
+            "add_action_line",
+            **{"def": "Timestamp"},
+            perform="enableCounter",
+            direction=direction,
+            port="csr",
+            portItem=port_item,
+        )
+    assert design.action_def("EnableCounter")["parameters"] == [
+        {"name": "write", "direction": "in", "type": "RegisterWrite"},
+        {"name": "writeResponse", "direction": "out", "type": "RegisterWriteResponse"},
+    ]
+    timestamp = design.part_def("Timestamp")
+    assert timestamp["flows"] == [
+        {"from": "csr.write", "to": "enableCounter.write"},
+        {"from": "enableCounter.writeResponse", "to": "csr.writeResponse"},
+    ]
+    csr = next(port for port in timestamp["ports"] if port["name"] == "csr")
+    assert "items" not in csr  # the interface carries them
+
+
+def test_one_action_def_on_two_ports_is_two_perform_usages(design):
+    design.run(
+        "add_part_action",
+        **{"def": "Timestamp"},
+        action="SendTimestamp",
+        name="sendTimestampTo0",
+    )
+    design.run(
+        "add_action_line",
+        **{"def": "Timestamp"},
+        perform="sendTimestampTo0",
+        direction="out",
+        port="timestamp0",
+        portItem="time",
+    )
+    design.run(
+        "add_part_action",
+        **{"def": "Timestamp"},
+        action="SendTimestamp",
+        name="sendTimestampTo1",
+        ports={"time": "timestamp1"},
+    )
+    assert design.action_def("SendTimestamp")["parameters"] == [
+        {"name": "time", "direction": "out", "type": "TimeStamp"}
+    ]
+    flows = design.part_def("Timestamp")["flows"]
+    assert {"from": "sendTimestampTo1.time", "to": "timestamp1.time"} in flows
+    assert (
+        design.refused(
+            "add_part_action", **{"def": "Timestamp"}, action="SendTimestamp"
+        )
+        == "exists"
+    )  # a second one needs its own name
+
+
+def test_refusals_change_nothing(design):
+    design.run("add_part_action", **{"def": "Timestamp", "action": "EnableCounter"})
+    before = copy.deepcopy(design.docs)
+    line = {"def": "Timestamp", "perform": "enableCounter", "port": "csr"}
+    assert (
+        design.refused("add_action_line", **line, direction="out", portItem="write")
+        == "direction"
+    )
+    assert (
+        design.refused("add_action_line", **line, direction="in", portItem="nope")
+        == "not_found"
+    )
+    assert design.docs == before
+
+
+def test_an_item_a_flow_uses_stays_on_its_interface(design):
+    design.run("add_part_action", **{"def": "Timestamp", "action": "SendTimestamp"})
+    design.run(
+        "add_action_line",
+        **{"def": "Timestamp"},
+        perform="sendTimestamp",
+        direction="out",
+        port="timestamp0",
+        portItem="time",
+    )
+    assert (
+        design.refused("set_interface_items", **{"def": "TimeStampSink"}, items=[])
+        == "in_use"
+    )
+
+
+def test_the_design_reads_back_valid_and_prints_items_and_flows(design, tmp_path):
+    test_one_action_def_on_two_ports_is_two_perform_usages(design)
+    design.save()
+    report = action_report([design.folder], "Timestamp")
+    assert [action.name for action in report.actions] == [
+        "sendTimestampTo0",
+        "sendTimestampTo1",
+    ]
+    assert not report.problems
+    out = tmp_path / "sysml"
+    assert sysml.main(["--path", str(design.folder), "--out", str(out)]) == 0
+    text = "\n".join(path.read_text() for path in out.glob("*.sysml"))
+    assert "out item time : TimeStamp;" in text
+    assert "flow from sendTimestampTo1.time to timestamp1.time;" in text
+    assert "in item write : RegisterWrite;" in text  # Axi4LiteSubordinate

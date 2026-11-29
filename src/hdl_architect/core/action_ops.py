@@ -18,14 +18,15 @@ Where things live in the model (examples/wifi_router shows it):
   between the port's own item and the action's item:
   `flow from temp_read.request to readSensor.request;`.
 
-The rules, decided with the user (HANDOFF decision 13):
+The rules, decided with the user (HANDOFF decision 13, revised 2026-11-29):
 
-- Top-down: a step given to a part that does not perform its action def yet
-  makes that part's def perform it ("it becomes an action that part must
-  perform"). A new action def goes in the package of the part def that
-  performs it, so a subsystem's actions live with the subsystem.
-- IP brings its own: a step given to IP (VendorIp, HardMacro) must use an
-  action the IP already performs; nothing is added to the IP.
+- Define first: a part def's actions are defined on the part def (its
+  perform usages, their items and the ports they use: HA 2's Actions… on a
+  part), and a step uses one of them. A step given to a part that does not
+  perform its action def is refused: nothing makes a part perform an action
+  on the way. (Until 2026-11-29 it was top-down: the step made the part
+  perform it.)
+- IP is a part def like any other: its actions are defined the same way.
 """
 
 from __future__ import annotations
@@ -33,6 +34,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from hdl_architect.core.port_items import carrying_view, ops_port_defs
 from hdl_architect.core.ops import (
     NAME_RE,
     Model,
@@ -166,43 +168,9 @@ def new_action_def(model: Model, def_name: str, action_name: str) -> list[str]:
     return [f"New action def {action_name} in package {where}."]
 
 
-def action_for(model: Model, performer: str, action_name: str) -> list[str]:
-    """Make sure action def `action_name` exists for part def `performer` to
-    perform: an existing one, else a new one in its package (not for IP).
-    Returns the notes to show."""
-    if short(action_name) in model.action_defs:
-        return []
-    if is_ip(model, performer):
-        raise OpError(
-            "ip_actions",
-            f"{performer} is IP: it brings its own actions. Use one it performs "
-            f"({performed_names(model, performer)}), or add {action_name} to the "
-            "IP's own model first.",
-        )
-    return new_action_def(model, performer, action_name)
-
-
 def performed_names(model: Model, def_name: str) -> str:
     performs = model.part_def(def_name)[2].get("performs", [])
     return ", ".join(short(p["type"]) for p in performs) or "none yet"
-
-
-def ensure_performs(model: Model, def_name: str, action_name: str) -> list[str]:
-    """Top-down: part def `def_name` performs action def `action_name`, added
-    if it does not yet (refused for IP). Returns the notes to show."""
-    _, package, owner = model.part_def(def_name)
-    if perform_of(owner, action_name):
-        return []
-    if is_ip(model, def_name):
-        raise OpError(
-            "ip_actions",
-            f"{def_name} is IP and does not perform {action_name}: use one of "
-            f"its actions ({performed_names(model, def_name)}).",
-        )
-    name = unique_perform_name(owner, lower_first(short(action_name)))
-    owner.setdefault("performs", []).append({"name": name, "type": short(action_name)})
-    model.ensure_def_import(package, model.action_defs, action_name)
-    return [f"{def_name} now performs {name} : {short(action_name)}."]
 
 
 def unique_perform_name(owner: dict, base: str) -> str:
@@ -222,10 +190,15 @@ def add_perform(
     """Part def `def_name` performs action def `action` (made in its package
     if there is none by that name; for IP too, as this is how its own model
     says what it performs). The perform is named
-    `name`, or after the action def (`ReadSensor` -> `readSensor`)."""
+    `name`, or after the action def (`ReadSensor` -> `readSensor`). A part
+    def may perform one action def more than once (a crossbar forwards to
+    each manager), each perform usage named."""
     file, package, owner = model.part_def(def_name)
-    if perform_of(owner, action):
-        raise OpError("exists", f"{def_name} already performs {action}")
+    if perform_of(owner, action) and name is None:
+        raise OpError(
+            "exists",
+            f"{def_name} already performs {action}: name the other perform usage",
+        )
     name = name or lower_first(short(action))
     check_name(name, "perform")
     if any(perform["name"] == name for perform in owner.get("performs", [])):
@@ -296,9 +269,9 @@ def add_step(
         raise OpError("exists", f"{found.action['name']} already has a step {name}")
     performer = short(find_part(found.owner, step["part"])["type"])
     action_name = step.get("action") or pascal(name)
+    check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, step.get("perform")))
-    notes = action_for(model, performer, action_name)
-    notes += ensure_performs(model, performer, action_name)
+    notes = []
     found.action.setdefault("actions", []).append(
         {"name": name, "type": short(action_name)}
     )
@@ -325,6 +298,16 @@ def perform_target(model: Model, found: Performance, choice: dict) -> str:
     owner = model.part_def(short(part["type"]))[2]
     perform = chosen_perform(owner, choice["action"], choice.get("perform"))
     return f"{part['name']}.{perform['name']}"
+
+
+def check_performs(model: Model, performer: str, action_name: str) -> None:
+    """Define first: the part def must perform the action def already."""
+    if perform_of(model.part_def(performer)[2], action_name) is None:
+        raise OpError(
+            "not_performed",
+            f"{performer} does not perform {short(action_name)}: define it "
+            f"first (Actions… on the part)",
+        )
 
 
 def check_chosen_perform(model: Model, performer: str, chosen: tuple) -> None:
@@ -360,14 +343,15 @@ def first_perform_of(owner: dict, action_name: str) -> dict:
 def set_step_part(
     model: Model, sheet: str, perform: str, step: str, choice: dict
 ) -> Result:
-    """Another part of the sheet performs the step; its def is made to
-    perform the step's action def if it does not yet (not IP). `choice` is
-    {"part", "perform"?}: which of the part def's perform usages does it."""
+    """Another part of the sheet performs the step; its def must perform the
+    step's action def already. `choice` is {"part", "perform"?}: which of
+    the part def's perform usages does it."""
     found = performance(model, sheet, perform)
     action_name = find_step(found.action, step)["type"]
     performer = short(find_part(found.owner, choice["part"])["type"])
+    check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, choice.get("perform")))
-    notes = ensure_performs(model, performer, action_name)
+    notes = []
     target = {"part": choice["part"], "action": action_name}
     target["perform"] = choice.get("perform")
     allocate(found, step, perform_target(model, found, target))
@@ -377,14 +361,15 @@ def set_step_part(
 def set_step_action(
     model: Model, sheet: str, perform: str, step: str, action: str
 ) -> Result:
-    """The step is another action def: an existing one, or a new one in its
-    performer's package. Flows to items the new def does not have go."""
+    """The step is another action def, one its part performs already. Flows
+    to items the new def does not have go."""
     found = performance(model, sheet, perform)
     the_step = find_step(found.action, step)
     performer = step_performer(found, step)
-    notes = action_for(model, performer or sheet, action)
+    action_def(model, action)  # it must exist
     if performer:
-        notes += ensure_performs(model, performer, action)
+        check_performs(model, performer, action)
+    notes = []
     the_step["type"] = short(action)
     reallocate(model, found, the_step)
     model.ensure_def_import(found.action_package, model.action_defs, action)
@@ -647,8 +632,9 @@ def set_item_port(model: Model, def_name: str, perform: str, via: dict) -> Resul
     port = None
     if via.get("port"):
         port = _port(model, def_name, via["port"])[3]
+    view = port and carrying_view(ops_port_defs(model), port)
     if port and via.get("portItem"):
-        chosen_port_item(port, item, via["portItem"])  # refused before any change
+        chosen_port_item(view, item, via["portItem"])  # refused before any change
     ref = f"{perform}.{item['name']}"
     removed = remove_matching(
         found.owner, "flows", lambda flow: is_port_flow(found.owner, flow, ref)
@@ -656,7 +642,7 @@ def set_item_port(model: Model, def_name: str, perform: str, via: dict) -> Resul
     if port is None:
         notes = [f"{ref} no longer says which port it uses."] if removed else []
         return Result([], notes)
-    port_item, notes = port_item_for(port, item, via.get("portItem"))
+    port_item, notes = port_item_for((port, view), item, via.get("portItem"))
     if item.get("type"):
         model.ensure_def_import(found.package, model.item_defs, item["type"])
     found.owner.setdefault("flows", []).append(item_flow(item, ref, port, port_item))
@@ -679,12 +665,15 @@ def is_port_flow(owner: dict, flow: dict, ref: str) -> bool:
     return ref in ends and any(end.split(".")[0] in ports for end in ends)
 
 
-def port_item_for(port: dict, item: dict, wanted: str | None) -> tuple[str, list]:
+def port_item_for(ports: tuple, item: dict, wanted: str | None) -> tuple[str, list]:
     """The port's item that carries `item`: `wanted`, or one with the item's
-    name and direction, else a new one. Returns (its name, notes)."""
+    name and direction (its own or its interface's), else a new one on the
+    port. `ports` is (the port, the port as its items read). Returns (its
+    name, notes)."""
+    port, view = ports
     if wanted:
-        return chosen_port_item(port, item, wanted), []
-    same = [i for i in port.get("items", []) if i["name"] == item["name"]]
+        return chosen_port_item(view, item, wanted), []
+    same = [i for i in view.get("items", []) if i["name"] == item["name"]]
     if same and same[0]["direction"] == item["direction"]:
         return item["name"], []
     return new_port_item(port, item)

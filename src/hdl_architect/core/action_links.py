@@ -31,6 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from hdl_architect.core import action_ops
+from hdl_architect.core.port_items import carrying_view, ops_port_defs
 from hdl_architect.core.actions import (
     AllocatedStep,
     allocated_part,
@@ -122,7 +123,7 @@ def set_action_end(model: Model, row: Row, end: ActionEnd) -> Result:
     if end.port is None:
         return clear_end(model, (found, performer, row), end)
     port = _port(model, performer.def_name, end.port)[3]
-    port_item = chosen_port_item(port, end)
+    port_item = chosen_port_item(carrying_view(ops_port_defs(model), port), end)
     notes = remove_replaced(model, performer, (end, port_item))
     item = chosen_action_item(model, performer, end, port_item)
     notes += add_port_item(model, (performer, port), end)
@@ -300,7 +301,7 @@ def add_port_item(model: Model, where: tuple, end: ActionEnd) -> list[str]:
     performer, port = where
     if not end.new_port_item:
         return []
-    item = new_port_item(port, end)
+    item = new_port_item(carrying_view(ops_port_defs(model), port), end)
     file, package, _ = model.part_def(performer.def_name)
     notes = action_ops.ensure_item_def(model, (file, package), item["type"])
     model.ensure_def_import(package, model.item_defs, item["type"])

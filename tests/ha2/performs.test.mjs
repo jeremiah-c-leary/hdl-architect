@@ -92,6 +92,9 @@ test("▶ expands a part whose step is broken down into its parts' lifelines", a
   const operations = [
     ["add_part", { sheet: "Ethernet", name: "mac", kind: "Rtl" }],
     ["add_part", { sheet: "Ethernet", name: "parser", kind: "Rtl" }],
+    // Define first: each part performs its action def before a step uses it.
+    ["add_perform", { def: "Mac", action: "RxMac" }],
+    ["add_perform", { def: "Parser", action: "ParseFrame" }],
     [
       "add_step",
       {

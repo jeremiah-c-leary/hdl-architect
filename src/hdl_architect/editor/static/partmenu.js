@@ -11,6 +11,7 @@ import * as estimates from "./estimates.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
+import * as partActionsWindow from "./partactionswindow.js";
 import * as portDialogs from "./portdialogs.js";
 import * as state from "./state.js";
 
@@ -47,6 +48,10 @@ function arrangeEntries(component) {
   const { sheet, part, def } = component;
   return [
     { label: "Open its sheet", act: () => interaction.openSheet(def) },
+    {
+      label: "Actions…",
+      act: () => partActionsWindow.openPartActions(component.part, def),
+    },
     {
       label: "Flip: swap its ports' sides  (F)",
       act: () => edits.flipComponent(sheet, part),

@@ -95,12 +95,29 @@ def start_over(session: Session) -> None:
     session.run("connect", sheet=TOP, a="ethernet.Interrupt", b="Control.eth_int")
 
 
+def define(session: Session, part: str, action: str) -> None:
+    """Define first: the part's def performs the action def (made if new),
+    as Actions… on the part does."""
+    sheet = session.part_def(TOP)
+    def_name = ops.short(next(p["type"] for p in sheet["parts"] if p["name"] == part))
+    performs = session.part_def(def_name).get("performs", [])
+    if not any(ops.short(perform["type"]) == action for perform in performs):
+        session.run("add_perform", **{"def": def_name, "action": action})
+
+
+def add_step(session: Session, name: str, part: str) -> None:
+    """A step of ReadTemperature on a part, its action def named after it
+    (receiveFrame: ReceiveFrame), defined on the part first."""
+    action = name[0].upper() + name[1:]
+    define(session, part, action)
+    session.run(
+        "add_step", sheet=TOP, perform=PERFORM, name=name, part=part, action=action
+    )
+
+
 def enter_rows(session: Session) -> None:
     for part, step, _, _ in ROWS:
-        action = step[0].upper() + step[1:]
-        session.run(
-            "add_step", sheet=TOP, perform=PERFORM, name=step, part=part, action=action
-        )
+        add_step(session, step, part)
     for _, step, ingress, egress in ROWS:
         session.end(step, "in", **line_args(session, step, ingress))
         session.end(step, "out", **line_args(session, step, egress))
@@ -212,12 +229,8 @@ def test_the_seven_rows_read_back_valid_and_fully_wired(seven_rows):
 def test_a_row_set_before_its_feeder_is_linked_when_the_feeder_comes(wifi):
     session = Session(wifi)
     start_over(session)
-    session.run(
-        "add_step", sheet=TOP, perform=PERFORM, name="receiveFrame", part="ethernet"
-    )
-    session.run(
-        "add_step", sheet=TOP, perform=PERFORM, name="readFrame", part="Control"
-    )
+    add_step(session, "receiveFrame", "ethernet")
+    add_step(session, "readFrame", "Control")
     session.end(
         "readFrame", "in", port="eth_int", newPortItem={"name": "int", "type": "Int"}
     )
@@ -238,12 +251,8 @@ def test_no_wire_no_link(wifi):
     session = Session(wifi)
     start_over(session)
     session.run("delete_wire", sheet=TOP, a="ethernet.Interrupt", b="Control.eth_int")
-    session.run(
-        "add_step", sheet=TOP, perform=PERFORM, name="receiveFrame", part="ethernet"
-    )
-    session.run(
-        "add_step", sheet=TOP, perform=PERFORM, name="readFrame", part="Control"
-    )
+    add_step(session, "receiveFrame", "ethernet")
+    add_step(session, "readFrame", "Control")
     session.end(
         "receiveFrame",
         "out",

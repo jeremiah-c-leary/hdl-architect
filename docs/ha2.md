@@ -347,19 +347,14 @@ call the actions of a composed action def "steps": `add_step`, ...)
     Picking one adds the action, fed by what came before (one undo step);
     its exit's wire leads to the next part, ▶ moves there, and the sequence
     diagram grows. The walk is done when an exit leads back to a sheet port.
-    **New action…** (last in the menu) is for a part that needs an action
-    def it does not have yet: name it, then pick the port it leaves by (or
-    none). The new action def gets an item for the way in and one for the
-    exit, named after their ports and with no item def yet
-    (`in item temp_if;`): a bid needs the sequence, not the data types.
-    Naming an action def the part already performs, for another exit, gives
-    the part another perform usage of it (`forwardWriteToM1`).
-    Type them later in the Actions table (the hop's item list).
+    The walk makes no actions: a part that needs one gets it in its own
+    Actions window first (**Define actions of …**, last in the menu; see
+    below), and the walk offers it then.
     Where the walk is comes from the model (the last action's exit nothing
     takes yet), so it survives undo and a reload. A part the walk is not at,
     and any port of a part, click as before.
   - **+ Action** adds an action by hand: choose its part usage, then its
-    action def (what that part performs first), which makes the action,
+    action def (one that part performs; or **Define actions of …**), which makes the action,
     named after it (`ReadFrame`: `readFrame`). Right-click an action to
     move or delete it, or open the performer's sheet to break it down;
   - under the table, the action's own items (what it gets and gives as a
@@ -374,6 +369,26 @@ call the actions of a composed action def "steps": `add_step`, ...)
   its steps as their sub-steps (1.1, 1.2), the items going on to the
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
+- **A part's actions: Actions…** (right-click a part) defines what its
+  part def can do, before any step uses it (decided 2026-11-29: define
+  first). **+ Action** asks for the action def (a new name makes it; an
+  existing one brings its items, and you say which port each uses) and the
+  action's name (suggested; a second perform usage of the same action def,
+  on another port, needs its own: `sendTimestampToTimestamp1`). **+ In** and
+  **+ Out** add an item line: pick a port and an item it carries that way,
+  `csr · write : RegisterWrite`; the action def gets an item of that name
+  and item def, and a flow says it travels by that port. A line's list
+  changes the port; ✕ removes the item from the action def (every part def
+  that performs it, which the window names). "used by N steps" counts the
+  steps allocated to the action. Clocks and resets are not offered: they
+  are nets, not data.
+- **What a port carries** comes from its interface: the library's
+  interfaces declare the standard protocols' items (AXI4-Lite: `write`,
+  `writeResponse`, `readRequest`, `readData`; SPI, I2C, UART, MDIO, RGMII,
+  JESD204, AXI4-Stream, Discrete's `level`, ...), and the mirror role
+  carries them with in and out swapped. A design's own interface gets its
+  items with **Items of …** (right-click one of its ports): direction,
+  name, item def (a new name makes it next to the interface).
 - **Footprint** (the banner's button) shows the action on the sheet: the
   parts that perform its steps with their step numbers, the wires its items
   travel on thicker, the rest dimmed, and a red dashed line for each item

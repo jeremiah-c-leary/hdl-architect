@@ -1334,3 +1334,64 @@ svg text {
   width: 100%;
   font-family: inherit;
 }
+/* a part def's Actions window (partactionswindow.js) */
+#partActionsView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#partActionsView[hidden] {
+  display: none;
+}
+.pa-hint,
+.pa-empty {
+  padding: 8px 12px 0;
+}
+#paBody {
+  padding: 6px 12px 12px;
+  font-size: 13px;
+}
+.pa-action {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pa-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pa-used {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pa-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0 0 24px;
+}
+.pa-direction {
+  width: 2.5em;
+  color: var(--muted);
+}
+.pa-end {
+  min-width: 22em;
+}
+.pa-item {
+  color: var(--muted);
+}
+.pa-add {
+  display: flex;
+  gap: 6px;
+  padding: 4px 0 0 24px;
+}
+.pa-shared {
+  padding-left: 24px;
+}

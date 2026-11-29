@@ -38,6 +38,9 @@ import * as actionStatus from "./actionstatus.js";
 import * as actionsBanner from "./actionsbanner.js";
 import * as actionsWindow from "./actionswindow.js";
 import * as actionProperties from "./actionproperties.js";
+import * as partActionsWindow from "./partactionswindow.js";
+import * as portItems from "./portitems.js";
+import * as interfaceItems from "./interfaceitems.js";
 import * as sequenceView from "./sequenceview.js";
 import * as actionsTable from "./actionstable.js";
 import * as actionHops from "./actionhops.js";
@@ -86,6 +89,9 @@ window.ha2 = Object.assign(
   actionsBanner,
   actionsWindow,
   actionProperties,
+  partActionsWindow,
+  portItems,
+  interfaceItems,
   sequenceView,
   actionsTable,
   actionHops,
