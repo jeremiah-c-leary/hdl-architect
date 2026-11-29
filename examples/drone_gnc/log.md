@@ -771,3 +771,14 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   menu, next to "Add Subsystem…". No new part in the file yet.
   - Finding: where to add a part isn't discoverable, and a missing menu
     entry looks like a dead server (B.7, the menu bar).
+- 18:53 "I can't seem to add anything." (Adding the PS hard macro in step 3
+  worked.) Cause: Claude's scripted edit at 15:27 (removing the 17
+  action defs) changed drone_control_fpga.json on disk while HA 2 had it
+  open. The server now refuses every edit from that page as stale, as it
+  should, but the page shows this only as a small status word
+  ("changed on disk: reload"), so it looks as if nothing happens.
+  Remedy: reload the page.
+  - Claude's mistake: no "reload HA 2" after the edit outside it.
+  - Candidate fix: when an edit is refused as stale, say so in a window
+    or banner with a Reload button, not just the status word; or the
+    server notices the change and offers the reload itself.
