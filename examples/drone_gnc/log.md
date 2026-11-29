@@ -1298,3 +1298,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   reads ambiguously; the user wants to try the rest first. "I do kind of
   like these banners. The resource banner keeps the resource front and
   center. We will see how the actions banner works out."
+- 13:42 Opened Actions…. "The [+group] should open an HA2 window and not a
+  browser window to get the group name." Candidate (joins C.16 and 32:
+  HA 2's own windows, not prompt()): + Group, Enter, Rename and + Action
+  ask by the browser's prompt today; Properties… is already an HA 2
+  window. Not a blocker.
