@@ -913,3 +913,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   - Candidate fix: a submenu that doesn't fit on the right opens on the
     parent's left instead (as desktop menus do).
   - Workaround: right-click further left (scroll the sheet, or Ctrl+-).
+- 19:36 "Well...I can, but I have to play around with the pixels I am on." Workable, not a blocker: left for after the trial.
