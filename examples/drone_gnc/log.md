@@ -757,3 +757,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 ## Step 5: subsystems and connections
 
 - 18:50 Step 5 started: "starting step 5, subsystems and connections".
+- 18:51 Adding a subsystem opens the browser's own name prompt, not an HA 2
+  window. "Maybe when calling up HA2's window we could also add clocks and
+  resets to a subsystem or rtl or vendor etc..."
+  - Finding: the same as C.16 (`prompt()` still used for part names).
+  - Candidate fix: a New part window (HA 2's own, keyboard-first) that
+    takes the name and kind, and offers the part's clock and reset ports
+    (ClockIn/ResetIn by default), so every new Subsystem, Rtl or vendor
+    part starts with them instead of needing two Add a port steps.
