@@ -1319,3 +1319,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Operational, Initialization; pairs grouped together; 39 actions, two
   new: "Software checks if telemetry can be sent", "software sends
   message to GNSS") and asked for a review.
+- 14:26 The user merged the two GNSS actions; done making action defs for
+  now ("There are enough here to test out the process"). Interrupts:
+  "they will be part of the [action defs]" (each walk shows the
+  interrupt it uses). End of the Actions-window tryout, before step 7.
