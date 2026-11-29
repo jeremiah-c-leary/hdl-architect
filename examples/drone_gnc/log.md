@@ -1206,3 +1206,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   6). "Being able to compare what was bid against what will be executed
   would be helpful." Candidate: a bid-vs-now compare (parts, connections,
   estimates, device), against the tag.
+- 2026-11-29 08:23 Totals to the bid (from this log): about 355 minutes of work (5.9
+  h; about 5.3 h without the blockers and step 6's discussion), 568
+  elapsed. The user: "It is definitely easier than the Visio/Excel method
+  I have used."
