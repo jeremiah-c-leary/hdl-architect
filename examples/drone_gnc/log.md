@@ -1006,3 +1006,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   does not limit a port to one wire: one sheet port can already bind to
   several parts (a fan-out), as a sink here needs.
 - 20:49 Pause.
+- 20:56 Resumed: "start logging again".
