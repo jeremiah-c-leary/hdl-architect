@@ -1229,3 +1229,18 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
     asserted/deasserted; "Software checks telemetry can be sent" added;
     "what GNSS_FIX actually means" asked.
 - 09:15 "I want to understand the taxonomy of performed actions and actions etc... It doesn't sound like my numbered tree is an [action decomposition]. It is a functional breakdown in MBSE terms, but is it an [action decomposition]? Can you educate me on this so I can assess if this is the way forward?" Claude explains (from knowledge of SysML v2, no source opened): composition vs specialization vs package membership; the tree is partly each.
+- 09:45 The user worked "Software enables IMU scheduled reads" bottom up:
+  read/response/write action defs for PS (FPD_CSR_1), the top crossbar
+  (S1 to M1), the sensor crossbar (S0 to M0), and "enable IMU scheduled
+  reads from CSR" for the sensor subsystem, the IMU subsystem and
+  REG_FILE; the path PS.AD3, xbar.AD3, sensor_xbar.AD3, reg_file.AD1;
+  "AD2 = ??? Do I take this into the IMU_SEQUENCER". Asked whether each
+  step is an action def, whether the four together are an action def or
+  usage, whether perform action adds them to a part def, and: "I don't
+  see how 3.0 Operational is an [action def] though. It is a collection
+  of [action defs] that describe how software interacts with the FPGA
+  code. Software can do any of these in any order."
+  - Claude agrees on 3.0: nobody performs it as a whole, so it is filing
+    (a package), not an action; the decomposition is the walk below each
+    scenario. Recommendation changed from decomposition to packages for
+    the tree.
