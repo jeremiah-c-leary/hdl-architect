@@ -1108,3 +1108,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   needs a target to start from. The device can be set only in the Start
   box (the user left it empty in step 1) or by `ha op set_device`.
   Estimate… on a block says "no target device".
+- 21:38 The user chose option 1: a small fix in HA 2 (blocker).
+- 21:42 Fix built on branch `choose-device` (from `trial-fixes-a`, in a
+  separate worktree) and merged into the trial branch: with no device,
+  the banner says "No target device." with **Choose a device…**, which
+  opens the device view on every device of the library's family, the
+  first Use focused; Use sets the device, undo takes it back. The core's
+  device comparison works without a target. Tests: 232 Python, 114
+  browser (a new one drives it from the keyboard), all pass. The user
+  to restart the server (Python changed) and reload.
