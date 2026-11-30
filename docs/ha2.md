@@ -318,7 +318,13 @@ call the actions of a composed action def "steps": `add_step`, ...)
   - **an action**: **#** with ↑ ↓ to move it and ✕ to delete it; **Part
     usage** that performs it; **Action**: which of the part's perform
     actions it is (`forwardWrite_M2`; its action def follows, and a new
-    row's step is named after it), or **Define actions of …**; the
+    row's step is named after it), or **Define actions of …**. **+ Action**
+    follows the walk: after the last action's open exit, the part its wire
+    leads to is filled in and the list offers only what that part does
+    with the item that arrives (a write response, not a read response,
+    though both come in by M2); picking one links it to the action before.
+    Before the first action, any part and its actions to start with; after
+    the walk, any part and any of its perform actions. Then the
     **Ingress** and **Egress ports** it uses (right-click one
     for No port, to remove its item from the action def, or to remove the
     port's items nothing uses); Status;

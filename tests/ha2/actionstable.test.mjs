@@ -335,21 +335,31 @@ test("right-click a port offers to remove its items nothing uses", async () => {
   );
 });
 
-test("+ Action adds a row by hand: the part usage, then which of its perform actions", async () => {
+test("+ Action follows the walk: the next part filled in, its actions, linked to the step before", async () => {
+  const before = await stepNames();
   await E(page, "document.getElementById('atAddAction').click()");
-  assert.ok(
-    (await texts("#actionsTable .at-draft .at-muted")).includes(
-      "Choose the part usage that performs it.",
+  const hintText = (await texts("#actionsTable .at-draft .at-muted")).at(-1);
+  const next = /^Next: (\w+), in by/.exec(hintText);
+  assert.ok(next, hintText);
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelector('[data-role=\"draft0|part\"]').options].map((o) => o.value)",
     ),
+    [next[1]],
+    "the part the walk leads to, the only choice",
   );
-  await choose("draft0|part", "temp_if");
-  await choose("draft0|perform", "readSensor");
+  await choose("draft0|perform", "0");
   await settled();
-  assert.deepEqual(await stepNames(), [
-    "receiveFrame",
-    "readFrame",
-    "readSensor",
-  ]);
+  const after = await stepNames();
+  assert.equal(after.length, before.length + 1);
+  const into = `──▶ ${after.length} ${next[1]}.`;
+  assert.ok(
+    (await texts("#actionsTable .at-hop-ends")).some((hop) =>
+      hop.includes(into),
+    ),
+    "linked to the step before",
+  );
 });
 
 test("ReadTemperature's own items nothing uses can be removed", async () => {
