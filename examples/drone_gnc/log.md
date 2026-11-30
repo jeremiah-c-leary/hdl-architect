@@ -1525,3 +1525,21 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   port's port def picked in a list, + Port usage, ✕; ⚠ for no port def.
   Meanwhile the user had removed the TimeStamp item and the timestamp item
   def (TimeStampSource carries nothing now). Python 251, browser 127 tests.
+- 21:19 Server restarted. The user: "That felt pretty good going left to
+  right. Port defs indicates 2 issues but those are unrelated to
+  timestamp...hmmm...I added another action def called UpdateTimeStamp.
+  Please review." Made with the tabs: item def TimeStamp, TimeStampSource
+  carries out timeStamp, EnableTimeStamp (in write by csr),
+  UpdateTimeStamp (five out items, one per timestamp port). Claude reviews
+  dataflow: no write response, one action with five outputs vs Perform
+  again per port, the ⚠2 counting other parts' port defs.
+- 21:28 The user: "If you could filter the port defs to only those this
+  part def uses that would be good. Any new port def added would obviously
+  apply to the part def since every part usage uses the same part def. I
+  added readTimeStamp and it was pretty easy. I also added the
+  writeResponse back to EnableTimeStamp. I would like to try working on
+  the crossbar next to see how it feels."
+- to 21:30 Claude built port-defs-filter (merged): Port defs lists this
+  part def's port defs, and the design's no port uses yet (new ones);
+  either role picks items from its side. TIMESTAMP: Port defs ✓ (was ⚠2).
+  Browser 127 tests pass. Next: the user tries a crossbar's actions.
