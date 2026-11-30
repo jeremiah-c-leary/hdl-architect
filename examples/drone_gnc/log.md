@@ -1596,3 +1596,15 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   writeResponse in. Python 255, browser 127 tests pass. Not checked in
   SysON: a nested scenario's step naming an action def of its file's
   package unqualified.
+- 22:41 The user (Steps tab of "software enables timestamp counter", two
+  steps added by hand): "could we filter the part usage to match what is
+  possible... the only part usage is timestamp. Maybe that could be filled
+  in automatically?" Also seen: rows added by hand are not linked to the
+  step before (no hop). Claude makes + Action follow the walk.
+- to 22:48 Claude built branch steps-follow-walk (merged): + Action in
+  the Steps tab follows the walk (next part filled in, the only choice;
+  its actions that take the arriving item; the pick is a walk step,
+  linked). The walk's menu narrows to the arriving item too: at the
+  crossbar after enableTimeStamp, only forwardWriteResponse_M2 (before:
+  forwardReadResponse_M2 first). Browser 127, Python 255 tests pass. Only
+  browser code changed: reload.
