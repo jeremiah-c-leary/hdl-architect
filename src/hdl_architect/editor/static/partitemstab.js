@@ -17,7 +17,7 @@ import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = ["", "Item def", "Description", "Carried by", "To do"];
+const HEADINGS = ["", "Item def", "Description", "Carried by", "To do", ""];
 
 /** The item defs the part def uses, then the design's others: [{name, doc, inLibrary, carriedBy, problems}]. */
 export function itemRows(defName) {
@@ -104,7 +104,12 @@ function isUsedByAnAction(itemDef) {
 
 /** The Items tab's table. */
 export function itemsTable(defName) {
-  const rows = itemRows(defName);
+  const holder = dom.element("div");
+  holder.append(tableOrNote(itemRows(defName)), addItemDefButton());
+  return holder;
+}
+
+function tableOrNote(rows) {
   if (!rows.length)
     return dom.element(
       "div",
@@ -135,7 +140,34 @@ function tableRow(row) {
   made.append(dom.element("td", "", row.inLibrary ? "(library)" : row.doc));
   made.append(dom.element("td", "", row.carriedBy.join(", ")));
   made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
+  const action = dom.element("td");
+  if (!row.inLibrary) action.append(deleteButton(row));
+  made.append(action);
   return made;
+}
+
+function deleteButton(row) {
+  return dom.button("✕", `Delete the item def ${row.name}`, () =>
+    deleteItemDef(row),
+  );
+}
+
+/** Delete it; refused (and said why) while something is typed by it. */
+function deleteItemDef(row) {
+  if (!confirm(`Delete the item def ${row.name}?`)) return;
+  store.applyOp("delete_item_def", { name: row.name });
+}
+
+function addItemDefButton() {
+  const holder = dom.element("div", "pa-add");
+  const button = dom.button(
+    "+ Item def",
+    "A new item def: something that travels across ports",
+    () => newItemDef(),
+  );
+  button.id = "paAddItemDef";
+  holder.append(button);
+  return holder;
 }
 
 function rowClass(row) {

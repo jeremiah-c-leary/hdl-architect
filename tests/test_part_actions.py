@@ -228,3 +228,28 @@ def test_an_item_def_is_made_on_its_own_then_picked_for_an_interface(design):
         "direction": "out",
         "type": "Heartbeat",
     }
+
+
+def test_the_designs_item_def_is_deleted_once_nothing_is_typed_by_it(design):
+    design.run("add_item_def", top=TOP, name="Heartbeat")
+    design.run(
+        "set_interface_items",
+        **{"def": "TimeStampSource"},
+        items=[
+            {"name": "time", "direction": "out", "type": "TimeStamp"},
+            {"name": "heartbeat", "direction": "out", "type": "Heartbeat"},
+        ],
+    )
+    before = copy.deepcopy(design.docs)
+    assert design.refused("delete_item_def", name="Heartbeat") == "in_use"
+    assert design.refused("delete_item_def", name="RegisterWrite") == "library"
+    assert design.docs == before
+    design.run(
+        "set_interface_items",
+        **{"def": "TimeStampSource"},
+        items=[{"name": "time", "direction": "out", "type": "TimeStamp"}],
+    )
+    design.run("delete_item_def", name="Heartbeat")
+    assert "Heartbeat" not in design.model.item_defs
+    design.save()
+    assert "Heartbeat" not in Design(design.folder).model.item_defs

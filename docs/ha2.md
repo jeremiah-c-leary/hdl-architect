@@ -373,8 +373,10 @@ call the actions of a composed action def "steps": `add_step`, ...)
   on the package window's Parts) gathers one part def: three tabs, ✓ or
   ⚠N, in the order they depend on each other. **Items**: the item defs its
   ports carry and its actions use, then the design's others (the
-  library's greyed); **+ Item def** makes one (a name and a description,
-  with the design's interfaces); ⚠ for one nothing carries yet. **Ports**:
+  library's greyed); **+ Item def** (under the table) makes one (a name
+  and a description, with the design's interfaces), ✕ deletes one of the
+  design's (refused, saying what, while something is typed by it); ⚠ for
+  one nothing carries yet. **Ports**:
   each port's interface [port def] and the items it carries; ⚠ when it
   carries none (clocks and resets are nets and need none). **+** on a port
   picks a direction and an item def: the interface carries it, named after

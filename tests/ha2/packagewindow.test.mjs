@@ -156,5 +156,43 @@ test("The part def window: + Item def on Items, then a port picks it (direction,
     true,
     "Alert is carried now",
   );
+  // ✕ deletes the design's item def; refused while something is typed by it.
+  await E(page, "window.confirm = () => true");
+  await E(
+    page,
+    "document.querySelector('[data-item-def=Alert] button').click()",
+  );
+  await waitFor(
+    async () =>
+      /types/.test(
+        await E(page, "document.getElementById('hint').textContent"),
+      ),
+    "the refusal, saying what Alert types",
+  );
+  assert.ok(
+    await E(page, "document.querySelector('[data-item-def=Alert]') !== null"),
+  );
+  await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.keyboard.type("Spare");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await waitFor(
+    () => E(page, "document.querySelector('[data-item-def=Spare]') !== null"),
+    "Spare listed",
+  );
+  await E(
+    page,
+    "document.querySelector('[data-item-def=Spare] button').click()",
+  );
+  await saved(page);
+  await waitFor(
+    () => E(page, "document.querySelector('[data-item-def=Spare]') === null"),
+    "Spare deleted",
+  );
+  assert.equal(
+    await E(page, "document.querySelector('.pa-library button')"),
+    null,
+    "the library's item defs have no ✕",
+  );
   await E(page, "closePartActions()");
 });
