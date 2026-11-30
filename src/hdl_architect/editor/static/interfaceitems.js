@@ -2,7 +2,8 @@
 // interface…), from the driving role's side:
 //
 //   Items TimeStampSource carries (TimeStampSink: the same, in and out swapped)
-//     [out ▾]  [time        ]  : [TimeStamp    ]                     [✕]
+//     Direction  Item            Item def
+//     [out ▾]    [time       ]   [TimeStamp      ]   [✕]
 //     [+ Item]
 //
 // A new item def name makes the item def next to the interface. One
@@ -32,7 +33,7 @@ function itemsDialog(form) {
   return {
     title: `Items ${form.driver} carries`,
     hint: hintText(form.driver),
-    body: [form.rows, addButton(form), itemDefsList()],
+    body: [columnHeadings(), form.rows, addButton(form), itemDefsList()],
     canSave: () => itemsOf(form).every((item) => item.name !== ""),
     focus: form.rows.querySelector("input") || null,
     okText: "OK",
@@ -67,9 +68,17 @@ function addButton(form) {
   return button;
 }
 
+/** Direction, Item, Item def: over the rows, so each box says what it is for. */
+function columnHeadings() {
+  const row = dom.element("div", "pd-row ii-grid pd-head");
+  for (const text of ["Direction", "Item", "Item def", ""])
+    row.append(dom.element("span", "", text));
+  return row;
+}
+
 /** One item: its direction, its name, and its item def (a list to pick from). */
 function addRow(form, item) {
-  const row = dom.element("div", "pd-row ii-row");
+  const row = dom.element("div", "pd-row ii-grid ii-row");
   const direction = dom.picker(
     [
       ["out", "out"],
@@ -77,10 +86,13 @@ function addRow(form, item) {
     ],
     item.direction,
   );
-  const name = dom.input("name", item.name);
-  const type = dom.input("item def", item.type || "");
+  const name = dom.input("e.g. time", item.name);
+  const type = dom.input(
+    "e.g. TimeStamp (a new name makes it)",
+    item.type || "",
+  );
   type.setAttribute("list", ITEM_DEFS_LIST);
-  row.append(direction, name, document.createTextNode(" : "), type);
+  row.append(direction, name, type);
   row.append(removeButton(row));
   form.rows.append(row);
 }
