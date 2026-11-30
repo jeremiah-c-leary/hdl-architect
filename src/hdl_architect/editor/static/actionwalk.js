@@ -12,6 +12,11 @@
 // 3. The exit's wire leads to the next part: ▶ moves there. Repeat until an
 //    exit leads back to a sheet port: the path is done.
 //
+// A walk can also start at a part (the user, 2026-11-29: the PS starts a
+// register write): before the first action, click a part; its menu offers
+// each of its actions ("Start: FpdCsr1RegisterWrite → FPD_CSR_1"), and the
+// walk goes on from that action's exit.
+//
 // The walk makes no actions (decided with the user, 2026-11-29: define
 // first): a part that needs one has it defined in its Actions window
 // ("Define actions of …", last in the menu), and the walk offers it then.
@@ -143,17 +148,29 @@ function takeSheetPortClick(end) {
   return true;
 }
 
-/** A click on the part the walk is at: what it can do with what comes in. */
+/**
+ * A click on the part the walk is at: what it can do with what comes in.
+ * Before the first action, a click on any part: its actions, to start there.
+ * Otherwise a click on a part selects it, as without the walk.
+ */
 function takePartClick(partName, event) {
   const action = walkedAction();
   if (!action) return false;
   const here = walkHere(action);
-  if (!here || here.at.part !== partName) return false;
+  if (!takesClickOn(action, here, partName)) return false;
   menuPlace = { x: event.clientX, y: event.clientY };
-  const entries = menuEntries(action, here);
+  const entries = here
+    ? menuEntries(action, here)
+    : startEntries(action, partName);
   // After this click is done: the page hides menus on a click.
   setTimeout(() => menus.menu(menuPlace.x, menuPlace.y, entries));
   return true;
+}
+
+/** The part the walk is at; or, before the first action, any part. */
+function takesClickOn(action, here, partName) {
+  if (here) return here.at.part === partName;
+  return action.steps.length === 0;
 }
 
 /** Where the last menu opened. */
@@ -170,13 +187,43 @@ function menuEntries(action, here) {
     });
   if (entries.length === 1)
     entries.push({ head: "nothing it performs comes in by this port" });
-  entries.push({ sep: true });
-  entries.push({
-    label: `Define actions of ${here.at.part}…`,
-    act: () =>
-      partActionsWindow.openPartActions(here.at.part, defName, "actions"),
-  });
+  entries.push({ sep: true }, defineEntry(here.at.part, defName));
   return entries;
+}
+
+/** "Start: FpdCsr1RegisterWrite → FPD_CSR_1": each of the part's actions, to start the walk with. */
+function startEntries(action, partName) {
+  const defName = model.partType(state.editor.sheet, partName);
+  const here = {
+    from: { step: null, port: null },
+    at: { part: partName, port: null },
+  };
+  const entries = [{ head: `${partName}: start the walk here` }];
+  for (const choice of allChoices(defName))
+    entries.push({
+      label: `Start: ${choiceLabel(defName, choice)}`,
+      act: () => walkTo(action, here, choice),
+    });
+  if (entries.length === 1) entries.push({ head: "it performs nothing yet" });
+  entries.push({ sep: true }, defineEntry(partName, defName));
+  return entries;
+}
+
+function defineEntry(partName, defName) {
+  return {
+    label: `Define actions of ${partName}…`,
+    act: () => partActionsWindow.openPartActions(partName, defName, "actions"),
+  };
+}
+
+/** Every action the part def performs, one per exit. */
+function allChoices(defName) {
+  const definition = model.partDef(defName);
+  if (!definition) return [];
+  const flows = definition.flows || [];
+  return (definition.performs || []).flatMap((perform) =>
+    exitsOf(defName, flows, perform),
+  );
 }
 
 /**
@@ -285,6 +332,6 @@ function walkHint(action) {
     return `▶ ${here.at.part}: click it to choose what it does with what comes in by ${port}.`;
   }
   if (!action.steps.length)
-    return "Click the sheet port the request comes in by, to start the walk.";
+    return "Click the sheet port the request comes in by, or the part that starts it, to start the walk.";
   return "The walk is done (or its last action leaves by no wire). Click a sheet port to start another path.";
 }
