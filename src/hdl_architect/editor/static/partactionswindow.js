@@ -10,12 +10,22 @@
 //
 //   timestamp : TIMESTAMP (Rtl)                                     [Close]
 //   [Items ✓] [Port defs ⚠1] [Port usages ✓] [Actions ✓]         [+ Action]
-//   enableTimeStamp : EnableTimeStamp   perform action : action def
-//                                        used by 0 steps  [Perform again…] [✕]
-//     Direction  Port       Item              Item def
-//     in         [csr  ▾]   [write        ▾]  RegisterWrite                [✕]
-//     out        [csr  ▾]   [writeResponse▾]  RegisterWriteResponse        [✕]
-//     [+ Item]
+//   ForwardWrite                                    action def            [✕]
+//     forwardWrite_M0   perform action   used by 0 steps                  [✕]
+//       Direction  Port     Item        Item def
+//       in         [s1 ▾]   [write ▾]   RegisterWrite                     [✕]
+//       out        [M0 ▾]   [write ▾]   RegisterWrite                     [✕]
+//       [+ Item]
+//     forwardWrite_M1   perform action   used by 1 step                   [✕]
+//       in         [s1 ▾]   [write ▾]   RegisterWrite
+//       out        [M1 ▾]   [write ▾]   RegisterWrite
+//     [+ Perform action]
+//
+// The actions are grouped by action def (the user, 2026-11-29): + Action
+// makes the group, + Perform action a perform usage in it. The action def
+// owns the items, so + Item and an item's ✕ are on the group's first
+// perform only (they change every perform's rows); each perform chooses
+// its own ports (the flows, not shown as such).
 //
 // A row is one item of the action def (its direction, name and item def)
 // and the port it travels by on this part def (a flow), as one of the items
@@ -45,6 +55,8 @@ const drafts = new Map();
 /** A saved row whose port was changed, its item not chosen yet: "perform|item" -> port. */
 const pendingPorts = new Map();
 let draftCount = 0;
+/** Action defs made with + Action that no perform uses yet (a group with only + Perform action). */
+const draftDefs = [];
 
 const HEADINGS = ["Direction", "Port", "Item", "Item def", ""];
 const DIRECTIONS = [
@@ -63,6 +75,7 @@ export function openPartActions(part, def, tab) {
   shown = { part, def };
   drafts.clear();
   pendingPorts.clear();
+  draftDefs.length = 0;
   portDefsTab.clearPicks();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
@@ -126,9 +139,9 @@ function drawTab(body) {
 }
 
 function drawActions(body) {
-  const performs = model.partDef(shown.def).performs || [];
-  for (const perform of performs) body.append(actionBlock(perform));
-  if (!performs.length)
+  const groups = actionGroups();
+  for (const group of groups) body.append(groupBlock(group));
+  if (!groups.length)
     body.append(
       dom.element(
         "div",
@@ -180,7 +193,7 @@ const TAB_HINTS = {
   ports:
     "Each port [port usage] of this part def and its port def, picked here. What it carries comes from its port def (Port defs).",
   actions:
-    "What this part def can do: the walk offers only these. Each item travels by a port, as one of the items the port carries.",
+    "What this part def can do, by action def (its items) and perform action (their ports). The walk offers only these. + Item and its ✕ are on the first perform: they change every perform.",
 };
 
 /** [Ports ⚠1] [Actions ✓]: left to right, the order they depend on each other. */
@@ -223,34 +236,84 @@ function actionNeedsFixing(perform) {
   return items.some((item) => !portEnd(perform, item) || !item.type);
 }
 
-/** An action: its heading, the table of its items, and + Item. */
-function actionBlock(perform) {
-  const block = dom.element("div", "pa-action");
-  block.dataset.perform = perform.name;
-  block.append(actionHeading(perform));
-  const shared = sharedNote(perform);
+// ------------------------------------------------------------------ groups by action def
+
+/** [{actionDef, performs}]: in the order the part def first performs each, then the drafts. */
+function actionGroups() {
+  const groups = new Map();
+  for (const perform of model.partDef(shown.def).performs || []) {
+    const actionDef = model.unqualifiedName(perform.type);
+    if (!groups.has(actionDef)) groups.set(actionDef, []);
+    groups.get(actionDef).push(perform);
+  }
+  const drafted = draftDefs.filter((name) => !groups.has(name));
+  for (const name of drafted) groups.set(name, []);
+  return [...groups].map(([actionDef, performs]) => ({ actionDef, performs }));
+}
+
+/** An action def: its heading, its performs, and + Perform action. */
+function groupBlock(group) {
+  const block = dom.element("div", "pa-group");
+  block.dataset.actionDef = group.actionDef;
+  block.append(groupHeading(group));
+  const shared = group.performs.length ? sharedNote(group.performs[0]) : null;
   if (shared) block.append(shared);
-  block.append(itemsTable(perform));
-  block.append(addItemButton(perform));
+  group.performs.forEach((perform, index) =>
+    block.append(actionBlock(perform, index === 0)),
+  );
+  if (!group.performs.length)
+    block.append(
+      dom.element(
+        "div",
+        "hint-s pa-empty",
+        "No perform action yet: + Perform action, then its items (+ Item).",
+      ),
+    );
+  block.append(addPerformButton(group));
   return block;
 }
 
-/** "enableTimeStamp : EnableTimeStamp  perform action : action def". */
-function actionHeading(perform) {
-  const heading = dom.element("div", "pa-heading");
-  const actionDef = model.unqualifiedName(perform.type);
-  heading.append(dom.element("b", "", `${perform.name} : ${actionDef}`));
+function groupHeading(group) {
+  const heading = dom.element("div", "pa-heading pa-group-heading");
+  heading.append(dom.element("b", "", group.actionDef));
+  heading.append(dom.element("span", "pa-kinds", "action def"));
+  heading.append(dom.element("span", "pa-used", ""));
   heading.append(
-    dom.element("span", "pa-kinds", "perform action : action def"),
-  );
-  heading.append(dom.element("span", "pa-used", usedText(perform)));
-  heading.append(
-    dom.button(
-      "Perform again…",
-      `${shown.def} performs ${actionDef} once more, by other ports`,
-      () => performAgain(perform),
+    dom.button("✕", `Delete ${group.actionDef} from ${shown.def}`, () =>
+      deleteGroup(group),
     ),
   );
+  return heading;
+}
+
+function addPerformButton(group) {
+  const holder = dom.element("div", "pa-add pa-add-perform");
+  const button = dom.button(
+    "+ Perform action",
+    `${shown.def} performs ${group.actionDef} (once more), by ports of its own`,
+    () => addPerformAction(group),
+  );
+  button.dataset.role = `${group.actionDef}|addPerform`;
+  holder.append(button);
+  return holder;
+}
+
+/** A perform action: its heading, the table of its items, and (the first) + Item. */
+function actionBlock(perform, isFirst) {
+  const block = dom.element("div", "pa-action");
+  block.dataset.perform = perform.name;
+  block.append(actionHeading(perform));
+  block.append(itemsTable(perform, isFirst));
+  if (isFirst) block.append(addItemButton(perform));
+  return block;
+}
+
+/** "forwardWrite_M0  perform action  used by 0 steps  ✕". */
+function actionHeading(perform) {
+  const heading = dom.element("div", "pa-heading");
+  heading.append(dom.element("b", "", perform.name));
+  heading.append(dom.element("span", "pa-kinds", "perform action"));
+  heading.append(dom.element("span", "pa-used", usedText(perform)));
   heading.append(
     dom.button("✕", `Delete ${perform.name}`, () => deleteAction(perform)),
   );
@@ -262,13 +325,14 @@ function actionItems(perform) {
   return (definition && definition.parameters) || [];
 }
 
-function itemsTable(perform) {
+function itemsTable(perform, isFirst) {
   const table = dom.element("table", "pa-table");
   table.append(tableHead());
   const rows = dom.element("tbody");
-  for (const item of actionItems(perform)) rows.append(savedRow(perform, item));
-  for (const draft of drafts.get(perform.name) || [])
-    rows.append(draftRow(perform, draft));
+  for (const item of actionItems(perform))
+    rows.append(savedRow(perform, item, isFirst));
+  const drafted = isFirst ? drafts.get(perform.name) || [] : [];
+  for (const draft of drafted) rows.append(draftRow(perform, draft));
   table.append(rows);
   return table;
 }
@@ -302,22 +366,23 @@ function addItemButton(perform) {
 // ------------------------------------------------------------------ a saved row
 
 /** An item of the action def: its direction, its port and the port's item, its item def. */
-function savedRow(perform, item) {
+function savedRow(perform, item, isFirst) {
   const key = `${perform.name}|${item.name}`;
   const end = shownEnd(perform, item, key);
   const row = dom.element("tr", "pa-row");
   row.dataset.item = item.name;
   row.append(cell(dom.element("span", "pa-direction", item.direction)));
-  const port = portSelect(item.direction, end.port, "(no port)");
+  const want = { direction: item.direction, type: item.type };
+  const port = portSelect(want, end.port, "(no port)");
   port.dataset.role = `${key}|port`;
   port.onchange = () => pickSavedPort(perform, item, port.value);
   row.append(cell(port));
-  const carried = itemSelect(item.direction, end);
+  const carried = itemSelect(want, end);
   carried.dataset.role = `${key}|item`;
   carried.onchange = () => moveLine(perform, item, [end.port, carried.value]);
   row.append(cell(carried));
   row.append(cell(itemDefText(item)));
-  row.append(cell(removeItemButton(perform, item)));
+  row.append(cell(isFirst ? removeItemButton(perform, item) : ""));
   return row;
 }
 
@@ -356,7 +421,8 @@ function pickSavedPort(perform, item, port) {
     clearPort(perform, item);
     return;
   }
-  const only = onlyItem(port, item.direction, item.name);
+  const want = { direction: item.direction, type: item.type };
+  const only = onlyItem(port, want, item.name);
   if (only) {
     moveLine(perform, item, [port, only]);
     return;
@@ -377,11 +443,12 @@ function draftRow(perform, draft) {
   direction.onchange = () =>
     pickDraftDirection(perform, draft, direction.value);
   row.append(cell(direction));
-  const port = portSelect(draft.direction, draft.port, "choose a port…");
+  const want = { direction: draft.direction };
+  const port = portSelect(want, draft.port, "choose a port…");
   port.dataset.role = `${key}|port`;
   port.onchange = () => pickDraftPort(perform, draft, port.value);
   row.append(cell(port));
-  const carried = itemSelect(draft.direction, { port: draft.port, item: "" });
+  const carried = itemSelect(want, { port: draft.port, item: "" });
   carried.dataset.role = `${key}|item`;
   carried.onchange = () => addLine(perform, draft, carried.value);
   row.append(cell(carried), cell(""));
@@ -404,7 +471,7 @@ function pickDraftDirection(perform, draft, direction) {
 
 function pickDraftPort(perform, draft, port) {
   draft.port = port;
-  const only = port && onlyItem(port, draft.direction, "");
+  const only = port && onlyItem(port, { direction: draft.direction }, "");
   if (only) {
     addLine(perform, draft, only);
     return;
@@ -428,31 +495,38 @@ function findPort(portName) {
 }
 
 /** The items a port carries that way. */
-function itemsCarried(portName, direction) {
+/** The items a port carries that are wanted: {direction, type?} (a saved row's item def). */
+function itemsCarried(portName, want) {
   const port = findPort(portName);
   if (!port) return [];
-  return portItems
-    .portItems(port)
-    .filter((carried) => carried.direction === direction);
+  return portItems.portItems(port).filter((carried) => fits(carried, want));
+}
+
+function fits(carried, want) {
+  if (carried.direction !== want.direction) return false;
+  if (!want.type) return true;
+  return (
+    model.unqualifiedName(carried.type) === model.unqualifiedName(want.type)
+  );
 }
 
 /** The part def's ports that carry something that way. */
-function portSelect(direction, current, emptyText) {
+function portSelect(want, current, emptyText) {
   const choices = carryingPorts()
     .map(model.portId)
-    .filter((name) => itemsCarried(name, direction).length);
+    .filter((name) => itemsCarried(name, want).length);
   const options = [["", emptyText], ...choices.map((name) => [name, name])];
   return dom.picker(options, current);
 }
 
 /** The items the chosen port carries that way; none until a port is chosen. */
-function itemSelect(direction, end) {
+function itemSelect(want, end) {
   if (!end.port) {
     const select = dom.picker([["", "choose a port first"]], "");
     select.disabled = true;
     return select;
   }
-  const carried = itemsCarried(end.port, direction);
+  const carried = itemsCarried(end.port, want);
   const options = carried.map((item) => [item.name, item.name]);
   const select = dom.picker([["", "choose an item…"], ...options], end.item);
   select.title = carried.map(itemLabel).join("\n");
@@ -465,8 +539,8 @@ function itemLabel(item) {
 }
 
 /** The port's item to use without asking: the one of that name, else the only one; "" if a choice is needed. */
-function onlyItem(portName, direction, name) {
-  const carried = itemsCarried(portName, direction);
+function onlyItem(portName, want, name) {
+  const carried = itemsCarried(portName, want);
   if (carried.some((item) => item.name === name)) return name;
   if (carried.length === 1) return carried[0].name;
   return "";
@@ -611,14 +685,14 @@ function deleteAction(perform) {
   change("delete_perform", { def: shown.def, perform: perform.name });
 }
 
-// ------------------------------------------------------------------ + Action and Perform again…
+// ------------------------------------------------------------------ + Action and + Perform action
 
-/** + Action: a new action def; its perform action is named after it (EnableTimeStamp: enableTimeStamp). */
+/** + Action: a new action def, a group with no perform yet (+ Perform action next). */
 async function newAction() {
-  const field = dom.input("e.g. EnableTimeStamp", "");
+  const field = dom.input("e.g. ForwardWrite", "");
   const pressed = await formDialog.askInDialog({
-    title: `New action of ${shown.def}`,
-    hint: "The action def's name. Its perform action is named after it. Its items are added in the table: + Item.",
+    title: `New action def of ${shown.def}`,
+    hint: "The action def's name. Then + Perform action under it, and its items (+ Item).",
     body: [formDialog.labelled("Action def", field)],
     canSave: () => canSaveNewAction(field.value.trim()),
     focus: field,
@@ -626,25 +700,26 @@ async function newAction() {
     className: "pa-dialog",
   });
   if (pressed !== "ok") return;
-  const actionDef = field.value.trim();
-  await addPerform(actionDef, usageName(actionDef));
+  draftDefs.push(field.value.trim());
+  drawWindow();
+  focusRole(`${field.value.trim()}|addPerform`);
 }
 
 function canSaveNewAction(actionDef) {
-  return state.NAME_RE.test(actionDef) && !performsDef(shown.def, actionDef);
+  if (!state.NAME_RE.test(actionDef)) return false;
+  return !performsDef(shown.def, actionDef) && !draftDefs.includes(actionDef);
 }
 
 function usageName(actionDef) {
   return actionDef.charAt(0).toLowerCase() + actionDef.slice(1);
 }
 
-/** Perform again…: the same action def once more, under a name of its own; its ports are chosen in the table. */
-async function performAgain(perform) {
-  const actionDef = model.unqualifiedName(perform.type);
-  const field = dom.input("e.g. sendTimestampTo1", nextName(perform.name));
+/** + Perform action: the action def performed (once more), under a name of its own. */
+async function addPerformAction(group) {
+  const field = dom.input("e.g. forwardWrite_M1", suggestedName(group));
   const pressed = await formDialog.askInDialog({
-    title: `${shown.def} performs ${actionDef} again`,
-    hint: "The new perform action's name. It has the same items; choose their ports in the table.",
+    title: `${shown.def} performs ${group.actionDef}`,
+    hint: "The perform action's name. Its items are the action def's; choose their ports in the table.",
     body: [formDialog.labelled("Perform action", field)],
     canSave: () => canSaveName(field.value.trim()),
     focus: field,
@@ -652,7 +727,14 @@ async function performAgain(perform) {
     className: "pa-dialog",
   });
   if (pressed !== "ok") return;
-  await addPerform(actionDef, field.value.trim());
+  await addPerform(group.actionDef, field.value.trim());
+}
+
+/** forwardWrite for the first; then forwardWrite_2, _3, ... */
+function suggestedName(group) {
+  const base = usageName(group.actionDef);
+  if (!group.performs.length && canSaveName(base)) return base;
+  return nextName(group.performs.length ? group.performs[0].name : base);
 }
 
 /** enableCounter -> enableCounter_2; enableCounter_2 -> enableCounter_3; never a name taken. */
@@ -672,7 +754,24 @@ function canSaveName(name) {
 async function addPerform(actionDef, name) {
   const args = { def: shown.def, action: actionDef, name };
   const result = await change("add_part_action", args);
-  if (result) focusNewAction(result.data.name);
+  if (!result) return;
+  const index = draftDefs.indexOf(actionDef);
+  if (index >= 0) draftDefs.splice(index, 1);
+  drawWindow();
+  focusNewAction(result.data.name);
+}
+
+/** ✕ on a group: every perform of the action def goes, and the action def unless used elsewhere. */
+function deleteGroup(group) {
+  if (!group.performs.length) {
+    draftDefs.splice(draftDefs.indexOf(group.actionDef), 1);
+    drawWindow();
+    return;
+  }
+  const count = group.performs.length;
+  const question = `Delete ${group.actionDef} from ${shown.def}: its ${count} perform action(s), their ports, and the action def unless something else uses it?`;
+  if (!confirm(question)) return;
+  change("delete_part_action_def", { def: shown.def, action: group.actionDef });
 }
 
 /** The new action's first port to choose, else its + Item. */

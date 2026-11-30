@@ -276,3 +276,20 @@ def test_the_designs_interface_is_deleted_with_its_mirror_once_no_port_uses_it(d
     assert "Time" in design.model.port_defs  # the family stays
     design.save()
     assert "PulseOut" not in Design(design.folder).model.port_defs
+
+
+def test_an_action_defs_group_is_deleted_its_performs_then_the_def(design):
+    test_one_action_def_on_two_ports_is_two_perform_usages(design)
+    design.run("delete_part_action_def", **{"def": "Timestamp"}, action="SendTimestamp")
+    timestamp = design.part_def("Timestamp")
+    assert "performs" not in timestamp
+    assert not any(
+        "sendTimestamp" in flow["from"] for flow in timestamp.get("flows", [])
+    )
+    assert "SendTimestamp" not in design.model.action_defs
+    assert (
+        design.refused(
+            "delete_part_action_def", **{"def": "Timestamp"}, action="SendTimestamp"
+        )
+        == "not_found"
+    )

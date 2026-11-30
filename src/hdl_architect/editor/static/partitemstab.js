@@ -184,9 +184,17 @@ export async function newItemDef() {
     name: dom.input("e.g. TimeStamp", ""),
     doc: dom.input("e.g. time since power-up, 64 bits", ""),
   };
-  const pressed = await formDialog.askInDialog({
+  const pressed = await formDialog.askInDialog(itemDefDialog(fields));
+  if (pressed !== "ok") return null;
+  const args = { top: topSheet(), name: fields.name.value.trim() };
+  if (fields.doc.value.trim()) args.doc = fields.doc.value.trim();
+  return store.applyOp("add_item_def", args);
+}
+
+function itemDefDialog(fields) {
+  return {
     title: "New item def",
-    hint: "Something that travels across a port. Ports pick it next (Ports tab).",
+    hint: "Something that travels across a port. Port defs pick it next.",
     body: [
       formDialog.labelled("Item def", fields.name),
       formDialog.labelled("Description", fields.doc),
@@ -195,11 +203,7 @@ export async function newItemDef() {
     focus: fields.name,
     okText: "OK",
     className: "pa-dialog",
-  });
-  if (pressed !== "ok") return null;
-  const args = { top: topSheet(), name: fields.name.value.trim() };
-  if (fields.doc.value.trim()) args.doc = fields.doc.value.trim();
-  return store.applyOp("add_item_def", args);
+  };
 }
 
 function canSaveName(name) {
