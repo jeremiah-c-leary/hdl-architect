@@ -1,7 +1,10 @@
 // HA 2: the Actions tab of the sequence view: the table that edits a
 // performed action (HANDOFF decision 13, like timing arcs). Each action of
-// its action def is a row: the part usage that performs it, its action def,
-// and the ports its items come in by (ingress) and go out by (egress).
+// its action def is a row: the part usage that performs it, which of the
+// part's perform actions it is (forwardWrite_M2: the user, 2026-11-29, "I
+// get three forwardWrite options and I can't tell them apart"; its action
+// def follows), and the ports its items come in by (ingress) and go out by
+// (egress).
 // Between the rows are the hops (actionhops.js): the item that goes from one
 // action to the next over a wire, chosen once for both ends. The actions are
 // added by walking the sheet (actionwalk.js); [+ Action] adds one by hand.
@@ -28,7 +31,6 @@ const COLUMNS = [
   "#",
   "Part usage",
   "Action",
-  "Action def",
   "Ingress port",
   "Egress port",
   "Status",
@@ -87,11 +89,11 @@ function rowsOf(place) {
 
 function actionRow(place) {
   const row = dom.element("tr", "at-line");
+  row.dataset.step = place.step.name;
   row.append(
     numberCell(place),
     partCell(place),
-    dom.element("td", "at-name", place.step.name),
-    actionDefCell(place),
+    performCell(place),
     portsCell(place, INGRESS),
     portsCell(place, EGRESS),
     statusCell(place),
@@ -123,36 +125,53 @@ function partCell(place) {
   return cell;
 }
 
-/** The action defs the performer performs, then the others (not for IP). */
-function actionDefCell(place) {
-  const cell = dom.element("td");
+/** Which of its part's perform actions the step is (forwardWrite_M2); its action def follows. */
+function performCell(place) {
+  const cell = dom.element("td", "at-name");
   const select = dom.groupedPicker(
-    actionDefGroups(place.step),
-    place.step.actionDef,
+    performGroups(place.step),
+    currentPerform(place.step),
   );
-  select.dataset.role = `${place.step.name}|actionDef`;
-  select.onchange = () => setActionDef(place, select.value);
+  select.dataset.role = `${place.step.name}|perform`;
+  select.title = `step ${place.step.name} : ${place.step.actionDef}`;
+  select.onchange = () => setPerform(place, select.value);
   cell.append(select);
   return cell;
 }
 
-/** What the part performs (define first: no other action def, nor a new one, here). */
-function actionDefGroups(step) {
+/** What the part performs (define first: no other action, nor a new one, here). */
+function performGroups(step) {
   return [
     {
       label: `Performed by ${step.part || "no part"}`,
-      names: performedActionDefs(step.partDef),
+      names: performNames(step.partDef),
       extra: [[DEFINE_ACTIONS, `Define actions of ${step.part}…`]],
     },
   ];
 }
 
-function performedActionDefs(defName) {
+function performNames(defName) {
   const definition = defName && model.partDef(defName);
   if (!definition) return [];
-  return (definition.performs || []).map((perform) =>
-    model.unqualifiedName(perform.type),
+  return (definition.performs || []).map((perform) => perform.name);
+}
+
+/** The perform action it is: the one it is allocated to, else its part's first of its action def. */
+function currentPerform(step) {
+  if (step.performedAs) return step.performedAs;
+  const definition = step.partDef && model.partDef(step.partDef);
+  const first = ((definition && definition.performs) || []).find(
+    (perform) => model.unqualifiedName(perform.type) === step.actionDef,
   );
+  return first ? first.name : "";
+}
+
+/** The action def of a perform action of the part. */
+function actionDefOf(defName, performName) {
+  const perform = (model.partDef(defName).performs || []).find(
+    (each) => each.name === performName,
+  );
+  return model.unqualifiedName(perform.type);
 }
 
 function composedName() {
@@ -216,7 +235,7 @@ function addActionLine() {
   const holder = dom.element("div", "at-add");
   const add = dom.button(
     "+ Action",
-    "Add a row: its part usage, then its action def",
+    "Add a row: its part usage, then which of its perform actions",
     addDraft,
   );
   add.id = "atAddAction";
@@ -235,8 +254,7 @@ function draftRow(draft) {
   number.append(dom.button("✕", "Discard this row", () => discardDraft(draft)));
   const hint = dom.element("td", "at-muted", draftHint(draft));
   hint.colSpan = 3;
-  row.append(number, draftPartCell(draft), dom.element("td", "", "—"));
-  row.append(draftActionDefCell(draft), hint);
+  row.append(number, draftPartCell(draft), draftPerformCell(draft), hint);
   return row;
 }
 
@@ -246,7 +264,7 @@ function draftNumber(index) {
 
 function draftHint(draft) {
   if (!draft.part) return "Choose the part usage that performs it.";
-  return `Choose an action def: what ${draft.part} performs, or another.`;
+  return `Choose which of ${draft.part}'s perform actions it is.`;
 }
 
 function draftPartCell(draft) {
@@ -262,16 +280,12 @@ function draftPartCell(draft) {
   return cell;
 }
 
-function draftActionDefCell(draft) {
+function draftPerformCell(draft) {
   const cell = dom.element("td");
   if (!draft.part) return cell;
-  const performer = {
-    part: draft.part,
-    partDef: model.partType(state.editor.sheet, draft.part),
-  };
-  const select = dom.groupedPicker(actionDefGroups(performer), "");
-  select.dataset.role = `draft${drafts.indexOf(draft)}|actionDef`;
-  select.onchange = () => chooseDraftActionDef(draft, select.value);
+  const select = dom.groupedPicker(performGroups(draftPerformer(draft)), "");
+  select.dataset.role = `draft${drafts.indexOf(draft)}|perform`;
+  select.onchange = () => chooseDraftPerform(draft, select.value);
   cell.append(select);
   return cell;
 }
@@ -411,17 +425,17 @@ function setPart(place, part) {
   store.applyOp("set_step_part", { ...where(place), part });
 }
 
-function setActionDef(place, value) {
-  const actionDef = askedActionDef(value, place.step);
-  if (!actionDef) {
+function setPerform(place, value) {
+  const performedAs = askedPerform(value, place.step);
+  if (!performedAs) {
     redraw();
     return;
   }
-  store.applyOp("set_step_action", { ...where(place), action: actionDef });
+  store.applyOp("set_step_perform", { ...where(place), performedAs });
 }
 
-/** The action def chosen; "Define actions of …" opens the part's Actions window instead. */
-function askedActionDef(value, performer) {
+/** The perform action chosen; "Define actions of …" opens the part's window instead. */
+function askedPerform(value, performer) {
   if (value !== DEFINE_ACTIONS) return value;
   partActionsWindow.openPartActions(
     performer.part,
@@ -468,7 +482,6 @@ function discardDraft(draft) {
   redraw();
 }
 
-/** The draft's action def makes the action, named after it (ReadFrame: readFrame). */
 function draftPerformer(draft) {
   return {
     part: draft.part,
@@ -476,26 +489,25 @@ function draftPerformer(draft) {
   };
 }
 
-function chooseDraftActionDef(draft, value) {
-  const actionDef = askedActionDef(value, draftPerformer(draft));
-  if (!actionDef) {
+/** The draft's perform action makes the step, named after it (forwardWrite_M2). */
+function chooseDraftPerform(draft, value) {
+  const performer = draftPerformer(draft);
+  const performedAs = askedPerform(value, performer);
+  if (!performedAs) {
     redraw();
     return;
   }
   const args = {
     sheet: state.editor.sheet,
     perform: shownAction,
-    name: uniqueActionName(lowerFirst(actionDef)),
+    name: uniqueActionName(performedAs),
     part: draft.part,
-    action: actionDef,
+    action: actionDefOf(performer.partDef, performedAs),
+    performedAs,
   };
   store.applyOp("add_step", args, () =>
     drafts.splice(drafts.indexOf(draft), 1),
   );
-}
-
-function lowerFirst(name) {
-  return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 /** `base`, or base_2, base_3, ... if an action of that name exists. */

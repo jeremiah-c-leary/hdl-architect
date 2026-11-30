@@ -39,7 +39,14 @@ const texts = (selector) =>
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((n) => n.textContent.trim())`,
   );
 
-/** Choose `value` in the table's picker `role` ("hop0|item", "draft1|actionDef", ...). */
+/** The steps of the table, by name, in order. */
+const stepNames = () =>
+  E(
+    page,
+    "[...document.querySelectorAll('#actionsTable tr.at-line[data-step]')].map((row) => row.dataset.step)",
+  );
+
+/** Choose `value` in the table's picker `role` ("hop0|item", "draft1|perform", ...). */
 async function choose(role, value) {
   await E(
     page,
@@ -101,7 +108,7 @@ test("the Actions tab lists today's actions, and the hops between them", async (
     "none",
     "the diagram is hidden on the Actions tab",
   );
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
+  assert.deepEqual(await stepNames(), [
     "receiveFrame",
     "decodeCommand",
     "readSensor",
@@ -328,7 +335,7 @@ test("right-click a port offers to remove its items nothing uses", async () => {
   );
 });
 
-test("+ Action adds a row by hand: the part usage, then the action def", async () => {
+test("+ Action adds a row by hand: the part usage, then which of its perform actions", async () => {
   await E(page, "document.getElementById('atAddAction').click()");
   assert.ok(
     (await texts("#actionsTable .at-draft .at-muted")).includes(
@@ -336,9 +343,9 @@ test("+ Action adds a row by hand: the part usage, then the action def", async (
     ),
   );
   await choose("draft0|part", "temp_if");
-  await choose("draft0|actionDef", "ReadSensor");
+  await choose("draft0|perform", "readSensor");
   await settled();
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
+  assert.deepEqual(await stepNames(), [
     "receiveFrame",
     "readFrame",
     "readSensor",
@@ -366,10 +373,7 @@ test("✕ deletes an action", async () => {
       .filter((b) => b.textContent === "✕")[2].click()`,
   );
   await settled();
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
-    "receiveFrame",
-    "readFrame",
-  ]);
+  assert.deepEqual(await stepNames(), ["receiveFrame", "readFrame"]);
 });
 
 test("the Sequence tab shows the same actions", async () => {

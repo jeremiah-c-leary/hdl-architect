@@ -65,6 +65,8 @@ class Model:
         self.item_defs: dict[str, tuple[str, dict, dict]] = {}
         # id(package dict) -> qualified name
         self.package_name: dict[int, str] = {}
+        # id(package dict) -> its file's package (itself, for a file's own)
+        self.file_package: dict[int, dict] = {}
         for fid, doc in self.docs.items():
             if isinstance(doc.get("package"), dict):
                 self._index(fid, doc["package"], "")
@@ -72,6 +74,7 @@ class Model:
     def _index(self, fid: str, pkg: dict, prefix: str) -> None:
         qname = prefix + pkg["name"]
         self.package_name[id(pkg)] = qname
+        self.file_package[id(pkg)] = self.docs[fid]["package"]
         for d in pkg.get("partDefs", []):
             self.part_defs[d["name"]] = (fid, pkg, d)
         for d in pkg.get("portDefs", []):
@@ -125,9 +128,15 @@ class Model:
 
     def ensure_def_import(self, pkg: dict, index: dict, def_name: str) -> None:
         """Make a definition in `index` (e.g. self.action_defs) visible in
-        package `pkg` (add `Pkg::*`)."""
+        package `pkg` (add `Pkg::*`). A package inside a file's package (a
+        group of scenarios) has no imports: it sees its file's package's
+        definitions and imports, so the import goes there, and none is
+        needed for a definition of the same file."""
         entry = index.get(short(def_name))
-        if entry is None or entry[1] is pkg:
+        if entry is None:
+            return
+        pkg = self.file_package.get(id(pkg), pkg)
+        if self.file_package.get(id(entry[1]), entry[1]) is pkg:
             return
         owner = self.package_name[id(entry[1])]
         names = {i["name"] for i in pkg.get("imports", [])}

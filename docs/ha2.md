@@ -316,10 +316,10 @@ call the actions of a composed action def "steps": `add_step`, ...)
   which stays in sight (the Footprint, on by default, lights it). It has
   two kinds of row:
   - **an action**: **#** with ↑ ↓ to move it and ✕ to delete it; **Part
-    usage** that performs it (a part whose def does not perform the action
-    def yet is made to; IP only offers what it performs); **Action**;
-    **Action def** (what the part performs, then the others, or New action
-    def…); the **Ingress** and **Egress ports** it uses (right-click one
+    usage** that performs it; **Action**: which of the part's perform
+    actions it is (`forwardWrite_M2`; its action def follows, and a new
+    row's step is named after it), or **Define actions of …**; the
+    **Ingress** and **Egress ports** it uses (right-click one
     for No port, to remove its item from the action def, or to remove the
     port's items nothing uses); Status;
   - **a hop** (↳, between the actions): one item going from one action to
@@ -347,6 +347,10 @@ call the actions of a composed action def "steps": `add_step`, ...)
     Picking one adds the action, fed by what came before (one undo step);
     its exit's wire leads to the next part, ▶ moves there, and the sequence
     diagram grows. The walk is done when an exit leads back to a sheet port.
+    A walk can also start at a part (the PS starts a register write):
+    before the first action, click the part; its menu offers each of its
+    actions (`Start: FpdCsr1RegisterWrite → FPD_CSR_1`). A step is named
+    after the perform action picked (`forwardWrite_M2`).
     The walk makes no actions: a part that needs one gets it in its own
     Actions window first (**Define actions of …**, last in the menu; see
     below), and the walk offers it then.

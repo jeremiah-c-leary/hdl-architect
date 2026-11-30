@@ -293,3 +293,77 @@ def test_an_action_defs_group_is_deleted_its_performs_then_the_def(design):
         )
         == "not_found"
     )
+
+
+def test_a_step_is_set_to_another_perform_usage_of_its_part(design):
+    test_one_action_def_on_two_ports_is_two_perform_usages(design)
+    design.run("add_part_action", **{"def": "Timestamp"}, action="EnableCounter")
+    design.run("add_action", sheet=TOP, name="Software reads time")
+    scenario = design.part_def(TOP)["performs"][-1]["name"]
+    design.run(
+        "add_step",
+        sheet=TOP,
+        perform=scenario,
+        name="send",
+        part="timestamp",
+        action="SendTimestamp",
+        performedAs="sendTimestampTo0",
+    )
+    step = {"sheet": TOP, "perform": scenario, "step": "send"}
+    design.run("set_step_perform", **step, performedAs="sendTimestampTo1")
+    allocations = design.part_def(TOP)["allocations"]
+    assert allocations[-1]["to"] == "timestamp.sendTimestampTo1"
+    design.run("set_step_perform", **step, performedAs="enableCounter")
+    action = design.model.action_defs[
+        design.model.part_def(TOP)[2]["performs"][-1]["type"]
+    ]
+    assert action[2]["actions"] == [{"name": "send", "type": "EnableCounter"}]
+    assert design.part_def(TOP)["allocations"][-1]["to"] == "timestamp.enableCounter"
+    assert design.refused("set_step_perform", **step, performedAs="nope") == "not_found"
+
+
+def test_a_walk_can_start_at_a_part(design):
+    """The PS starts a register write: the first step is fed by nothing."""
+    test_one_action_def_on_two_ports_is_two_perform_usages(design)
+    design.run("add_action", sheet=TOP, name="Time goes out")
+    scenario = design.part_def(TOP)["performs"][-1]["name"]
+    design.run(
+        "walk_step",
+        sheet=TOP,
+        perform=scenario,
+        **{"from": {"step": None, "port": None}},
+        at={"part": "timestamp", "port": None},
+        action="SendTimestamp",
+        exit="timestamp1",
+        performedAs="sendTimestampTo1",
+    )
+    action = design.model.action_defs[design.part_def(TOP)["performs"][-1]["type"]]
+    assert action[2]["actions"] == [
+        {"name": "sendTimestampTo1", "type": "SendTimestamp"}  # after its perform
+    ]
+    assert design.part_def(TOP)["allocations"][-1] == {
+        "from": f"{scenario}.sendTimestampTo1",
+        "to": "timestamp.sendTimestampTo1",
+    }
+
+
+def test_a_step_in_a_filed_scenario_adds_no_import_to_its_group(design):
+    """A group (a package inside the file's package) has no imports: the
+    step's action def is visible from the file's package."""
+    test_one_action_def_on_two_ports_is_two_perform_usages(design)
+    design.run("add_action_group", sheet=TOP, parent=[], name="Time")
+    design.run("add_action", sheet=TOP, name="Time goes out", group=["Time"])
+    scenario = design.part_def(TOP)["performs"][-1]["name"]
+    design.run(
+        "add_step",
+        sheet=TOP,
+        perform=scenario,
+        name="send",
+        part="timestamp",
+        action="SendTimestamp",
+        performedAs="sendTimestampTo0",
+    )
+    top_package = design.model.part_defs[TOP][1]
+    assert all("imports" not in group for group in top_package.get("packages", []))
+    design.save()
+    Design(design.folder)  # reads back valid

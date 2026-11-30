@@ -378,6 +378,26 @@ def set_step_action(
     return Result([], notes)
 
 
+def set_step_perform(model: Model, sheet: str, perform: str, change: dict) -> Result:
+    """The step is another of its part's perform usages (`forwardWrite_M2`):
+    `change` is {"step", "performedAs"}. Its action def becomes that perform
+    usage's (flows to items it does not have go), then the step is
+    allocated to it. One undo step (HA 2's Action list in the Steps tab)."""
+    found = performance(model, sheet, perform)
+    step = change["step"]
+    part = allocated_part_name(found, step)
+    if part is None:
+        raise OpError("no_part", f"{step} has no part yet: choose its part first")
+    performer = short(find_part(found.owner, part)["type"])
+    chosen = find_perform(model.part_def(performer)[2], change["performedAs"])
+    notes = []
+    if short(chosen["type"]) != find_step(found.action, step)["type"]:
+        notes += set_step_action(model, sheet, perform, step, chosen["type"]).notes
+    target = {"part": part, "perform": chosen["name"]}
+    notes += set_step_part(model, sheet, perform, step, target).notes
+    return Result([], notes)
+
+
 def step_performer(found: Performance, step: str) -> str | None:
     """The def of the part the step is allocated to, if any."""
     part = allocated_part_name(found, step)
@@ -781,6 +801,16 @@ ACTION_OPERATIONS = {
         ),
         ["sheet", "perform", "step", "part"],
         ["performedAs"],
+    ),
+    "set_step_perform": (
+        lambda m, a: set_step_perform(
+            m,
+            a["sheet"],
+            a["perform"],
+            {"step": a["step"], "performedAs": a["performedAs"]},
+        ),
+        ["sheet", "perform", "step", "performedAs"],
+        [],
     ),
     "set_step_action": (
         lambda m, a: set_step_action(

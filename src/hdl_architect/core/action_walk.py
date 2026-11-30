@@ -44,7 +44,8 @@ class Walk:
     """One step of a walk.
 
     - came_from: (step, port): the action before and its exit port, or
-      (None, port): the sheet's own port the walk starts at;
+      (None, port): the sheet's own port the walk starts at, or (None, None):
+      it starts at the part (the PS starts a write: decided 2026-11-29);
     - at: (part, port): where it arrives, over the wire from `came_from`;
     - action: the action def the part performs there;
     - exit: the port of the part it leaves by; None: it leaves by none;
@@ -63,15 +64,21 @@ class Walk:
 
 def walk_step(model: Model, walk: Walk) -> Result:
     """Add the action the part performs where the walk arrives, fed by what
-    came before; if its exit leads to the sheet's own port, it leaves there."""
+    came before; if its exit leads to the sheet's own port, it leaves there.
+    A walk can start at a part instead (came_from (None, None): the PS
+    starts a register write): its first action is fed by nothing."""
     found = action_ops.performance(model, walk.sheet, walk.perform)
-    check_wired(found, walk)
-    name = unique_step_name(found.action, walk.action)
+    starts_at_part = walk.came_from == (None, None)
+    if not starts_at_part:
+        check_wired(found, walk)
+    # Named after the perform usage picked (forwardWrite_M2), else the action def.
+    name = unique_step_name(found.action, walk.performed_as or walk.action)
     step = {"name": name, "part": walk.at[0], "action": walk.action}
     step["perform"] = walk.performed_as
     notes = action_ops.add_step(model, walk.sheet, walk.perform, step).notes
-    ingress = line_via(model, found, (name, INGRESS, walk.at[1]))
-    notes += feed(model, found, (walk.came_from, ingress))
+    if not starts_at_part:
+        ingress = line_via(model, found, (name, INGRESS, walk.at[1]))
+        notes += feed(model, found, (walk.came_from, ingress))
     if walk.exit is not None:
         egress = line_via(model, found, (name, EGRESS, walk.exit))
         notes += leave_to_sheet(model, found, egress)
