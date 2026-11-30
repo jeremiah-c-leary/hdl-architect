@@ -1467,3 +1467,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Ports ⚠5 (the five timestamp ports), Actions ⚠1; Items… on timestamp0
   with out time : TimeStamp made Ports ✓ and offered the timestamp ports
   for out rows. Browser tests 126/126.
+- 18:37 The user stopped for the day ("I need a break. I will pick this up
+  tomorrow."). Not yet tried: the part def window. Open: Items… on a
+  library interface (csr) edits the library (read-only?); Items ✓ on an
+  empty tab; signal vs item look alike; per-part-def packages (IP).
