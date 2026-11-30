@@ -1,13 +1,14 @@
 // HA 2: the part def window (Open TIMESTAMP… on a part; the user,
 // 2026-11-29: "a way to collect all the information about timestamp so I
-// can set its action defs"). Two tabs, in the order they depend on each
-// other, each marked ✓ or ⚠N: Ports (partportstab.js: each port's
-// interface and the items it carries) and Actions: a part def's actions,
+// can set its action defs"). Three tabs, in the order they depend on each
+// other, each marked ✓ or ⚠N: Items (partitemstab.js: the item defs, made
+// there), Ports (partportstab.js: each port's interface and the items it
+// carries, picked there) and Actions: a part def's actions,
 // defined before any step uses them (decided 2026-11-29: define first; the
 // walk makes none). The core is core/part_actions.py.
 //
 //   timestamp : TIMESTAMP (Rtl)                                     [Close]
-//   [Ports ⚠1] [Actions ✓]                                       [+ Action]
+//   [Items ✓] [Ports ⚠1] [Actions ✓]                             [+ Action]
 //   enableTimeStamp : EnableTimeStamp   perform action : action def
 //                                        used by 0 steps  [Perform again…] [✕]
 //     Direction  Port       Item              Item def
@@ -27,6 +28,7 @@ import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
+import * as itemsTab from "./partitemstab.js";
 import * as portsTab from "./partportstab.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -59,6 +61,7 @@ export function openPartActions(part, def, tab) {
   shown = { part, def };
   drafts.clear();
   pendingPorts.clear();
+  portsTab.clearPicks();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
   drawWindow();
@@ -66,6 +69,7 @@ export function openPartActions(part, def, tab) {
 }
 
 function firstTabToFix() {
+  if (itemsTab.problemCount(shown.def)) return "items";
   if (portsTab.problemCount(shown.def)) return "ports";
   return "actions";
 }
@@ -88,6 +92,7 @@ function focusFirst() {
 
 svg.$("paClose").onclick = closePartActions;
 svg.$("paAddAction").onclick = () => newAction();
+svg.$("paAddItemDef").onclick = () => itemsTab.newItemDef();
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
@@ -111,8 +116,15 @@ function drawWindow() {
   if (!model.partDef(shown.def)) return;
   drawTabs();
   svg.$("paAddAction").hidden = openTab !== "actions";
+  svg.$("paAddItemDef").hidden = openTab !== "items";
   body.append(tabHint());
-  if (openTab === "ports") body.append(portsTab.portsTable(shown.def));
+  drawTab(body);
+}
+
+function drawTab(body) {
+  if (openTab === "items") body.append(itemsTab.itemsTable(shown.def));
+  else if (openTab === "ports")
+    body.append(portsTab.portsTable(shown.def, drawWindow));
   else drawActions(body);
 }
 
@@ -139,6 +151,11 @@ function titleText() {
 
 const TABS = [
   {
+    key: "items",
+    label: "Items",
+    count: () => itemsTab.problemCount(shown.def),
+  },
+  {
     key: "ports",
     label: "Ports",
     count: () => portsTab.problemCount(shown.def),
@@ -147,8 +164,10 @@ const TABS = [
 ];
 
 const TAB_HINTS = {
+  items:
+    "The item defs [item def]: what travels across ports. Made here (+ Item def); the ports pick them next.",
   ports:
-    "Each port's interface [port def] and the items it carries. An action's item travels by a port as one of these, so Ports come first.",
+    "Each port's interface [port def] and the items it carries: + picks a direction and an item def (for every port of that interface). An action's item travels by a port as one of these.",
   actions:
     "What this part def can do: the walk offers only these. Each item travels by a port, as one of the items the port carries.",
 };
@@ -181,7 +200,7 @@ function tabHint() {
   return dom.element("div", "hint-s pa-hint", TAB_HINTS[openTab]);
 }
 
-/** Actions with something to fix: no items yet, or an item that travels by no port. */
+/** Actions with something to fix: no items yet, or an item with no port or no item def. */
 function actionsToFix() {
   const performs = model.partDef(shown.def).performs || [];
   return performs.filter(actionNeedsFixing).length;
@@ -190,7 +209,7 @@ function actionsToFix() {
 function actionNeedsFixing(perform) {
   const items = actionItems(perform);
   if (!items.length) return true;
-  return items.some((item) => !portEnd(perform, item));
+  return items.some((item) => !portEnd(perform, item) || !item.type);
 }
 
 /** An action: its heading, the table of its items, and + Item. */
@@ -286,7 +305,7 @@ function savedRow(perform, item) {
   carried.dataset.role = `${key}|item`;
   carried.onchange = () => moveLine(perform, item, [end.port, carried.value]);
   row.append(cell(carried));
-  row.append(cell(dom.element("span", "pa-type", typeText(item))));
+  row.append(cell(itemDefText(item)));
   row.append(cell(removeItemButton(perform, item)));
   return row;
 }
@@ -296,6 +315,15 @@ function shownEnd(perform, item, key) {
   if (pendingPorts.has(key)) return { port: pendingPorts.get(key), item: "" };
   const [port, portItem] = portEnd(perform, item).split(".");
   return { port: port || "", item: portItem || "" };
+}
+
+/** The action def's item's item def; "⚠ none" (✕ and + Item again takes the port item's). */
+function itemDefText(item) {
+  if (item.type) return dom.element("span", "pa-type", typeText(item));
+  const missing = dom.element("span", "pk-problems", "⚠ none");
+  missing.title =
+    "This item has no item def: ✕ it and + Item again to take the port item's.";
+  return missing;
 }
 
 function typeText(item) {

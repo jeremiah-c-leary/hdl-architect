@@ -1479,3 +1479,18 @@ svg text {
 .ii-dialog {
   min-width: 40em;
 }
+.pa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 10px;
+}
+.pa-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.pa-library td {
+  color: var(--muted);
+}

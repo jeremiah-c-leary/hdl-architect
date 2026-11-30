@@ -205,3 +205,26 @@ def test_the_design_reads_back_valid_and_prints_items_and_flows(design, tmp_path
     assert "out item time : TimeStamp;" in text
     assert "flow from sendTimestampTo1.time to timestamp1.time;" in text
     assert "in item write : RegisterWrite;" in text  # Axi4LiteSubordinate
+
+
+def test_an_item_def_is_made_on_its_own_then_picked_for_an_interface(design):
+    design.run("add_item_def", top=TOP, name="Heartbeat", doc="one pulse a second")
+    made = design.model.item_defs["Heartbeat"]
+    assert made[2] == {"name": "Heartbeat", "doc": "one pulse a second"}
+    assert made[0].endswith("_interfaces.json")  # next to the interfaces
+    assert design.refused("add_item_def", top=TOP, name="Heartbeat") == "exists"
+    assert design.refused("add_item_def", top=TOP, name="Time") == "exists"
+    assert design.refused("add_item_def", top=TOP, name="no good") == "bad_name"
+    design.run(
+        "set_interface_items",
+        **{"def": "TimeStampSink"},  # the mirror's side: saved swapped
+        items=[
+            {"name": "time", "direction": "in", "type": "TimeStamp"},
+            {"name": "heartbeat", "direction": "in", "type": "Heartbeat"},
+        ],
+    )
+    assert design.model.port_defs["TimeStampSource"][2]["items"][1] == {
+        "name": "heartbeat",
+        "direction": "out",
+        "type": "Heartbeat",
+    }

@@ -456,6 +456,24 @@ def make_item_def(model: Model, where: tuple, item: dict) -> None:
     model.item_defs[item["type"]] = (file, package, package["itemDefs"][-1])
 
 
+def add_item_def(model: Model, top: str, spec: dict) -> Result:
+    """A new item def in `top`'s design's interfaces package (next to the
+    interfaces that carry it): spec = {name, doc?}. Its name, like every
+    definition's, must be free."""
+    name = spec.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f'"{name}" is not a legal item def name.')
+    if name in _def_names(model):
+        raise OpError("exists", f"{name} is already the name of a definition")
+    file, package = interfaces_package(model, top)
+    item_def = {"name": name}
+    if spec.get("doc"):
+        item_def["doc"] = spec["doc"]
+    package.setdefault("itemDefs", []).append(item_def)
+    model.item_defs[name] = (file, package, item_def)
+    return Result({file}, data={"name": name})
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -483,5 +501,10 @@ INTERFACE_OPERATIONS = {
         lambda m, a: set_interface_items(m, a["def"], a["items"]),
         ["def", "items"],
         [],
+    ),
+    "add_item_def": (
+        lambda m, a: add_item_def(m, a["top"], a),
+        ["top", "name"],
+        ["doc"],
     ),
 }
