@@ -10,8 +10,9 @@
 //   TimeStampSink    mirror of TimeStampSource   in timeStamp : TimeStamp        11 ports
 //   [+ Port def]
 //
-// Items are set on the driving role; its mirror carries them in and out
-// swapped. An item is named after its item def (TimeStamp: timeStamp).
+// Only this part def's port defs are listed, and the design's that no port
+// uses yet (a new one). Items are kept on the driving role and its mirror
+// carries them in and out swapped; either row picks them, from its side. An item is named after its item def (TimeStamp: timeStamp).
 // + Port def is the New interface… window; ✕ deletes both roles (refused
 // while a port uses one).
 import * as dom from "./dom.js";
@@ -30,6 +31,7 @@ const HEADINGS = [
   "To do",
   "",
 ];
+const SWAP = { in: "out", out: "in" };
 const DIRECTIONS = [
   ["out", "out"],
   ["in", "in"],
@@ -47,11 +49,17 @@ export function clearPicks() {
 
 // ------------------------------------------------------------------ rows
 
-/** The port defs the part's ports use (and their other roles), then the design's others. */
+/**
+ * The port defs this part def's ports use, then the design's that no port
+ * uses yet (a new one, made here, is for this part def: the user,
+ * 2026-11-29). Other parts' port defs are left out.
+ */
 export function portDefRows(defName) {
   const used = usedPortDefs(defName);
-  const others = designPortDefs().filter((name) => !used.includes(name));
-  return [...new Set([...used, ...others])].map(portDefRow);
+  const unused = designPortDefs().filter(
+    (name) => !used.includes(name) && isUnused(name),
+  );
+  return [...new Set([...used, ...unused])].map(portDefRow);
 }
 
 /** How many port defs have something to fix. */
@@ -59,11 +67,16 @@ export function problemCount(defName) {
   return portDefRows(defName).filter((row) => row.problems.length).length;
 }
 
+/** Neither role of the interface types any port (a new interface). */
+function isUnused(name) {
+  return bothRoles(name).every((role) => !portsTypedBy(role).length);
+}
+
 function usedPortDefs(defName) {
   const names = model
     .portsOfDef(defName)
     .filter((port) => port.type)
-    .flatMap((port) => bothRoles(model.unqualifiedName(port.type)));
+    .map((port) => model.unqualifiedName(port.type));
   return [...new Set(names)].filter((name) => model.portDef(name));
 }
 
@@ -124,7 +137,7 @@ function portsTypedBy(name) {
 
 /** A design's driving role (not a net) must carry something, each item typed. */
 function problems(row) {
-  if (row.isMirror || row.inLibrary || row.isNet) return [];
+  if (row.inLibrary || row.isNet) return [];
   if (!row.items.length)
     return ["carries no items: no action can use its ports"];
   return row.items
@@ -193,9 +206,9 @@ function usedByCell(row) {
 
 function deleteCell(row) {
   const cell = dom.element("td");
-  if (!row.inLibrary && !row.isMirror)
+  if (!row.inLibrary)
     cell.append(
-      dom.button("✕", `Delete ${row.name} and its mirror`, () =>
+      dom.button("✕", `Delete ${row.name} and its other role`, () =>
         deletePortDef(row),
       ),
     );
@@ -215,9 +228,7 @@ function addPortDefButton() {
 }
 
 function deletePortDef(row) {
-  const mirror = mirrorOf(row.name);
-  const both = mirror ? `${row.name} and ${mirror}` : row.name;
-  if (!confirm(`Delete the port defs ${both}?`)) return;
+  if (!confirm(`Delete the port def ${row.name} and its other role?`)) return;
   store.applyOp("delete_interface", { name: row.name });
 }
 
@@ -240,7 +251,7 @@ function showsSwapped(row) {
 }
 
 function isEditable(row) {
-  return !row.isMirror && !row.inLibrary && !row.isNet;
+  return !row.inLibrary && !row.isNet;
 }
 
 function itemChip(row, item) {
@@ -257,7 +268,15 @@ function itemChip(row, item) {
 
 /** An item it declares itself (not one from its family). */
 function isOwnItem(row, item) {
-  return (row.definition.items || []).some((own) => own.name === item.name);
+  return ownItems(row).some((own) => own.name === item.name);
+}
+
+/** The items the interface declares itself, from this role's side (a mirror's swapped). */
+function ownItems(row) {
+  const driver = model.portDef(portItems.drivingRole(row.name));
+  const items = (driver && driver.items) || [];
+  if (!row.isMirror) return items;
+  return items.map((item) => ({ ...item, direction: SWAP[item.direction] }));
 }
 
 function addButton(row) {
@@ -312,10 +331,7 @@ async function addItem(row, itemDef) {
   if (!itemDef) return;
   const direction = picks.get(row.name);
   picks.delete(row.name);
-  const items = [
-    ...(row.definition.items || []),
-    newItem(row, itemDef, direction),
-  ];
+  const items = [...ownItems(row), newItem(row, itemDef, direction)];
   await saveItems(row, items);
   focusRole(`${row.name}|add`);
 }
@@ -330,9 +346,7 @@ function newItem(row, itemDef, direction) {
 }
 
 function removeItem(row, item) {
-  const items = (row.definition.items || []).filter(
-    (own) => own.name !== item.name,
-  );
+  const items = ownItems(row).filter((own) => own.name !== item.name);
   saveItems(row, items);
 }
 

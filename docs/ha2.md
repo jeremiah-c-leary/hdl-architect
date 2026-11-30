@@ -377,9 +377,10 @@ call the actions of a composed action def "steps": `add_step`, ...)
   library's greyed); **+ Item def** makes one (a name and a description,
   with the design's interfaces), ✕ deletes one of the design's (refused,
   saying what, while something is typed by it); ⚠ for one nothing carries
-  yet. **Port defs** [port def]: the interfaces its ports use, then the
-  design's others, each with the items it carries; **+** on a driving role
-  picks a direction and an item def (named after it: `TimeStamp`:
+  yet. **Port defs** [port def]: the interfaces its ports use, and the
+  design's that no port uses yet (a new one), each with the items it
+  carries (other parts' are left out); **+** on either role picks a
+  direction and an item def, from that role's side (named after it: `TimeStamp`:
   `timeStamp`; its mirror carries it in and out swapped), ✕ on an item
   takes it away (refused while an action uses it); **+ Port def** is the
   New interface… window, ✕ on a row deletes both roles (refused while a
