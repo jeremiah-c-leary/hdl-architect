@@ -1627,3 +1627,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   action defs of the file's package (unqualified names, no import in the
   group), the 4 succession flows to the steps, and the 5 allocations to
   scenario.step and part.perform (e.g. AXI4LITE_XBAR_S1_M2.forwardWrite_M2).
+- 23:01 At the user's request: deleted the SysON project
+  drone-step7-check and the test packages ActionsTreeCheck,
+  WifiPacketRouterFpgaSys and InterfaceItemsCheck in sensor-xbar-example
+  (the project's other elements kept).
