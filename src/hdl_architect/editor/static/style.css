@@ -1472,3 +1472,10 @@ svg text {
 .pa-ports-table {
   margin-top: 4px;
 }
+/* the Items window (interfaceitems.js): direction, item, item def, ✕ */
+.ii-grid {
+  grid-template-columns: 5em minmax(9em, 1fr) minmax(16em, 1.5fr) 2em;
+}
+.ii-dialog {
+  min-width: 40em;
+}
