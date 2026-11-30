@@ -1560,3 +1560,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   port items of another item def (writeResponse could travel as
   readData); now only items of its item def, so a further perform needs
   only its ports. Python 252, browser 127 tests pass.
+- 22:16 The user: "I was able to create the first forwardReadResponse_M0
+  without having to delete and recreate. This is working really well. I
+  was able to create six [perform action] really easily."
