@@ -1494,3 +1494,6 @@ svg text {
 .pa-library td {
   color: var(--muted);
 }
+.pa-portdefs-table td:nth-child(5) {
+  white-space: nowrap;
+}

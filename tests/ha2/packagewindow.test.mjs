@@ -77,7 +77,7 @@ test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops"
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Parts ▸ Open… opens the part def window over it (Items, Ports, Actions); Esc closes one window at a time", async () => {
+test("Parts ▸ Open… opens the part def window over it (Items, Port defs, Port usages, Actions); Esc closes one window at a time", async () => {
   await E(page, "document.querySelector('#pkTabs [data-tab=parts]').click()");
   await E(
     page,
@@ -96,7 +96,7 @@ test("Parts ▸ Open… opens the part def window over it (Items, Ports, Actions
       page,
       "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
     ),
-    ["items", "ports", "actions"],
+    ["items", "portDefs", "ports", "actions"],
   );
   await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
   assert.ok(
@@ -110,7 +110,7 @@ test("Parts ▸ Open… opens the part def window over it (Items, Ports, Actions
   assert.equal(await isHidden("packageView"), true);
 });
 
-test("The part def window: + Item def on Items, then a port picks it (direction, item def) for its interface", async () => {
+test("The part def window: + Item def on Items, then a port def picks it (direction, item def), then a port usage picks its port def", async () => {
   await E(page, "openPartActions('tmp117', 'Tmp117', 'items')");
   await E(page, "document.getElementById('paAddItemDef').click()");
   await page.keyboard.type("Alert");
@@ -126,21 +126,20 @@ test("The part def window: + Item def on Items, then a port picks it (direction,
       ),
     "Alert listed, nothing carries it yet",
   );
-  await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
-  const port = await E(
+  await E(
     page,
-    "document.querySelector('#paBody [data-role$=\"|add\"]').dataset.role.split('|')[0]",
+    "document.querySelector('#paTabs [data-tab=portDefs]').click()",
   );
   const type = await E(
     page,
-    `document.querySelector('#paBody [data-port="${port}"] td:nth-child(3)').textContent`,
+    "document.querySelector('#paBody [data-role$=\"|add\"]').dataset.role.split('|')[0]",
   );
-  await E(page, `document.querySelector('[data-role="${port}|add"]').click()`);
+  await E(page, `document.querySelector('[data-role="${type}|add"]').click()`);
   assert.equal(
     await E(page, "document.activeElement.dataset.role"),
-    `${port}|direction`,
+    `${type}|direction`,
   );
-  await page.selectOption(`[data-role="${port}|itemDef"]`, "Alert");
+  await page.selectOption(`[data-role="${type}|itemDef"]`, "Alert");
   await saved(page);
   const items = await E(page, `interfaceItems(${JSON.stringify(type)})`);
   assert.ok(
@@ -156,6 +155,37 @@ test("The part def window: + Item def on Items, then a port picks it (direction,
     true,
     "Alert is carried now",
   );
+  // Port usages: a port's port def is picked there; none is a ⚠.
+  await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
+  const port = await E(
+    page,
+    "document.querySelector('#paBody [data-role$=\"|portDef\"]').dataset.role.split('|')[0]",
+  );
+  const was = await E(
+    page,
+    `document.querySelector('[data-role="${port}|portDef"]').value`,
+  );
+  await page.selectOption(`[data-role="${port}|portDef"]`, "__none__");
+  await saved(page);
+  await waitFor(
+    () =>
+      E(
+        page,
+        `document.querySelector('[data-port="${port}"].pk-todo') !== null`,
+      ),
+    "a port with no port def is a ⚠",
+  );
+  await page.selectOption(`[data-role="${port}|portDef"]`, was);
+  await saved(page);
+  await waitFor(
+    () =>
+      E(
+        page,
+        `document.querySelector('[data-port="${port}"].pk-todo') === null`,
+      ),
+    "its port def back",
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=items]').click()");
   // ✕ deletes the design's item def; refused while something is typed by it.
   await E(page, "window.confirm = () => true");
   await E(

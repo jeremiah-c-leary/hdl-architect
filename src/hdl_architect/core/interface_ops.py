@@ -517,6 +517,51 @@ def typed_by(items: list, name: str, owner: str) -> list[str]:
     ]
 
 
+def delete_interface(model: Model, name: str) -> Result:
+    """Delete the design's interface `name` (either role) and its other role.
+    Refused for the library's, and while a port is typed by either role or
+    another port def is built on one (those are named). The family stays."""
+    roles = interface_roles(model, name)
+    for role in roles:
+        if "library" in PurePath(model.port_defs[role][0]).parts:
+            raise OpError("library", f"{role} is the library's: not deleted here")
+    users = role_users(model, set(roles))
+    if users:
+        raise OpError(
+            "in_use",
+            f"{', '.join(roles)} used by {', '.join(users)}: change those first",
+        )
+    changed = set()
+    for role in roles:
+        file, package, definition = model.port_defs.pop(role)
+        package["portDefs"].remove(definition)
+        changed.add(file)
+    return Result(changed, data={"deleted": roles})
+
+
+def interface_roles(model: Model, name: str) -> list[str]:
+    """The role named, then its other role if it has a named one."""
+    if short(name) not in model.port_defs:
+        raise OpError("not_found", f"no interface {name}")
+    other = model.counterpart(name)
+    return [short(name)] + ([other] if other != short(name) else [])
+
+
+def role_users(model: Model, roles: set) -> list[str]:
+    """ "TIMESTAMP.timestamp0", "port def X": what uses one of the roles."""
+    users = []
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            if short(port.get("type")) in roles:
+                users.append(f"{def_name}.{ident(port)}")
+    for def_name, (_, _, definition) in model.port_defs.items():
+        built_on = {short(general) for general in definition.get("specializes", [])}
+        built_on.add(short(definition.get("conjugateOf")))
+        if def_name not in roles and built_on & roles:
+            users.append(f"port def {def_name}")
+    return users
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -552,6 +597,11 @@ INTERFACE_OPERATIONS = {
     ),
     "delete_item_def": (
         lambda m, a: delete_item_def(m, a["name"]),
+        ["name"],
+        [],
+    ),
+    "delete_interface": (
+        lambda m, a: delete_interface(m, a["name"]),
         ["name"],
         [],
     ),
