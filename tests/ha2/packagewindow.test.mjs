@@ -20,10 +20,10 @@ after(async () => {
 const tabTexts = () =>
   E(
     page,
-    "[...document.querySelectorAll('.pk-tab')].map((b) => b.textContent)",
+    "[...document.querySelectorAll('#pkTabs .pk-tab')].map((b) => b.textContent)",
   );
 const openTab = () =>
-  E(page, "document.querySelector('.pk-tab.pk-open').dataset.tab");
+  E(page, "document.querySelector('#pkTabs .pk-tab.pk-open').dataset.tab");
 const rowMark = (name) =>
   E(
     page,
@@ -77,8 +77,8 @@ test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops"
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Parts ▸ Actions… opens the part's Actions window over it; Esc closes one window at a time", async () => {
-  await E(page, "document.querySelector('.pk-tab[data-tab=parts]').click()");
+test("Parts ▸ Open… opens the part def window over it (Ports, then Actions); Esc closes one window at a time", async () => {
+  await E(page, "document.querySelector('#pkTabs [data-tab=parts]').click()");
   await E(
     page,
     "document.querySelector('#pkBody [data-name=Tmp117] button').click()",
@@ -90,6 +90,18 @@ test("Parts ▸ Actions… opens the part's Actions window over it; Esc closes o
   assert.match(
     await E(page, "document.getElementById('paTitle').textContent"),
     /: Tmp117/,
+  );
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
+    ),
+    ["ports", "actions"],
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
+  assert.ok(
+    await E(page, "document.querySelector('#paBody [data-port=i2c]') !== null"),
+    "the Ports tab lists the part's ports",
   );
   await page.keyboard.press("Escape");
   assert.equal(await isHidden("partActionsView"), true);

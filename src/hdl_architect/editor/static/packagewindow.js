@@ -8,7 +8,7 @@
 //   ⚠  TimeStampSource   role     time             5      carries no items…  [Items…]
 //
 // A row's button fixes it from here: Items… (the interface's items) and
-// Actions… (the part's Actions window, on top of this one). The window
+// Open… (the part def window, on top of this one). The window
 // redraws after every change.
 import * as dom from "./dom.js";
 import * as interfaceItems from "./interfaceitems.js";
@@ -49,7 +49,8 @@ const EMPTY_TEXT = {
   items:
     "No item defs of the design's own yet: Items of … on a port makes one.",
   interfaces: "No interfaces of the design's own yet.",
-  actions: "No part def performs an action yet: Actions… on a part.",
+  actions:
+    "No part def performs an action yet: Open … on a part (right-click it).",
   parts:
     "No part defs yet (sheets are not listed: their actions are the scenarios).",
 };
@@ -197,8 +198,10 @@ function itemsButton(row) {
 }
 
 function actionsButton(row) {
-  return dom.button("Actions…", `What ${row.name} does`, () =>
-    partActionsWindow.openPartActions(partUsageOf(row.name), row.name),
+  return dom.button(
+    "Open…",
+    `The part def window of ${row.name}: its ports and actions`,
+    () => partActionsWindow.openPartActions(partUsageOf(row.name), row.name),
   );
 }
 

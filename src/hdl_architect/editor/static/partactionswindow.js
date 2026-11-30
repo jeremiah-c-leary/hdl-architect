@@ -1,9 +1,13 @@
-// HA 2: a part def's actions, defined before any step uses them (Actions…
-// on a part; decided with the user 2026-11-29: define first; the walk makes
-// none). The core is core/part_actions.py.
+// HA 2: the part def window (Open TIMESTAMP… on a part; the user,
+// 2026-11-29: "a way to collect all the information about timestamp so I
+// can set its action defs"). Two tabs, in the order they depend on each
+// other, each marked ✓ or ⚠N: Ports (partportstab.js: each port's
+// interface and the items it carries) and Actions: a part def's actions,
+// defined before any step uses them (decided 2026-11-29: define first; the
+// walk makes none). The core is core/part_actions.py.
 //
-//   Actions of timestamp : TIMESTAMP (Rtl)                          [Close]
-//   [+ Action]
+//   timestamp : TIMESTAMP (Rtl)                                     [Close]
+//   [Ports ⚠1] [Actions ✓]                                       [+ Action]
 //   enableTimeStamp : EnableTimeStamp   perform action : action def
 //                                        used by 0 steps  [Perform again…] [✕]
 //     Direction  Port       Item              Item def
@@ -23,12 +27,15 @@ import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
+import * as portsTab from "./partportstab.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
 
 /** The part shown: {part, def}; null when the window is closed. */
 let shown = null;
+/** The tab shown: "ports" or "actions". */
+let openTab = "actions";
 /** Rows added with + Item, not saved until an item is chosen: perform -> [{key, direction, port}]. */
 const drafts = new Map();
 /** A saved row whose port was changed, its item not chosen yet: "perform|item" -> port. */
@@ -43,14 +50,24 @@ const DIRECTIONS = [
 
 // ------------------------------------------------------------------ open and close
 
-/** Open the window on a part usage of the open sheet and its part def. */
-export function openPartActions(part, def) {
+/**
+ * Open the window on a part usage of the open sheet and its part def, on
+ * `tab` ("ports" or "actions"); else on the first tab with something to
+ * fix, else on Actions.
+ */
+export function openPartActions(part, def, tab) {
   shown = { part, def };
   drafts.clear();
   pendingPorts.clear();
+  openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
   drawWindow();
   focusFirst();
+}
+
+function firstTabToFix() {
+  if (portsTab.problemCount(shown.def)) return "ports";
+  return "actions";
 }
 
 export function closePartActions() {
@@ -63,8 +80,10 @@ function isOpen() {
 }
 
 function focusFirst() {
-  const first = svg.$("paBody").querySelector("tbody select, .pa-add button");
-  (first || svg.$("paAddAction")).focus();
+  const first = svg
+    .$("paBody")
+    .querySelector("tbody select, .pa-add button, .pk-todo button");
+  (first || svg.$("paTabs").querySelector(".pk-open")).focus();
 }
 
 svg.$("paClose").onclick = closePartActions;
@@ -86,14 +105,19 @@ window.addEventListener(state.MODEL_SAVED_EVENT, () => {
 // ------------------------------------------------------------------ drawing
 
 function drawWindow() {
-  const definition = model.partDef(shown.def);
   svg.$("paTitle").textContent = titleText();
   const body = svg.$("paBody");
   body.innerHTML = "";
-  if (!definition) return;
-  const performs = definition.performs || [];
-  const silent = silentPortsNote();
-  if (silent) body.append(silent);
+  if (!model.partDef(shown.def)) return;
+  drawTabs();
+  svg.$("paAddAction").hidden = openTab !== "actions";
+  body.append(tabHint());
+  if (openTab === "ports") body.append(portsTab.portsTable(shown.def));
+  else drawActions(body);
+}
+
+function drawActions(body) {
+  const performs = model.partDef(shown.def).performs || [];
   for (const perform of performs) body.append(actionBlock(perform));
   if (!performs.length)
     body.append(
@@ -105,20 +129,68 @@ function drawWindow() {
     );
 }
 
-/** "timestamp0, timestamp1 carry no items yet: Items of … on a port says what they carry." */
-function silentPortsNote() {
-  const silent = carryingPorts()
-    .filter((port) => !portItems.portItems(port).length)
-    .map(model.portId);
-  if (!silent.length) return null;
-  const text = `${silent.join(", ")} carry no items yet, so they are not offered: right-click one ▸ Items of … says what its interface carries.`;
-  return dom.element("div", "hint-s pa-silent", text);
-}
-
 function titleText() {
   const kind = model.kindOf(shown.def);
   const kindText = kind ? ` (${kind})` : "";
-  return `Actions of ${shown.part} : ${shown.def}${kindText}`;
+  return `${shown.part} : ${shown.def}${kindText}`;
+}
+
+// ------------------------------------------------------------------ the tabs
+
+const TABS = [
+  {
+    key: "ports",
+    label: "Ports",
+    count: () => portsTab.problemCount(shown.def),
+  },
+  { key: "actions", label: "Actions", count: () => actionsToFix() },
+];
+
+const TAB_HINTS = {
+  ports:
+    "Each port's interface [port def] and the items it carries. An action's item travels by a port as one of these, so Ports come first.",
+  actions:
+    "What this part def can do: the walk offers only these. Each item travels by a port, as one of the items the port carries.",
+};
+
+/** [Ports ⚠1] [Actions ✓]: left to right, the order they depend on each other. */
+function drawTabs() {
+  const holder = svg.$("paTabs");
+  holder.innerHTML = "";
+  for (const tab of TABS) holder.append(tabButton(tab));
+}
+
+function tabButton(tab) {
+  const count = tab.count();
+  const mark = count ? `⚠${count}` : "✓";
+  const button = dom.element("button", "pk-tab", `${tab.label} ${mark}`);
+  button.dataset.tab = tab.key;
+  button.classList.toggle("pk-open", tab.key === openTab);
+  button.classList.toggle("pk-todo", count > 0);
+  button.onclick = () => showTab(tab.key);
+  return button;
+}
+
+function showTab(key) {
+  openTab = key;
+  drawWindow();
+  svg.$("paTabs").querySelector(".pk-open").focus();
+}
+
+function tabHint() {
+  return dom.element("div", "hint-s pa-hint", TAB_HINTS[openTab]);
+}
+
+/** Actions with something to fix: no items yet, or an item that travels by no port. */
+function actionsToFix() {
+  const performs = model.partDef(shown.def).performs || [];
+  return performs.filter(actionNeedsFixing).length;
+}
+
+function actionNeedsFixing(perform) {
+  const items = actionItems(perform);
+  if (!items.length) return true;
+  return items.some((item) => !portEnd(perform, item));
 }
 
 /** An action: its heading, the table of its items, and + Item. */
@@ -164,8 +236,7 @@ function itemsTable(perform) {
   const table = dom.element("table", "pa-table");
   table.append(tableHead());
   const rows = dom.element("tbody");
-  for (const item of actionItems(perform))
-    rows.append(savedRow(perform, item));
+  for (const item of actionItems(perform)) rows.append(savedRow(perform, item));
   for (const draft of drafts.get(perform.name) || [])
     rows.append(draftRow(perform, draft));
   table.append(rows);
@@ -264,7 +335,8 @@ function draftRow(perform, draft) {
   const row = dom.element("tr", "pa-row pa-draft");
   const direction = dom.picker(DIRECTIONS, draft.direction);
   direction.dataset.role = `${key}|direction`;
-  direction.onchange = () => pickDraftDirection(perform, draft, direction.value);
+  direction.onchange = () =>
+    pickDraftDirection(perform, draft, direction.value);
   row.append(cell(direction));
   const port = portSelect(draft.direction, draft.port, "choose a port…");
   port.dataset.role = `${key}|port`;

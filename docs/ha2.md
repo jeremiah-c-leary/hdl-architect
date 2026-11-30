@@ -369,9 +369,15 @@ call the actions of a composed action def "steps": `add_step`, ...)
   its steps as their sub-steps (1.1, 1.2), the items going on to the
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
-- **A part's actions: Actions…** (right-click a part) defines what its
-  part def can do, before any step uses it (decided 2026-11-29: define
-  first). **+ Action** asks only for the [action def]'s name; its [perform
+- **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
+  on the package window's Parts) gathers one part def: two tabs, ✓ or ⚠N,
+  in the order they depend on each other. **Ports**: each port's interface
+  [port def] and the items it carries; ⚠ when it carries none (clocks and
+  resets are nets and need none), and **Items…** sets the interface's items
+  right there (every port of that interface gets them). **Actions** defines
+  what the part def can do, before any step uses it (decided 2026-11-29:
+  define first); ⚠ for an action with no items, or an item that travels by
+  no port. It opens on the first tab with a ⚠. **+ Action** asks only for the [action def]'s name; its [perform
   action usage] is named after it (`EnableTimeStamp`: `enableTimeStamp`).
   Each action is a table, one row per item: **Direction**, **Port**,
   **Item** (one the port carries that way), **Item def** (read only).
@@ -397,8 +403,8 @@ call the actions of a composed action def "steps": `add_step`, ...)
   nothing uses; an interface (a driving role, not a clock or reset) that
   carries no items, or an item with no item def; a part's action def that
   gets and gives nothing, or has an item with no item def; a part def's
-  action item that travels by no port. **Items…** and **Actions…** on a
-  row fix it from there (the Actions window opens over it; Esc closes one
+  action item that travels by no port. **Items…** and **Open…** on a
+  row fix it from there (the part def window opens over it; Esc closes one
   window at a time). Parts also lists the ports no action uses (not a ⚠:
   a port may need none). Sheets are not listed: their actions are the
   scenarios.

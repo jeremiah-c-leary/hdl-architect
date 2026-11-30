@@ -1465,3 +1465,10 @@ svg text {
 .pk-problems {
   color: #b45309;
 }
+.pk-tab-row {
+  display: flex;
+  gap: 4px;
+}
+.pa-ports-table {
+  margin-top: 4px;
+}

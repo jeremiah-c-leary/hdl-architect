@@ -423,7 +423,11 @@ function setActionDef(place, value) {
 /** The action def chosen; "Define actions of …" opens the part's Actions window instead. */
 function askedActionDef(value, performer) {
   if (value !== DEFINE_ACTIONS) return value;
-  partActionsWindow.openPartActions(performer.part, performer.partDef);
+  partActionsWindow.openPartActions(
+    performer.part,
+    performer.partDef,
+    "actions",
+  );
   return null;
 }
 

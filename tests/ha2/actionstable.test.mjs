@@ -443,7 +443,7 @@ test("Define actions of … opens the part's Actions window; what is defined the
   );
   assert.match(
     await E(page, "document.getElementById('paTitle').textContent"),
-    /^Actions of ethernet : Ethernet/,
+    /^ethernet : Ethernet/,
   );
   // + Action from the keyboard: the action def's name, then Enter.
   await E(page, "document.getElementById('paAddAction').click()");
@@ -497,8 +497,7 @@ async function addPartRow(perform, row) {
     page,
     `document.querySelector('${draft}') !== null`,
   );
-  if (stillDraft)
-    await page.selectOption(`${draft} select >> nth=2`, row.item);
+  if (stillDraft) await page.selectOption(`${draft} select >> nth=2`, row.item);
 }
 
 /** Wait for the menu to show, headed `head`. */
