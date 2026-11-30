@@ -1631,3 +1631,18 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   drone-step7-check and the test packages ActionsTreeCheck,
   WifiPacketRouterFpgaSys and InterfaceItemsCheck in sensor-xbar-example
   (the project's other elements kept).
+- 23:06 End of day. The user: "Things seemed a little out of hand
+  getting the actions down. It started with at least an hour learning how
+  actions are defined in SysML. That was valuable time spent though, and I
+  am still trying to get my terminology correct. Then a lot of time trying
+  to get a handle on how to display all the information we need in a form
+  that can be comprehended. The final form of the actions tab is what
+  really helped. We might have to go back over the other tabs. We should
+  also consider moving some right-click options into the window also. Then
+  we would have a single window that has all the information about the
+  [part usage] separated by tabs. Overall I think we did a good job, it was
+  just hard in the middle and I was getting a little discouraged. but now
+  I am hopeful again."
+  Next candidates: revisit Items / Port defs / Port usages in the Actions
+  tab's form (grouped, the defining row first); move the part's
+  right-click entries into the part def window.
