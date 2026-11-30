@@ -1503,3 +1503,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   on a copy of the drone model (TimeStamp made, picked on timestamp0, all
   five ports and RCVRCTRL's TimeStampSink port carry it). Python 249,
   browser 127 tests pass.
+- 20:43 The user: "I would like the ability to add or delete items on
+  the items tab that do not come from the library. I want to be able to
+  move from left to right filling out what I need."
+- to 20:46 Claude built branch delete-item-def (merged): ✕ on the
+  design's item defs on the Items tab (core delete_item_def: refused for
+  the library's, and while something is typed by it, naming what); + Item
+  def under the table. Python 250, browser 127 tests pass.
