@@ -1608,3 +1608,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   crossbar after enableTimeStamp, only forwardWriteResponse_M2 (before:
   forwardReadResponse_M2 first). Browser 127, Python 255 tests pass. Only
   browser code changed: reload.
+- 22:53 The user: "I think I will stay with clicking the part for now,
+  although clicking the port would allow us to narrow the options to what
+  is defined since we are now forcing the user to define all the actions
+  of a part def when before we were not." Candidate (not built): the walk
+  by clicking the exit port; with define first, a port click picks the
+  one action (or few) that leaves by it.
