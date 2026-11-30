@@ -1619,3 +1619,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   enables timestamp counter" is a complete round trip: 5 steps, each
   allocated to its perform, the 4 hops linked (succession flows). First
   scenario of step 7 walked end to end.
+- 23:00 SysON check (at the user's request), project drone-step7-check:
+  the generated text for the scenario and what it uses (PS, the crossbar,
+  TIMESTAMP, their action defs and flows, the top's perform and
+  allocations; signals and other parts left out), copied from
+  `ha gen sysml`. Resolved: the 5 steps of the nested scenario to the
+  action defs of the file's package (unqualified names, no import in the
+  group), the 4 succession flows to the steps, and the 5 allocations to
+  scenario.step and part.perform (e.g. AXI4LITE_XBAR_S1_M2.forwardWrite_M2).
