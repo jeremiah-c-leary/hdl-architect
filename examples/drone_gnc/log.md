@@ -1510,3 +1510,18 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   design's item defs on the Items tab (core delete_item_def: refused for
   the library's, and while something is typed by it, naming what); + Item
   def under the table. Python 250, browser 127 tests pass.
+- 20:58 The user: "I can't delete the timestamp item def or the existing
+  assignment of timestamp on the timestamp1 port usages. I would like
+  another tab after items called port defs... add or remove port defs.
+  Then the Ports tab make Port Usage, and that is where we will assign
+  port defs to port usages. I feel like I need to see every step going
+  left to right and maybe I will combine them later, but this way the
+  method will get ingrained in my head the more I do it."
+- to 21:05 The user: "okay, I see that and it makes sense on why I
+  couldn't delete them. Yes, please build it." Claude built branch
+  port-defs-tab (merged): tabs Items, Port defs, Port usages, Actions.
+  Port defs: interfaces with their items (picked there), + Port def (New
+  interface…), ✕ both roles (core delete_interface). Port usages: each
+  port's port def picked in a list, + Port usage, ✕; ⚠ for no port def.
+  Meanwhile the user had removed the TimeStamp item and the timestamp item
+  def (TimeStampSource carries nothing now). Python 251, browser 127 tests.
