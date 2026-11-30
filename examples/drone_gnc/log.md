@@ -1490,3 +1490,16 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   the user set the item def: TimeStamp : timestamp (item def made).
   EnableTimeStamp's TimeStamp item still has no item def (the row copied
   none): ✕ and + Item again, or the candidate fix.
+- 20:33 The user: "could you add an item tab to the left of Ports and
+  that is where the item will be defined. Then on the ports I just select
+  the items it carries and the direction?" Claude mocks it up first.
+- 20:3x to 20:40 The user: "go ahead, keep Items… for now,
+  description is enough". Claude built branch items-tab (merged): the part
+  def window's tabs Items, Ports, Actions; + Item def (core add_item_def,
+  in the design's interfaces package); on Ports, + picks a direction and
+  an item def for the port's interface (named after it, every port of the
+  interface, swapped for a mirror port); library interfaces read-only
+  there; an action item with no item def shows ⚠ none. Tried by keyboard
+  on a copy of the drone model (TimeStamp made, picked on timestamp0, all
+  five ports and RCVRCTRL's TimeStampSink port carry it). Python 249,
+  browser 127 tests pass.
