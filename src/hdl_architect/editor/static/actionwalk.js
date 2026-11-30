@@ -37,8 +37,7 @@ import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
-
-const EGRESS = "out";
+import * as walkNext from "./walknext.js";
 
 /** A walk's start, before its first action: {actionName, port, at}; null if none. */
 let start = null;
@@ -76,49 +75,7 @@ export function walkHere(action) {
       at: start.at,
       fromEnd: start.port,
     };
-  const exit = openExit(action);
-  if (!exit) return null;
-  const arrival = farEndOf(exit.end);
-  if (!arrival || arrival.part === null) return null; // back at the sheet: done
-  const from = { step: exit.step, port: exit.end.port };
-  return { from, at: arrival, fromEnd: model.endStr(exit.end) };
-}
-
-/** The last action's exit that nothing takes yet: the one picked last, else its first. */
-function openExit(action) {
-  const last = action.steps.at(-1);
-  if (!last || !last.part) return null;
-  const open = last.items.filter(
-    (line) =>
-      line.direction === EGRESS && line.port && !isTaken(action, last, line),
-  );
-  if (!open.length) return null;
-  const picked = open.find((line) => isLastExit(last, line.port)) || open[0];
-  const end = { kind: "part", part: last.part, port: picked.port };
-  return { step: last.name, end };
-}
-
-function isTaken(action, step, line) {
-  return action.flows.some(
-    (flow) => flow.source === step.name && flow.sourceItem === line.item,
-  );
-}
-
-function isLastExit(step, port) {
-  return lastExit && lastExit.step === step.name && lastExit.port === port;
-}
-
-/** Where the one wire from a port leads: {part, port}; part null at the sheet's own port. */
-function farEndOf(end) {
-  const here = model.endStr(end);
-  const ends = [];
-  for (const wire of model.wiresOf(state.editor.sheet).wires) {
-    if (model.endStr(wire.a) === here) ends.push(wire.b);
-    else if (model.endStr(wire.b) === here) ends.push(wire.a);
-  }
-  if (ends.length !== 1) return null; // none, or more than one (not walked)
-  const far = ends[0];
-  return { part: far.kind === "edge" ? null : far.part, port: far.port };
+  return walkNext.nextAfter(action, lastExit);
 }
 
 /** For the footprint: the part the walk is at, and the wire that leads there. */
@@ -135,7 +92,7 @@ function hereOf(action) {
 function takeSheetPortClick(end) {
   const action = walkedAction();
   if (!action || end.kind !== "edge") return false;
-  const far = farEndOf(end);
+  const far = walkNext.farEndOf(end);
   if (!far || far.part === null) {
     statusbar.showHint(
       `${end.port} has no one wire to a part: no walk from it.`,
@@ -180,9 +137,9 @@ function menuEntries(action, here) {
   const defName = model.partType(state.editor.sheet, here.at.part);
   const port = actionHops.portLabel(defName, here.at.port);
   const entries = [{ head: `${here.at.part}: in by ${port}` }];
-  for (const choice of choicesAt(defName, here.at.port))
+  for (const choice of walkNext.choicesAt(defName, here.at.port, here.arriving))
     entries.push({
-      label: choiceLabel(defName, choice),
+      label: walkNext.choiceLabel(defName, choice),
       act: () => walkTo(action, here, choice),
     });
   if (entries.length === 1)
@@ -199,9 +156,9 @@ function startEntries(action, partName) {
     at: { part: partName, port: null },
   };
   const entries = [{ head: `${partName}: start the walk here` }];
-  for (const choice of allChoices(defName))
+  for (const choice of walkNext.allChoices(defName))
     entries.push({
-      label: `Start: ${choiceLabel(defName, choice)}`,
+      label: `Start: ${walkNext.choiceLabel(defName, choice)}`,
       act: () => walkTo(action, here, choice),
     });
   if (entries.length === 1) entries.push({ head: "it performs nothing yet" });
@@ -214,79 +171,6 @@ function defineEntry(partName, defName) {
     label: `Define actions of ${partName}…`,
     act: () => partActionsWindow.openPartActions(partName, defName, "actions"),
   };
-}
-
-/** Every action the part def performs, one per exit. */
-function allChoices(defName) {
-  const definition = model.partDef(defName);
-  if (!definition) return [];
-  const flows = definition.flows || [];
-  return (definition.performs || []).flatMap((perform) =>
-    exitsOf(defName, flows, perform),
-  );
-}
-
-/**
- * "ReceiveFrame → Interrupt": the action def, and the port it leaves by; the
- * perform usage instead of the action def when the part performs it more
- * than once ("forwardWriteToM1 → M1").
- */
-function choiceLabel(defName, choice) {
-  const what = performedLabel(defName, choice);
-  if (!choice.exit) return `${what} (leaves by no port)`;
-  return `${what} → ${actionHops.portLabel(defName, choice.exit)}`;
-}
-
-function performedLabel(defName, choice) {
-  if (performCount(defName, choice.actionDef) > 1) return choice.performedAs;
-  return choice.actionDef;
-}
-
-/** How many perform usages of an action def the part def has. */
-function performCount(defName, actionDef) {
-  const definition = model.partDef(defName);
-  const performs = (definition && definition.performs) || [];
-  return performs.filter(
-    (perform) => model.unqualifiedName(perform.type) === actionDef,
-  ).length;
-}
-
-/** The action defs the part def performs that come in by `port`, one per exit. */
-function choicesAt(defName, port) {
-  const definition = model.partDef(defName);
-  if (!definition) return [];
-  const flows = definition.flows || [];
-  const choices = [];
-  for (const perform of definition.performs || []) {
-    if (comesInBy(flows, perform.name, port))
-      choices.push(...exitsOf(defName, flows, perform));
-  }
-  return choices;
-}
-
-/** `flow from port.item to perform.item;`: an item of the perform comes in by the port. */
-function comesInBy(flows, performName, port) {
-  return flows.some(
-    (flow) => head(flow.from) === port && head(flow.to) === performName,
-  );
-}
-
-/** The ports the perform's items leave by: `flow from perform.item to port.item;`. */
-function exitsOf(defName, flows, perform) {
-  const actionDef = model.unqualifiedName(perform.type);
-  const performedAs = perform.name;
-  const ports = new Set(model.portsOfDef(defName).map(model.portId));
-  const exits = flows
-    .filter((flow) => head(flow.from) === perform.name)
-    .map((flow) => head(flow.to))
-    .filter((port) => ports.has(port));
-  const unique = [...new Set(exits)];
-  if (!unique.length) return [{ actionDef, performedAs, exit: null }];
-  return unique.map((exit) => ({ actionDef, performedAs, exit }));
-}
-
-function head(ref) {
-  return ref.split(".")[0];
 }
 
 /** Add the picked action where the walk is (one undo step). */

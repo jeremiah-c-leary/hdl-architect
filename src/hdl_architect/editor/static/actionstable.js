@@ -19,6 +19,7 @@ import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
+import * as walkNext from "./walknext.js";
 
 const INGRESS = "in";
 const EGRESS = "out";
@@ -246,30 +247,59 @@ function addActionLine() {
   return holder;
 }
 
-/** A row of [+ Action], not saved yet: the part usage first; its action def then makes it. */
+/**
+ * A row of [+ Action], not saved yet. It follows the walk (the user,
+ * 2026-11-29: "filter the part usage to match what is possible"): after the
+ * last action's open exit, the part is the one its wire leads to, filled
+ * in, and the Action list offers what that part does with what comes in
+ * there; before the first action, any part, and its actions to start with.
+ * Picking one is a walk step: linked to the action before. Once the walk is
+ * done (no open exit), any part and any of its perform actions.
+ */
 function draftRow(draft) {
+  const place = draftPlace();
+  if (place.kind === "next") draft.part = place.here.at.part;
   const row = dom.element("tr", "at-line at-draft");
   const index = drafts.indexOf(draft);
   const number = dom.element("td", "at-number", `${draftNumber(index)}`);
   number.append(dom.button("✕", "Discard this row", () => discardDraft(draft)));
-  const hint = dom.element("td", "at-muted", draftHint(draft));
+  const hint = dom.element("td", "at-muted", draftHint(draft, place));
   hint.colSpan = 3;
-  row.append(number, draftPartCell(draft), draftPerformCell(draft), hint);
+  row.append(number, draftPartCell(draft, place));
+  row.append(draftPerformCell(draft, place), hint);
   return row;
+}
+
+/** {kind: "next", here} after an open exit; "start" before any action; "free" after the walk. */
+function draftPlace() {
+  const action = actions.sheetAction(shownAction);
+  const next = walkNext.nextAfter(action, null);
+  if (next) return { kind: "next", here: next };
+  if (!action.steps.length) return { kind: "start" };
+  return { kind: "free" };
 }
 
 function draftNumber(index) {
   return actions.sheetAction(shownAction).steps.length + index + 1;
 }
 
-function draftHint(draft) {
+function draftHint(draft, place) {
+  if (place.kind === "next") {
+    const defName = draftPerformer(draft).partDef;
+    const port = actionHops.portLabel(defName, place.here.at.port);
+    return `Next: ${draft.part}, in by ${port}. Choose what it does.`;
+  }
   if (!draft.part) return "Choose the part usage that performs it.";
   return `Choose which of ${draft.part}'s perform actions it is.`;
 }
 
-function draftPartCell(draft) {
+/** The part: the one the walk leads to (the only choice), else any part of the sheet. */
+function draftPartCell(draft, place) {
   const cell = dom.element("td");
-  const options = [["", "choose…"], ...partOptions()];
+  const options =
+    place.kind === "next"
+      ? [[draft.part, partText(draft.part)]]
+      : [["", "choose…"], ...partOptions()];
   const select = dom.picker(options, draft.part);
   select.dataset.role = `draft${drafts.indexOf(draft)}|part`;
   select.onchange = () => {
@@ -280,14 +310,75 @@ function draftPartCell(draft) {
   return cell;
 }
 
-function draftPerformCell(draft) {
+function draftPerformCell(draft, place) {
   const cell = dom.element("td");
   if (!draft.part) return cell;
-  const select = dom.groupedPicker(performGroups(draftPerformer(draft)), "");
+  const select =
+    place.kind === "free"
+      ? freePerformPicker(draft)
+      : walkPerformPicker(draft, place);
   select.dataset.role = `draft${drafts.indexOf(draft)}|perform`;
-  select.onchange = () => chooseDraftPerform(draft, select.value);
   cell.append(select);
   return cell;
+}
+
+/** After the walk: any of the part's perform actions (add_step, not linked). */
+function freePerformPicker(draft) {
+  const select = dom.groupedPicker(performGroups(draftPerformer(draft)), "");
+  select.onchange = () => chooseDraftPerform(draft, select.value);
+  return select;
+}
+
+/** On the walk: what the part does with what comes in ("forwardWrite_M2 → M2"). */
+function walkPerformPicker(draft, place) {
+  const defName = draftPerformer(draft).partDef;
+  const choices =
+    place.kind === "next"
+      ? walkNext.choicesAt(defName, place.here.at.port, place.here.arriving)
+      : walkNext.allChoices(defName);
+  const options = choices.map((choice, index) => [
+    String(index),
+    walkNext.choiceLabel(defName, choice),
+  ]);
+  const select = dom.groupedPicker(
+    [{ label: `Performed by ${draft.part}`, names: [], extra: options }],
+    "",
+  );
+  select.append(new Option(`Define actions of ${draft.part}…`, DEFINE_ACTIONS));
+  select.onchange = () => walkDraft(draft, place, choices[select.value]);
+  return select;
+}
+
+/** The pick as a walk step: fed by the action before (or starting at the part). */
+function walkDraft(draft, place, choice) {
+  if (!choice) {
+    askedPerform(DEFINE_ACTIONS, draftPerformer(draft));
+    redraw();
+    return;
+  }
+  const here =
+    place.kind === "next"
+      ? place.here
+      : {
+          from: { step: null, port: null },
+          at: { part: draft.part, port: null },
+        };
+  store.applyOp("walk_step", walkArgs(here, choice), () =>
+    drafts.splice(drafts.indexOf(draft), 1),
+  );
+}
+
+function walkArgs(here, choice) {
+  const args = {
+    sheet: state.editor.sheet,
+    perform: shownAction,
+    from: here.from,
+    at: here.at,
+    action: choice.actionDef,
+    performedAs: choice.performedAs,
+  };
+  if (choice.exit) args.exit = choice.exit;
+  return args;
 }
 
 function partOptions() {
