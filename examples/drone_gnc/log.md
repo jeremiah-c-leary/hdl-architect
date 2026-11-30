@@ -1614,3 +1614,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   of a part def when before we were not." Candidate (not built): the walk
   by clicking the exit port; with define first, a port click picks the
   one action (or few) that leaves by it.
+- 22:55 The user added FpdCsr1WriteResponse (a second PS action def: in
+  writeResponse by FPD_CSR_1) and walked it; review asked. "software
+  enables timestamp counter" is a complete round trip: 5 steps, each
+  allocated to its perform, the 4 hops linked (succession flows). First
+  scenario of step 7 walked end to end.
