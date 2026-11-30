@@ -1543,3 +1543,20 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   part def's port defs, and the design's no port uses yet (new ones);
   either role picks items from its side. TIMESTAMP: Port defs ✓ (was ⚠2).
   Browser 127 tests pass. Next: the user tries a crossbar's actions.
+- 21:54 The user added ForwardWrite and ForwardReadRequest to
+  AXI4LITEXBARS1M2 (three performs each, s1 to M0/M1/M2, by Perform
+  again…) and asked for a review. Idea (the user): group the actions by
+  [action def]; + Action makes the action def, + Perform Action makes a
+  [perform action usage] under it; the first perform defines the items
+  (+ Item), the rest only choose ports; "the [flow] is being wrapped up in
+  this also but the user doesn't need to know about that." Claude reviews
+  and mocks it up; nothing built.
+- to 22:02 The user: "yes, please build it." Claude built branch
+  action-groups-by-def (merged): the Actions tab grouped by action def;
+  + Action makes the group (no perform until + Perform action, so nothing
+  is written yet), + Perform action under it (suggests forwardWrite, then
+  _2); + Item and item ✕ on the first perform only; ✕ on a group (core
+  delete_part_action_def, one undo step). Also fixed: a saved row offered
+  port items of another item def (writeResponse could travel as
+  readData); now only items of its item def, so a further perform needs
+  only its ports. Python 252, browser 127 tests pass.
