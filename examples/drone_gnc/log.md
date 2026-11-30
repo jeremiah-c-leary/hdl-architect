@@ -1563,3 +1563,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 22:16 The user: "I was able to create the first forwardReadResponse_M0
   without having to delete and recreate. This is working really well. I
   was able to create six [perform action] really easily."
+- 22:20 The user added ForwardWriteResponse; review asked. AXI4LITEXBARS1M2
+  now has 4 action defs x 3 managers = 12 performs, all connected:
+  requests s1 -> Mn, responses Mn -> s1. No gaps found. The other three
+  crossbars would need 12 + 8 + 16 more performs by hand (IP evidence).
