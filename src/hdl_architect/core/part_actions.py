@@ -146,6 +146,33 @@ def move_action_line(model: Model, def_name: str, perform: str, change: dict) ->
     return action_ops.set_item_port(model, def_name, perform, via)
 
 
+def delete_part_action_def(model: Model, def_name: str, action: str) -> Result:
+    """The part def no longer performs action def `action` at all: each of
+    its perform usages goes (with its flows and its steps' allocations), and
+    the action def too unless another part def performs it or a step is of
+    it. One undo step (HA 2's ✕ on an action def's group)."""
+    from hdl_architect.core.action_groups import is_used
+
+    owner = model.part_def(def_name)[2]
+    performs = [
+        perform["name"]
+        for perform in owner.get("performs", [])
+        if short(perform["type"]) == short(action)
+    ]
+    if not performs:
+        raise OpError("not_found", f"{def_name} does not perform {action}")
+    notes = []
+    for perform in performs:
+        notes += action_ops.delete_perform(model, def_name, perform).notes
+    if is_used(model, short(action)):
+        return Result([], notes + [f"{action} is used elsewhere: kept."])
+    home = model.action_defs[short(action)][1]
+    home["actionDefs"].remove(model.action_defs[short(action)][2])
+    action_ops.drop_if_empty(home, "actionDefs")
+    model.reindex()
+    return Result([], notes + [f"Deleted action def {action}."])
+
+
 # name -> (call, required arguments, optional arguments), as ops.OPERATIONS.
 PART_ACTION_OPERATIONS = {
     "add_part_action": (
@@ -162,6 +189,11 @@ PART_ACTION_OPERATIONS = {
             m, a["def"], a["perform"], Line(a["direction"], a["port"], a["portItem"])
         ),
         ["def", "perform", "direction", "port", "portItem"],
+        [],
+    ),
+    "delete_part_action_def": (
+        lambda m, a: delete_part_action_def(m, a["def"], a["action"]),
+        ["def", "action"],
         [],
     ),
     "move_action_line": (

@@ -446,14 +446,32 @@ test("Define actions of … opens the part's Actions window; what is defined the
     /^ethernet : Ethernet/,
   );
   // + Action from the keyboard: the action def's name, then Enter.
+  // + Action names the action def; + Perform action (focused) names its
+  // perform action, getTemp suggested.
   await E(page, "document.getElementById('paAddAction').click()");
   await page.keyboard.type("GetTemp");
   await page.keyboard.press("Enter");
+  await waitFor(
+    () =>
+      E(page, "document.activeElement.dataset.role === 'GetTemp|addPerform'"),
+    "+ Perform action focused",
+  );
+  await page.keyboard.press("Enter");
+  await waitFor(
+    () => E(page, "document.querySelector('dialog.pa-dialog input') !== null"),
+    "the perform action's name",
+  );
+  assert.equal(
+    await E(page, "document.querySelector('dialog.pa-dialog input').value"),
+    "getTemp",
+  );
+  await page.keyboard.press("Enter");
   await settled();
   await waitFor(
-    async () =>
-      /getTemp : GetTemp/.test(
-        await E(page, "document.getElementById('paBody').innerText"),
+    () =>
+      E(
+        page,
+        "document.querySelector('[data-action-def=GetTemp] [data-perform=getTemp]') !== null",
       ),
     "the new action",
   );

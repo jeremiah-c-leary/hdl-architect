@@ -1497,3 +1497,18 @@ svg text {
 .pa-portdefs-table td:nth-child(5) {
   white-space: nowrap;
 }
+.pa-group {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pa-group .pa-action {
+  margin-left: 20px;
+  padding: 6px 0;
+  border-bottom: none;
+}
+.pa-group-heading b {
+  font-size: 14px;
+}
+.pa-add-perform {
+  padding-left: 20px;
+}

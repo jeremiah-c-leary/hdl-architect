@@ -392,38 +392,19 @@ call the actions of a composed action def "steps": `add_step`, ...)
   left: an item an action uses, then the port def's item, then the item
   def. The library's are read-only here. **Actions** defines
   what the part def can do, before any step uses it (decided 2026-11-29:
-  define first); ⚠ for an action with no items, or an item that travels by
-  no port or has no item def (⚠ none: ✕ it and + Item again). It opens on the first tab with a ⚠. **+ Action** asks only for the [action def]'s name; its [perform
-  action usage] is named after it (`EnableTimeStamp`: `enableTimeStamp`).
-  Each action is a table, one row per item: **Direction**, **Port**,
-  **Item** (one the port carries that way), **Item def** (read only).
-  **+ Item** adds a row: choose the direction, then the port, then its
-  item (picked for you when there is only one). A row is the action def's
-  item (`in item write : RegisterWrite;`) and a flow saying it travels by
-  that port; changing Port or Item moves the flow. A row's direction is
-  fixed (it is the action def's: ✕ and add it again). ✕ removes the item
-  from the action def (every part def that performs it, which the window
-  names). **Perform again…** performs the same action def once more under
-  a name of its own (`sendTimestamp_2`), for its ports to be chosen in the
-  table. Ports that carry no items are named at the top (Items of … gives
-  them some). "used by N steps" counts the
-  steps allocated to the action. Clocks and resets are not offered: they
-  are nets, not data.
-- **Package** (top bar) lists the design's own definitions (not the
-  library's), a tab per kind, in the order they depend on each other:
-  **Items** [item def], **Interfaces** [port def] (their items are typed by
-  item defs), **Actions** [action def] (theirs too), **Parts** [part def]
-  (ports typed by interfaces; they perform action defs). Each tab says ✓ or
-  ⚠N: when every tab to its left is ✓, it can be worked on. It opens on the
-  first tab with a ⚠. A ⚠ row says why under **To do**: an item def
-  nothing uses; an interface (a driving role, not a clock or reset) that
-  carries no items, or an item with no item def; a part's action def that
-  gets and gives nothing, or has an item with no item def; a part def's
-  action item that travels by no port. **Items…** and **Open…** on a
-  row fix it from there (the part def window opens over it; Esc closes one
-  window at a time). Parts also lists the ports no action uses (not a ⚠:
-  a port may need none). Sheets are not listed: their actions are the
-  scenarios.
+  define first), grouped by [action def] (the user's idea): **+ Action**
+  makes an action def (a group), **+ Perform action** under it a [perform
+  action usage] (named `forwardWrite`, then `forwardWrite_2`, ... to
+  rename). The action def owns the items: **+ Item** and an item's ✕ are
+  on the group's first perform only and change every perform's rows; each
+  perform chooses its own ports (the flows). A row: Direction, Port, Item
+  (one the port carries that way, of the item's item def), Item def; the
+  port first, then its item, picked when only one fits. ✕ on a perform
+  deletes it (its flows and its steps' allocations); ✕ on the group
+  deletes all its performs and the action def unless something else uses
+  it (one undo step). ⚠ for an action with no items, or an item with no
+  port or no item def. "used by N steps" counts the steps allocated to a
+  perform. Clocks and resets are not offered: they are nets, not data.
 - **What a port carries** comes from its interface: the library's
   interfaces declare the standard protocols' items (AXI4-Lite: `write`,
   `writeResponse`, `readRequest`, `readData`; SPI, I2C, UART, MDIO, RGMII,
