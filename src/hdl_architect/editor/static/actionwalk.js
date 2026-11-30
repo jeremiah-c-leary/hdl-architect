@@ -173,7 +173,8 @@ function menuEntries(action, here) {
   entries.push({ sep: true });
   entries.push({
     label: `Define actions of ${here.at.part}…`,
-    act: () => partActionsWindow.openPartActions(here.at.part, defName),
+    act: () =>
+      partActionsWindow.openPartActions(here.at.part, defName, "actions"),
   });
   return entries;
 }

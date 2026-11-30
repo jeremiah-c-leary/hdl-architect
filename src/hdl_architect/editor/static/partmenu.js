@@ -49,7 +49,7 @@ function arrangeEntries(component) {
   return [
     { label: "Open its sheet", act: () => interaction.openSheet(def) },
     {
-      label: "Actions…",
+      label: `Open ${def}…`,
       act: () => partActionsWindow.openPartActions(component.part, def),
     },
     {
