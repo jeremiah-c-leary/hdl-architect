@@ -77,7 +77,7 @@ test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops"
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Parts ▸ Open… opens the part def window over it (Ports, then Actions); Esc closes one window at a time", async () => {
+test("Parts ▸ Open… opens the part def window over it (Items, Ports, Actions); Esc closes one window at a time", async () => {
   await E(page, "document.querySelector('#pkTabs [data-tab=parts]').click()");
   await E(
     page,
@@ -96,7 +96,7 @@ test("Parts ▸ Open… opens the part def window over it (Ports, then Actions);
       page,
       "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
     ),
-    ["ports", "actions"],
+    ["items", "ports", "actions"],
   );
   await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
   assert.ok(
@@ -108,4 +108,53 @@ test("Parts ▸ Open… opens the part def window over it (Ports, then Actions);
   assert.equal(await isHidden("packageView"), false);
   await page.keyboard.press("Escape");
   assert.equal(await isHidden("packageView"), true);
+});
+
+test("The part def window: + Item def on Items, then a port picks it (direction, item def) for its interface", async () => {
+  await E(page, "openPartActions('tmp117', 'Tmp117', 'items')");
+  await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.keyboard.type("Alert");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("over temperature");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await waitFor(
+    () =>
+      E(
+        page,
+        "document.querySelector('[data-item-def=Alert].pk-todo') !== null",
+      ),
+    "Alert listed, nothing carries it yet",
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
+  const port = await E(
+    page,
+    "document.querySelector('#paBody [data-role$=\"|add\"]').dataset.role.split('|')[0]",
+  );
+  const type = await E(
+    page,
+    `document.querySelector('#paBody [data-port="${port}"] td:nth-child(3)').textContent`,
+  );
+  await E(page, `document.querySelector('[data-role="${port}|add"]').click()`);
+  assert.equal(
+    await E(page, "document.activeElement.dataset.role"),
+    `${port}|direction`,
+  );
+  await page.selectOption(`[data-role="${port}|itemDef"]`, "Alert");
+  await saved(page);
+  const items = await E(page, `interfaceItems(${JSON.stringify(type)})`);
+  assert.ok(
+    items.some((item) => item.name === "alert" && item.type === "Alert"),
+    `${type} carries alert : Alert`,
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=items]').click()");
+  assert.equal(
+    await E(
+      page,
+      "document.querySelector('[data-item-def=Alert].pk-todo') === null",
+    ),
+    true,
+    "Alert is carried now",
+  );
+  await E(page, "closePartActions()");
 });
