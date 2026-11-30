@@ -1,14 +1,15 @@
 // HA 2: the part def window (Open TIMESTAMP… on a part; the user,
 // 2026-11-29: "a way to collect all the information about timestamp so I
-// can set its action defs"). Three tabs, in the order they depend on each
-// other, each marked ✓ or ⚠N: Items (partitemstab.js: the item defs, made
-// there), Ports (partportstab.js: each port's interface and the items it
-// carries, picked there) and Actions: a part def's actions,
+// can set its action defs"). Four tabs, in the order they depend on each
+// other (so the method is learned by doing it), each marked ✓ or ⚠N: Items
+// (partitemstab.js: the item defs), Port defs (partportdefstab.js: the
+// interfaces and the items they carry), Port usages (partportstab.js: each
+// port and its port def) and Actions: a part def's actions,
 // defined before any step uses them (decided 2026-11-29: define first; the
 // walk makes none). The core is core/part_actions.py.
 //
 //   timestamp : TIMESTAMP (Rtl)                                     [Close]
-//   [Items ✓] [Ports ⚠1] [Actions ✓]                             [+ Action]
+//   [Items ✓] [Port defs ⚠1] [Port usages ✓] [Actions ✓]         [+ Action]
 //   enableTimeStamp : EnableTimeStamp   perform action : action def
 //                                        used by 0 steps  [Perform again…] [✕]
 //     Direction  Port       Item              Item def
@@ -29,6 +30,7 @@ import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
 import * as itemsTab from "./partitemstab.js";
+import * as portDefsTab from "./partportdefstab.js";
 import * as portsTab from "./partportstab.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -61,7 +63,7 @@ export function openPartActions(part, def, tab) {
   shown = { part, def };
   drafts.clear();
   pendingPorts.clear();
-  portsTab.clearPicks();
+  portDefsTab.clearPicks();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
   drawWindow();
@@ -69,9 +71,8 @@ export function openPartActions(part, def, tab) {
 }
 
 function firstTabToFix() {
-  if (itemsTab.problemCount(shown.def)) return "items";
-  if (portsTab.problemCount(shown.def)) return "ports";
-  return "actions";
+  const tab = TABS.find((each) => each.key !== "actions" && each.count());
+  return tab ? tab.key : "actions";
 }
 
 export function closePartActions() {
@@ -120,10 +121,8 @@ function drawWindow() {
 }
 
 function drawTab(body) {
-  if (openTab === "items") body.append(itemsTab.itemsTable(shown.def));
-  else if (openTab === "ports")
-    body.append(portsTab.portsTable(shown.def, drawWindow));
-  else drawActions(body);
+  if (openTab === "actions") drawActions(body);
+  else body.append(TAB_TABLES[openTab]());
 }
 
 function drawActions(body) {
@@ -154,18 +153,32 @@ const TABS = [
     count: () => itemsTab.problemCount(shown.def),
   },
   {
+    key: "portDefs",
+    label: "Port defs",
+    count: () => portDefsTab.problemCount(shown.def),
+  },
+  {
     key: "ports",
-    label: "Ports",
+    label: "Port usages",
     count: () => portsTab.problemCount(shown.def),
   },
   { key: "actions", label: "Actions", count: () => actionsToFix() },
 ];
 
+/** The tables of the tabs before Actions. */
+const TAB_TABLES = {
+  items: () => itemsTab.itemsTable(shown.def),
+  portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
+  ports: () => portsTab.portsTable(shown.def),
+};
+
 const TAB_HINTS = {
   items:
     "The item defs [item def]: what travels across ports. Made here (+ Item def); the ports pick them next.",
+  portDefs:
+    "The port defs [port def] (interfaces) the ports use, then the design's others: the items each carries, + picks a direction and an item def. Its mirror carries them in and out swapped.",
   ports:
-    "Each port's interface [port def] and the items it carries: + picks a direction and an item def (for every port of that interface). An action's item travels by a port as one of these.",
+    "Each port [port usage] of this part def and its port def, picked here. What it carries comes from its port def (Port defs).",
   actions:
     "What this part def can do: the walk offers only these. Each item travels by a port, as one of the items the port carries.",
 };

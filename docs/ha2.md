@@ -370,19 +370,26 @@ call the actions of a composed action def "steps": `add_step`, ...)
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
 - **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
-  on the package window's Parts) gathers one part def: three tabs, ✓ or
-  ⚠N, in the order they depend on each other. **Items**: the item defs its
-  ports carry and its actions use, then the design's others (the
-  library's greyed); **+ Item def** (under the table) makes one (a name
-  and a description, with the design's interfaces), ✕ deletes one of the
-  design's (refused, saying what, while something is typed by it); ⚠ for
-  one nothing carries yet. **Ports**:
-  each port's interface [port def] and the items it carries; ⚠ when it
-  carries none (clocks and resets are nets and need none). **+** on a port
-  picks a direction and an item def: the interface carries it, named after
-  it (`TimeStamp`: `timeStamp`), on every port of that interface (from a
-  mirror port's side, in and out swapped); ✕ takes one away (refused while
-  an action uses it). The library's interfaces are read-only here. **Actions** defines
+  on the package window's Parts) gathers one part def: four tabs, ✓ or
+  ⚠N, in the order they depend on each other (the user: "I need to see
+  every step going left to right"). **Items** [item def]: the item defs
+  its ports carry and its actions use, then the design's others (the
+  library's greyed); **+ Item def** makes one (a name and a description,
+  with the design's interfaces), ✕ deletes one of the design's (refused,
+  saying what, while something is typed by it); ⚠ for one nothing carries
+  yet. **Port defs** [port def]: the interfaces its ports use, then the
+  design's others, each with the items it carries; **+** on a driving role
+  picks a direction and an item def (named after it: `TimeStamp`:
+  `timeStamp`; its mirror carries it in and out swapped), ✕ on an item
+  takes it away (refused while an action uses it); **+ Port def** is the
+  New interface… window, ✕ on a row deletes both roles (refused while a
+  port uses one); ⚠ for a driving role that carries no items. **Port
+  usages** [port usage]: each port and its port def, picked in a list (by
+  family; "(no port def)" clears it); what it carries is shown, read only;
+  **+ Port usage** adds a port (its port def picked next), ✕ deletes one
+  and its wires; ⚠ for a port with no port def. Deleting goes right to
+  left: an item an action uses, then the port def's item, then the item
+  def. The library's are read-only here. **Actions** defines
   what the part def can do, before any step uses it (decided 2026-11-29:
   define first); ⚠ for an action with no items, or an item that travels by
   no port or has no item def (⚠ none: ✕ it and + Item again). It opens on the first tab with a ⚠. **+ Action** asks only for the [action def]'s name; its [perform

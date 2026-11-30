@@ -253,3 +253,26 @@ def test_the_designs_item_def_is_deleted_once_nothing_is_typed_by_it(design):
     assert "Heartbeat" not in design.model.item_defs
     design.save()
     assert "Heartbeat" not in Design(design.folder).model.item_defs
+
+
+def test_the_designs_interface_is_deleted_with_its_mirror_once_no_port_uses_it(design):
+    design.run(
+        "add_interface",
+        top=TOP,
+        family="Time",
+        driver="PulseOut",
+        mirror="PulseIn",
+        signals=[{"name": "pulse", "direction": "out", "type": "Logic"}],
+    )
+    design.run("add_port", **{"def": "Timestamp", "name": "pps", "type": "PulseIn"})
+    before = copy.deepcopy(design.docs)
+    assert design.refused("delete_interface", name="PulseOut") == "in_use"
+    assert design.refused("delete_interface", name="Axi4LiteManager") == "library"
+    assert design.docs == before
+    design.run("delete_port", **{"def": "Timestamp", "port": "pps"})
+    design.run("delete_interface", name="PulseIn")
+    assert "PulseOut" not in design.model.port_defs
+    assert "PulseIn" not in design.model.port_defs
+    assert "Time" in design.model.port_defs  # the family stays
+    design.save()
+    assert "PulseOut" not in Design(design.folder).model.port_defs
