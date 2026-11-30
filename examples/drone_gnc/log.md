@@ -1448,3 +1448,22 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   DShot600Out, TimeStampSource carry no items), Actions ⚠1
   (EnableTimeStamp's TimeStamp has no item def), Parts ⚠1
   (enableTimeStamp.TimeStamp travels by no port). Browser tests 126/126.
+- 18:01 The user: "how do I open the package of timestamp?" TIMESTAMP has no
+  package of its own: it is one of the 21 part defs in DroneControlFPGASys,
+  which the Package window shows whole. Expectation noted: a part def
+  (like an IP) has its own package (ties in with the deferred IP strategy).
+- 18:10 The user: "this is not turning out how I thought it would. Wouldn't
+  each part def be in its own package? Maybe it doesn't need to be, but I
+  am looking for a way to collect all the information about timestamp so I
+  can set it's [action defs]." The package window is design-wide; the user
+  wanted one part def's view. Claude proposes a part def window (tabs
+  Ports, Actions, in dependency order) in place of the Actions window.
+- to 18:15 The user: "yes, build the part def window". Claude built it on
+  part-def-window (6e55cce, merged ae4ecbb): the part's Actions window
+  became the part def window (right-click a part ▸ Open TIMESTAMP…; Open…
+  on the package window's Parts), tabs Ports then Actions, ✓ or ⚠N, opening
+  on the first with a ⚠. Ports: each port's interface and the items it
+  carries, ⚠ when none, Items… on the row. On a copy of the drone model:
+  Ports ⚠5 (the five timestamp ports), Actions ⚠1; Items… on timestamp0
+  with out time : TimeStamp made Ports ✓ and offered the timestamp ports
+  for out rows. Browser tests 126/126.
