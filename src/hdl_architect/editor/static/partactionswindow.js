@@ -92,7 +92,6 @@ function focusFirst() {
 
 svg.$("paClose").onclick = closePartActions;
 svg.$("paAddAction").onclick = () => newAction();
-svg.$("paAddItemDef").onclick = () => itemsTab.newItemDef();
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
@@ -116,7 +115,6 @@ function drawWindow() {
   if (!model.partDef(shown.def)) return;
   drawTabs();
   svg.$("paAddAction").hidden = openTab !== "actions";
-  svg.$("paAddItemDef").hidden = openTab !== "items";
   body.append(tabHint());
   drawTab(body);
 }

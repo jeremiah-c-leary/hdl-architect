@@ -474,6 +474,49 @@ def add_item_def(model: Model, top: str, spec: dict) -> Result:
     return Result({file}, data={"name": name})
 
 
+def delete_item_def(model: Model, name: str) -> Result:
+    """Delete the design's item def `name`. Refused for the library's, and
+    while anything is typed by it (an interface's item, a port's, an action
+    def's): those are named, to change first."""
+    entry = model.item_defs.get(short(name))
+    if entry is None:
+        raise OpError("not_found", f"no item def {name}")
+    file, package, item_def = entry
+    if "library" in PurePath(file).parts:
+        raise OpError("library", f"{name} is the library's: it is not deleted here")
+    users = item_def_users(model, item_def["name"])
+    if users:
+        raise OpError(
+            "in_use", f"{name} types {', '.join(users)}: change or remove those first"
+        )
+    package["itemDefs"].remove(item_def)
+    if not package["itemDefs"]:
+        del package["itemDefs"]
+    del model.item_defs[item_def["name"]]
+    return Result({file})
+
+
+def item_def_users(model: Model, name: str) -> list[str]:
+    """What is typed by it: "TimeStampSource.timeStamp", "Send.timeStamp"."""
+    users = []
+    for index, key in (
+        (model.port_defs, "items"),
+        (model.action_defs, "parameters"),
+    ):
+        for def_name, (_, _, definition) in index.items():
+            users += typed_by(definition.get(key, []), name, def_name)
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            users += typed_by(port.get("items", []), name, f"{def_name}.{ident(port)}")
+    return users
+
+
+def typed_by(items: list, name: str, owner: str) -> list[str]:
+    return [
+        f"{owner}.{item['name']}" for item in items if short(item.get("type")) == name
+    ]
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -506,5 +549,10 @@ INTERFACE_OPERATIONS = {
         lambda m, a: add_item_def(m, a["top"], a),
         ["top", "name"],
         ["doc"],
+    ),
+    "delete_item_def": (
+        lambda m, a: delete_item_def(m, a["name"]),
+        ["name"],
+        [],
     ),
 }
