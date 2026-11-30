@@ -1471,3 +1471,22 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   tomorrow."). Not yet tried: the part def window. Open: Items… on a
   library interface (csr) edits the library (read-only?); Items ✓ on an
   empty tab; signal vs item look alike; per-part-def packages (IP).
+- 20:24 (after the break) The user: "I added TimeStamp as an item but the to do still says
+  "TimeStamp has no item def", how do I set the item def for it?" Again
+  the item is named TimeStamp with the item def left blank (the second
+  time: the Items window's name and item def boxes are not told apart).
+  And the action def's item copied the port item's (missing) item def
+  when its row was made; nothing sets it later except ✕ and + Item again.
+  Candidate fixes: column headings in the Items window; an action item
+  with no item def takes its port item's when it gets one.
+- 20:26 The user: "oh, the box on the right is really small and I didn't
+  know what to do with it" (the item def box in the Items window).
+- 20:26 The user: "oh, the box on the right is really small and I didn't
+  know what to do with it" (the item def box in the Items window).
+- 20:25 to 20:28 Blocker fix (it caused the same wrong model twice):
+  the Items window's item def box sat in the 2em column of the signal
+  rows' grid. Own columns with headings Direction, Item, Item def, wider
+  boxes, examples as placeholders (items-window-fix, merged). Meanwhile
+  the user set the item def: TimeStamp : timestamp (item def made).
+  EnableTimeStamp's TimeStamp item still has no item def (the row copied
+  none): ✕ and + Item again, or the candidate fix.
