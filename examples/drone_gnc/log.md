@@ -1573,3 +1573,26 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   writeResponse on the PS action; action def named after its port (a
   second for FPD_CSR_2 vs Perform action). This also answers the deferred
   "walk starting at a part's port" question with a PS action.
+- 22:29 The user (Steps tab of a scenario): "We need to remove the Action
+  def from the steps page and do the lookup under Action so it pulls the
+  [perform action] name. Right now I get three forwardWrite options and I
+  can't tell them apart."
+- 22:3x The user: "I was able to build the steps, but I could not walk the
+  sequence. I'm assuming because HA2 doesn't support starting on a [part
+  usage]" ... "so the sequence doesn't draw and the footprint doesn't
+  work." Confirmed: the walk starts only at a sheet port; the scenario
+  (software enables the timestamp counter) starts at the PS. Blocker for
+  step 7: Claude adds starting the walk at a part (the deferred item).
+- to 22:37 Claude built branch steps-perform-column (merged):
+  Steps tab Action column lists the part's perform actions (Action def
+  column gone; core set_step_perform); the walk can start at a part before
+  its first action; steps are named after the perform picked. Found and
+  fixed the actual blocker: a step in a scenario filed in a group was
+  refused on save ("'imports' was unexpected" on the nested package), so
+  no step could be added to any filed scenario. Imports now go on the
+  file's package. Tried on a copy of the drone model: PS ▸ xbar
+  forwardWrite_M2 ▸ timestamp enableTimeStamp ▸ xbar
+  forwardWriteResponse_M2 ▸ PS, which stops: no PS action takes
+  writeResponse in. Python 255, browser 127 tests pass. Not checked in
+  SysON: a nested scenario's step naming an action def of its file's
+  package unqualified.
