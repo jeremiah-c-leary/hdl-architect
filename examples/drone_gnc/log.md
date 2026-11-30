@@ -1567,3 +1567,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   now has 4 action defs x 3 managers = 12 performs, all connected:
   requests s1 -> Mn, responses Mn -> s1. No gaps found. The other three
   crossbars would need 12 + 8 + 16 more performs by hand (IP evidence).
+- 22:24 The user added an action to PS "to start the write sequence":
+  FpdCsr1RegisterWrite (out write by FPD_CSR_1). Review: path PS.FPD_CSR_1
+  -> xbar s1 -> forwardWrite_M2 -> timestamp.csr complete one way; no in
+  writeResponse on the PS action; action def named after its port (a
+  second for FPD_CSR_2 vs Perform action). This also answers the deferred
+  "walk starting at a part's port" question with a PS action.
