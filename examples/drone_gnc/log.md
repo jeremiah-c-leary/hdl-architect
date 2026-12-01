@@ -1777,3 +1777,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   specializes the general's mirror; inherited rows greyed "(from UartTX)".
   Tried on a copy: ReceiverUartTX :> UartTX from the communication
   subsystem's window. Python 257, browser 129 tests pass. Restart needed.
+- 07:38 The user walked "Data from RC receiver received": "It went really
+  well. The filtering of options on PS to just what is defined on the
+  Interrupt_1 pin was amazing. I didn't have to wade through actions that
+  did not apply." Two steps: EXTERNAL_COMMUNICATION_SUBSYSTEM
+  rxMessageOnReceiver (in receiverMessage by RCVR_UART_RX, out level by
+  Interrupt), PS interrupt1Asserts. Review: started at the part, so the
+  message coming in by the sheet's RCVR_UART_RX is not linked; PS's
+  interrupt3Asserts and interrupt4Asserts have no port yet.
