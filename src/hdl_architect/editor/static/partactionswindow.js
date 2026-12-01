@@ -191,7 +191,7 @@ const TAB_HINTS = {
   portDefs:
     "Everything about each port def [port def] this part's ports use, and new ones: its description, its items, its signals and its settings. Each change saves as you go.",
   ports:
-    "Each port [port usage] of this part def and its port def, picked here. What it carries comes from its port def (Port defs).",
+    "Each port [port usage] of this part def, in its order, and its port def. Change… picks one (this part's first, then the design's, then the library's; type to narrow). What it carries is on Port defs.",
   actions:
     "What this part def can do, by action def (its items) and perform action (their ports). The walk offers only these. + Item and its ✕ are on the first perform: they change every perform.",
 };

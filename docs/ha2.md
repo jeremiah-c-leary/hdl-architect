@@ -401,10 +401,13 @@ call the actions of a composed action def "steps": `add_step`, ...)
   Setting**). A port typed by the mirror role shows that role, from its
   side; everything is kept on the driving role. **+ Port def** is the New
   interface… window. ⚠ for a port def that carries no items. **Port
-  usages** [port usage]: each port and its port def, picked in a list (by
-  family; "(no port def)" clears it); what it carries is shown, read only;
-  **+ Port usage** adds a port (its port def picked next), ✕ deletes one
-  and its wires; ⚠ for a port with no port def. Deleting goes right to
+  usages** [port usage]: each port, in the part's order, and its port def
+  (what it carries is on Port defs). **Rename…** renames it (its wires,
+  flows and clock pairings follow); **Change…** picks its port def from a
+  short list narrowed by typing (↑ ↓, Enter): this part's port defs
+  first, then the design's, then the library's by family, then "(no port
+  def)"; **+ Port usage** picks a port def the same way, then the New port
+  window; ✕ deletes a port and its wires; ⚠ for a port with no port def. Deleting goes right to
   left: an item an action uses, then the port def's item, then the item
   def. The library's are read-only here. **Actions** defines
   what the part def can do, before any step uses it (decided 2026-11-29:

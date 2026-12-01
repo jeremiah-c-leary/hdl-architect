@@ -158,18 +158,18 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
     true,
     "Alert is carried now",
   );
-  // Port usages: a port's port def is picked there; none is a ⚠.
+  // Port usages: Change… picks a port def from a short list, narrowed by
+  // typing; "(no port def)" is a ⚠. Rename… renames the port.
   await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
   const port = await E(
     page,
-    "document.querySelector('#paBody [data-role$=\"|portDef\"]').dataset.role.split('|')[0]",
+    "document.querySelector('#paBody tr[data-port]').dataset.port",
   );
   const was = await E(
     page,
-    `document.querySelector('[data-role="${port}|portDef"]').value`,
+    `document.querySelector('#paBody tr[data-port="${port}"] td:nth-child(3)').textContent`,
   );
-  await page.selectOption(`[data-role="${port}|portDef"]`, "__none__");
-  await saved(page);
+  await changePortDef(port, "no port");
   await waitFor(
     () =>
       E(
@@ -178,8 +178,7 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
       ),
     "a port with no port def is a ⚠",
   );
-  await page.selectOption(`[data-role="${port}|portDef"]`, was);
-  await saved(page);
+  await changePortDef(port, was);
   await waitFor(
     () =>
       E(
@@ -187,6 +186,19 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
         `document.querySelector('[data-port="${port}"].pk-todo') === null`,
       ),
     "its port def back",
+  );
+  await rowButton(port, "Rename…");
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type(`${port}_renamed`);
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await waitFor(
+    () =>
+      E(
+        page,
+        `document.querySelector('#paBody tr[data-port="${port}_renamed"]') !== null`,
+      ),
+    "the port renamed",
   );
   await E(page, "document.querySelector('#paTabs [data-tab=items]').click()");
   // ✕ deletes the design's item def; refused while something is typed by it.
@@ -279,3 +291,23 @@ test("Port defs: a new signal, its type and width, saved as they are typed", asy
   assert.deepEqual(signal.redefines, { width: 12 });
   await E(page, "closePartActions()");
 });
+
+/** A row's button on the Port usages tab. */
+async function rowButton(port, label) {
+  await E(
+    page,
+    `[...document.querySelectorAll('#paBody tr[data-port="${port}"] button')].find((b) => b.textContent === ${JSON.stringify(label)}).click()`,
+  );
+}
+
+/** Change… on a port: type to narrow the list, Enter picks the first match. */
+async function changePortDef(port, typed) {
+  await rowButton(port, "Change…");
+  await waitFor(
+    () => E(page, "document.querySelector('dialog.pdc-dialog') !== null"),
+    "the port def chooser",
+  );
+  await page.keyboard.type(typed);
+  await page.keyboard.press("Enter");
+  await saved(page);
+}
