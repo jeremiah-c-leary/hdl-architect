@@ -1539,3 +1539,30 @@ svg text {
 .pd-group .est-field input {
   width: 32em;
 }
+/* the port def chooser (portdefchooser.js) */
+.pdc-dialog {
+  min-width: 28em;
+}
+.pdc-list {
+  max-height: 22em;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 0;
+}
+.pdc-label {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 4px 8px 0;
+}
+.pdc-entry {
+  padding: 2px 16px;
+  cursor: pointer;
+}
+.pdc-entry.pdc-picked {
+  background: #2563eb;
+  color: #fff;
+}
+.pa-buttons {
+  white-space: nowrap;
+}

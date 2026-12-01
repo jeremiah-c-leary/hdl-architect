@@ -1,35 +1,31 @@
-// HA 2: the Port usages tab of the part def window (partactionswindow.js),
-// after Port defs (the user, 2026-11-29: "the Ports tab make Port Usage, and
-// that is where we will assign port defs to port usages"): each port
-// [port usage] of the part def, its port def picked here, and what it
-// carries (read only: its port def's items, set on Port defs).
+// HA 2: the Port usages tab of the part def window (partactionswindow.js):
+// each port [port usage] of the part def, in the part's order, and its port
+// def (the user, 2026-11-30: a flat list, "keep the order on the part"):
 //
-//   Port        Port def                  Carries (from its port def)
-//   csr         [Axi4LiteSubordinate ▾]   in write : RegisterWrite, …       ✕
-//   timestamp0  [TimeStampSource ▾]       out timeStamp : TimeStamp         ✕
+//   Port          Port def
+//   clk           ClockIn            a clock (net)     [Rename…] [Change…] [✕]
+//   timestamp1    TimeStampSource                      [Rename…] [Change…] [✕]
 //   [+ Port usage]
 //
-// Picking a port def is Set interface ▸ on the sheet; + Port usage is Add a
-// port (with no port def yet: pick it in the table); ✕ deletes the port and
-// its wires.
+// What a port carries is on the Port defs tab. Change… picks its port def
+// from a short list to narrow by typing (portdefchooser.js): this part's
+// port defs first, then the design's, then the library's. Rename… is the
+// sheet's rename: its wires, flows and clock pairings follow. Every change
+// is one operation, one undo step.
 import * as dom from "./dom.js";
+import * as edits from "./edits.js";
+import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
 import * as model from "./model.js";
+import * as chooser from "./portdefchooser.js";
+import * as portDefsTab from "./partportdefstab.js";
 import * as portDialogs from "./portdialogs.js";
-import * as portItems from "./portitems.js";
+import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = [
-  "",
-  "Port",
-  "Port def",
-  "Carries (from its port def)",
-  "To do",
-  "",
-];
-const NO_PORT_DEF = "__none__";
+const HEADINGS = ["", "Port", "Port def", "", ""];
 
-/** The part def's ports: {port, name, type, items, note, problems}. */
+/** The part def's ports, in its order: {port, name, type, note, problems}. */
 export function portRows(defName) {
   return model.portsOfDef(defName).map(portRow);
 }
@@ -40,23 +36,18 @@ export function problemCount(defName) {
 }
 
 function portRow(port) {
-  const type = model.unqualifiedName(port.type);
-  const items = port.type ? portItems.portItems(port) : [];
   return {
     port,
     name: model.portId(port),
-    type,
-    items,
-    note: portNote(port, items),
+    type: model.unqualifiedName(port.type),
+    note: portNote(port),
     problems: port.type ? [] : ["no port def yet"],
   };
 }
 
-/** Not a fault here, but worth saying (a port def that carries nothing is fixed on Port defs). */
-function portNote(port, items) {
+function portNote(port) {
   if (!port.type) return "";
-  if (interfaces.isGlobalNet(port.type)) return "a clock or reset: a net";
-  if (!items.length) return "its port def carries nothing yet (Port defs)";
+  if (interfaces.isGlobalNet(port.type)) return "a clock or reset (net)";
   return "";
 }
 
@@ -74,19 +65,14 @@ export function portsTable(defName) {
 
 function table(defName, rows) {
   const made = dom.element("table", "pk-table pa-ports-table");
-  made.append(tableHead());
+  const head = dom.element("thead");
+  const headRow = dom.element("tr");
+  for (const text of HEADINGS) headRow.append(dom.element("th", "", text));
+  head.append(headRow);
   const body = dom.element("tbody");
   for (const row of rows) body.append(tableRow(defName, row));
-  made.append(body);
+  made.append(head, body);
   return made;
-}
-
-function tableHead() {
-  const head = dom.element("thead");
-  const row = dom.element("tr");
-  for (const text of HEADINGS) row.append(dom.element("th", "", text));
-  head.append(row);
-  return head;
 }
 
 function tableRow(defName, row) {
@@ -97,78 +83,94 @@ function tableRow(defName, row) {
   made.dataset.port = row.name;
   made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
   made.append(dom.element("td", "", row.name));
-  const cell = dom.element("td");
-  cell.append(portDefPicker(defName, row));
-  made.append(cell);
-  made.append(dom.element("td", "pa-carried", carriesText(row)));
-  made.append(toDoCell(row));
-  const action = dom.element("td");
-  action.append(deleteButton(defName, row));
-  made.append(action);
+  made.append(dom.element("td", "", row.type || "(no port def yet)"));
+  made.append(dom.element("td", "pa-type", row.note));
+  made.append(buttonsCell(defName, row));
   return made;
 }
 
-function carriesText(row) {
-  return row.items
-    .map((item) => `${item.direction} ${model.itemText(item.name, item.type)}`)
-    .join(", ");
+function buttonsCell(defName, row) {
+  const cell = dom.element("td", "pa-buttons");
+  cell.append(
+    dom.button("Rename…", `Rename the port ${row.name}`, () =>
+      renamePort(defName, row),
+    ),
+    dom.button("Change…", `The port def of ${row.name}`, () =>
+      changePortDef(defName, row),
+    ),
+    dom.button("✕", `Delete the port ${row.name} and its wires`, () =>
+      deletePort(defName, row),
+    ),
+  );
+  return cell;
 }
-
-function toDoCell(row) {
-  if (row.problems.length)
-    return dom.element("td", "pk-problems", row.problems.join("; "));
-  return dom.element("td", "pa-type", row.note);
-}
-
-// ------------------------------------------------------------------ the port def picker
-
-/** Every port def a port can have, by family: the library's, then the design's. */
-function portDefPicker(defName, row) {
-  const select = dom.groupedPicker(portDefGroups(row), row.type);
-  select.dataset.role = `${row.name}|portDef`;
-  select.onchange = () => setPortDef(defName, row, select.value);
-  return select;
-}
-
-function portDefGroups(row) {
-  const families = interfaces.familiesBySource();
-  const groups = [...families.library, ...families.design].map((family) => ({
-    label: family.name,
-    names: family.roles.map((role) => role.name),
-  }));
-  if (row.type)
-    groups.push({
-      label: "None",
-      names: [],
-      extra: [[NO_PORT_DEF, "(no port def)"]],
-    });
-  return groups;
-}
-
-function setPortDef(defName, row, value) {
-  const args = { ports: [{ def: defName, port: row.name }] };
-  if (value !== NO_PORT_DEF) args.type = value;
-  store.applyOp("set_interface", args);
-}
-
-// ------------------------------------------------------------------ + Port usage and ✕
 
 function addPortButton(defName) {
   const holder = dom.element("div", "pa-add");
   const button = dom.button(
     "+ Port usage",
-    "A new port of this part def; pick its port def in the table",
-    () => portDialogs.newComponentPort(defName, null),
+    "A new port of this part def: its port def, then its name",
+    () => addPort(defName),
   );
   button.id = "paAddPort";
   holder.append(button);
   return holder;
 }
 
-function deleteButton(defName, row) {
-  return dom.button("✕", `Delete the port ${row.name} and its wires`, () => {
-    if (!confirm(`Delete the port ${row.name} of ${defName}, and its wires?`))
-      return;
-    store.applyOp("delete_port", { def: defName, port: row.name });
+// ------------------------------------------------------------------ changes
+
+/** The port defs of this part's Port defs tab, offered first. */
+function onPart(defName) {
+  return portDefsTab.portDefGroups(defName).map((group) => group.name);
+}
+
+async function changePortDef(defName, row) {
+  const picked = await chooser.choosePortDef({
+    title: `Port def of ${row.name}`,
+    current: row.type,
+    onPart: onPart(defName),
   });
+  if (picked === null || picked === row.type) return;
+  const args = { ports: [{ def: defName, port: row.name }] };
+  if (picked !== chooser.NO_PORT_DEF) args.type = picked;
+  store.applyOp("set_interface", args);
+}
+
+async function renamePort(defName, row) {
+  const field = dom.input("a new name", row.name);
+  const pressed = await formDialog.askInDialog({
+    title: `Rename the port ${row.name}`,
+    hint: "Its wires, flows and clock pairings follow.",
+    body: [formDialog.labelled("Port", field)],
+    canSave: () => canRename(defName, row.name, field.value.trim()),
+    focus: field,
+    okText: "OK",
+    className: "pa-dialog",
+  });
+  if (pressed !== "ok") return;
+  edits.renamePort(defName, row.name, field.value.trim());
+}
+
+function canRename(defName, old, name) {
+  if (name === old) return true;
+  const taken = model.portsOfDef(defName).map(model.portId);
+  return state.NAME_RE.test(name) && !taken.includes(name);
+}
+
+function deletePort(defName, row) {
+  if (!confirm(`Delete the port ${row.name} of ${defName}, and its wires?`))
+    return;
+  store.applyOp("delete_port", { def: defName, port: row.name });
+}
+
+/** + Port usage: its port def first (the short list), then the New port window (its name, its settings). */
+async function addPort(defName) {
+  const picked = await chooser.choosePortDef({
+    title: `New port of ${defName}: its port def`,
+    current: "",
+    onPart: onPart(defName),
+  });
+  if (picked === null) return;
+  const type = picked === chooser.NO_PORT_DEF ? null : picked;
+  portDialogs.newComponentPort(defName, type);
 }
