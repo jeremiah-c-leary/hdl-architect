@@ -1741,3 +1741,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   "Not sure how that happened. But you can see how quickly I can fix it."
   Cause unknown; candidate 66 stays as a suspicion (Type to LogicVector
   sets width 2).
+- 23:11 End of day. The zip goes to the Cameo contact as generated
+  (with the 2-bit width; "We just need to see what happens when it is
+  uploaded into Cameo"). Next: step 7, walking more scenarios; the Cameo
+  result when it comes.
