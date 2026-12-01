@@ -1824,3 +1824,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   whether to call step 7 done; some sequence diagram changes wanted,
   mostly cosmetic. Asked whether deleting a group on the subsystem's
   Actions window deletes it on the parent sheet.
+- 08:11 The user's sequence diagram list (candidates 68 to 73 in
+  retrospective-3.md): lifeline head without the part def; an expanded
+  lifeline keeps its box over its inner lifelines; a lifeline per boundary
+  port; action boxes one line; arrow labels without ": ItemDef" ("maybe I
+  just need to name the action better"); short names for part usages
+  (ECS), full name on hover.

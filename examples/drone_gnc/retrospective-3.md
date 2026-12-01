@@ -178,6 +178,28 @@ New candidate fixes, numbered on from retrospective 2.
     TimeStampSource's time became 2 bits): ask for the width, or keep the
     last one.
 
+67. **Order inside a leaf part's action**: an action def has its items but
+    not their order; SysML gives the order by breaking the action down
+    (sub-actions and successions), which HA 2 does only on a sheet
+    (11-30 / 12-01: "We have the items, but not the order").
+
+### K. The sequence diagram (12-01, the user's list)
+
+68. **A lifeline's head shows the part's name only** ("PS", not "PS / PS").
+69. **An expanded lifeline keeps its box**, stretched over the lifelines
+    of the parts inside (the dashed bracket stays for now).
+70. **A lifeline per boundary port** (RCVR_UART_RX, Interrupt, ...), not one
+    for the sheet; one port used both ways (a csr's request and response)
+    stays one lifeline.
+71. **An action's box shows one line** ("1.1 messageReceived"), without
+    its action def.
+72. **An arrow's label without ": ItemDef"**; "it feels like I need a verb
+    there instead of the action. Maybe I just need to name the action
+    better."
+73. **Short names for part usages**: `part <ECS> EXTERNAL_COMMUNICATION_SUBSYSTEM`
+    (SysML's short name), shown on the lifeline, the full name on hover;
+    long one-word names do not wrap.
+
 ### I. IP (for the deferred discussion)
 
 63. **Crossbars as IP**: the other three crossbars need 12 + 8 + 16
