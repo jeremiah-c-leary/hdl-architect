@@ -1794,3 +1794,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Fixed interrupt3Asserts and interrupt4Asserts. A missing scenario:
   "Software reads message from receiver" (or part of the existing one).
   Asked whether actions go on subsystems first, refined inside them later.
+- 07:47 Re-walked from the top sheet's RCVR_UART_RX edge port (the
+  click-by-click above). Checked: the scenario has its own in
+  receiverMessage; the top sheet flows RCVR_UART_RX.receiverMessage into
+  it; step 1's receiverMessage is bound to it; step 1's level feeds step
+  2 (succession flow); both steps allocated to their performs; PS's five
+  interrupt actions all say their port now. ha check: ok.
