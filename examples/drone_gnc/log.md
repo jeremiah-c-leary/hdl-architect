@@ -1830,3 +1830,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   port; action boxes one line; arrow labels without ": ItemDef" ("maybe I
   just need to name the action better"); short names for part usages
   (ECS), full name on hover.
+- 08:12 The user: "log them for now and we can decide later." (68 to 73
+  logged, not built.)
