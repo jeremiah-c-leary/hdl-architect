@@ -421,3 +421,56 @@ def test_an_interfaces_signals_and_settings_are_set_from_either_role(design):
         == "library"
     )
     assert design.docs == before
+
+
+def test_a_specialized_interface_inherits_signals_settings_and_items(design, tmp_path):
+    """ReceiverUartTX :> UartTX: the same wires and settings, plus its own item."""
+    design.run(
+        "add_interface",
+        top=TOP,
+        family="Serial",
+        driver="UartTX",
+        mirror="UartRX",
+        signals=[{"name": "data", "direction": "out"}],
+        settings=[{"name": "baud", "type": "Integer", "default": 9600}],
+    )
+    design.run("add_item_def", top=TOP, name="ReceiverMessage")
+    design.run(
+        "specialize_interface",
+        top=TOP,
+        **{"def": "UartRX"},  # either role of the general one
+        driver="ReceiverUartTX",
+        mirror="ReceiverUartRX",
+    )
+    design.run(
+        "set_interface_items",
+        **{"def": "ReceiverUartRX"},
+        items=[
+            {"name": "receiverMessage", "direction": "in", "type": "ReceiverMessage"}
+        ],
+    )
+    assert design.model.port_defs["ReceiverUartTX"][2]["specializes"] == ["UartTX"]
+    design.run(
+        "add_port", **{"def": "Timestamp", "name": "rcvr", "type": "ReceiverUartRX"}
+    )
+    design.run(
+        "set_port_properties",
+        **{"def": "Timestamp", "port": "rcvr"},
+        settings={"baud": 100000},  # an inherited setting
+    )
+    # its own attributes can change without losing the inherited value
+    design.run("set_interface_attributes", **{"def": "ReceiverUartTX"}, signals=[])
+    design.save()
+    out = tmp_path / "sysml"
+    assert sysml.main(["--path", str(design.folder), "--out", str(out)]) == 0
+    text = "\n".join(path.read_text() for path in out.glob("*.sysml"))
+    assert "port def ReceiverUartTX :> UartTX {" in text
+    assert "port def ReceiverUartRX :> UartRX {" in text
+    assert "in item receiverMessage : ReceiverMessage;" in text
+    from hdl_architect.core.model import load_ir
+
+    fpga = load_ir([design.folder], TOP)
+    timestamp = next(i for i in fpga.walk() if i.definition == "Timestamp")
+    rcvr = next(port for port in timestamp.ports if port.name == "rcvr")
+    assert [(s.name, s.direction) for s in rcvr.signals] == [("data", "in")]
+    assert rcvr.params["baud"] == 100000

@@ -120,9 +120,31 @@ def setting_types(model: Model, usage: dict) -> dict[str, str]:
     base = driving_role(model, short(usage["type"]))
     return {
         a["name"]: short(a["type"])
-        for a in base.get("attributes", [])
+        for a in all_attributes(model, base)
         if "direction" not in a and short(a["type"]) in SETTING_TYPES
     }
+
+
+def all_attributes(model: Model, definition: dict, seen=None) -> list[dict]:
+    """A driving role's signals and settings: those of the port defs it
+    specializes (`ReceiverUartTX :> UartTX`: baud, parity, data, ...), then
+    its own; its own win over an inherited one of the same name."""
+    seen = seen if seen is not None else set()
+    if definition["name"] in seen:
+        return []
+    seen.add(definition["name"])
+    own = definition.get("attributes", [])
+    names = {a["name"] for a in own}
+    inherited = []
+    for general in definition.get("specializes", []):
+        entry = model.port_defs.get(short(general))
+        if entry is None:
+            continue
+        for attribute in all_attributes(model, entry[2], seen):
+            if attribute["name"] not in names:
+                names.add(attribute["name"])
+                inherited.append(attribute)
+    return inherited + own
 
 
 def driving_role(model: Model, name: str) -> dict:
@@ -608,6 +630,10 @@ def check_settings_kept(model: Model, definition: dict, settings: list) -> None:
     """Every value a port gives a setting still has its setting, of a type
     that takes it."""
     types = {s["name"]: s["type"] for s in settings}
+    for attribute in all_attributes(model, definition):  # inherited ones stay
+        if "direction" not in attribute and attribute["name"] not in types:
+            if not any(a is attribute for a in definition.get("attributes", [])):
+                types[attribute["name"]] = short(attribute["type"])
     roles = {definition["name"], model.counterpart(definition["name"])}
     for def_name, (_, _, owner) in model.part_defs.items():
         for port in owner.get("ports", []):
@@ -622,6 +648,31 @@ def check_port_values(port: dict, types: dict, where: str) -> None:
                 "in_use", f"{where} sets {name} = {value}: remove that value first"
             )
         checked_value(value, types[name], f"{where}.{name}")
+
+
+def specialize_interface(model: Model, top: str, spec: dict) -> Result:
+    """A new interface that specializes another (`ReceiverUartTX :> UartTX`,
+    its mirror `ReceiverUartRX`): it has everything the general one has
+    (signals, settings, items) and adds its own. spec = {def (either role
+    of the general one), driver, mirror}. Made in `top`'s design's
+    interfaces package."""
+    general = driving_role(model, short(spec["def"]))
+    for key in ("driver", "mirror"):
+        check_new_name(model, spec.get(key), key, allow_family=False)
+    if spec["driver"] == spec["mirror"]:
+        raise OpError("bad_name", "the two sides need different names")
+    file, package = interfaces_package(model, top)
+    if model.port_defs[general["name"]][1] is not package:
+        model.ensure_import(package, general["name"])
+    driver = {"name": spec["driver"], "specializes": [general["name"]]}
+    mirror = {
+        "name": spec["mirror"],
+        "doc": f"The other end of a {spec['driver']}.",
+        "conjugateOf": spec["driver"],
+    }
+    package.setdefault("portDefs", []).extend([driver, mirror])
+    model.reindex()
+    return Result({file}, data={"driver": spec["driver"]})
 
 
 INTERFACE_OPERATIONS = {
@@ -646,6 +697,11 @@ INTERFACE_OPERATIONS = {
         lambda m, a: add_interface(m, a["top"], a),
         ["top", "family", "driver", "mirror", "signals"],
         ["familyDoc", "doc", "settings"],
+    ),
+    "specialize_interface": (
+        lambda m, a: specialize_interface(m, a["top"], a),
+        ["top", "def", "driver", "mirror"],
+        [],
     ),
     "set_interface_items": (
         lambda m, a: set_interface_items(m, a["def"], a["items"]),

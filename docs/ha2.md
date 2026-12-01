@@ -391,8 +391,11 @@ call the actions of a composed action def "steps": `add_step`, ...)
   follows: a misspelling fixed, a bid's quick name made right), ✕ deletes one (refused, saying what, while
   something is typed by it); ⚠ for one nothing carries yet. **Port defs**
   [port def]: everything about each port def in one group: its
-  description, **Rename…**, ✕ (both roles; refused while a port uses
-  one), and three tables edited in place, each change saved as one undo
+  description, **Specialize…** (a new pair, `ReceiverUartTX :> UartTX`
+  and its mirror `ReceiverUartRX`, with everything the general one has:
+  its signals, settings and items show greyed "(from UartTX)", and it
+  adds its own), **Rename…**, ✕ (both roles; refused while a port uses
+  one, or a port def specializes it), and three tables edited in place, each change saved as one undo
   step: **Items** (direction, name, item def; **+ Item** picks a direction
   and an item def, named after it: `TimeStamp`: `timeStamp`; the family's
   greyed), **Signals** (direction in/out/inout, name, Logic or LogicVector

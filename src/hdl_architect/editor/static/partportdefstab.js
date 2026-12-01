@@ -163,7 +163,7 @@ function groupBlock(defName, group) {
   return block;
 }
 
-/** "TimeStampSource  port def · family Time · used by 5 ports here  ⚠ …  [Rename…] [✕]". */
+/** "TimeStampSource  port def · family Time · used by 5 ports here  ⚠ …  [Specialize…] [Rename…] [✕]". */
 function groupHeading(defName, group) {
   const heading = dom.element("div", "pa-heading pa-group-heading");
   heading.append(dom.element("b", "", group.name));
@@ -172,28 +172,43 @@ function groupHeading(defName, group) {
     heading.append(
       dom.element("span", "pk-problems", `⚠ ${group.problems.join("; ")}`),
     );
-  heading.append(dom.element("span", "pa-used", ""));
-  heading.append(
-    dom.button("Rename…", `Rename ${group.name}`, () => renamePortDef(group)),
-  );
-  heading.append(
-    dom.button("✕", `Delete ${group.name} and its other role`, () =>
-      deletePortDef(group),
-    ),
-  );
+  heading.append(dom.element("span", "pa-used", ""), ...headingButtons(group));
   return heading;
 }
 
+function headingButtons(group) {
+  return [
+    dom.button(
+      "Specialize…",
+      `A new port def with everything ${group.name} has, and more`,
+      () => specializePortDef(group),
+    ),
+    dom.button("Rename…", `Rename ${group.name}`, () => renamePortDef(group)),
+    dom.button("✕", `Delete ${group.name} and its other role`, () =>
+      deletePortDef(group),
+    ),
+  ];
+}
+
+/** "port def · family Time · specializes UartTX · used by 5 ports here". */
 function headingText(defName, group) {
-  const family = ((group.driver && group.driver.specializes) || [])
-    .map(model.unqualifiedName)
-    .join(", ");
+  const generals = ((group.driver && group.driver.specializes) || []).map(
+    model.unqualifiedName,
+  );
+  const family = generals.filter(isFamily).join(", ");
+  const specialized = generals.filter((name) => !isFamily(name)).join(", ");
   const here = model
     .portsOfDef(defName)
     .filter((port) => model.unqualifiedName(port.type) === group.name).length;
   const familyText = family ? ` · family ${family}` : "";
+  const generalText = specialized ? ` · specializes ${specialized}` : "";
   const ports = here === 1 ? "1 port" : `${here} ports`;
-  return `port def${familyText} · used by ${ports} here`;
+  return `port def${familyText}${generalText} · used by ${ports} here`;
+}
+
+function isFamily(name) {
+  const definition = model.portDef(name);
+  return Boolean(definition && definition.isAbstract);
 }
 
 /** Description [ … ]: saves on change. */
@@ -295,6 +310,74 @@ async function renamePortDef(group) {
   });
   if (pressed !== "ok") return;
   store.applyOp("rename_def", { old: group.name, new: field.value.trim() });
+}
+
+/**
+ * Specialize…: a new pair (`ReceiverUartTX :> UartTX`, its mirror
+ * `ReceiverUartRX`) with everything this one has, to add its own items
+ * (and signals, settings) to. The mirror's name follows the driver's
+ * (ReceiverUartTX -> ReceiverUartRX) until it is typed itself.
+ */
+async function specializePortDef(group) {
+  const pair = rolePair(group);
+  const fields = {
+    driver: dom.input(`e.g. Receiver${pair.driver}`, ""),
+    mirror: dom.input(`e.g. Receiver${pair.mirror}`, ""),
+    mirrorTyped: false,
+  };
+  fields.mirror.oninput = () => {
+    fields.mirrorTyped = true;
+  };
+  fields.driver.oninput = () => followDriver(fields, pair);
+  const pressed = await formDialog.askInDialog(specializeDialog(fields, pair));
+  if (pressed !== "ok") return;
+  store.applyOp("specialize_interface", {
+    top: model.fpgaSheet() || model.sheetNames()[0],
+    def: group.name,
+    driver: fields.driver.value.trim(),
+    mirror: fields.mirror.value.trim(),
+  });
+}
+
+function followDriver(fields, pair) {
+  if (fields.mirrorTyped) return;
+  fields.mirror.value = mirrorName(fields.driver.value, pair);
+}
+
+function specializeDialog(fields, pair) {
+  return {
+    title: `Specialize ${pair.driver} (and ${pair.mirror})`,
+    hint: `The new port def has everything ${pair.driver} has (signals, settings, items) and adds its own. Its other end mirrors it.`,
+    body: [
+      formDialog.labelled(`New ${pair.driver}`, fields.driver),
+      formDialog.labelled(`New ${pair.mirror}`, fields.mirror),
+    ],
+    canSave: () => canSpecialize(fields),
+    focus: fields.driver,
+    okText: "OK",
+    className: "pa-dialog",
+  };
+}
+
+/** {driver, mirror}: the general one's two role names. */
+function rolePair(group) {
+  const driver = portItems.drivingRole(group.name);
+  return { driver, mirror: mirrorOf(driver) || `${driver}Mirror` };
+}
+
+/** ReceiverUartTX -> ReceiverUartRX: the general driver's name swapped for its mirror's. */
+function mirrorName(driver, pair) {
+  const typed = driver.trim();
+  if (!typed.includes(pair.driver)) return "";
+  return typed.replace(pair.driver, pair.mirror);
+}
+
+function canSpecialize(fields) {
+  const names = [fields.driver.value.trim(), fields.mirror.value.trim()];
+  const free = names.every(
+    (name) => state.NAME_RE.test(name) && !model.isDefined(name),
+  );
+  return free && names[0] !== names[1];
 }
 
 function deletePortDef(group) {
