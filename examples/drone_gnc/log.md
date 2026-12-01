@@ -1835,3 +1835,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 08:13 The user: "I think I want to do a couple of more scenarios. I
   want to push down into the IMU_CONTROL_SUBSYSTEM so I can see what
   happens when I have to go down multiple subsystems."
+- 08:14 Break (the user to work). Next: "Software commands scheduled
+  read of IMU" through three levels (top, ESS, IMU control), defining
+  actions on the way.
