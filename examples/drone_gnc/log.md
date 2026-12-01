@@ -1753,3 +1753,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   end of the window." Done (wide-dialog-fields, merged): the part def
   window's small dialogs (New item def, + Action, + Perform action,
   Rename…) are wider, each field to the window's edge. Reload is enough.
+- 07:24 The user made item def ReceiverMessage and gave UartRX (the
+  mirror) an item, from EXTERNAL_COMMUNICATION_SUBSYSTEM's window: "it
+  worked really well." Saved as out receiverMessage on UartTX, so every
+  UART port carries it, the GNSS and telemetry links too (dataflow
+  review point; options given to the user).
