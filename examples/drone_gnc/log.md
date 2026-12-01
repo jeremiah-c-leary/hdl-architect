@@ -1812,3 +1812,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   out. ha check: ok. Review: RCVR_CTRL's TimestampMessage takes the
   message and the time but gives nothing, and no step uses it; the UART
   ports are still UartRX (every UART link carries receiverMessage).
+- 07:57 The user: "I struggled with adding it into the
+  MessageReceived. I don't think we have the order set for an action. We
+  have the items, but not the order." An action def's items have no
+  order; order inside an action is its breakdown (sub-actions and
+  successions). HA 2 breaks down only on a sheet (a subsystem), not inside
+  a leaf part's action. Candidate (67): steps inside a leaf's action
+  (capture time, stamp, raise interrupt), with successions.
