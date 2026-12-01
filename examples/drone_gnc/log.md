@@ -1678,3 +1678,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   of the drone model: time 64 -> 48 bits, + Signal valid, + Setting
   rate_hz. Python 256, browser 128 tests pass. Not done: the Package
   window's Interfaces tab in the same form.
+- 22:12 The user: "yeah, it feels like actions now. Actions has
+  everything I need to create an action. Now Port Defs has everything I
+  need to define a port. For items, it is really just an identifier,
+  right? could you add a rename button or the [item]? Then I wouldn't have
+  to delete it if I mispelled something. This also supports the get
+  something in quick for a bid and then come back and define it later."
+- to 22:14 Claude built rename-item-def (merged): Rename… on each row
+  of the Items tab (rename_def; every item typed by it follows, the items
+  keep their names). Browser 128 tests pass. Reload is enough.
