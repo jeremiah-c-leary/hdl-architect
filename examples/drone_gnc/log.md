@@ -1697,3 +1697,19 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   subsystems import IP). Open: if time could come from elsewhere (another
   time source), the item def and port defs go in a shared interfaces
   package or the library instead.
+- 22:25 Port usages tab, the user: a Rename button ("I was inconsistent
+  with the output timestamp names"); grouped by port def "seems odd";
+  remove the Carries column (it is on Port defs); "Do we make clk, rst,
+  and csr so the user can't change it's Port def? You click the selector
+  and there are a lot of options. Maybe too many." Claude mocks it up.
+- 22:30 The user: "yes, build it, keep the order on the part. I like
+  the order of the part and then package and then the library. I probably
+  wouldn't be changing the clk, rst, and csr port def anyway so I would
+  want the port defs from the Port defs tab easily available."
+- to 22:35 Claude built port-usages-flat (merged): Port usages flat in
+  the part's order (no Carries), port def as text, Rename… (the sheet's
+  rename: wires, flows, clock pairings, layout follow), Change… (a short
+  list narrowed by typing: this part's port defs, the design's, the
+  library's by family, none). Tried on a copy: timestamp1 -> timestamp_1
+  (its flow and its wire on the top sheet followed). Browser 128 tests
+  pass. Reload is enough.
