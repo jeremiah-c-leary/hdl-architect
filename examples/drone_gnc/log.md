@@ -1731,3 +1731,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (28 connections, 52 bindings, 39 flows, 5 allocations), 8
   @ExcludeFromHdl; no unresolved typing or redefinition. Noticed:
   TimeStampSource's time is width 2 in the model (file saved 22:10).
+- 23:04 The user: "did something happen to all my actions in the
+  banner? I just see the groups." Each group said 0 of 0 walked: the user
+  was on a subsystem's sheet, which performs no scenarios (all 39 are the
+  top sheet's). "that was it, I was on the subsystem sheet." Candidate fix
+  (65): on a sheet that performs none, say so and name the sheet that does,
+  instead of empty groups.

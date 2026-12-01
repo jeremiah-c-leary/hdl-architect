@@ -168,6 +168,16 @@ New candidate fixes, numbered on from retrospective 2.
 62. **`write` and `write_2`**: an action def with an in and an out of the
     same item def gets a numbered second name.
 
+### J. Found after the retrospective
+
+65. **Empty groups on another sheet**: the Actions window on a sheet that
+    performs no scenarios shows every group as "0 of 0 walked"; say so and
+    name the sheet that performs them (the user thought the scenarios were
+    lost, 11-30).
+66. **A signal's Type to LogicVector sets width 2** (if that is how
+    TimeStampSource's time became 2 bits): ask for the width, or keep the
+    last one.
+
 ### I. IP (for the deferred discussion)
 
 63. **Crossbars as IP**: the other three crossbars need 12 + 8 + 16
