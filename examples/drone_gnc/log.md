@@ -1819,3 +1819,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   successions). HA 2 breaks down only on a sheet (a subsystem), not inside
   a leaf part's action. Candidate (67): steps inside a leaf's action
   (capture time, stamp, raise interrupt), with successions.
+- 08:02 The user: log the action-order gap (67) and move on. "I see the
+  hierarchical sequence diagram is working. That is very nice." Not sure
+  whether to call step 7 done; some sequence diagram changes wanted,
+  mostly cosmetic. Asked whether deleting a group on the subsystem's
+  Actions window deletes it on the parent sheet.
