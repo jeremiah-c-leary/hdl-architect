@@ -1646,3 +1646,35 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Next candidates: revisit Items / Port defs / Port usages in the Actions
   tab's form (grouped, the defining row first); move the part's
   right-click entries into the part def window.
+
+## 2026-11-30
+
+- 20:50 The user is back: "let's mock up the other tabs like the actions
+  tab". Claude mocks up Items, Port defs and Port usages grouped by
+  definition (nothing built).
+- 21:16 The user: "Is there a way to edit the attributes of the
+  TimeStampSource port def? Can I add or remove attributes currently in
+  HA2?" No: an interface's signals and settings are set once, in New
+  interface…; afterwards HA 2 edits only its items and each port's setting
+  values (Properties…). Candidate: edit signals and settings on the Port
+  defs tab.
+- 21:18 The user: "yes, mock up the whole Port defs tab". Claude mocks
+  it up (Items, Signals, Settings per port def; nothing built).
+- 21:49 Discussion (where definitions live vs what is shown). The user:
+  "I am concerned about providing extraneous information to the user that
+  does not apply to what they are doing... I don't think I care where it
+  lives in the SysML model. Under the [Package] button we could list all
+  the [items] and [port defs] defined." Decided: the part def window's
+  Items and Port defs tabs show only the non-library definitions this part
+  def uses, plus new unused ones; the library is left out; the Package
+  window keeps the design-wide lists. Claude updates the mockup.
+- 20:5x to 22:03 The user: "All the information I need about the port
+  def is now in one place... Yeah, I want to see how that mockup feels."
+  Claude built branch port-defs-tables (merged): Port defs groups (only
+  the design's own port defs this part uses, and new ones), each with
+  description, Rename…, ✕, and Items / Signals / Settings tables edited in
+  place (core set_interface_attributes); Items tab: only the design's item
+  defs this part uses, and new ones, descriptions editable. Tried on a copy
+  of the drone model: time 64 -> 48 bits, + Signal valid, + Setting
+  rate_hz. Python 256, browser 128 tests pass. Not done: the Package
+  window's Interfaces tab in the same form.
