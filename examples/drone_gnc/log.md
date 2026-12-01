@@ -1805,3 +1805,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   first row, shown by its action def's name, RxMessageOnReceiver, above 30
   empty groups (all "0 of 0": the top sheet's scenarios). Same cause as
   candidate 65: empty groups on a sheet are noise (scope the choices).
+- 07:55 The user broke down RxMessageOnReceiver on the subsystem's sheet;
+  checked: one step messageReceived (MessageReceived: in receiverMessage
+  by RCVR_UART_RX, out level by Interrupt), allocated to
+  RCVR_CTRL.messageReceived, bound to the subsystem action's own in and
+  out. ha check: ok. Review: RCVR_CTRL's TimestampMessage takes the
+  message and the time but gives nothing, and no step uses it; the UART
+  ports are still UartRX (every UART link carries receiverMessage).
