@@ -1784,4 +1784,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   rxMessageOnReceiver (in receiverMessage by RCVR_UART_RX, out level by
   Interrupt), PS interrupt1Asserts. Review: started at the part, so the
   message coming in by the sheet's RCVR_UART_RX is not linked; PS's
-  interrupt3Asserts and interrupt4Asserts have no port yet.
+  interrupt3Asserts and interrupt4Asserts have no port yet. "It took me maybe
+  10 min."
