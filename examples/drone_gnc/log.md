@@ -1716,3 +1716,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 22:39 The user: "that took a bit, but I think we got there. How
   about a retrospective?" Claude wrote retrospective-3.md (step 7 so far;
   candidate fixes 49 to 64).
+- 22:47 The user's takeaways (in retrospective-3.md): scope the
+  choices to the level being worked on; all the information for the work
+  in one place; grouping is critical. "I think now I can move forward with
+  step 7."

@@ -195,4 +195,20 @@ New candidate fixes, numbered on from retrospective 2.
 
 ## The user's view (after reading this)
 
-(To be filled in.)
+Three takeaways from the two days (the user's words):
+
+1. "We need to ensure we are scoping the choices to the user at the
+   appropriate level (this is the filtering of port defs to the part usage
+   being worked on and the ordering of port defs)."
+2. "We need to ensure we include all the information in one place for the
+   user to perform the work (this is all the tab work we did bringing all
+   the information for port defs and actions together in one place)."
+3. "Grouping is critical. Flat lists do not help in understanding what is
+   going on. The grouping of the actions at the package level via the
+   banner, the grouping of the perform actions under the action def."
+
+(Port usages stayed a flat list in the part's order, the user's choice for
+that tab: its rows are the part's own ports, whose order is the grouping
+there.)
+
+"I think now I can move forward with step 7."
