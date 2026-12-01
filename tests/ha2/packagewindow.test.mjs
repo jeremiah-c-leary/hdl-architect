@@ -311,3 +311,39 @@ async function changePortDef(port, typed) {
   await page.keyboard.press("Enter");
   await saved(page);
 }
+
+test("Port defs: Specialize… makes a pair that inherits signals, settings and items (greyed)", async () => {
+  await E(page, "openPartActions('tmp117', 'Tmp117', 'portDefs')");
+  const type = await E(
+    page,
+    "document.querySelector('#paBody [data-port-def]').dataset.portDef",
+  );
+  const driver = await E(page, `drivingRole(${JSON.stringify(type)})`);
+  await E(
+    page,
+    `[...document.querySelectorAll('[data-port-def="${type}"] button')].find((b) => b.textContent === 'Specialize…').click()`,
+  );
+  await page.keyboard.type(`Special${driver}`);
+  assert.notEqual(
+    await E(page, "document.querySelectorAll('dialog[open] input')[1].value"),
+    "",
+    "the mirror's name follows the driver's",
+  );
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await waitFor(
+    () =>
+      E(
+        page,
+        `document.querySelector('[data-port-def="Special${driver}"]') !== null`,
+      ),
+    "the new port def's group",
+  );
+  const text = await E(
+    page,
+    `document.querySelector('[data-port-def="Special${driver}"]').innerText`,
+  );
+  assert.match(text, new RegExp(`specializes ${driver}`));
+  assert.match(text, new RegExp(`\\(from ${driver}\\)`));
+  await E(page, "closePartActions()");
+});

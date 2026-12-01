@@ -8,6 +8,7 @@
 // a divider. A role the design adds to a library family is listed in that
 // family, after a divider of its own.
 import * as model from "./model.js";
+import * as portItems from "./portitems.js";
 
 /** The standard library's port defs (src/hdl_architect/library). */
 const LIBRARY_PACKAGE = "PortDefs";
@@ -144,7 +145,11 @@ export function roleNote(name) {
 export function settingsOf(name) {
   const base = drivingRole(name);
   if (!base) return [];
-  return (base.attributes || []).filter(isSetting).map(settingOf);
+  const all = [
+    ...portItems.inheritedAttributes(base),
+    ...(base.attributes || []),
+  ];
+  return all.filter(isSetting).map(settingOf);
 }
 
 const SETTING_TYPES = new Set(["Boolean", "Integer", "Real", "String"]);

@@ -15,6 +15,7 @@
 // core refuses dropping a setting a port gives a value.
 import * as dom from "./dom.js";
 import * as model from "./model.js";
+import * as portItems from "./portitems.js";
 import * as store from "./store.js";
 
 const SWAP = { in: "out", out: "in", inout: "inout" };
@@ -75,6 +76,8 @@ function widthOf(attribute) {
 export function signalsTable(group) {
   const table = tableWith(["Direction", "Name", "Type", "Width", ""]);
   const body = table.querySelector("tbody");
+  for (const attribute of inheritedSignals(group))
+    body.append(inheritedSignalRow(group, attribute));
   signalsOf(group).forEach((signal, index) =>
     body.append(signalRow(group, signal, index)),
   );
@@ -84,10 +87,51 @@ export function signalsTable(group) {
 export function settingsTable(group) {
   const table = tableWith(["Name", "Type", "Default", "Set on ports", ""]);
   const body = table.querySelector("tbody");
+  for (const attribute of inheritedSettings(group))
+    body.append(inheritedSettingRow(group, attribute));
   settingsOf(group).forEach((setting, index) =>
     body.append(settingRow(group, setting, index)),
   );
   return table;
+}
+
+/** The signals it gets from the port defs it specializes. */
+function inheritedSignals(group) {
+  return inheritedOf(group).filter((attribute) => attribute.direction);
+}
+
+/** The settings it gets from the port defs it specializes. */
+function inheritedSettings(group) {
+  return inheritedOf(group).filter((attribute) => !attribute.direction);
+}
+
+function inheritedOf(group) {
+  if (!group.driver) return [];
+  return portItems.inheritedAttributes(group.driver);
+}
+
+/** A greyed row: changed on the port def it comes from. */
+function inheritedSignalRow(group, attribute) {
+  const row = dom.element("tr", "pa-row pa-library");
+  const width = widthOf(attribute);
+  row.append(dom.element("td", "", sideOf(group, attribute.direction)));
+  row.append(dom.element("td", "", attribute.name));
+  row.append(dom.element("td", "", width === 1 ? "Logic" : "LogicVector"));
+  row.append(dom.element("td", "", width === 1 ? "" : String(width)));
+  row.append(dom.element("td", "pa-type", `(from ${attribute.from})`));
+  return row;
+}
+
+function inheritedSettingRow(group, attribute) {
+  const row = dom.element("tr", "pa-row pa-library");
+  row.append(dom.element("td", "", attribute.name));
+  row.append(dom.element("td", "", attribute.type));
+  row.append(dom.element("td", "", defaultText(attribute)));
+  row.append(
+    dom.element("td", "pa-type", valuesOnPorts(group, attribute.name)),
+  );
+  row.append(dom.element("td", "pa-type", `(from ${attribute.from})`));
+  return row;
 }
 
 function tableWith(headings) {

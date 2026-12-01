@@ -359,6 +359,26 @@ class _JsonModel:
         return entry[1], entry[3]
 
 
+def _all_port_attributes(model: _JsonModel, pdef: dict, seen: set) -> list[dict]:
+    """A port def's attributes: those of the port defs it specializes
+    (`ReceiverUartTX :> UartTX`), then its own; its own win by name."""
+    if pdef["name"] in seen:
+        return []
+    seen.add(pdef["name"])
+    own = pdef.get("attributes", [])
+    names = {a["name"] for a in own}
+    inherited = []
+    for general in pdef.get("specializes", []):
+        gdef, _ = model.get(
+            general.split("::")[-1], "portDefs", f"port def {pdef['name']}"
+        )
+        for a in _all_port_attributes(model, gdef, seen):
+            if a["name"] not in names:
+                names.add(a["name"])
+                inherited.append(a)
+    return inherited + own
+
+
 def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
     """Resolve a port usage into concrete signals (direction from this side, width)."""
     if "type" not in usage and EXCLUDE_FROM_HDL in _metadata_names(usage):
@@ -378,7 +398,7 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
         flip = not flip
     params: dict[str, object] = {}
     raw: list[tuple[str, str, object]] = []
-    for a in pdef.get("attributes", []):
+    for a in _all_port_attributes(model, pdef, set()):
         if "direction" not in a:
             d = a.get("default")
             params[a["name"]] = d["expr"] if isinstance(d, dict) else d

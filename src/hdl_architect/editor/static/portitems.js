@@ -78,3 +78,41 @@ function flowPortEnd(flow, ref, direction) {
   if (direction === "out" && flow.from === ref) return flow.to;
   return null;
 }
+
+/**
+ * The signals and settings a driving role gets from the port defs it
+ * specializes (`ReceiverUartTX :> UartTX`: baud, data, ...), each with
+ * `from` (where it is declared); not those it declares itself (the core's
+ * rule: core/interface_ops.all_attributes).
+ */
+export function inheritedAttributes(driver) {
+  const own = new Set(
+    (driver.attributes || []).map((attribute) => attribute.name),
+  );
+  return attributesThrough(driver, new Set()).filter(
+    (attribute) => !own.has(attribute.name),
+  );
+}
+
+/** Its generals' attributes, then its own (each marked `from`); the first of a name wins. */
+function attributesThrough(definition, seen) {
+  if (!definition || seen.has(definition.name)) return [];
+  seen.add(definition.name);
+  const fromGenerals = (definition.specializes || []).flatMap((general) =>
+    attributesThrough(model.portDef(model.unqualifiedName(general)), seen),
+  );
+  const own = (definition.attributes || []).map((attribute) => ({
+    ...attribute,
+    from: definition.name,
+  }));
+  return firstOfEachName([...fromGenerals, ...own]);
+}
+
+function firstOfEachName(attributes) {
+  const names = new Set();
+  return attributes.filter((attribute) => {
+    if (names.has(attribute.name)) return false;
+    names.add(attribute.name);
+    return true;
+  });
+}

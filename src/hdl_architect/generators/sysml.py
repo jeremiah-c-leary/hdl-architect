@@ -391,8 +391,7 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
                 )
                 continue
             attrs = conjugate(base.get("attributes", []))
-            # the base's items, with those it inherits (`:> MemoryMappedManager`)
-            items = conjugate(interface_items(PORT_DEFS.get, base["name"]))
+            pd, items = mirror_with_generals(pd, base)
         else:
             attrs, items = pd.get("attributes", []), pd.get("items", [])
         lines += [""] + definition("port def", pd, attrs, IND, items)
@@ -410,6 +409,44 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
         f"{n}: declared twice" for n in sorted({n for n in names if names.count(n) > 1})
     ]
     return lines, errors
+
+
+def mirror_with_generals(pd: dict, base: dict) -> tuple[dict, list[dict]]:
+    """A mirror role written out: it specializes the mirrors of what its base
+    specializes, where those have one (`ReceiverUartRX :> UartRX` for
+    `ReceiverUartTX :> UartTX`), and so inherits their signals, settings and
+    items; it declares the base's other items (its own, and a family's such
+    as MemoryMappedManager's) with in and out swapped."""
+    generals = [short(g) for g in base.get("specializes", [])]
+    mirrored = {g: mirror_of(g) for g in generals}
+    mirrors = [m for m in mirrored.values() if m]
+    inherited = {
+        item["name"]
+        for general, mirror in mirrored.items()
+        if mirror
+        for item in interface_items(PORT_DEFS.get, general)
+    }
+    items = [
+        item
+        for item in conjugate(interface_items(PORT_DEFS.get, base["name"]))
+        if item["name"] not in inherited
+    ]
+    if mirrors:
+        pd = {**pd, "specializes": mirrors}
+    return pd, items
+
+
+def short(name: str | None) -> str:
+    """`Pkg::Name` -> `Name`."""
+    return (name or "").split("::")[-1]
+
+
+def mirror_of(name: str) -> str | None:
+    """The port def that is `name`'s other role (conjugateOf it), if any."""
+    for other in PORT_DEFS.values():
+        if short(other.get("conjugateOf")) == name:
+            return other["name"]
+    return None
 
 
 def package_name(pkg: dict) -> str:
