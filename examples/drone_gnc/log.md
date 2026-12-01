@@ -1786,3 +1786,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   message coming in by the sheet's RCVR_UART_RX is not linked; PS's
   interrupt3Asserts and interrupt4Asserts have no port yet. "It took me maybe
   10 min."
+- 07:43 The user: "I thought I started the action on the RCVR_UART_RX
+  port. That was the first port I added. Maybe I am misunderstanding
+  something." (The subsystem's action gets receiverMessage by its
+  RCVR_UART_RX port; the walk itself started at the part, not at the top
+  sheet's RCVR_UART_RX edge port: two port usages of the same name.)
+  Fixed interrupt3Asserts and interrupt4Asserts. A missing scenario:
+  "Software reads message from receiver" (or part of the existing one).
+  Asked whether actions go on subsystems first, refined inside them later.
