@@ -1687,3 +1687,13 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - to 22:14 Claude built rename-item-def (merged): Rename… on each row
   of the Items tab (rename_def; every item typed by it follows, the items
   keep their names). Browser 128 tests pass. Reload is enough.
+- 22:20 For the IP discussion (the user, logged at their request): the
+  crossbar needs no Items or Port defs of its own (all library), so
+  defining it is only ports and actions. If TIMESTAMP became IP, its
+  package would hold the TimeStamp item def, the Time family,
+  TimeStampSource and TimeStampSink, its action defs and the TIMESTAMP part
+  def ("the source of time and brings it wherever it goes"); consumers
+  import the IP package for TimeStampSink (IP imports only the library,
+  subsystems import IP). Open: if time could come from elsewhere (another
+  time source), the item def and port defs go in a shared interfaces
+  package or the library instead.
