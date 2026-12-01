@@ -193,7 +193,7 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
   await E(page, "window.confirm = () => true");
   await E(
     page,
-    "document.querySelector('[data-item-def=Alert] button').click()",
+    "[...document.querySelectorAll('[data-item-def=Alert] button')].find((b) => b.textContent === '✕').click()",
   );
   await waitFor(
     async () =>
@@ -205,17 +205,30 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
   assert.ok(
     await E(page, "document.querySelector('[data-item-def=Alert]') !== null"),
   );
+  // A misspelled item def is renamed, not deleted and made again.
   await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.keyboard.type("Spaer");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await waitFor(
+    () => E(page, "document.querySelector('[data-item-def=Spaer]') !== null"),
+    "Spaer listed",
+  );
+  await E(
+    page,
+    "[...document.querySelectorAll('[data-item-def=Spaer] button')].find((b) => b.textContent === 'Rename…').click()",
+  );
+  await page.keyboard.press("Control+a");
   await page.keyboard.type("Spare");
   await page.keyboard.press("Enter");
   await saved(page);
   await waitFor(
     () => E(page, "document.querySelector('[data-item-def=Spare]') !== null"),
-    "Spare listed",
+    "renamed Spare",
   );
   await E(
     page,
-    "document.querySelector('[data-item-def=Spare] button').click()",
+    "[...document.querySelectorAll('[data-item-def=Spare] button')].find((b) => b.textContent === '✕').click()",
   );
   await saved(page);
   await waitFor(

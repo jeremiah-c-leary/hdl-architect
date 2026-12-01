@@ -150,7 +150,7 @@ function tableRow(row) {
   made.append(description);
   made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
   const action = dom.element("td");
-  action.append(deleteButton(row));
+  action.append(renameButton(row), deleteButton(row));
   made.append(action);
   return made;
 }
@@ -162,6 +162,32 @@ function descriptionField(row) {
   field.onchange = () =>
     store.applyOp("set_doc", { def: row.name, text: field.value });
   return field;
+}
+
+/** Rename…: the item def and everything typed by it follow (a misspelling fixed, a bid's quick name made right). */
+function renameButton(row) {
+  return dom.button("Rename…", `Rename the item def ${row.name}`, () =>
+    renameItemDef(row),
+  );
+}
+
+async function renameItemDef(row) {
+  const field = dom.input("a new name", row.name);
+  const pressed = await formDialog.askInDialog({
+    title: `Rename ${row.name}`,
+    hint: "Every item typed by it follows (the items keep their own names).",
+    body: [formDialog.labelled("Item def", field)],
+    canSave: () => canRename(row.name, field.value.trim()),
+    focus: field,
+    okText: "OK",
+    className: "pa-dialog",
+  });
+  if (pressed !== "ok") return;
+  store.applyOp("rename_def", { old: row.name, new: field.value.trim() });
+}
+
+function canRename(old, name) {
+  return name === old || canSaveName(name);
 }
 
 function deleteButton(row) {
