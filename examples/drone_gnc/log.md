@@ -1737,3 +1737,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   top sheet's). "that was it, I was on the subsystem sheet." Candidate fix
   (65): on a sheet that performs none, say so and name the sheet that does,
   instead of empty groups.
+- 23:10 The user fixed TimeStampSource's width on the Port defs tab:
+  "Not sure how that happened. But you can see how quickly I can fix it."
+  Cause unknown; candidate 66 stays as a suspicion (Type to LogicVector
+  sets width 2).
