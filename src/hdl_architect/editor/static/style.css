@@ -1566,3 +1566,12 @@ svg text {
 .pa-buttons {
   white-space: nowrap;
 }
+/* the part def window's small dialogs (+ Item def, + Action, Rename…):
+   each field runs from its label to the window's edge */
+.pa-dialog {
+  min-width: 36em;
+}
+.pa-dialog .est-field input {
+  flex: 1;
+  width: auto;
+}
