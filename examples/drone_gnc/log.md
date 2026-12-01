@@ -1832,3 +1832,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (ECS), full name on hover.
 - 08:12 The user: "log them for now and we can decide later." (68 to 73
   logged, not built.)
+- 08:13 The user: "I think I want to do a couple of more scenarios. I
+  want to push down into the IMU_CONTROL_SUBSYSTEM so I can see what
+  happens when I have to go down multiple subsystems."
