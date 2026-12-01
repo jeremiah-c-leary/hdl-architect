@@ -1720,3 +1720,14 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   choices to the level being worked on; all the information for the work
   in one place; grouping is critical. "I think now I can move forward with
   step 7."
+- 22:58 The user: a contact with Cameo (reads SysML v2) asked whether it
+  can read the model. Claude generated the SysML text (ha gen sysml: 6
+  files, zipped with a README, in the scratchpad) and, at the user's
+  request, loaded it whole into SysON (project drone-full-check; docs
+  stripped, FpgaDevices cut to the device used). All resolved: 30 part
+  defs, 49 port defs, 170 ports (162 typed, 8 untyped by design), 19
+  parts, 55 performs (incl. the quoted nested packages), 47 action defs,
+  61 items typed, 47 of 47 specializations, 124 connectors with both ends
+  (28 connections, 52 bindings, 39 flows, 5 allocations), 8
+  @ExcludeFromHdl; no unresolved typing or redefinition. Noticed:
+  TimeStampSource's time is width 2 in the model (file saved 22:10).
