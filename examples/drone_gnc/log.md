@@ -1745,3 +1745,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (with the 2-bit width; "We just need to see what happens when it is
   uploaded into Cameo"). Next: step 7, walking more scenarios; the Cameo
   result when it comes.
+
+## 2026-12-01
+
+- 07:21 The user: "On the 'New item def' window, the Description text box
+  should be larger. You can stretch it from the 'Description' text to the
+  end of the window." Done (wide-dialog-fields, merged): the part def
+  window's small dialogs (New item def, + Action, + Perform action,
+  Rename…) are wider, each field to the window's edge. Reload is enough.
