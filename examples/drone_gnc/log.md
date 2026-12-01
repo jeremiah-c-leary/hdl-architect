@@ -1800,3 +1800,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   it; step 1's receiverMessage is bound to it; step 1's level feeds step
   2 (succession flow); both steps allocated to their performs; PS's five
   interrupt actions all say their port now. ha check: ok.
+- 07:53 On the subsystem's sheet the user could not find
+  rxMessageOnReceiver ("I do see there are 0 of 1 walked"). It is the
+  first row, shown by its action def's name, RxMessageOnReceiver, above 30
+  empty groups (all "0 of 0": the top sheet's scenarios). Same cause as
+  candidate 65: empty groups on a sheet are noise (scope the choices).
