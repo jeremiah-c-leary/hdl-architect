@@ -1,90 +1,84 @@
-// HA 2: the Port defs tab of the part def window (partactionswindow.js),
-// after Items (the user, 2026-11-29: "another tab after items called port
-// defs... add or remove port defs"): the interfaces [port def] the part's
-// ports use, then the design's others; each with the items it carries,
-// picked here (a direction and an item def). The library's are listed,
-// greyed, and not changed here.
+// HA 2: the Port defs tab of the part def window (partactionswindow.js):
+// everything about each port def [port def] this part def's ports use, in
+// one place (the user, 2026-11-30), as one group each:
 //
-//   Port def         Role                        Items it carries               Used by
-//   TimeStampSource  driver (Time)               out timeStamp : TimeStamp ✕ [+]  5 ports  ✕
-//   TimeStampSink    mirror of TimeStampSource   in timeStamp : TimeStamp        11 ports
+//   TimeStampSource     port def · family Time · used by 5 ports here   [Rename…] [✕]
+//      Description  [48 bit timestamp                         ]
+//      Items     Direction  Item       Item def                     (portdefitems.js)
+//      Signals   Direction  Name  Type  Width                       (portdefattributes.js)
+//      Settings  Name  Type  Default  Set on ports
 //   [+ Port def]
 //
-// Only this part def's port defs are listed, and the design's that no port
-// uses yet (a new one). Items are kept on the driving role and its mirror
-// carries them in and out swapped; either row picks them, from its side. An item is named after its item def (TimeStamp: timeStamp).
-// + Port def is the New interface… window; ✕ deletes both roles (refused
-// while a port uses one).
+// Only the design's own port defs that this part def's ports use, and the
+// design's that no port uses yet (a new one, assumed for this part): not
+// the library's (changed in the library), nor other parts' (the Package
+// window lists them all). A port typed by the mirror role shows that role,
+// from its side. Every change is one operation, one undo step.
+import * as attributes from "./portdefattributes.js";
 import * as dom from "./dom.js";
+import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
+import * as items from "./portdefitems.js";
 import * as model from "./model.js";
 import * as portDialogs from "./portdialogs.js";
 import * as portItems from "./portitems.js";
+import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = [
-  "",
-  "Port def",
-  "Role",
-  "Items it carries",
-  "Used by",
-  "To do",
-  "",
-];
-const SWAP = { in: "out", out: "in" };
-const DIRECTIONS = [
-  ["out", "out"],
-  ["in", "in"],
-];
-
-/** Port defs with a pick open ([+] pressed): port def name -> direction. */
-const picks = new Map();
-/** The window's redraw, given with the table. */
+/** The window's redraw, given with the tab. */
 let redraw = () => {};
 
-/** Forget open picks (a new part shown). */
+/** Forget rows not saved yet (a new part shown). */
 export function clearPicks() {
-  picks.clear();
+  items.clearDrafts();
 }
 
-// ------------------------------------------------------------------ rows
+// ------------------------------------------------------------------ which port defs
 
-/**
- * The port defs this part def's ports use, then the design's that no port
- * uses yet (a new one, made here, is for this part def: the user,
- * 2026-11-29). Other parts' port defs are left out.
- */
-export function portDefRows(defName) {
-  const used = usedPortDefs(defName);
-  const unused = designPortDefs().filter(
+/** The groups shown: {name, definition, driver, isMirror, otherRole, problems}. */
+export function portDefGroups(defName) {
+  const used = usedRoles(defName);
+  const unused = designDrivers().filter(
     (name) => !used.includes(name) && isUnused(name),
   );
-  return [...new Set([...used, ...unused])].map(portDefRow);
+  return [...used, ...unused].map(groupOf);
 }
 
 /** How many port defs have something to fix. */
 export function problemCount(defName) {
-  return portDefRows(defName).filter((row) => row.problems.length).length;
+  return portDefGroups(defName).filter((group) => group.problems.length).length;
 }
 
-/** Neither role of the interface types any port (a new interface). */
-function isUnused(name) {
-  return bothRoles(name).every((role) => !portsTypedBy(role).length);
-}
-
-function usedPortDefs(defName) {
+/** The design's own port defs (either role) this part def's ports are typed by. */
+function usedRoles(defName) {
   const names = model
     .portsOfDef(defName)
-    .filter((port) => port.type)
-    .map((port) => model.unqualifiedName(port.type));
-  return [...new Set(names)].filter((name) => model.portDef(name));
+    .map((port) => model.unqualifiedName(port.type))
+    .filter((name) => name && isOwn(name));
+  return [...new Set(names)];
 }
 
-/** The driving role first, then its mirror (if it has one). */
-function bothRoles(name) {
-  const driver = portItems.drivingRole(name);
-  const mirror = mirrorOf(driver);
-  return mirror ? [driver, mirror] : [driver];
+function isOwn(name) {
+  const definition = model.portDef(name);
+  if (!definition || interfaces.isGlobalNet(name)) return false;
+  return !model.isLibraryPackage(model.packageOf(name));
+}
+
+/** The design's own driving roles (not families, not mirrors). */
+function designDrivers() {
+  return model
+    .designPackages()
+    .flatMap((sysmlPackage) =>
+      model.definitionsOfKind(sysmlPackage, "portDefs"),
+    )
+    .filter((definition) => !definition.isAbstract && !definition.conjugateOf)
+    .map((definition) => definition.name);
+}
+
+/** No port, anywhere, is typed by either role (a new interface). */
+function isUnused(name) {
+  const roles = [name, mirrorOf(name)].filter(Boolean);
+  return roles.every((role) => !portsTypedBy(role).length);
 }
 
 function mirrorOf(driver) {
@@ -96,123 +90,165 @@ function mirrorOf(driver) {
     );
 }
 
-function designPortDefs() {
+function portsTypedBy(name) {
   return model
-    .designPackages()
-    .flatMap((sysmlPackage) =>
-      model.definitionsOfKind(sysmlPackage, "portDefs"),
-    )
-    .filter((definition) => !definition.isAbstract)
-    .flatMap((definition) => bothRoles(definition.name));
+    .partDefNames()
+    .flatMap((defName) =>
+      model
+        .portsOfDef(defName)
+        .filter((port) => model.unqualifiedName(port.type) === name),
+    );
 }
 
-function portDefRow(name) {
+function groupOf(name) {
   const definition = model.portDef(name);
-  const row = {
+  const driverName = portItems.drivingRole(name);
+  const group = {
     name,
     definition,
+    driver: model.portDef(driverName),
     isMirror: Boolean(definition.conjugateOf),
-    inLibrary: isLibrary(name),
-    isNet: interfaces.isGlobalNet(name),
-    items: portItems.interfaceItems(name),
-    users: portsTypedBy(name),
   };
-  row.problems = problems(row);
-  return row;
+  group.otherRole = group.isMirror ? driverName : mirrorOf(name);
+  group.problems = problemsOf(group);
+  return group;
 }
 
-function isLibrary(name) {
-  return model.isLibraryPackage(model.packageOf(name));
-}
-
-/** "TIMESTAMP.timestamp0": every port usage typed by it. */
-function portsTypedBy(name) {
-  return model.partDefNames().flatMap((defName) =>
-    model
-      .portsOfDef(defName)
-      .filter((port) => model.unqualifiedName(port.type) === name)
-      .map((port) => `${defName}.${model.portId(port)}`),
-  );
-}
-
-/** A design's driving role (not a net) must carry something, each item typed. */
-function problems(row) {
-  if (row.inLibrary || row.isNet) return [];
-  if (!row.items.length)
-    return ["carries no items: no action can use its ports"];
-  return row.items
+/** A port def that carries no items: no action can use its ports. */
+function problemsOf(group) {
+  const carried = portItems.interfaceItems(group.name);
+  if (!carried.length) return ["carries no items: no action can use its ports"];
+  return carried
     .filter((item) => !item.type)
     .map((item) => `${item.name} has no item def`);
 }
 
-// ------------------------------------------------------------------ the table
+// ------------------------------------------------------------------ the tab
 
-/** The Port defs tab: the table and + Port def; `redrawWindow` after a pick. */
+/** The Port defs tab: a group per port def, then + Port def. */
 export function portDefsTable(defName, redrawWindow) {
   redraw = redrawWindow;
   const holder = dom.element("div");
-  const table = dom.element("table", "pk-table pa-portdefs-table");
-  table.append(tableHead());
-  const body = dom.element("tbody");
-  for (const row of portDefRows(defName)) body.append(tableRow(row));
-  table.append(body);
-  holder.append(table, addPortDefButton());
+  const groups = portDefGroups(defName);
+  for (const group of groups) holder.append(groupBlock(defName, group));
+  if (!groups.length)
+    holder.append(
+      dom.element(
+        "div",
+        "hint-s pa-empty",
+        "None of this part's ports has a port def of the design's own (the library's are changed in the library).",
+      ),
+    );
+  holder.append(addPortDefButton());
   return holder;
 }
 
-function tableHead() {
-  const head = dom.element("thead");
-  const row = dom.element("tr");
-  for (const text of HEADINGS) row.append(dom.element("th", "", text));
-  head.append(row);
-  return head;
+function groupBlock(defName, group) {
+  const block = dom.element("div", "pa-group pd-group");
+  block.dataset.portDef = group.name;
+  block.append(groupHeading(defName, group), descriptionLine(group));
+  block.append(
+    section("Items", items.itemsTable(group, redraw), addItemButton(group)),
+  );
+  block.append(
+    section("Signals", attributes.signalsTable(group), addSignalButton(group)),
+  );
+  block.append(
+    section(
+      "Settings",
+      attributes.settingsTable(group),
+      addSettingButton(group),
+    ),
+  );
+  return block;
 }
 
-function tableRow(row) {
-  const made = dom.element("tr", rowClass(row));
-  made.dataset.portDef = row.name;
-  made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
-  made.append(dom.element("td", "", row.name));
-  made.append(dom.element("td", "", roleText(row)));
-  made.append(itemsCell(row));
-  made.append(usedByCell(row));
-  made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
-  made.append(deleteCell(row));
-  return made;
-}
-
-function rowClass(row) {
-  if (row.problems.length) return "pk-row pk-todo";
-  if (row.inLibrary) return "pk-row pa-library";
-  return "pk-row";
-}
-
-function roleText(row) {
-  if (row.isNet) return "a clock or reset (a net)";
-  if (row.isMirror)
-    return `mirror of ${model.unqualifiedName(row.definition.conjugateOf)}`;
-  const family = (row.definition.specializes || [])[0];
-  const familyText = family ? ` (${model.unqualifiedName(family)})` : "";
-  const library = row.inLibrary ? ", library" : "";
-  return `driver${familyText}${library}`;
-}
-
-function usedByCell(row) {
-  const count = row.users.length;
-  const cell = dom.element("td", "", count === 1 ? "1 port" : `${count} ports`);
-  cell.title = row.users.join("\n");
-  return cell;
-}
-
-function deleteCell(row) {
-  const cell = dom.element("td");
-  if (!row.inLibrary)
-    cell.append(
-      dom.button("✕", `Delete ${row.name} and its other role`, () =>
-        deletePortDef(row),
-      ),
+/** "TimeStampSource  port def · family Time · used by 5 ports here  ⚠ …  [Rename…] [✕]". */
+function groupHeading(defName, group) {
+  const heading = dom.element("div", "pa-heading pa-group-heading");
+  heading.append(dom.element("b", "", group.name));
+  heading.append(dom.element("span", "pa-kinds", headingText(defName, group)));
+  if (group.problems.length)
+    heading.append(
+      dom.element("span", "pk-problems", `⚠ ${group.problems.join("; ")}`),
     );
-  return cell;
+  heading.append(dom.element("span", "pa-used", ""));
+  heading.append(
+    dom.button("Rename…", `Rename ${group.name}`, () => renamePortDef(group)),
+  );
+  heading.append(
+    dom.button("✕", `Delete ${group.name} and its other role`, () =>
+      deletePortDef(group),
+    ),
+  );
+  return heading;
+}
+
+function headingText(defName, group) {
+  const family = ((group.driver && group.driver.specializes) || [])
+    .map(model.unqualifiedName)
+    .join(", ");
+  const here = model
+    .portsOfDef(defName)
+    .filter((port) => model.unqualifiedName(port.type) === group.name).length;
+  const familyText = family ? ` · family ${family}` : "";
+  const ports = here === 1 ? "1 port" : `${here} ports`;
+  return `port def${familyText} · used by ${ports} here`;
+}
+
+/** Description [ … ]: saves on change. */
+function descriptionLine(group) {
+  const field = dom.input(
+    "what it is, in one line",
+    group.definition.doc || "",
+  );
+  field.className = "pd-description";
+  field.onchange = () =>
+    store.applyOp("set_doc", { def: group.name, text: field.value });
+  return formDialog.labelled("Description", field);
+}
+
+/** "Items" and its table, with its + button under it. */
+function section(title, table, button) {
+  const holder = dom.element("div", "pd-section");
+  holder.append(dom.element("div", "pd-section-title", title), table, button);
+  return holder;
+}
+
+function addItemButton(group) {
+  return addButton("+ Item", `${group.name} carries one more item`, () => {
+    const role = items.addDraft(group);
+    redraw();
+    focusRole(role);
+  });
+}
+
+function addSignalButton(group) {
+  return addButton(
+    "+ Signal",
+    `${group.name} has one more signal`,
+    async () => {
+      const name = await attributes.addSignal(group);
+      focusField(group, `[data-signal="${CSS.escape(name)}"] input`);
+    },
+  );
+}
+
+function addSettingButton(group) {
+  return addButton(
+    "+ Setting",
+    `${group.name} has one more setting`,
+    async () => {
+      const name = await attributes.addSetting(group);
+      focusField(group, `[data-setting="${CSS.escape(name)}"] input`);
+    },
+  );
+}
+
+function addButton(text, title, act) {
+  const holder = dom.element("div", "pa-add");
+  holder.append(dom.button(text, title, act));
+  return holder;
 }
 
 function addPortDefButton() {
@@ -227,137 +263,42 @@ function addPortDefButton() {
   return holder;
 }
 
-function deletePortDef(row) {
-  if (!confirm(`Delete the port def ${row.name} and its other role?`)) return;
-  store.applyOp("delete_interface", { name: row.name });
-}
-
-// ------------------------------------------------------------------ the items cell
-
-/** The items it carries, each with ✕ on the driver, then [+] or the pick. */
-function itemsCell(row) {
-  const cell = dom.element("td", "pa-carried");
-  for (const item of row.items) cell.append(itemChip(row, item));
-  if (showsSwapped(row))
-    cell.append(dom.element("span", "pa-type", "(in and out swapped)"));
-  if (!isEditable(row)) return cell;
-  if (picks.has(row.name)) cell.append(pickRow(row));
-  else cell.append(addButton(row));
-  return cell;
-}
-
-function showsSwapped(row) {
-  return row.isMirror && !row.inLibrary && row.items.length > 0;
-}
-
-function isEditable(row) {
-  return !row.inLibrary && !row.isNet;
-}
-
-function itemChip(row, item) {
-  const text = `${item.direction} ${model.itemText(item.name, item.type)}`;
-  const chip = dom.element("span", "pa-chip", text);
-  if (isEditable(row) && isOwnItem(row, item))
-    chip.append(
-      dom.button("✕", `${row.name} no longer carries ${item.name}`, () =>
-        removeItem(row, item),
-      ),
-    );
-  return chip;
-}
-
-/** An item it declares itself (not one from its family). */
-function isOwnItem(row, item) {
-  return ownItems(row).some((own) => own.name === item.name);
-}
-
-/** The items the interface declares itself, from this role's side (a mirror's swapped). */
-function ownItems(row) {
-  const driver = model.portDef(portItems.drivingRole(row.name));
-  const items = (driver && driver.items) || [];
-  if (!row.isMirror) return items;
-  return items.map((item) => ({ ...item, direction: SWAP[item.direction] }));
-}
-
-function addButton(row) {
-  const button = dom.button("+", `${row.name} carries one more item`, () =>
-    openPick(row),
-  );
-  button.dataset.role = `${row.name}|add`;
-  return button;
-}
-
-/** [out ▾] [item def ▾]: picking the item def saves it. */
-function pickRow(row) {
-  const holder = dom.element("div", "pa-pick");
-  const direction = dom.picker(DIRECTIONS, picks.get(row.name));
-  direction.dataset.role = `${row.name}|direction`;
-  direction.onchange = () => picks.set(row.name, direction.value);
-  const itemDef = dom.groupedPicker(itemDefGroups(), "");
-  itemDef.dataset.role = `${row.name}|itemDef`;
-  itemDef.onchange = () => addItem(row, itemDef.value);
-  const cancel = dom.button("✕", "Cancel", () => closePick(row));
-  holder.append(direction, itemDef, cancel);
-  return holder;
-}
-
-/** The design's item defs first, then the library's. */
-function itemDefGroups() {
-  const names = model.itemDefNames();
-  const library = names.filter((name) => isLibrary(name));
-  const design = names.filter((name) => !library.includes(name));
-  return [
-    { label: "This design", names: design },
-    { label: "Library", names: library },
-  ];
-}
-
 // ------------------------------------------------------------------ changes
-
-function openPick(row) {
-  picks.set(row.name, "out");
-  redraw();
-  focusRole(`${row.name}|direction`);
-}
-
-function closePick(row) {
-  picks.delete(row.name);
-  redraw();
-  focusRole(`${row.name}|add`);
-}
-
-/** It carries one more item, of that item def, named after it. */
-async function addItem(row, itemDef) {
-  if (!itemDef) return;
-  const direction = picks.get(row.name);
-  picks.delete(row.name);
-  const items = [...ownItems(row), newItem(row, itemDef, direction)];
-  await saveItems(row, items);
-  focusRole(`${row.name}|add`);
-}
-
-/** {name: timeStamp, direction, type: TimeStamp}; the name made unique. */
-function newItem(row, itemDef, direction) {
-  const taken = new Set(row.items.map((item) => item.name));
-  const base = itemDef.charAt(0).toLowerCase() + itemDef.slice(1);
-  let name = base;
-  for (let number = 2; taken.has(name); number += 1) name = `${base}${number}`;
-  return { name, direction, type: itemDef };
-}
-
-function removeItem(row, item) {
-  const items = ownItems(row).filter((own) => own.name !== item.name);
-  saveItems(row, items);
-}
-
-async function saveItems(row, items) {
-  await store.applyOp("set_interface_items", { def: row.name, items });
-  redraw();
-}
 
 function focusRole(role) {
   const element = document.querySelector(
     `#paBody [data-role="${CSS.escape(role)}"]`,
   );
   if (element) element.focus();
+}
+
+/** After the save: redrawn, the new row's first field selected, to rename it. */
+function focusField(group, selector) {
+  redraw();
+  const block = document.querySelector(
+    `#paBody [data-port-def="${CSS.escape(group.name)}"]`,
+  );
+  const field = block && block.querySelector(selector);
+  if (field) field.select();
+}
+
+async function renamePortDef(group) {
+  const field = dom.input("a new name", group.name);
+  const pressed = await formDialog.askInDialog({
+    title: `Rename ${group.name}`,
+    hint: "Every port typed by it, and its other role, follow.",
+    body: [formDialog.labelled("Port def", field)],
+    canSave: () => state.NAME_RE.test(field.value.trim()),
+    focus: field,
+    okText: "OK",
+    className: "pa-dialog",
+  });
+  if (pressed !== "ok") return;
+  store.applyOp("rename_def", { old: group.name, new: field.value.trim() });
+}
+
+function deletePortDef(group) {
+  const other = group.otherRole ? ` and ${group.otherRole}` : "";
+  if (!confirm(`Delete the port def ${group.name}${other}?`)) return;
+  store.applyOp("delete_interface", { name: group.name });
 }

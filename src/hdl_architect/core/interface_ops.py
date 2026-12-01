@@ -562,6 +562,68 @@ def role_users(model: Model, roles: set) -> list[str]:
     return users
 
 
+def set_interface_attributes(model: Model, port_def: str, spec: dict) -> Result:
+    """The signals and settings of the design's interface `port_def`, as HA
+    2's Port defs tab edits them: spec = {signals: [{name, direction,
+    width?}], settings: [{name, type, default?}]}. Given the mirror
+    (conjugateOf), the signals are from its side and are set on the driving
+    role, in and out swapped. Refused for the library's; a setting cannot go,
+    or change type, while a port gives it a value it would not take."""
+    definition = interface_def(model, port_def)
+    swap = bool(definition.get("conjugateOf"))
+    if swap:
+        definition = interface_def(model, definition["conjugateOf"])
+    file = model.port_defs[definition["name"]][0]
+    if "library" in PurePath(file).parts:
+        raise OpError("library", f"{definition['name']} is the library's: not here")
+    signals = [swapped_signal(signal, swap) for signal in spec.get("signals") or []]
+    settings = spec.get("settings") or []
+    check_members(signals, settings)
+    check_settings_kept(model, definition, settings)
+    docs = {
+        a["name"]: a["doc"] for a in definition.get("attributes", []) if a.get("doc")
+    }
+    attributes = [setting_attribute(s) for s in settings]
+    attributes += [signal_attribute(s) for s in signals]
+    for attribute in attributes:
+        if attribute["name"] in docs:
+            attribute["doc"] = docs[attribute["name"]]
+    if attributes:
+        definition["attributes"] = attributes
+    else:
+        definition.pop("attributes", None)
+    return Result({file})
+
+
+def swapped_signal(signal: dict, swap: bool) -> dict:
+    if not swap:
+        return signal
+    other = {"in": "out", "out": "in"}.get(
+        signal.get("direction"), signal.get("direction")
+    )
+    return {**signal, "direction": other}
+
+
+def check_settings_kept(model: Model, definition: dict, settings: list) -> None:
+    """Every value a port gives a setting still has its setting, of a type
+    that takes it."""
+    types = {s["name"]: s["type"] for s in settings}
+    roles = {definition["name"], model.counterpart(definition["name"])}
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            if short(port.get("type")) in roles:
+                check_port_values(port, types, f"{def_name}.{ident(port)}")
+
+
+def check_port_values(port: dict, types: dict, where: str) -> None:
+    for name, value in port.get("redefines", {}).items():
+        if name not in types:
+            raise OpError(
+                "in_use", f"{where} sets {name} = {value}: remove that value first"
+            )
+        checked_value(value, types[name], f"{where}.{name}")
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -599,6 +661,13 @@ INTERFACE_OPERATIONS = {
         lambda m, a: delete_item_def(m, a["name"]),
         ["name"],
         [],
+    ),
+    "set_interface_attributes": (
+        lambda m, a: set_interface_attributes(
+            m, a["def"], {"signals": a.get("signals"), "settings": a.get("settings")}
+        ),
+        ["def"],
+        ["signals", "settings"],
     ),
     "delete_interface": (
         lambda m, a: delete_interface(m, a["name"]),

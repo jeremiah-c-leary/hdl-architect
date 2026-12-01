@@ -132,14 +132,17 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
   );
   const type = await E(
     page,
-    "document.querySelector('#paBody [data-role$=\"|add\"]').dataset.role.split('|')[0]",
+    "document.querySelector('#paBody [data-port-def]').dataset.portDef",
   );
-  await E(page, `document.querySelector('[data-role="${type}|add"]').click()`);
+  await E(
+    page,
+    `[...document.querySelectorAll('[data-port-def="${type}"] .pa-add button')].find((b) => b.textContent === '+ Item').click()`,
+  );
   assert.equal(
     await E(page, "document.activeElement.dataset.role"),
-    `${type}|direction`,
+    `${type}|newDirection`,
   );
-  await page.selectOption(`[data-role="${type}|itemDef"]`, "Alert");
+  await page.selectOption(`[data-role="${type}|newItemDef"]`, "Alert");
   await saved(page);
   const items = await E(page, `interfaceItems(${JSON.stringify(type)})`);
   assert.ok(
@@ -224,5 +227,42 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
     null,
     "the library's item defs have no ✕",
   );
+  await E(page, "closePartActions()");
+});
+
+test("Port defs: a new signal, its type and width, saved as they are typed", async () => {
+  await E(page, "openPartActions('tmp117', 'Tmp117', 'portDefs')");
+  const type = await E(
+    page,
+    "document.querySelector('#paBody [data-port-def]').dataset.portDef",
+  );
+  const group = `[data-port-def="${type}"]`;
+  await E(
+    page,
+    `[...document.querySelectorAll('${group} .pa-add button')].find((b) => b.textContent === '+ Signal').click()`,
+  );
+  await saved(page);
+  await waitFor(
+    () => E(page, "document.activeElement.value === 'signal'"),
+    "the new signal's name, selected",
+  );
+  await page.keyboard.type("data");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await page.selectOption(
+    `${group} [data-signal=data] select >> nth=1`,
+    "LogicVector",
+  );
+  await saved(page);
+  await page.fill(`${group} [data-signal=data] .pd-width`, "12");
+  await page.press(`${group} [data-signal=data] .pd-width`, "Enter");
+  await saved(page);
+  // Kept on the driving role (this part's port may use the mirror).
+  const signal = await E(
+    page,
+    `portDef(drivingRole(${JSON.stringify(type)})).attributes.find((a) => a.name === 'data')`,
+  );
+  assert.equal(signal.type, "LogicVector");
+  assert.deepEqual(signal.redefines, { width: 12 });
   await E(page, "closePartActions()");
 });

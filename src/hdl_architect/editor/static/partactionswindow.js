@@ -187,9 +187,9 @@ const TAB_TABLES = {
 
 const TAB_HINTS = {
   items:
-    "The item defs [item def]: what travels across ports. Made here (+ Item def); the ports pick them next.",
+    "The design's item defs [item def] this part uses, and new ones: what travels across ports. The port defs pick them next. (The library's are changed in the library; the Package window lists them all.)",
   portDefs:
-    "The port defs [port def] (interfaces) the ports use, then the design's others: the items each carries, + picks a direction and an item def. Its mirror carries them in and out swapped.",
+    "Everything about each port def [port def] this part's ports use, and new ones: its description, its items, its signals and its settings. Each change saves as you go.",
   ports:
     "Each port [port usage] of this part def and its port def, picked here. What it carries comes from its port def (Port defs).",
   actions:
