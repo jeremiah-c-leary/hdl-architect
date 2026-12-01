@@ -1,15 +1,17 @@
 // HA 2: the Items tab of the part def window (partactionswindow.js), the
 // first tab (the user, 2026-11-29: "an item tab to the left of Ports and
-// that is where the item will be defined"): the item defs [item def] this
-// part def's ports carry and its actions use, then the design's others;
-// + Item def makes one. The library's are listed but not edited.
+// that is where the item will be defined"): the design's own item defs
+// [item def] this part def's ports carry and its actions use, and the
+// design's that nothing uses yet (a new one, assumed for this part). Not
+// the library's (changed in the library), nor other parts' (the Package
+// window lists them all: the user, 2026-11-30).
 //
-//   Item def       Description               Carried by
-//   TimeStamp      time since power-up       TimeStampSource
-//   RegisterWrite  (library)                 Axi4LiteSubordinate, ...
+//   Item def       Description
+//   TimeStamp      [timestamp used to mark samples ...]         [✕]
+//   [+ Item def]
 //
-// Ports come next: there a port's interface is given items by picking an
-// item def and a direction (partportstab.js).
+// Port defs come next: there a port def is given items by picking a
+// direction and an item def (portdefitems.js).
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
@@ -17,13 +19,19 @@ import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = ["", "Item def", "Description", "Carried by", "To do", ""];
+const HEADINGS = ["", "Item def", "Description", "To do", ""];
 
-/** The item defs the part def uses, then the design's others: [{name, doc, inLibrary, carriedBy, problems}]. */
+/** The design's item defs the part def uses, then the design's unused ones: [{name, doc, problems}]. */
 export function itemRows(defName) {
-  const used = usedItemDefs(defName);
-  const others = designItemDefs().filter((name) => !used.includes(name));
-  return [...used, ...others].map(itemRow);
+  const used = usedItemDefs(defName).filter((name) => !isLibraryItemDef(name));
+  const unused = designItemDefs().filter(
+    (name) => !used.includes(name) && isUnused(name),
+  );
+  return [...used, ...unused].map(itemRow);
+}
+
+function isUnused(name) {
+  return !interfacesCarrying(name).length && !isUsedByAnAction(name);
 }
 
 /** How many item defs have something to fix. */
@@ -137,13 +145,23 @@ function tableRow(row) {
   made.dataset.itemDef = row.name;
   made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
   made.append(dom.element("td", "", row.name));
-  made.append(dom.element("td", "", row.inLibrary ? "(library)" : row.doc));
-  made.append(dom.element("td", "", row.carriedBy.join(", ")));
+  const description = dom.element("td");
+  description.append(descriptionField(row));
+  made.append(description);
   made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
   const action = dom.element("td");
-  if (!row.inLibrary) action.append(deleteButton(row));
+  action.append(deleteButton(row));
   made.append(action);
   return made;
+}
+
+/** Its description, saved on change. */
+function descriptionField(row) {
+  const field = dom.input("what it is, in one line", row.doc);
+  field.className = "pd-description";
+  field.onchange = () =>
+    store.applyOp("set_doc", { def: row.name, text: field.value });
+  return field;
 }
 
 function deleteButton(row) {

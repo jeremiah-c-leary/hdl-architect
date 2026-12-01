@@ -367,3 +367,57 @@ def test_a_step_in_a_filed_scenario_adds_no_import_to_its_group(design):
     assert all("imports" not in group for group in top_package.get("packages", []))
     design.save()
     Design(design.folder)  # reads back valid
+
+
+def test_an_interfaces_signals_and_settings_are_set_from_either_role(design):
+    timestamp = {"name": "time", "direction": "out", "width": 48}
+    rate = {"name": "rate_hz", "type": "Integer", "default": 1000}
+    design.run(
+        "set_interface_attributes",
+        **{"def": "TimeStampSource"},
+        signals=[timestamp, {"name": "valid", "direction": "out"}],
+        settings=[rate],
+    )
+    attributes = design.model.port_defs["TimeStampSource"][2]["attributes"]
+    assert attributes == [
+        {"name": "rate_hz", "type": "Integer", "default": 1000},
+        {
+            "name": "time",
+            "direction": "out",
+            "type": "LogicVector",
+            "redefines": {"width": 48},
+        },
+        {"name": "valid", "direction": "out", "type": "Logic"},
+    ]
+    design.run(  # from the mirror's side: saved swapped on the driving role
+        "set_interface_attributes",
+        **{"def": "TimeStampSink"},
+        signals=[{"name": "time", "direction": "in", "width": 48}],
+        settings=[rate],
+    )
+    time = design.model.port_defs["TimeStampSource"][2]["attributes"][1]
+    assert time["direction"] == "out"
+    design.run(
+        "set_port_properties",
+        **{"def": "Timestamp", "port": "timestamp0"},
+        settings={"rate_hz": 500},
+    )
+    before = copy.deepcopy(design.docs)
+    kept_signal = [{"name": "time", "direction": "out", "width": 48}]
+    assert (
+        design.refused(
+            "set_interface_attributes",
+            **{"def": "TimeStampSource"},
+            signals=kept_signal,
+        )
+        == "in_use"
+    )  # timestamp0 sets rate_hz
+    assert (
+        design.refused(
+            "set_interface_attributes",
+            **{"def": "Axi4LiteManager"},
+            signals=kept_signal,
+        )
+        == "library"
+    )
+    assert design.docs == before

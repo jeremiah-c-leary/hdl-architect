@@ -1512,3 +1512,30 @@ svg text {
 .pa-add-perform {
   padding-left: 20px;
 }
+/* the Port defs tab (partportdefstab.js): a group per port def */
+.pd-description {
+  width: 32em;
+}
+.pd-section {
+  margin: 6px 0 0 20px;
+}
+.pd-section-title {
+  font-weight: bold;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pd-width {
+  width: 5em;
+}
+.pd-group .est-field {
+  margin: 4px 0 0 20px;
+}
+.pd-group .est-field {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+.pd-group .est-field input {
+  width: 32em;
+}

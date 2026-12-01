@@ -382,19 +382,24 @@ call the actions of a composed action def "steps": `add_step`, ...)
 - **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
   on the package window's Parts) gathers one part def: four tabs, ✓ or
   ⚠N, in the order they depend on each other (the user: "I need to see
-  every step going left to right"). **Items** [item def]: the item defs
-  its ports carry and its actions use, then the design's others (the
-  library's greyed); **+ Item def** makes one (a name and a description,
-  with the design's interfaces), ✕ deletes one of the design's (refused,
-  saying what, while something is typed by it); ⚠ for one nothing carries
-  yet. **Port defs** [port def]: the interfaces its ports use, and the
-  design's that no port uses yet (a new one), each with the items it
-  carries (other parts' are left out); **+** on either role picks a
-  direction and an item def, from that role's side (named after it: `TimeStamp`:
-  `timeStamp`; its mirror carries it in and out swapped), ✕ on an item
-  takes it away (refused while an action uses it); **+ Port def** is the
-  New interface… window, ✕ on a row deletes both roles (refused while a
-  port uses one); ⚠ for a driving role that carries no items. **Port
+  every step going left to right"). Both tabs show only the design's own
+  definitions this part def uses, and the design's that nothing uses yet
+  (a new one, assumed for this part): not the library's (changed in the
+  library), nor other parts' (the Package window lists them all).
+  **Items** [item def]: each with its description (edited in place); **+
+  Item def** makes one, ✕ deletes one (refused, saying what, while
+  something is typed by it); ⚠ for one nothing carries yet. **Port defs**
+  [port def]: everything about each port def in one group: its
+  description, **Rename…**, ✕ (both roles; refused while a port uses
+  one), and three tables edited in place, each change saved as one undo
+  step: **Items** (direction, name, item def; **+ Item** picks a direction
+  and an item def, named after it: `TimeStamp`: `timeStamp`; the family's
+  greyed), **Signals** (direction in/out/inout, name, Logic or LogicVector
+  and its width; **+ Signal** adds `signal`, selected to rename) and
+  **Settings** (name, type, default, and the ports that set a value; **+
+  Setting**). A port typed by the mirror role shows that role, from its
+  side; everything is kept on the driving role. **+ Port def** is the New
+  interface… window. ⚠ for a port def that carries no items. **Port
   usages** [port usage]: each port and its port def, picked in a list (by
   family; "(no port def)" clears it); what it carries is shown, read only;
   **+ Port usage** adds a port (its port def picked next), ✕ deletes one
