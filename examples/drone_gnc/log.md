@@ -1713,3 +1713,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   library's by family, none). Tried on a copy: timestamp1 -> timestamp_1
   (its flow and its wire on the top sheet followed). Browser 128 tests
   pass. Reload is enough.
+- 22:37 The user on the Port usages tab: "yeah, i think that works."
+  All four tabs of the part def window now reworked.
