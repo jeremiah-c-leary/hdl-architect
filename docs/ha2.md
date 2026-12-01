@@ -387,7 +387,8 @@ call the actions of a composed action def "steps": `add_step`, ...)
   (a new one, assumed for this part): not the library's (changed in the
   library), nor other parts' (the Package window lists them all).
   **Items** [item def]: each with its description (edited in place); **+
-  Item def** makes one, ✕ deletes one (refused, saying what, while
+  Item def** makes one, **Rename…** renames one (everything typed by it
+  follows: a misspelling fixed, a bid's quick name made right), ✕ deletes one (refused, saying what, while
   something is typed by it); ⚠ for one nothing carries yet. **Port defs**
   [port def]: everything about each port def in one group: its
   description, **Rename…**, ✕ (both roles; refused while a port uses
