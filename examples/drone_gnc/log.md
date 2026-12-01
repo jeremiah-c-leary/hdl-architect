@@ -1758,3 +1758,22 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   worked really well." Saved as out receiverMessage on UartTX, so every
   UART port carries it, the GNSS and telemetry links too (dataflow
   review point; options given to the user).
+- 07:27 The user: "Is there a way to [specialize]? I don't want to have
+  to redefine the settings for each link." SysML: yes (port def :> port
+  def inherits signals, settings, items). HA 2: no way to make one, and
+  only items are inherited today (the VHDL generator and the settings
+  read a role's own attributes). Claude mocks up Specialize….
+- 07:32 The user (mid-build): "I think I understand something now...I
+  want to change the [item] for Interrupt [port def] to 'interrupt'. Can I
+  do that in HA2?" Interrupt is a port usage; its port def is the
+  library's BitOut/BitIn, item level : Level from the Discrete family (read
+  only here). The way: Specialize… BitOut (InterruptOut/In) with its own
+  item. Candidate: redefinition (out item interrupt :>> level), so the
+  specialized one does not also carry level.
+- to 07:34 Claude built specialize-port-def (merged): Specialize… on a
+  port def group (core specialize_interface: X :> general, and its
+  mirror); signals and settings now inherited through specialization in
+  the IR (VHDL), port settings and the settings check; the SysML mirror
+  specializes the general's mirror; inherited rows greyed "(from UartTX)".
+  Tried on a copy: ReceiverUartTX :> UartTX from the communication
+  subsystem's window. Python 257, browser 129 tests pass. Restart needed.
