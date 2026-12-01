@@ -1481,8 +1481,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   with no item def takes its port item's when it gets one.
 - 20:26 The user: "oh, the box on the right is really small and I didn't
   know what to do with it" (the item def box in the Items window).
-- 20:26 The user: "oh, the box on the right is really small and I didn't
-  know what to do with it" (the item def box in the Items window).
 - 20:25 to 20:28 Blocker fix (it caused the same wrong model twice):
   the Items window's item def box sat in the 2em column of the signal
   rows' grid. Own columns with headings Direction, Item, Item def, wider
@@ -1715,3 +1713,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   pass. Reload is enough.
 - 22:37 The user on the Port usages tab: "yeah, i think that works."
   All four tabs of the part def window now reworked.
+- 22:39 The user: "that took a bit, but I think we got there. How
+  about a retrospective?" Claude wrote retrospective-3.md (step 7 so far;
+  candidate fixes 49 to 64).
