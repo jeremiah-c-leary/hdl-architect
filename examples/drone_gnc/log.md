@@ -1872,3 +1872,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   the xbar to the ESS." (Three steps; WriteImuRegister has no
   writeResponse yet, so no return path.)
 - 21:12 Opened the ESS sheet (level 2).
+- 21:13 Clicked Actions… on the ESS sheet.
