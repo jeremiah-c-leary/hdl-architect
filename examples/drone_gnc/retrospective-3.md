@@ -329,6 +329,16 @@ What it found (logged in log.md, numbered on from K):
 87. **One-time "Sample every port by the only clock"** for the part defs
     made before 86 (a button in the Clock tree; one undo step).
 
+88. **Refuse a connection across clock domains** (the user, 12-02, "a
+    candidate: we need to think through the implementation"): a reset in
+    sys_clk_100mhz's domain was put on a reset port sampled by a clock on
+    sys_clk_50mhz, and HA 2 took it (only the problems list warns). The
+    user thinks it applies to all ports. Proposal so far: a port's domain is
+    the net its "Sampled by" clock is on; refuse when both ends have clocks
+    on different nets; allow an end with no clock (asynchronous, as a
+    synchronizer's input) or a clock on no net yet; in the core. Open:
+    moving a clock afterwards (warn, not refuse?), ordinary wires too.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 

@@ -1955,3 +1955,37 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   step 7 done." Open in the model: AXI4LITE_XBAR_S1_M2's actions deleted
   (to be rebuilt), and the scenario links that went with ForwardWrite's
   write_2. Candidates 49 to 84 in retrospective-3.md.
+
+## Step 8: clocks and resets (2026-12-02)
+
+- 07:24 Step 8 started: "it seems we talked about changing how clocks and
+  resets are assigned." Talked it through before the trial work: click a
+  source, then the clocks it feeds ("That doesn't introduce any new
+  mechanics"). The user's design: modes chosen in the top bar (Scenarios,
+  Clocks & resets; Memory map lit while open), each with its banner under
+  the always-on resource banner; Assign sinks on a source's right-click;
+  the sheet dimmed like the footprint, a halo on the ports that can join,
+  unassigned counts in the banner; a subsystem with one clock input takes
+  its inside along. Candidates 85 to 87 (part defs born clocked) logged,
+  not built. Built as branch `clocks-mode` (merged).
+- The user: "A little too much dimming. I can't read the names of the part
+  usages ... the halo is based on the clock color. very nice." Names made
+  dark and bold.
+- The user: "the halo says I can override it." A click moves a port to
+  this net; kept as it is (the user's choice).
+- The user: "When I go to a subsystem, the shading is not applied." Fixed:
+  the net follows into a subsystem's sheet and back up. "Since I was on the
+  clock net at the top, it is kept as I traverse the hierarchy."
+- The user added a reset synchronizer part while in the mode (editing is
+  not blocked by a mode).
+- The user put a reset in sys_clk_100mhz's domain on a reset port sampled
+  by a clock on sys_clk_50mhz, and HA 2 took it: candidate 88 (refuse
+  across clock domains; implementation to think through).
+- The user: "the statistics helped, because I thought I was done assigning
+  my resets, but the statistic said there was 1 left. So I looked around
+  and found it."
+- 09:11 Step 8 done: all clocks and resets assigned. Retrospective (the
+  user): "It was easy and very natural. Being able to just point and click
+  is nice. The dimming and haloing is nice. It just guides you to what you
+  need to do without going to a completely new page and something new to
+  learn."
