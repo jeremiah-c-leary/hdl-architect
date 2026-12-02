@@ -41,18 +41,28 @@ class Line:
 def add_part_action(model: Model, def_name: str, spec: dict) -> Result:
     """The part def performs action def `spec["action"]` (made if new) as
     perform usage `spec["name"]` (else named after the action def). For an
-    action def that has items, `spec["ports"]` ({item: port}) says which
-    port each travels by: the port must carry an item of that name and
-    direction (checked before any change)."""
-    ports = spec.get("ports") or {}
+    action def that has items, `spec["ports"]` says which port each travels
+    by: {item: port} (the port's item of the same name), or {item: {"port",
+    "portItem"}}; the port must carry that item that way (checked before
+    any change)."""
+    ports = {
+        item: port_choice(item, via) for item, via in (spec.get("ports") or {}).items()
+    }
     check_ports_carry(model, def_name, (spec["action"], ports))
     added = action_ops.add_perform(model, def_name, spec["action"], spec.get("name"))
     perform = added.data["name"]
     notes = list(added.notes)
-    for item, port in ports.items():
-        via = {"item": item, "port": port, "portItem": item}
+    for item, (port, port_item) in ports.items():
+        via = {"item": item, "port": port, "portItem": port_item}
         notes += action_ops.set_item_port(model, def_name, perform, via).notes
     return Result([], notes, data={"name": perform})
+
+
+def port_choice(item: str, via) -> tuple[str, str]:
+    """(port, the port's item): `csr`, or {"port": "csr", "portItem": "readRequest"}."""
+    if isinstance(via, dict):
+        return via["port"], via.get("portItem") or item
+    return via, item
 
 
 def check_ports_carry(model: Model, def_name: str, wanted: tuple) -> None:
@@ -61,9 +71,9 @@ def check_ports_carry(model: Model, def_name: str, wanted: tuple) -> None:
     if not ports:
         return
     definition = action_ops.action_def(model, action)[2]
-    for item, port in ports.items():
+    for item, (port, port_item) in ports.items():
         direction = action_ops.find_parameter(definition, item)["direction"]
-        carried_item(model, (def_name, Line(direction, port, item)))
+        carried_item(model, (def_name, Line(direction, port, port_item)))
 
 
 def add_action_line(model: Model, def_name: str, perform: str, line: Line) -> Result:
@@ -173,6 +183,40 @@ def delete_part_action_def(model: Model, def_name: str, action: str) -> Result:
     return Result([], notes + [f"Deleted action def {action}."])
 
 
+def add_action_def(model: Model, def_name: str, spec: dict) -> Result:
+    """A new action def for part def `def_name` (in its package), performed
+    by nothing yet: HA 2's Action defs tab, before + Perform action. spec =
+    {name, doc?}."""
+    from hdl_architect.core.ops import _def_names
+
+    name = spec.get("name")
+    action_ops.check_name(name, "action def")
+    if name in _def_names(model):
+        raise OpError("exists", f"{name} is already the name of a definition")
+    file, package, _ = model.part_def(def_name)
+    definition = {"name": name}
+    if spec.get("doc"):
+        definition["doc"] = spec["doc"]
+    package.setdefault("actionDefs", []).append(definition)
+    model.reindex()
+    return Result({file}, data={"name": name})
+
+
+def delete_action_def(model: Model, name: str) -> Result:
+    """Delete an action def nothing performs or uses as a step."""
+    from hdl_architect.core.action_groups import is_used
+
+    file, home, definition = action_ops.action_def(model, name)
+    if is_used(model, short(name)):
+        raise OpError(
+            "in_use", f"{name} is performed or used as a step: remove that first"
+        )
+    home["actionDefs"].remove(definition)
+    action_ops.drop_if_empty(home, "actionDefs")
+    model.reindex()
+    return Result({file})
+
+
 # name -> (call, required arguments, optional arguments), as ops.OPERATIONS.
 PART_ACTION_OPERATIONS = {
     "add_part_action": (
@@ -194,6 +238,18 @@ PART_ACTION_OPERATIONS = {
     "delete_part_action_def": (
         lambda m, a: delete_part_action_def(m, a["def"], a["action"]),
         ["def", "action"],
+        [],
+    ),
+    "add_action_def": (
+        lambda m, a: add_action_def(
+            m, a["def"], {"name": a["name"], "doc": a.get("doc")}
+        ),
+        ["def", "name"],
+        ["doc"],
+    ),
+    "delete_action_def": (
+        lambda m, a: delete_action_def(m, a["name"]),
+        ["name"],
         [],
     ),
     "move_action_line": (
