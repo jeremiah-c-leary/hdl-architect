@@ -1880,3 +1880,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   highlights." Candidate (76): a breakdown starts by itself at the edge
   port its input comes in by (the subsystem's flow csr.write ->
   writeImuRegister.write says so), with ▶ on the part that wire reaches.
+- 21:15 Clicked SENSOR_XBAR: no actions. The user: "If this were a
+  library part they would already exist." (IP input: the second crossbar
+  needing the same actions by hand.) Chose Define actions of SENSOR_XBAR….
