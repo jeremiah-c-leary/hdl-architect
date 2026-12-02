@@ -366,6 +366,7 @@ document.addEventListener("keydown", (e) => {
     editor.sel = null;
     editor.picked = [];
     editor.armedNet = null;
+    editor.armedCat = null;
     hideMenu();
     render();
     showDefaultHint();

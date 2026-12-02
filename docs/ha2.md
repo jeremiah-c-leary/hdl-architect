@@ -139,24 +139,40 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
   port ▸ ClocksAndResets ▸** ClockIn, ClockOut, ResetIn, ... They are
   typed with the model's ClockIn/ResetIn... (or `~ClockIn` where only
   ClockIn exists, as in FpgaLib).
-- **Put ports on a net:** in the **Clocks & resets** panel, click a net,
-  then click ports (click one already on it to take it off; Esc stops). Or
-  click a clock port on the canvas and pick its net from the menu. A net
-  takes ports of its own kind; a port of another kind (a clock port on the
-  SYSREF net) is offered a type change to fit.
-- **Frequency:** double-click a net's frequency in the panel, or use the
-  menu on its source port; it is the source port's `frequency_hz`.
+- **Put ports on a net: the Clocks & resets mode** (top bar; decided with
+  the user 2026-12-02, replacing the side panel's list). Its banner:
+
+      Assign sinks of [■ PS.sys_clk_100mhz · 100 MHz ▾]  3 on it
+        Unassigned on this sheet: 6 clock · 8 reset (+ 13 inside subsystems)
+                                            [Clock tree] [Reset tree] [✕]
+
+  Pick a source (grouped Clocks, Resets, SYSREF), or right-click a source
+  port ▸ **Assign sinks**: the sheet dims, the net's ports stay lit, and
+  every port that can join it glows in the net's colour. Click one to put
+  it on the net, again to take it off; Esc stops assigning (the mode stays
+  open, also from sheet to sheet); ✕ or the top bar button closes the mode.
+  A click on a clock port outside the mode still offers its nets in a menu.
+  A net takes ports of its own kind; a port of another kind (a clock port
+  on the SYSREF net) is offered a type change to fit.
+- **Subsystems follow their only clock** (the user, 2026-12-02): when a
+  subsystem's clock input joins a net and it is the subsystem's only clock
+  input, every clock port inside it on no net yet goes on it too, and on
+  down through subsystems inside with one clock input (`core.ops
+  into_subsystem`; one undo step; the hint says how many followed where).
+  Resets and SYSREF the same. With two or more inputs nothing inside
+  changes: open its sheet and assign them there. What is already assigned
+  inside stays.
+- **Frequency:** right-click its source port ▸ Frequency…; it is the source
+  port's `frequency_hz`.
 - **SYSREF and resets are paired with a clock** (`clock_port`, as spike8's
   ResetIn already had): a SYSREF is a signal sampled by its device clock, a
   synchronous reset is synchronous to one. A new SYSREF input on a block with
   one clock is paired with it; a reset is never paired by default (whether it
   is synchronous is a design decision). Otherwise click the port (or
-  right-click it), "Sampled by…", or use the "pair" link on its net in the
-  panel (the way to pair a sheet's own SYSREF, e.g. jesd_sysref with
-  jesd_refclk). The pair is drawn as a bracket on the
+  right-click it), "Sampled by…" (also on a sheet's own edge port, e.g.
+  jesd_sysref with jesd_refclk). The pair is drawn as a bracket on the
   block's edge and written `port sysref : SysrefIn { attribute :>> clock_port
-  = "ref_clk"; }`; the panel shows a SYSREF net with the clock net that
-  samples it (`jesd_sysref @jesd_refclk`).
+  = "ref_clk"; }`.
 - **Checks:** clock/reset ports on no net; a SYSREF (or synchronous reset)
   with no sampling clock; a pairing that names a missing or non-clock port;
   a SYSREF net sampled by clocks from different nets (JESD204B subclass 1
@@ -170,7 +186,7 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
 
 ## Clock tree and reset tree
 
-**Clock tree** (top bar) draws the open sheet's clocks as HA 1's Chain
+**Clock tree** (in the Clocks & resets banner) draws the open sheet's clocks as HA 1's Chain
 diagram did: input clocks on the left; generators (any block with a clock
 output, e.g. a PLL fed by sys_clock) ranked by depth in the middle; the blocks
 they drive on the right, all consumers in the last column. One colour per
@@ -282,7 +298,9 @@ actions, each performed by a part of the sheet; an item an action gets or
 gives travels "via a port" (HANDOFF decision 13). (The core and `ha op`
 call the actions of a composed action def "steps": `add_step`, ...)
 
-- **The scenarios banner** (under the resource banner; "Actions" until
+- **The scenarios banner** (the Scenarios mode's, from the top bar; not
+  always on since 2026-12-02; opening a scenario's dock opens the mode;
+  "Actions" until
   2026-12-01, renamed once a part def had actions of its own: a scenario is
   in SysML an action def the sheet performs) shows the open
   scenario: its group's number, its name, how far it is walked (○ not walked,

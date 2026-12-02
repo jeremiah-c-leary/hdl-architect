@@ -15,11 +15,19 @@
       <button id="undo" title="Undo (Ctrl+Z)">↶</button>
       <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
       <span id="status">loading…</span>
-      <button id="clockTreeBtn" title="The clock tree of this sheet">
-        Clock tree
+      <button
+        id="scenariosModeBtn"
+        class="mode"
+        title="Scenarios: walk and read the sheet's scenarios"
+      >
+        Scenarios
       </button>
-      <button id="resetTreeBtn" title="The reset tree of this sheet">
-        Reset tree
+      <button
+        id="clocksModeBtn"
+        class="mode"
+        title="Clocks &amp; resets: assign each net's sinks"
+      >
+        Clocks &amp; resets
       </button>
       <button
         id="memoryMapBtn"
@@ -42,16 +50,12 @@
       </button>
     </header>
     <div id="resourceBanner"></div>
-    <div id="actionsBanner"></div>
+    <div id="modeBanner"></div>
     <main>
       <aside id="side">
         <section>
           <h2>Sheets</h2>
           <div id="sheets"></div>
-        </section>
-        <section>
-          <h2>Clocks &amp; resets <small>this sheet</small></h2>
-          <div id="nets"></div>
         </section>
         <section>
           <h2>Library <small>drag onto a column</small></h2>

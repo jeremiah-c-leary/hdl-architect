@@ -462,8 +462,6 @@ export function closeClockTree() {
   document.getElementById("clockTree").hidden = true;
 }
 
-document.getElementById("clockTreeBtn").onclick = () => openClockTree("clock");
-document.getElementById("resetTreeBtn").onclick = () => openClockTree("reset");
 document.getElementById("ctClose").onclick = closeClockTree;
 for (const [id, key] of [
   ["ctSysref", "sysref"],

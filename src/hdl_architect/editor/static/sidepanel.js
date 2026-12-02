@@ -1,9 +1,8 @@
-// HA 2: the side panel: the sheets, the clocks and resets (netpanel.js), the
+// HA 2: the side panel: the sheets, the
 // library of part defs to drag onto a sheet, and the interfaces (port defs)
 // to drag onto a port.
 import * as interaction from "./interaction.js";
 import * as model from "./model.js";
-import * as netPanel from "./netpanel.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
@@ -11,7 +10,6 @@ import * as svg from "./svg.js";
 export function renderSide() {
   renderSheetList();
   renderLibrary();
-  netPanel.renderNets();
   renderInterfaces();
 }
 
