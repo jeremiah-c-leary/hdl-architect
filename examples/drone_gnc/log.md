@@ -1883,3 +1883,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:15 Clicked SENSOR_XBAR: no actions. The user: "If this were a
   library part they would already exist." (IP input: the second crossbar
   needing the same actions by hand.) Chose Define actions of SENSOR_XBAR….
+- 21:16 SENSOR_XBAR's window: no items or port defs ("to be
+  expected"); Port usages shows S0 and M0 to M3. "I can't figure out which
+  M I need so I will close and check the block diagram again." Candidate
+  (77): Port usages (and the Actions tab's port lists) say where each port
+  is wired on the sheet ("M0 → IMU_CONTROL_SUBSYSTEM.csr").
