@@ -142,3 +142,18 @@ test("Assign sinks on a source's menu opens the mode on that net", async () => {
   assert.match(await canvasClass(), /assigning/);
   await E(page, "closeMode()");
 });
+
+test("the net being assigned follows into a subsystem's sheet and back up", async () => {
+  await E(page, `armNet(${net("sys_clock")})`);
+  const inner = await E(
+    page,
+    `${net("sys_clock")}.members.map((end) => end.kind === 'part' && partType('${TOP}', end.part)).find((name) => name && isSheet(name))`,
+  );
+  assert.ok(inner, "a subsystem on sys_clock");
+  await E(page, `openSheet('${inner}')`);
+  assert.ok(await E(page, "editor.armedNet"), "a net is picked inside");
+  assert.match(await canvasClass(), /assigning/);
+  await E(page, "goBack()");
+  assert.equal(await E(page, "editor.armedNet"), "sys_clock");
+  await E(page, "closeMode()");
+});
