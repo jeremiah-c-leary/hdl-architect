@@ -178,7 +178,11 @@ const TAB_TABLES = {
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
-  actionDefs: () => actionDefsTab.actionDefsTable(shown.def, drawWindow),
+  actionDefs: () =>
+    actionDefsTab.actionDefsTable(shown.def, {
+      redraw: drawWindow,
+      perform: addPerform,
+    }),
 };
 
 const TAB_HINTS = {
