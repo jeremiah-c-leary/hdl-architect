@@ -292,6 +292,12 @@ What it found (logged in log.md, numbered on from K):
     "to be completed" mark on the action def, in its description or as
     metadata), so it is neither forgotten nor flagged as an error.
 
+80. **A resizable dock**: "I spend 90% of my time in the block diagram
+    clicking and adding actions. I go to the steps to fix things. I go to
+    the sequence to double check things are working well." A drag handle
+    on the dock's top edge, the height remembered, and a way to shrink it
+    to its tab bar while walking.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
