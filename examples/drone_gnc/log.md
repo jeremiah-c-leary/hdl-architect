@@ -1937,3 +1937,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (and the self-containing detour).
 - 21:30 The user: "sequence looks correct" (three levels).
 - 21:30 Back to the top sheet to check the hierarchical sequence.
+- 21:31 Asked what ◀ does (Back: the previous sheet in history; the
+  path goes up by structure). On the top sheet, clicked Actions….
