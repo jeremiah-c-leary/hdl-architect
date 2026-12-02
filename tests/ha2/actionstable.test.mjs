@@ -441,7 +441,7 @@ test("with the dock closed, a click on a port wires as before", async () => {
   await E(page, "editor.armed = null");
 });
 
-test("Define actions of … opens the part's Actions window; what is defined there is offered", async () => {
+test("Define actions of … opens the part's Action defs; what is defined and performed there is offered", async () => {
   await E(page, "openSequence('readTemperature')");
   await waitFor(
     async () => /^▶ ethernet: click it .* cmd/.test(await hint()),
@@ -459,18 +459,39 @@ test("Define actions of … opens the part's Actions window; what is defined the
     await E(page, "document.getElementById('paTitle').textContent"),
     /^ethernet : Ethernet/,
   );
-  // + Action from the keyboard: the action def's name, then Enter.
-  // + Action names the action def; + Perform action (focused) names its
-  // perform action, getTemp suggested.
-  await E(page, "document.getElementById('paAddAction').click()");
+  // Action defs (the tab it opens on): + Action def, then its items, each
+  // a direction and an item def (named after it).
+  assert.equal(
+    await E(page, "document.querySelector('#paTabs .pk-open').dataset.tab"),
+    "actionDefs",
+  );
+  await E(page, "document.getElementById('paAddActionDef').click()");
   await page.keyboard.type("GetTemp");
   await page.keyboard.press("Enter");
-  await waitFor(
-    () =>
-      E(page, "document.activeElement.dataset.role === 'GetTemp|addPerform'"),
-    "+ Perform action focused",
+  await settled();
+  for (const [direction, itemDef] of [
+    ["in", "Axi4LiteRead"],
+    ["out", "Irq"],
+  ]) {
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-action-def=GetTemp] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
+    );
+    await page.selectOption('[data-role="GetTemp|newDirection"]', direction);
+    await page.selectOption('[data-role="GetTemp|newItemDef"]', itemDef);
+    await settled();
+  }
+  assert.deepEqual(actionDef("GetTemp").parameters, [
+    { name: "axi4LiteRead", direction: "in", type: "Axi4LiteRead" },
+    { name: "irq", direction: "out", type: "Irq" },
+  ]);
+  // Perform actions: + Perform action (getTemp suggested); each item's only
+  // fitting port is set with it.
+  await E(page, "document.querySelector('#paTabs [data-tab=actions]').click()");
+  await E(
+    page,
+    "document.querySelector('[data-role=\"GetTemp|addPerform\"]').click()",
   );
-  await page.keyboard.press("Enter");
   await waitFor(
     () => E(page, "document.querySelector('dialog.pa-dialog input') !== null"),
     "the perform action's name",
@@ -481,27 +502,13 @@ test("Define actions of … opens the part's Actions window; what is defined the
   );
   await page.keyboard.press("Enter");
   await settled();
-  await waitFor(
-    () =>
-      E(
-        page,
-        "document.querySelector('[data-action-def=GetTemp] [data-perform=getTemp]') !== null",
-      ),
-    "the new action",
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-perform=getTemp] tbody tr')].map((row) => row.querySelector('select').value)",
+    ),
+    ["cmd", "Interrupt"],
   );
-  // + Item: the direction, the port, then one of the items it carries
-  // that way (picked for you when there is only one).
-  for (const [direction, port, item] of [
-    ["in", "cmd", "axi4liteRead"],
-    ["out", "Interrupt", "irq"],
-  ]) {
-    await addPartRow("getTemp", { direction, port, item });
-    await settled();
-  }
-  assert.deepEqual(actionDef("GetTemp").parameters, [
-    { name: "axi4liteRead", direction: "in", type: "Axi4LiteRead" },
-    { name: "irq", direction: "out", type: "Irq" },
-  ]);
   await E(page, "closePartActions()");
   await clickPart("ethernet");
   await menuShowing("ethernet: in by cmd");
@@ -514,23 +521,6 @@ test("Define actions of … opens the part's Actions window; what is defined the
   ]);
   await E(page, "closeSequence()");
 });
-
-/** + Item on an action of the part's Actions window, then its direction, port and item. */
-async function addPartRow(perform, row) {
-  await E(
-    page,
-    `document.querySelector('[data-perform=${perform}] .pa-add button').click()`,
-  );
-  const draft = `[data-perform=${perform}] .pa-draft`;
-  await page.selectOption(`${draft} select >> nth=0`, row.direction);
-  await page.selectOption(`${draft} select >> nth=1`, row.port);
-  await settled();
-  const stillDraft = await E(
-    page,
-    `document.querySelector('${draft}') !== null`,
-  );
-  if (stillDraft) await page.selectOption(`${draft} select >> nth=2`, row.item);
-}
 
 /** Wait for the menu to show, headed `head`. */
 async function menuShowing(head) {

@@ -77,7 +77,7 @@ test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops"
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Parts ▸ Open… opens the part def window over it (Items, Port defs, Port usages, Actions); Esc closes one window at a time", async () => {
+test("Parts ▸ Open… opens the part def window over it (Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
   await E(page, "document.querySelector('#pkTabs [data-tab=parts]').click()");
   await E(
     page,
@@ -96,7 +96,7 @@ test("Parts ▸ Open… opens the part def window over it (Items, Port defs, Por
       page,
       "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
     ),
-    ["items", "portDefs", "ports", "actions"],
+    ["items", "portDefs", "ports", "actionDefs", "actions"],
   );
   await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
   assert.ok(

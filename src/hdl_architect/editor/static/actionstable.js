@@ -531,7 +531,7 @@ function askedPerform(value, performer) {
   partActionsWindow.openPartActions(
     performer.part,
     performer.partDef,
-    "actions",
+    "actionDefs",
   );
   return null;
 }

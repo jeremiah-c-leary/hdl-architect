@@ -169,7 +169,8 @@ function startEntries(action, partName) {
 function defineEntry(partName, defName) {
   return {
     label: `Define actions of ${partName}…`,
-    act: () => partActionsWindow.openPartActions(partName, defName, "actions"),
+    act: () =>
+      partActionsWindow.openPartActions(partName, defName, "actionDefs"),
   };
 }
 

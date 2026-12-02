@@ -269,6 +269,7 @@ def add_step(
         raise OpError("exists", f"{found.action['name']} already has a step {name}")
     performer = short(find_part(found.owner, step["part"])["type"])
     action_name = step.get("action") or pascal(name)
+    check_not_inside_itself(model, found.action["name"], action_name)
     check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, step.get("perform")))
     notes = []
@@ -367,6 +368,7 @@ def set_step_action(
     the_step = find_step(found.action, step)
     performer = step_performer(found, step)
     action_def(model, action)  # it must exist
+    check_not_inside_itself(model, found.action["name"], action)
     if performer:
         check_performs(model, performer, action)
     notes = []
@@ -396,6 +398,30 @@ def set_step_perform(model: Model, sheet: str, perform: str, change: dict) -> Re
     target = {"part": part, "perform": chosen["name"]}
     notes += set_step_part(model, sheet, perform, step, target).notes
     return Result([], notes)
+
+
+def check_not_inside_itself(model: Model, container: str, step_def: str) -> None:
+    """A step's action def must not be, or contain, the action def it is a
+    step of: an action inside itself (WriteImuRegister performed at two
+    levels and walked at the lower one, 2026-12-01)."""
+    todo, seen = [short(step_def)], set()
+    while todo:
+        name = todo.pop()
+        if name == short(container):
+            raise OpError(
+                "inside_itself",
+                f"{short(step_def)} is, or contains, {short(container)}: an "
+                "action cannot be a step of itself. Give this level its own "
+                "action def.",
+            )
+        if name in seen:
+            continue
+        seen.add(name)
+        entry = model.action_defs.get(name)
+        if entry:
+            todo += [
+                short(s["type"]) for s in entry[2].get("actions", []) if s.get("type")
+            ]
 
 
 def step_performer(found: Performance, step: str) -> str | None:

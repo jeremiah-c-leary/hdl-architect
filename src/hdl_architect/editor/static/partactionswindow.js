@@ -39,6 +39,7 @@ import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
+import * as actionDefsTab from "./partactiondefstab.js";
 import * as itemsTab from "./partitemstab.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portsTab from "./partportstab.js";
@@ -50,33 +51,23 @@ import * as svg from "./svg.js";
 let shown = null;
 /** The tab shown: "ports" or "actions". */
 let openTab = "actions";
-/** Rows added with + Item, not saved until an item is chosen: perform -> [{key, direction, port}]. */
-const drafts = new Map();
 /** A saved row whose port was changed, its item not chosen yet: "perform|item" -> port. */
 const pendingPorts = new Map();
-let draftCount = 0;
-/** Action defs made with + Action that no perform uses yet (a group with only + Perform action). */
-const draftDefs = [];
 
 const HEADINGS = ["Direction", "Port", "Item", "Item def", ""];
-const DIRECTIONS = [
-  ["in", "in"],
-  ["out", "out"],
-];
 
 // ------------------------------------------------------------------ open and close
 
 /**
  * Open the window on a part usage of the open sheet and its part def, on
- * `tab` ("ports" or "actions"); else on the first tab with something to
+ * `tab` ("items", "portDefs", "ports", "actionDefs" or "actions"); else on the first tab with something to
  * fix, else on Actions.
  */
 export function openPartActions(part, def, tab) {
   shown = { part, def };
-  drafts.clear();
   pendingPorts.clear();
-  draftDefs.length = 0;
   portDefsTab.clearPicks();
+  actionDefsTab.clearDrafts();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
   drawWindow();
@@ -105,7 +96,6 @@ function focusFirst() {
 }
 
 svg.$("paClose").onclick = closePartActions;
-svg.$("paAddAction").onclick = () => newAction();
 document.addEventListener("keydown", (event) => {
   if (
     event.key === "Escape" &&
@@ -128,7 +118,7 @@ function drawWindow() {
   body.innerHTML = "";
   if (!model.partDef(shown.def)) return;
   drawTabs();
-  svg.$("paAddAction").hidden = openTab !== "actions";
+  svg.$("paAddAction").hidden = true; // each tab has its + at the bottom
   body.append(tabHint());
   drawTab(body);
 }
@@ -146,7 +136,7 @@ function drawActions(body) {
       dom.element(
         "div",
         "hint-s pa-empty",
-        "No actions yet: + Action defines one.",
+        "No action defs yet: + Action def on Action defs.",
       ),
     );
 }
@@ -175,7 +165,12 @@ const TABS = [
     label: "Port usages",
     count: () => portsTab.problemCount(shown.def),
   },
-  { key: "actions", label: "Actions", count: () => actionsToFix() },
+  {
+    key: "actionDefs",
+    label: "Action defs",
+    count: () => actionDefsTab.problemCount(shown.def),
+  },
+  { key: "actions", label: "Perform actions", count: () => actionsToFix() },
 ];
 
 /** The tables of the tabs before Actions. */
@@ -183,6 +178,7 @@ const TAB_TABLES = {
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
+  actionDefs: () => actionDefsTab.actionDefsTable(shown.def, drawWindow),
 };
 
 const TAB_HINTS = {
@@ -192,8 +188,10 @@ const TAB_HINTS = {
     "Everything about each port def [port def] this part's ports use, and new ones: its description, its items, its signals and its settings. Each change saves as you go.",
   ports:
     "Each port [port usage] of this part def, in its order, and its port def. Change… picks one (this part's first, then the design's, then the library's; type to narrow). What it carries is on Port defs.",
+  actionDefs:
+    "What this part def can do [action def]: each one's items, with no ports. An action def has one breakdown wherever it is performed, so each level gets its own.",
   actions:
-    "What this part def can do, by action def (its items) and perform action (their ports). The walk offers only these. + Item and its ✕ are on the first perform: they change every perform.",
+    "Where each action's items travel on this part [perform action usage]: a port for each item, of its item def. The walk offers only these. + Perform action under an action def (from Action defs).",
 };
 
 /** [Ports ⚠1] [Actions ✓]: left to right, the order they depend on each other. */
@@ -224,31 +222,27 @@ function tabHint() {
   return dom.element("div", "hint-s pa-hint", TAB_HINTS[openTab]);
 }
 
-/** Actions with something to fix: no items yet, or an item with no port or no item def. */
+/** Perform actions with something to fix: an item with no port (no items, or none typed: Action defs). */
 function actionsToFix() {
   const performs = model.partDef(shown.def).performs || [];
   return performs.filter(actionNeedsFixing).length;
 }
 
 function actionNeedsFixing(perform) {
-  const items = actionItems(perform);
-  if (!items.length) return true;
-  return items.some((item) => !portEnd(perform, item) || !item.type);
+  return actionItems(perform).some((item) => !portEnd(perform, item));
 }
 
 // ------------------------------------------------------------------ groups by action def
 
-/** [{actionDef, performs}]: in the order the part def first performs each, then the drafts. */
+/** [{actionDef, performs}]: the Action defs tab's action defs, each with this part's performs of it. */
 function actionGroups() {
-  const groups = new Map();
-  for (const perform of model.partDef(shown.def).performs || []) {
-    const actionDef = model.unqualifiedName(perform.type);
-    if (!groups.has(actionDef)) groups.set(actionDef, []);
-    groups.get(actionDef).push(perform);
-  }
-  const drafted = draftDefs.filter((name) => !groups.has(name));
-  for (const name of drafted) groups.set(name, []);
-  return [...groups].map(([actionDef, performs]) => ({ actionDef, performs }));
+  const performs = model.partDef(shown.def).performs || [];
+  return actionDefsTab.actionDefNamesOf(shown.def).map((actionDef) => ({
+    actionDef,
+    performs: performs.filter(
+      (perform) => model.unqualifiedName(perform.type) === actionDef,
+    ),
+  }));
 }
 
 /** An action def: its heading, its performs, and + Perform action. */
@@ -258,15 +252,13 @@ function groupBlock(group) {
   block.append(groupHeading(group));
   const shared = group.performs.length ? sharedNote(group.performs[0]) : null;
   if (shared) block.append(shared);
-  group.performs.forEach((perform, index) =>
-    block.append(actionBlock(perform, index === 0)),
-  );
+  for (const perform of group.performs) block.append(actionBlock(perform));
   if (!group.performs.length)
     block.append(
       dom.element(
         "div",
         "hint-s pa-empty",
-        "No perform action yet: + Perform action, then its items (+ Item).",
+        "Not performed here yet: + Perform action, then a port for each item.",
       ),
     );
   block.append(addPerformButton(group));
@@ -298,13 +290,12 @@ function addPerformButton(group) {
   return holder;
 }
 
-/** A perform action: its heading, the table of its items, and (the first) + Item. */
-function actionBlock(perform, isFirst) {
+/** A perform action: its heading and the table of its items, a port for each. */
+function actionBlock(perform) {
   const block = dom.element("div", "pa-action");
   block.dataset.perform = perform.name;
   block.append(actionHeading(perform));
-  block.append(itemsTable(perform, isFirst));
-  if (isFirst) block.append(addItemButton(perform));
+  block.append(itemsTable(perform));
   return block;
 }
 
@@ -325,14 +316,11 @@ function actionItems(perform) {
   return (definition && definition.parameters) || [];
 }
 
-function itemsTable(perform, isFirst) {
+function itemsTable(perform) {
   const table = dom.element("table", "pa-table");
   table.append(tableHead());
   const rows = dom.element("tbody");
-  for (const item of actionItems(perform))
-    rows.append(savedRow(perform, item, isFirst));
-  const drafted = isFirst ? drafts.get(perform.name) || [] : [];
-  for (const draft of drafted) rows.append(draftRow(perform, draft));
+  for (const item of actionItems(perform)) rows.append(savedRow(perform, item));
   table.append(rows);
   return table;
 }
@@ -351,22 +339,10 @@ function cell(content) {
   return made;
 }
 
-function addItemButton(perform) {
-  const holder = dom.element("div", "pa-add");
-  holder.append(
-    dom.button(
-      "+ Item",
-      `An item ${perform.name} gets or gives, by a port`,
-      () => addDraft(perform),
-    ),
-  );
-  return holder;
-}
-
 // ------------------------------------------------------------------ a saved row
 
 /** An item of the action def: its direction, its port and the port's item, its item def. */
-function savedRow(perform, item, isFirst) {
+function savedRow(perform, item) {
   const key = `${perform.name}|${item.name}`;
   const end = shownEnd(perform, item, key);
   const row = dom.element("tr", "pa-row");
@@ -382,7 +358,7 @@ function savedRow(perform, item, isFirst) {
   carried.onchange = () => moveLine(perform, item, [end.port, carried.value]);
   row.append(cell(carried));
   row.append(cell(itemDefText(item)));
-  row.append(cell(isFirst ? removeItemButton(perform, item) : ""));
+  row.append(cell(""));
   return row;
 }
 
@@ -407,12 +383,6 @@ function typeText(item) {
   return model.unqualifiedName(item.type);
 }
 
-function removeItemButton(perform, item) {
-  return dom.button("✕", `Remove ${item.name} from the action def`, () =>
-    removeLine(perform, item),
-  );
-}
-
 /** A new port for a saved row: its item picked if only one fits, else asked for. */
 function pickSavedPort(perform, item, port) {
   const key = `${perform.name}|${item.name}`;
@@ -433,52 +403,6 @@ function pickSavedPort(perform, item, port) {
 }
 
 // ------------------------------------------------------------------ a new row (+ Item)
-
-/** A row added with + Item: direction, then port, then its item. */
-function draftRow(perform, draft) {
-  const key = `${perform.name}|${draft.key}`;
-  const row = dom.element("tr", "pa-row pa-draft");
-  const direction = dom.picker(DIRECTIONS, draft.direction);
-  direction.dataset.role = `${key}|direction`;
-  direction.onchange = () =>
-    pickDraftDirection(perform, draft, direction.value);
-  row.append(cell(direction));
-  const want = { direction: draft.direction };
-  const port = portSelect(want, draft.port, "choose a port…");
-  port.dataset.role = `${key}|port`;
-  port.onchange = () => pickDraftPort(perform, draft, port.value);
-  row.append(cell(port));
-  const carried = itemSelect(want, { port: draft.port, item: "" });
-  carried.dataset.role = `${key}|item`;
-  carried.onchange = () => addLine(perform, draft, carried.value);
-  row.append(cell(carried), cell(""));
-  row.append(cell(discardButton(perform, draft)));
-  return row;
-}
-
-function discardButton(perform, draft) {
-  return dom.button("✕", "Discard this row", () => {
-    discardDraft(perform, draft);
-    drawWindow();
-  });
-}
-
-function pickDraftDirection(perform, draft, direction) {
-  Object.assign(draft, { direction, port: "" });
-  drawWindow();
-  focusRole(`${perform.name}|${draft.key}|port`);
-}
-
-function pickDraftPort(perform, draft, port) {
-  draft.port = port;
-  const only = port && onlyItem(port, { direction: draft.direction }, "");
-  if (only) {
-    addLine(perform, draft, only);
-    return;
-  }
-  drawWindow();
-  focusRole(`${perform.name}|${draft.key}|item`);
-}
 
 // ------------------------------------------------------------------ choices
 
@@ -606,40 +530,11 @@ async function change(operation, args) {
   return result;
 }
 
-function addDraft(perform) {
-  draftCount += 1;
-  const draft = { key: `new${draftCount}`, direction: "in", port: "" };
-  const list = drafts.get(perform.name) || [];
-  list.push(draft);
-  drafts.set(perform.name, list);
-  drawWindow();
-  focusRole(`${perform.name}|${draft.key}|port`);
-}
-
-function discardDraft(perform, draft) {
-  const list = drafts.get(perform.name) || [];
-  list.splice(list.indexOf(draft), 1);
-}
-
 function focusRole(role) {
   const element = svg
     .$("paBody")
     .querySelector(`[data-role="${CSS.escape(role)}"]`);
   if (element) element.focus();
-}
-
-async function addLine(perform, draft, portItem) {
-  if (!portItem) return;
-  discardDraft(perform, draft);
-  const args = {
-    def: shown.def,
-    perform: perform.name,
-    direction: draft.direction,
-    port: draft.port,
-    portItem,
-  };
-  const result = await change("add_action_line", args);
-  if (!result) drawWindow();
 }
 
 function clearPort(perform, item) {
@@ -664,13 +559,6 @@ function moveLine(perform, item, end) {
   });
 }
 
-function removeLine(perform, item) {
-  const actionDef = model.unqualifiedName(perform.type);
-  const question = `Remove ${item.name} from ${actionDef}? Every part def that performs it loses it, and the flows to it go.`;
-  if (!confirm(question)) return;
-  change("delete_action_item", { action: actionDef, item: item.name });
-}
-
 function deleteAction(perform) {
   const used = stepsUsing(perform);
   const steps = used
@@ -686,29 +574,6 @@ function deleteAction(perform) {
 }
 
 // ------------------------------------------------------------------ + Action and + Perform action
-
-/** + Action: a new action def, a group with no perform yet (+ Perform action next). */
-async function newAction() {
-  const field = dom.input("e.g. ForwardWrite", "");
-  const pressed = await formDialog.askInDialog({
-    title: `New action def of ${shown.def}`,
-    hint: "The action def's name. Then + Perform action under it, and its items (+ Item).",
-    body: [formDialog.labelled("Action def", field)],
-    canSave: () => canSaveNewAction(field.value.trim()),
-    focus: field,
-    okText: "OK",
-    className: "pa-dialog",
-  });
-  if (pressed !== "ok") return;
-  draftDefs.push(field.value.trim());
-  drawWindow();
-  focusRole(`${field.value.trim()}|addPerform`);
-}
-
-function canSaveNewAction(actionDef) {
-  if (!state.NAME_RE.test(actionDef)) return false;
-  return !performsDef(shown.def, actionDef) && !draftDefs.includes(actionDef);
-}
 
 function usageName(actionDef) {
   return actionDef.charAt(0).toLowerCase() + actionDef.slice(1);
@@ -753,25 +618,46 @@ function canSaveName(name) {
 
 async function addPerform(actionDef, name) {
   const args = { def: shown.def, action: actionDef, name };
+  const ports = onlyPorts(actionDef);
+  if (Object.keys(ports).length) args.ports = ports;
   const result = await change("add_part_action", args);
   if (!result) return;
-  const index = draftDefs.indexOf(actionDef);
-  if (index >= 0) draftDefs.splice(index, 1);
   drawWindow();
   focusNewAction(result.data.name);
 }
 
 /** ✕ on a group: every perform of the action def goes, and the action def unless used elsewhere. */
 function deleteGroup(group) {
-  if (!group.performs.length) {
-    draftDefs.splice(draftDefs.indexOf(group.actionDef), 1);
-    drawWindow();
-    return;
-  }
+  if (!group.performs.length) return;
   const count = group.performs.length;
   const question = `Delete ${group.actionDef} from ${shown.def}: its ${count} perform action(s), their ports, and the action def unless something else uses it?`;
   if (!confirm(question)) return;
   change("delete_part_action_def", { def: shown.def, action: group.actionDef });
+}
+
+/**
+ * {item: {port, portItem}} for each of the action def's items that exactly
+ * one port fits (of its item def, that way): set with the perform, one
+ * undo step; the others are chosen in the table.
+ */
+function onlyPorts(actionDef) {
+  const definition = model.definition(actionDef);
+  const ports = {};
+  for (const item of (definition && definition.parameters) || []) {
+    const fitting = fittingEnds({ direction: item.direction, type: item.type });
+    if (fitting.length === 1) ports[item.name] = fitting[0];
+  }
+  return ports;
+}
+
+/** Every {port, portItem} of this part that carries an item of that kind that way. */
+function fittingEnds(want) {
+  return carryingPorts().flatMap((port) =>
+    itemsCarried(model.portId(port), want).map((carried) => ({
+      port: model.portId(port),
+      portItem: carried.name,
+    })),
+  );
 }
 
 /** The new action's first port to choose, else its + Item. */

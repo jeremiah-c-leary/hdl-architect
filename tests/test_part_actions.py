@@ -474,3 +474,39 @@ def test_a_specialized_interface_inherits_signals_settings_and_items(design, tmp
     rcvr = next(port for port in timestamp.ports if port.name == "rcvr")
     assert [(s.name, s.direction) for s in rcvr.signals] == [("data", "in")]
     assert rcvr.params["baud"] == 100000
+
+
+def test_an_action_def_is_made_alone_then_performed_and_never_inside_itself(design):
+    design.run("add_action_def", **{"def": "Timestamp"}, name="WriteCounter")
+    assert "WriteCounter" in design.model.action_defs
+    assert "performs" not in design.part_def("Timestamp")
+    design.run(
+        "add_action_item",
+        action="WriteCounter",
+        name="write",
+        direction="in",
+        type="RegisterWrite",
+    )
+    design.run("add_part_action", **{"def": "Timestamp"}, action="WriteCounter")
+    assert (
+        design.refused("delete_action_def", name="WriteCounter") == "in_use"
+    )  # performed
+    # an action cannot be a step of itself, nor of something inside it
+    design.run("add_action", sheet=TOP, name="Write the counter")
+    scenario = design.part_def(TOP)["performs"][-1]
+    before = copy.deepcopy(design.docs)
+    assert (
+        design.refused(
+            "add_step",
+            sheet=TOP,
+            perform=scenario["name"],
+            name="again",
+            part="timestamp",
+            action=scenario["type"],
+        )
+        == "inside_itself"
+    )
+    assert design.docs == before
+    design.run("add_action_def", **{"def": "Timestamp"}, name="Spare")
+    design.run("delete_action_def", name="Spare")
+    assert "Spare" not in design.model.action_defs

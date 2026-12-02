@@ -412,21 +412,21 @@ call the actions of a composed action def "steps": `add_step`, ...)
   def)"; **+ Port usage** picks a port def the same way, then the New port
   window; ✕ deletes a port and its wires; ⚠ for a port with no port def. Deleting goes right to
   left: an item an action uses, then the port def's item, then the item
-  def. The library's are read-only here. **Actions** defines
-  what the part def can do, before any step uses it (decided 2026-11-29:
-  define first), grouped by [action def] (the user's idea): **+ Action**
-  makes an action def (a group), **+ Perform action** under it a [perform
-  action usage] (named `forwardWrite`, then `forwardWrite_2`, ... to
-  rename). The action def owns the items: **+ Item** and an item's ✕ are
-  on the group's first perform only and change every perform's rows; each
-  perform chooses its own ports (the flows). A row: Direction, Port, Item
-  (one the port carries that way, of the item's item def), Item def; the
-  port first, then its item, picked when only one fits. ✕ on a perform
-  deletes it (its flows and its steps' allocations); ✕ on the group
-  deletes all its performs and the action def unless something else uses
-  it (one undo step). ⚠ for an action with no items, or an item with no
-  port or no item def. "used by N steps" counts the steps allocated to a
-  perform. Clocks and resets are not offered: they are nets, not data.
+  def. The library's are read-only here. **Action defs** [action def] (2026-12-01: "an action def and a perform
+  action tab"): what the part def can do, with no ports: the action defs
+  it performs, and the design's that nothing performs or uses yet (a new
+  one). Each a group: its header says where it is performed here, who
+  else performs it, and whether it is broken down on a sheet (an action
+  def has one breakdown wherever it is performed: give each level its
+  own); Description, **Rename…**, ✕; its Items (direction, name, item def:
+  **+ Item** picks a direction and an item def, named after it); **+
+  Action def**. **Perform actions** [perform action usage]: each action
+  def with this part's performs of it; **+ Perform action** (each item's
+  only fitting port set with it); a row per item, its Port and the port's
+  Item chosen from what carries its item def that way; ✕ on a perform or
+  on the group. The core refuses a step that would put an action inside
+  itself. "Define actions of …" in the walk opens Action defs. Clocks and
+  resets are not offered: they are nets, not data.
 - **What a port carries** comes from its interface: the library's
   interfaces declare the standard protocols' items (AXI4-Lite: `write`,
   `writeResponse`, `readRequest`, `readData`; SPI, I2C, UART, MDIO, RGMII,
