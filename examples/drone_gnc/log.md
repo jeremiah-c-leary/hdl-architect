@@ -1838,3 +1838,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 08:14 Break (the user to work). Next: "Software commands scheduled
   read of IMU" through three levels (top, ESS, IMU control), defining
   actions on the way.
+
+### Scenario: Software commands scheduled read of IMU (three levels)
+
+- 21:03 Started. The user: "okay, I am ready to start this scenario."
+  Plan: top sheet (PS, AXI4LITE_XBAR_S1_M2 forwardWrite_M1 and
+  forwardWriteResponse_M1, EXTERNAL_SENSOR_SUBSYSTEM), then inside ESS
+  (csr, SENSOR_XBAR M0, IMU_CONTROL_SUBSYSTEM), then inside IMU control
+  (csr, REG_FILE). No part on the way below the top has actions yet.
