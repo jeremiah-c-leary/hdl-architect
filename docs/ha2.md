@@ -282,15 +282,17 @@ actions, each performed by a part of the sheet; an item an action gets or
 gives travels "via a port" (HANDOFF decision 13). (The core and `ha op`
 call the actions of a composed action def "steps": `add_step`, ...)
 
-- **The actions banner** (under the resource banner) shows the open
-  action: its group's number, its name, how far it is walked (○ not walked,
+- **The scenarios banner** (under the resource banner; "Actions" until
+  2026-12-01, renamed once a part def had actions of its own: a scenario is
+  in SysML an action def the sheet performs) shows the open
+  scenario: its group's number, its name, how far it is walked (○ not walked,
   ◐ walking, ● walked, ⚠ and a count for steps no part performs and items
   with no wire), and the same over all the sheet's actions ("9 of 37
   walked · ⚠ 4"). **Sequence** and **Steps** open the dock under the sheet
   on that view (pressed again, they close it); **Footprint** lights the
   action up on the sheet; **✕** closes the action.
-- **Actions…** (on the banner) opens the window of the sheet's actions
-  (its scenarios), filed in **groups** you make: 1.0 Status and control,
+- **Scenarios…** (on the banner) opens the window of the sheet's
+  scenarios, filed in **groups** you make: 1.0 Status and control,
   1.1 External indicators, ... A group is a SysML package inside the file's
   package (schema 0.12); filing an action moves its action def there, the
   perform stays on the sheet's part def. The numbers come from the order.
@@ -340,7 +342,7 @@ call the actions of a composed action def "steps": `add_step`, ...)
     the action's own item. "nobody yet" and ⚠ mark an egress nothing takes
     and an ingress nothing feeds; ⚠ also marks a hop with no wire.
   - **Building it: walk the sheet.** With the dock open (Ctrl+Enter in
-    the Actions window opens it, with the Footprint on), click the
+    the Scenarios window opens it, with the Footprint on), click the
     sheet's own port the request comes in by: its wire and the part it
     reaches light up, marked **▶ next**. Click that part: a menu of the
     action defs it performs that come in by that port, one entry per exit

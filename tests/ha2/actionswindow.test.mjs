@@ -279,7 +279,7 @@ test("Ctrl+Enter opens an action: the banner shows its group, name and views", a
   );
   assert.match(await banner(), /PPS asserts/, "the action stays open");
   await E(page, "document.querySelector('.ab-close').click()");
-  assert.match(await banner(), /No action open/);
+  assert.match(await banner(), /No scenario open/);
 });
 
 test("Delete on a group moves what it holds up a level", async () => {

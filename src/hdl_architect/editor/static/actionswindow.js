@@ -1,4 +1,5 @@
-// HA 2: the Actions window (Actions… on the actions banner, decided with the
+// HA 2: the Scenarios window (Scenarios… on the banner; called Actions until
+// 2026-12-01, when a part def got actions of its own; decided with the
 // user 2026-11-29): the open sheet's actions, filed in groups the user makes
 // (SysML packages inside the file's package: core/action_groups.py), with
 // how far each is walked.
@@ -149,7 +150,7 @@ function drawWindow() {
 
 function drawTree() {
   const tree = actionTree.actionTree(state.editor.sheet);
-  svg.$("avTitle").textContent = `Actions of ${state.editor.sheet}`;
+  svg.$("avTitle").textContent = `Scenarios of ${state.editor.sheet}`;
   const body = svg.$("avTree");
   body.innerHTML = "";
   if (!tree) return;
@@ -181,7 +182,7 @@ function emptyNote() {
   return dom.element(
     "div",
     "hint-s av-empty",
-    "No actions yet: + Action makes one, + Group a group to file them in.",
+    "No scenarios yet: + Scenario makes one, + Group a group to file them in.",
   );
 }
 
@@ -418,7 +419,7 @@ function parentOf(group) {
 /** + Action: a new action the sheet performs, in the selected group. */
 function newAction(row) {
   const name = dialogs.askReadableName(
-    "Name of the new action (Software arms motors):",
+    "Name of the new scenario (Software arms motors):",
     "",
   );
   if (!name) return;
@@ -453,7 +454,7 @@ function deleteRow(row) {
 }
 
 function deleteGroup(row) {
-  const question = `Delete group ${row.node.number} ${row.node.name}? What it holds moves up a level; no action is deleted.`;
+  const question = `Delete group ${row.node.number} ${row.node.name}? What it holds moves up a level; no scenario is deleted.`;
   if (!confirm(question)) return;
   change("delete_action_group", { group: row.node.path });
 }
@@ -617,7 +618,7 @@ function groupMenu(row) {
   return [
     { head: `${row.node.number} ${row.node.name}` },
     { label: "New group after it (Enter)", act: () => newGroup(row) },
-    { label: "New action in it", act: () => newAction(row) },
+    { label: "New scenario in it", act: () => newAction(row) },
     { label: "Rename… (F2)", act: () => renameGroup(row) },
     { label: "Delete group (Delete)", act: () => deleteRow(row) },
   ];

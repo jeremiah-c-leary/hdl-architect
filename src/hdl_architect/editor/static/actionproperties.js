@@ -74,7 +74,7 @@ function groupLabel(group) {
 function propertiesDialog(form) {
   const { fields, entry } = form;
   return {
-    title: "Properties of an action",
+    title: "Properties of a scenario",
     hint: `Performed by ${state.editor.sheet} as ${entry.perform}.`,
     body: [
       formDialog.labelled("Name", fields.name),
