@@ -1874,3 +1874,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:12 Opened the ESS sheet (level 2).
 - 21:13 Clicked Actions… on the ESS sheet.
 - 21:13 Opened WriteImuRegister on the ESS sheet (double-click).
+- 21:15 The user: "I can't tell if the csr port is highlighted already.
+  It seems like it should be and then the xbar should be highlighted also
+  because that is the only option. I click the csr port and the xbar
+  highlights." Candidate (76): a breakdown starts by itself at the edge
+  port its input comes in by (the subsystem's flow csr.write ->
+  writeImuRegister.write says so), with ▶ on the part that wire reaches.
