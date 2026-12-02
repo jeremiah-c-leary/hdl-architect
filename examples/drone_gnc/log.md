@@ -1847,3 +1847,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (csr, SENSOR_XBAR M0, IMU_CONTROL_SUBSYSTEM), then inside IMU control
   (csr, REG_FILE). No part on the way below the top has actions yet.
 - 21:04 Clicked Actions… in the banner.
+- 21:04 Opened "software commands scheduled read of IMU" (double-click).
