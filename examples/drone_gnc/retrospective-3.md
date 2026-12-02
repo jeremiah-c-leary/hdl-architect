@@ -244,3 +244,54 @@ that tab: its rows are the part's own ports, whose order is the grouping
 there.)
 
 "I think now I can move forward with step 7."
+
+## Addendum: three scenarios after the rework (12-01)
+
+With the reworked windows, step 7 went quickly:
+
+| Scenario | Time | What it tested |
+|---|---|---|
+| Data from RC receiver received | "maybe 10 min" | an interrupt to the PS; re-walked from the sheet's edge port |
+| RxMessageOnReceiver, inside the communication subsystem | a few min | the first breakdown, then ▶ in the top sheet's sequence |
+| Software commands scheduled read of IMU | 26 min (21:03 to 21:29) | a register write through three levels: top, the external sensor subsystem, the IMU control subsystem, REG_FILE; actions defined on the way at each level |
+
+The user's view (12-01, after the three-level scenario):
+
+> "I knew what I had to do so it was quick and painless. Walking through
+> the tabs from left to right seemed to help for some reason. Having the
+> sequence as a visual feedback was helpful. Having the define option on
+> part usages was very helpful. I didn't have to mouse around and find a
+> menu option somewhere else. Defining the actions was easy, but we also
+> know they are not complete. Maybe that is also a 'feature' where we can
+> partially define an action def? I like how defining an action on a
+> subsystem that it then shows up in the actions in the subsystems sheet.
+> Overall the navigation was quick. The footprint helps because it focuses
+> me on what is next. Not sure if there is a better way to do it. A
+> progressive method where we start somewhere and then add blocks as paths
+> are selected doesn't seem like it would be as helpful as seeing the
+> entire block diagram. I had no real problems and it felt quick with very
+> little friction."
+
+What it found (logged in log.md, numbered on from K):
+
+74. **Start: offers actions that take an input** (the PS's interrupt and
+    write-response actions); only those that take nothing in can start.
+75. **The part def window, opened from the walk, covers its context**: the
+    scenario's name, the diagram, the ▶ ("I have no visual reference").
+76. **A breakdown could start by itself** at the edge port its input comes
+    in by: one start, one next part.
+77. **Ports don't say where they are wired** (which M of SENSOR_XBAR reaches
+    the IMU control subsystem): Port usages and the port lists could.
+78. **An action def reused at another level was not warned about, and an
+    action containing itself was not refused** (WriteImuRegister on both
+    subsystems; recovered with one undo). The one that can damage the
+    model.
+79. **Partly defined action defs as a feature** (the user's question): the
+    write actions have no writeResponse yet, on purpose. ⚠ already marks an
+    item with no port; what is missing on purpose could be said too (a
+    "to be completed" mark on the action def, in its description or as
+    metadata), so it is neither forgotten nor flagged as an error.
+
+Not a candidate: building the diagram up as paths are chosen. The user
+prefers the whole block diagram with the footprint lighting the next part.
+
