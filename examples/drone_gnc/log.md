@@ -1905,3 +1905,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Candidate (78): + Action warns when the name is an existing action def
   (with who performs it, and whether it is broken down); the core refuses
   an action def that contains itself.
+- 21:22 The user (messages crossed) closed the window, clicked
+  IMU_CONTROL_SUBSYSTEM and picked WriteImuRegister: the model now has
+  WriteImuRegister containing writeImuRegister : WriteImuRegister (itself).
+  Claude: undo it (one ↶), then the fix above.
