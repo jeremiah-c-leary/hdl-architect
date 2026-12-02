@@ -1919,3 +1919,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:25 The user checked the ESS sequence: "it looks correct".
 - 21:25 Moving to the IMU control subsystem's sheet (level 3).
 - 21:25 Clicked Actions… on the IMU control sheet.
+- 21:26 Opened WriteImuControlRegister (double-click).
