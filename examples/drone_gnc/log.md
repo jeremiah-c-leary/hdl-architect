@@ -1866,3 +1866,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (a side panel, not a full overlay).
 - 21:11 The user: "my names are not going to be 'good' for this
   example, but they will be good enough to get through the process."
+- 21:12 The user made WriteImuRegister on EXTERNAL_SENSOR_SUBSYSTEM and
+  added it to the walk.
