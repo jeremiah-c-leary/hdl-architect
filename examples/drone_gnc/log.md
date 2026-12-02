@@ -1950,3 +1950,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   sequence shows all three levels (PS → xbar → ESS[SENSOR_XBAR →
   ICS[REG_FILE]]).
 - 21:34 The user: "we can stop logging." End of this scenario's log.
+
+- 23:29 Step 7 (actions) called done by the user: "I think I good to call
+  step 7 done." Open in the model: AXI4LITE_XBAR_S1_M2's actions deleted
+  (to be rebuilt), and the scenario links that went with ForwardWrite's
+  write_2. Candidates 49 to 84 in retrospective-3.md.
