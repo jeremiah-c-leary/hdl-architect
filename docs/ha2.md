@@ -150,7 +150,9 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
   port ▸ **Assign sinks**: the sheet dims, the net's ports stay lit, and
   every port that can join it glows in the net's colour. Click one to put
   it on the net, again to take it off; Esc stops assigning (the mode stays
-  open, also from sheet to sheet); ✕ or the top bar button closes the mode.
+  open, also from sheet to sheet, and the net follows: inside a subsystem
+  it is the net of the subsystem's own port on it, back up the net that
+  port is on); ✕ or the top bar button closes the mode.
   A click on a clock port outside the mode still offers its nets in a menu.
   A net takes ports of its own kind; a port of another kind (a clock port
   on the SYSREF net) is offered a type change to fit.
