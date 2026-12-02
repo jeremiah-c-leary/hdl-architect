@@ -254,7 +254,9 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .cb-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #d8dde5; }
 .cb-count, .cb-unassigned { color: #6b7686; }
 .cb-done { color: rgb(21, 128, 61); }
-#canvas.assigning .wire, #canvas.assigning .comp, #canvas.assigning .comp-name, #canvas.assigning .comp-type, #canvas.assigning .port-type, #canvas.assigning .pair, #canvas.assigning .port-label:not(.lit), #canvas.assigning .net-tag:not(.lit), #canvas.assigning .port:not(.halo, .on-armed), #canvas.assigning .edge-port:not(.halo, .on-armed) { opacity: 0.2; }
+#canvas.assigning .wire, #canvas.assigning .comp, #canvas.assigning .port-type, #canvas.assigning .pair, #canvas.assigning .port-label:not(.lit), #canvas.assigning .net-tag:not(.lit), #canvas.assigning .port:not(.halo, .on-armed), #canvas.assigning .edge-port:not(.halo, .on-armed) { opacity: 0.2; }
+#canvas.assigning .comp-name { fill: #1d2430; font-weight: 600; }
+#canvas.assigning .comp-type { opacity: 0.6; }
 #canvas.assigning .halo { stroke-width: 2; cursor: pointer; }
 #canvas.assigning .on-armed { cursor: pointer; }
 #canvas.assigning .port-label.lit { fill: #1d2430; font-weight: 600; }
