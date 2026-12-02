@@ -1848,3 +1848,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (csr, REG_FILE). No part on the way below the top has actions yet.
 - 21:04 Clicked Actions… in the banner.
 - 21:04 Opened "software commands scheduled read of IMU" (double-click).
+- 21:05 Clicked PS. The user: "interrupt*Asserts is show even though
+  their are inputs only. Same with FpdCsr1WriteResponse." The Start: menu
+  lists every action of the part; one that takes an input cannot start a
+  walk. Candidate (74): offer to start with only actions that take
+  nothing in (scope the choices).
