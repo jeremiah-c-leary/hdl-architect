@@ -1890,3 +1890,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   is wired on the sheet ("M0 → IMU_CONTROL_SUBSYSTEM.csr").
 - 21:17 Checked the diagram: M0.
 - 21:18 Added ForwardWrite and a perform for M0 on SENSOR_XBAR.
+- 21:18 Closed the window; clicked SENSOR_XBAR.
