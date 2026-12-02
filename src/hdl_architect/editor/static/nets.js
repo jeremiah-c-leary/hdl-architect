@@ -332,15 +332,64 @@ export function armedNetOf(D) {
   return netsOf(D).nets.find((net) => net.name === editor.armedNet) || null;
 }
 
+// ------------------------------------------------------------------ following a net between sheets
+
+/** Going into a subsystem's sheet, or back up, keeps the net being assigned:
+ * inside, it is the net of the subsystem's edge port on it; above, the net
+ * the subsystem's port is on (the user, 2026-12-02). Else nothing is picked. */
+export function followArmedNet(fromSheet, toSheet) {
+  if (!editor.armedNet || !fromSheet || fromSheet === toSheet) return;
+  const armed = armedNetOf(fromSheet);
+  const followed =
+    armed &&
+    (netInside(armed, fromSheet, toSheet) ||
+      netAbove(armed, fromSheet, toSheet));
+  editor.armedNet = followed ? followed.name : null;
+  editor.armedCat = followed ? followed.cat : null;
+}
+
+/** The hint while assigning on the open sheet, or "" if nothing is picked. */
+export function assigningHint() {
+  const net = editor.sheet && armedNetOf(editor.sheet);
+  if (!net) return "";
+  return `Assigning sinks of ${net.name}: click a ${net.cat} port to put it on, again to take it off. Esc stops.`;
+}
+
+/** Inside: the net of the edge port named like the subsystem's port on the armed net. */
+function netInside(armed, fromSheet, toSheet) {
+  const ports = armed.members
+    .filter(
+      (end) => end.kind === "part" && partType(fromSheet, end.part) === toSheet,
+    )
+    .map((end) => ({ kind: "edge", port: end.port }));
+  return firstNetOf(toSheet, ports);
+}
+
+/** Above: the net of the subsystem's port named like the armed net's edge port. */
+function netAbove(armed, fromSheet, toSheet) {
+  const edgePorts = armed.members
+    .filter((end) => end.kind === "edge")
+    .map((end) => end.port);
+  const subsystems = partsOf(toSheet).filter(
+    (part) => unqualifiedName(part.type) === fromSheet,
+  );
+  const ends = subsystems.flatMap((part) =>
+    edgePorts.map((port) => ({ kind: "part", part: part.name, port })),
+  );
+  return firstNetOf(toSheet, ends);
+}
+
+function firstNetOf(sheet, ends) {
+  const { byEnd } = netsOf(sheet);
+  const found = ends.find((end) => byEnd[endStr(end)]);
+  return found ? byEnd[endStr(found)] : null;
+}
+
 export function armNet(net) {
   editor.armedNet = net ? net.name : null;
   editor.armedCat = net ? net.cat : null;
   render();
-  showHint(
-    net
-      ? `Assigning sinks of ${net.name}: click a ${net.cat} port to put it on, again to take it off. Esc stops.`
-      : "",
-  );
+  showHint(assigningHint());
 }
 export function addGlobalPort(P, cat, dir, base, edgeSide) {
   const name = askName(
