@@ -341,8 +341,9 @@ What it found (logged in log.md, numbered on from K):
 
 89. **The source list as a hierarchy** (the user, 12-02): in the Clocks &
     resets banner, sources grouped by kind, then by the part usage that
-    drives them (the sheet's own ports under "boundary"), showing the port
-    name only:
+    drives them (the sheet's own ports under "boundary"; "sheet edge
+    ports", HA 2's term, would also do: the user), showing the port name
+    only:
 
         Clocks
            PS
