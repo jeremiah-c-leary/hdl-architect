@@ -339,6 +339,29 @@ What it found (logged in log.md, numbered on from K):
     synchronizer's input) or a clock on no net yet; in the core. Open:
     moving a clock afterwards (warn, not refuse?), ordinary wires too.
 
+89. **The source list as a hierarchy** (the user, 12-02): in the Clocks &
+    resets banner, sources grouped by kind, then by the part usage that
+    drives them (the sheet's own ports under "boundary"), showing the port
+    name only:
+
+        Clocks
+           PS
+              clk_100mhz
+              clk_50mhz
+           boundary
+              ps_ref_clk
+        Resets
+           PS
+              sys_rst
+           CLK_RST_CTRL
+              rst_100m
+              rst_50m
+           boundary
+              ps_rst_n
+
+    A <select> has only one level of groups, so this wants a small
+    tree picker of its own (keyboard-first).
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
