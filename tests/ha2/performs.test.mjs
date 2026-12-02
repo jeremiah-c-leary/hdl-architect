@@ -157,6 +157,6 @@ test("a sheet that performs nothing says so", async () => {
   await E(page, "refreshActions()");
   await E(page, "openActionsWindow()");
   const text = await E(page, "document.getElementById('avTree').innerText");
-  assert.match(text, /No actions yet/);
+  assert.match(text, /No scenarios yet/);
   await E(page, "closeActionsWindow()");
 });

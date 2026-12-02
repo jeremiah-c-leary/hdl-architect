@@ -1,10 +1,11 @@
-// HA 2: the actions banner, under the resource banner (decided with the user,
+// HA 2: the scenarios banner (the user, 2026-12-01: "Scenarios", not "Actions",
+// now a part def has actions of its own), under the resource banner (decided with the user,
 // 2026-11-29):
 //
-//   [Actions…]  1.3.1  Software enables IMU reads  ◐ walking · 9 of 37 walked · ⚠ 1
+//   [Scenarios…]  1.3.1  Software enables IMU reads  ◐ walking · 9 of 37 walked · ⚠ 1
 //                                          [Sequence] [Steps] [Footprint] [✕]
 //
-// Actions… opens the window of the sheet's actions, filed in groups
+// Scenarios… opens the window of the sheet's scenarios, filed in groups
 // (actionswindow.js). The open action's views: Sequence and Steps open the
 // dock under the sheet on that tab (pressed again, they close it); Footprint
 // lights up where it runs on the sheet; ✕ closes the action.
@@ -33,16 +34,16 @@ export function refreshBanner() {
 }
 
 function actionsButton() {
-  const button = dom.element("button", "ab-actions", "Actions…");
-  button.title = "The sheet's actions, in their groups";
+  const button = dom.element("button", "ab-actions", "Scenarios…");
+  button.title = "The sheet's scenarios, in their groups";
   button.onclick = () => actionsWindow.openActionsWindow();
   return button;
 }
 
-/** The open action's group number, name and status; or "No action open". */
+/** The open action's group number, name and status; or "No scenario open". */
 function openActionParts(tree) {
   const perform = sequenceView.openedAction();
-  if (!perform) return [dom.element("span", "ab-none", "No action open")];
+  if (!perform) return [dom.element("span", "ab-none", "No scenario open")];
   const placed = placeOf(tree, perform);
   const status = actionStatus.statusOf(perform);
   return [
@@ -104,7 +105,7 @@ function toggleTab(tab) {
 
 function footprintButton(perform) {
   const button = dom.element("button", "ab-view ab-footprint", "Footprint");
-  button.title = "Light up where this action runs on the sheet, or not";
+  button.title = "Light up where this scenario runs on the sheet, or not";
   if (perform && footprint.isShowing(perform)) button.classList.add("cur");
   button.onclick = () => sequenceView.toggleFootprint();
   return button;
@@ -112,7 +113,7 @@ function footprintButton(perform) {
 
 function closeButton() {
   const button = dom.element("button", "ab-close", "✕");
-  button.title = "Close the action";
+  button.title = "Close the scenario";
   button.onclick = () => sequenceView.closeAction();
   return button;
 }
