@@ -1858,3 +1858,9 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:06 Picked forwardWrite_M1 (s1 → M1).
 - 21:07 Clicked EXTERNAL_SENSOR_SUBSYSTEM: nothing defined; chose
   Define actions of EXTERNAL_SENSOR_SUBSYSTEM….
+- 21:09 The user: "window has covered the name of the action I am
+  building...and I have no visual reference of what I am looking at
+  because it covers the entire block diagram." Candidate (75): the part
+  def window opened from the walk keeps its context in sight: the
+  scenario's name and "in by csr" in its header, and the sheet visible
+  (a side panel, not a full overlay).
