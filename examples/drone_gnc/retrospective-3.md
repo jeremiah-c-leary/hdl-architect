@@ -320,6 +320,15 @@ What it found (logged in log.md, numbered on from K):
     two sections, "On this part" and "Not on any part yet" (greyed,
     dashed), not only the header's words.
 
+85. **A new part def is born clocked** (refines 33, the user, 12-02):
+    Rtl, RegisterFile, VendorIp and Subsystem part defs get `clk` and `rst`
+    when made, `rst` sampled by `clk`; not HwPart or HardMacro.
+86. **A new port is sampled by the only clock**: while a part def has
+    exactly one clock, every port added to it gets "Sampled by: clk"; with
+    two or more, ⚠ and the user chooses (with 39).
+87. **One-time "Sample every port by the only clock"** for the part defs
+    made before 86 (a button in the Clock tree; one undo step).
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
