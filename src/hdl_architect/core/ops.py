@@ -926,7 +926,61 @@ def assign_net(
             sheet.setdefault("bindings", []).append({"ends": [edge.ref, other.ref]})
         else:
             sheet.setdefault("connections", []).append({"ends": [src.ref, end.ref]})
-    return Result(changed)
+    notes = []
+    if src is not None and not end.is_edge and end.owner.get("parts"):
+        cascade = into_subsystem(model, end.owner, (ident(end.usage), ei[0]))
+        changed |= set(cascade.changed)
+        notes += cascade.notes
+    return Result(changed, notes)
+
+
+def into_subsystem(model: Model, subsystem: dict, joined: tuple) -> Result:
+    """A subsystem's clock (or reset) input just joined a net: if it is the
+    subsystem's only input of that kind, every port of that kind inside it
+    on no net yet goes on it too, and on down through subsystems inside
+    with one such input (the user, 2026-12-02). With two or more, nothing
+    inside changes: its own sheet says which."""
+    port, cat = joined
+    inputs = [
+        ident(u)
+        for u in subsystem.get("ports", [])
+        if (info := global_info(End(model, subsystem, ident(u))))
+        and info == (cat, True)
+    ]
+    if len(inputs) != 1:
+        return Result(
+            [],
+            [
+                f"{subsystem['name']} has {len(inputs)} {cat} inputs: "
+                "open its sheet to assign them."
+            ],
+        )
+    changed, count, notes = set(), 0, []
+    for ref in unassigned_sinks(model, subsystem, cat):
+        result = assign_net(model, subsystem["name"], ref, port)
+        changed |= set(result.changed)
+        notes += result.notes
+        count += 1
+    if count:
+        notes.insert(0, f"{count} {cat} port(s) inside {subsystem['name']} followed.")
+    return Result(changed, notes)
+
+
+def unassigned_sinks(model: Model, sheet: dict, cat: str) -> list[str]:
+    """The parts' ports of that kind on a sheet that are on no net."""
+    wired = set()
+    for key in ("connections", "bindings"):
+        for wire in sheet.get(key, []):
+            wired |= set(wire["ends"])
+    found = []
+    for part in sheet.get("parts", []):
+        owner = model.part_def(part.get("type", ""))[2]
+        for usage in owner.get("ports", []):
+            ref = f"{part['name']}.{ident(usage)}"
+            info = global_info(End(model, sheet, ref))
+            if info == (cat, False) and ref not in wired:
+                found.append(ref)
+    return found
 
 
 def set_frequency(model: Model, sheet_name: str, source_ref: str, hz: float) -> Result:

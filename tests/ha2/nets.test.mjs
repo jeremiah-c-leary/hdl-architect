@@ -91,3 +91,54 @@ test("a new sheet port on an edge", async () => {
     "right",
   );
 });
+
+// ------------------------------------------------------------------ the Clocks & resets mode
+
+const banner = () => E(page, "document.getElementById('modeBanner').innerText");
+const canvasClass = () =>
+  E(page, "document.getElementById('canvas').className.baseVal");
+const count = (selector) =>
+  E(page, `document.querySelectorAll('#canvas ${selector}').length`);
+
+test("Clocks & resets: the top bar opens the mode, lit, with its banner", async () => {
+  await E(page, "document.getElementById('clocksModeBtn').click()");
+  assert.ok(
+    await E(
+      page,
+      "document.getElementById('clocksModeBtn').classList.contains('cur')",
+    ),
+  );
+  assert.match(await banner(), /Assign sinks of/);
+  assert.match(await banner(), /Clock tree/);
+});
+
+test("picking a source dims the sheet and haloes the ports that can join", async () => {
+  await E(page, `armNet(${net("sys_clock")})`);
+  assert.match(await canvasClass(), /assigning/);
+  assert.ok((await count(".on-armed")) > 0, "the net's own ports are lit");
+  assert.match(await banner(), /\d+ on it/);
+  await E(
+    page,
+    `assignNet('${TOP}', { kind: 'part', part: 'uart', port: 'clk' }, null)`,
+  );
+  assert.ok((await count(".halo")) > 0, "a clock on no net has a halo");
+  assert.match(await banner(), /Unassigned on this sheet: \d+ clock/);
+});
+
+test("Esc stops assigning but keeps the mode; ✕ closes it", async () => {
+  await E(
+    page,
+    "document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))",
+  );
+  assert.doesNotMatch(await canvasClass(), /assigning/);
+  assert.match(await banner(), /Assign sinks of/);
+  await E(page, "closeMode()");
+  assert.equal(await banner(), "");
+});
+
+test("Assign sinks on a source's menu opens the mode on that net", async () => {
+  await E(page, `assignSinksOf(${net("sys_clock")})`);
+  assert.equal(await E(page, "editor.mode"), "clocks");
+  assert.match(await canvasClass(), /assigning/);
+  await E(page, "closeMode()");
+});

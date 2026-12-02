@@ -22,7 +22,6 @@ import * as edits from "./edits.js";
 import * as menus from "./menus.js";
 import * as render from "./render.js";
 import * as sidePanel from "./sidepanel.js";
-import * as netPanel from "./netpanel.js";
 import * as problems from "./problems.js";
 import * as interaction from "./interaction.js";
 import * as clocktree from "./clocktree.js";
@@ -36,6 +35,8 @@ import * as actions from "./actions.js";
 import * as actionTree from "./actiontree.js";
 import * as actionStatus from "./actionstatus.js";
 import * as actionsBanner from "./actionsbanner.js";
+import * as clocksBanner from "./clocksbanner.js";
+import * as modes from "./modes.js";
 import * as actionsWindow from "./actionswindow.js";
 import * as actionProperties from "./actionproperties.js";
 import * as partActionsWindow from "./partactionswindow.js";
@@ -74,7 +75,6 @@ window.ha2 = Object.assign(
   menus,
   render,
   sidePanel,
-  netPanel,
   problems,
   interaction,
   clocktree,
@@ -88,6 +88,8 @@ window.ha2 = Object.assign(
   actionTree,
   actionStatus,
   actionsBanner,
+  clocksBanner,
+  modes,
   actionsWindow,
   actionProperties,
   partActionsWindow,

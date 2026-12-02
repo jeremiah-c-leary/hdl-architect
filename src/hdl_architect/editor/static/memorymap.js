@@ -46,11 +46,13 @@ export async function openMemoryMap(tab) {
   if (tab) shownTab = tab;
   if (sequenceView.dockedAction() !== null) sequenceView.closeSequence();
   svg.$("memoryMapView").hidden = false;
+  svg.$("memoryMapBtn").classList.add("cur");
   await refreshMemoryMap();
 }
 
 export function closeMemoryMap() {
   svg.$("memoryMapView").hidden = true;
+  svg.$("memoryMapBtn").classList.remove("cur");
 }
 
 export function isMemoryMapOpen() {

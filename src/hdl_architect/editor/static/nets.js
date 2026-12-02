@@ -296,8 +296,8 @@ export function netMenu(ev, D, end) {
       act: () => setNetFrequency(D, cur),
     });
     items.push({
-      label: `Pick this net, then click ports to put them on it`,
-      act: () => armNet(cur),
+      label: "Assign sinks",
+      act: () => assignSinksOf(cur),
     });
   }
   const P = end.kind === "edge" ? D : partType(D, end.part),
@@ -320,12 +320,25 @@ export function netMenu(ev, D, end) {
   );
   menu(ev.clientX, ev.clientY, items);
 }
+/** The Clocks & resets mode, assigning the sinks of this net (modes.js listens). */
+export function assignSinksOf(net) {
+  editor.mode = "clocks";
+  armNet(net);
+}
+
+/** The net being assigned on sheet D, or null. */
+export function armedNetOf(D) {
+  if (!editor.armedNet) return null;
+  return netsOf(D).nets.find((net) => net.name === editor.armedNet) || null;
+}
+
 export function armNet(net) {
   editor.armedNet = net ? net.name : null;
+  editor.armedCat = net ? net.cat : null;
   render();
   showHint(
     net
-      ? `Click ${net.cat} ports to put them on ${net.name} (click one already on it to take it off). Esc stops.`
+      ? `Assigning sinks of ${net.name}: click a ${net.cat} port to put it on, again to take it off. Esc stops.`
       : "",
   );
 }

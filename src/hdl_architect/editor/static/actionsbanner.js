@@ -25,7 +25,8 @@ actionsWindow.onTreeChange(refreshBanner);
 
 /** Draw the banner again from the model and the latest report. */
 export function refreshBanner() {
-  const banner = svg.$("actionsBanner");
+  if (state.editor.mode !== "scenarios") return;
+  const banner = svg.$("modeBanner");
   banner.innerHTML = "";
   const tree = actionTree.actionTree(state.editor.sheet);
   if (!tree) return;
