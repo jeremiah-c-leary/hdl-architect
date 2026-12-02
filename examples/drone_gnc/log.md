@@ -1888,3 +1888,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   M I need so I will close and check the block diagram again." Candidate
   (77): Port usages (and the Actions tab's port lists) say where each port
   is wired on the sheet ("M0 → IMU_CONTROL_SUBSYSTEM.csr").
+- 21:17 Checked the diagram: M0.
