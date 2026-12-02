@@ -1864,3 +1864,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   def window opened from the walk keeps its context in sight: the
   scenario's name and "in by csr" in its header, and the sheet visible
   (a side panel, not a full overlay).
+- 21:11 The user: "my names are not going to be 'good' for this
+  example, but they will be good enough to get through the process."
