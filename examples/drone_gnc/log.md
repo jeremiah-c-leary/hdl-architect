@@ -1925,3 +1925,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:27 REG_FILE's window: its IMU_SEQUENCER port has no port def (⚠
   on Port usages); "that is not part of this walk so I am going to leave
   it."
+- 21:29 Made EnableImuScheduleReads on REG_FILE (in write by csr; no
+  writeResponse: "not important for this exercise").
