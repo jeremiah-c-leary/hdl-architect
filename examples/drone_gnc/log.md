@@ -1868,3 +1868,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   example, but they will be good enough to get through the process."
 - 21:12 The user made WriteImuRegister on EXTERNAL_SENSOR_SUBSYSTEM and
   added it to the walk.
+- 21:12 Sequence: "it looks good. I see it going from the PS through
+  the xbar to the ESS." (Three steps; WriteImuRegister has no
+  writeResponse yet, so no return path.)
