@@ -298,6 +298,28 @@ What it found (logged in log.md, numbered on from K):
     on the dock's top edge, the height remembered, and a way to shrink it
     to its tab bar while walking.
 
+81. **Copy part def…** (the user, 12-01: "I would prefer to just make a
+    copy of the whole part def", a 1-in 2-out crossbar made 1-in 3-out):
+    its whole body (ports and settings, kind, estimates, performs and
+    flows; a subsystem's parts and wires), its own action defs copied
+    under names of their own (ForwardWrite_S1M3), and optionally the part
+    switched to the copy, its scenario steps' action defs following.
+82. **An action def belongs to one part def** (the user: "If one decides to
+    change how it performs its action then it also affects the other
+    block"): item defs and port defs are contracts and are shared; action
+    defs are one block's behavior. Remove + Existing action def…
+    ("too clunky"; Copy part def covers it), and ha check warns of an
+    action def two part defs perform (today: ForwardWrite, on
+    AXI4LITEXBARS1M2 and SENSORXBAR).
+83. **Say what else an edit changes** before a ✕ on something shared or
+    used by scenarios (deleting ForwardWrite's write_2 on one crossbar
+    changed SENSOR_XBAR and three scenario links, 12-01); and ha check
+    flags allocations to perform actions that no longer exist (it said
+    "model ok" with three).
+84. **On this part, or not**: the Action defs and Perform actions tabs in
+    two sections, "On this part" and "Not on any part yet" (greyed,
+    dashed), not only the header's words.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
