@@ -1909,3 +1909,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   IMU_CONTROL_SUBSYSTEM and picked WriteImuRegister: the model now has
   WriteImuRegister containing writeImuRegister : WriteImuRegister (itself).
   Claude: undo it (one ↶), then the fix above.
+- 21:24 Recovered (undo, ✕ the group, + Action WriteImuControlRegister).
+  Checked: no action def contains itself; WriteImuRegister (ESS) has its
+  one step forwardWriteM0; IMU_CONTROL_SUBSYSTEM performs
+  writeImuControlRegister (in write by csr). ha check: ok.
