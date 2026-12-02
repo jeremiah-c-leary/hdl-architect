@@ -347,3 +347,41 @@ test("Port defs: Specialize… makes a pair that inherits signals, settings and 
   assert.match(text, new RegExp(`\\(from ${driver}\\)`));
   await E(page, "closePartActions()");
 });
+
+test("Action defs: + Existing action def… performs another part's action def here too", async () => {
+  await E(page, "openPartActions('tmp117', 'Tmp117', 'actionDefs')");
+  await E(page, "document.getElementById('paAddActionDef').click()");
+  await page.keyboard.type("ShareMe");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await E(page, "document.querySelector('#paTabs [data-tab=actions]').click()");
+  await E(
+    page,
+    "document.querySelector('[data-role=\"ShareMe|addPerform\"]').click()",
+  );
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await E(page, "closePartActions()");
+  const other = await E(
+    page,
+    "partDefNames().find((name) => name !== 'Tmp117' && !isSheet(name) && !partDef(name).isAbstract && portsOfDef(name).length)",
+  );
+  await E(
+    page,
+    `openPartActions(${JSON.stringify(other)}, ${JSON.stringify(other)}, 'actionDefs')`,
+  );
+  await E(page, "document.getElementById('paAddExistingActionDef').click()");
+  await page.selectOption("dialog[open] select", "ShareMe");
+  assert.equal(
+    await E(page, "document.querySelector('dialog[open] input').value"),
+    "shareMe",
+  );
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const performs = await E(
+    page,
+    `(partDef(${JSON.stringify(other)}).performs || []).map((p) => p.type)`,
+  );
+  assert.ok(performs.includes("ShareMe"), performs.join(","));
+  await E(page, "closePartActions()");
+});

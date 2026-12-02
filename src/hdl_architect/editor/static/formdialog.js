@@ -54,11 +54,15 @@ function refuseUnsavable(event, spec) {
   if (pressed === "ok" && !spec.canSave()) event.preventDefault();
 }
 
-/** Enter in a field is OK (never an extra button, such as "Remove root", the first button in the form). */
+/** Enter in a field or a list is OK (never an extra button, such as "Remove root", the first button in the form). */
 function saveOnEnter(event, dialog, spec) {
-  if (event.key !== "Enter" || event.target.tagName !== "INPUT") return;
+  if (event.key !== "Enter" || !isField(event.target)) return;
   event.preventDefault();
   if (spec.canSave()) dialog.close("ok");
+}
+
+function isField(element) {
+  return element.tagName === "INPUT" || element.tagName === "SELECT";
 }
 
 function dialogButtons(spec) {

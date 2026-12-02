@@ -30,6 +30,8 @@ const HEADINGS = ["Direction", "Item", "Item def", ""];
 const drafts = new Map();
 /** The window's redraw, given with the tab. */
 let redraw = () => {};
+/** The window's + Perform action (action def, name): sets each item's only fitting port. */
+let performIt = () => {};
 
 export function clearDrafts() {
   drafts.clear();
@@ -109,8 +111,9 @@ function problemsOf(name) {
 // ------------------------------------------------------------------ the tab
 
 /** The Action defs tab: a group per action def, then + Action def. */
-export function actionDefsTable(defName, redrawWindow) {
-  redraw = redrawWindow;
+export function actionDefsTable(defName, window) {
+  redraw = window.redraw;
+  performIt = window.perform;
   const holder = dom.element("div");
   for (const name of actionDefNamesOf(defName))
     holder.append(groupBlock(defName, name));
@@ -322,8 +325,96 @@ function addActionDefButton(defName) {
     () => newActionDef(defName),
   );
   button.id = "paAddActionDef";
-  holder.append(button);
+  const existing = dom.button(
+    "+ Existing action def…",
+    `An action def of the design (another part's, or one nothing performs) that ${defName} performs too`,
+    () => performExisting(defName),
+  );
+  existing.id = "paAddExistingActionDef";
+  holder.append(button, existing);
   return holder;
+}
+
+/**
+ * + Existing action def…: one of the design's part action defs (not a
+ * scenario) that this part does not perform yet, performed here under a
+ * name of its own (a second crossbar's ForwardWrite).
+ */
+async function performExisting(defName) {
+  const fields = {
+    picker: dom.groupedPicker(existingChoices(defName), ""),
+    name: dom.input("e.g. forwardWrite_M0", ""),
+    nameTyped: false,
+  };
+  fields.name.oninput = () => {
+    fields.nameTyped = true;
+  };
+  fields.picker.onchange = () => {
+    if (!fields.nameTyped)
+      fields.name.value = suggestedName(defName, fields.picker.value);
+  };
+  const pressed = await formDialog.askInDialog(existingDialog(defName, fields));
+  if (pressed !== "ok") return;
+  performIt(fields.picker.value, fields.name.value.trim());
+}
+
+function existingDialog(defName, fields) {
+  return {
+    title: `${defName} performs an existing action def`,
+    hint: "Its items come with it; each item's only fitting port is set (Perform actions).",
+    body: [
+      formDialog.labelled("Action def", fields.picker),
+      formDialog.labelled("Perform action", fields.name),
+    ],
+    canSave: () =>
+      Boolean(fields.picker.value) &&
+      isFreePerformName(defName, fields.name.value.trim()),
+    focus: fields.picker,
+    okText: "OK",
+    className: "pa-dialog",
+  };
+}
+
+/** [{label, names}]: the design's part action defs not on this part: other parts', then unused. */
+function existingChoices(defName) {
+  const onPart = new Set(
+    performsOf(defName).map((perform) => model.unqualifiedName(perform.type)),
+  );
+  const candidates = partActionDefs().filter((name) => !onPart.has(name));
+  const performedElsewhere = candidates.filter(
+    (name) => performersOf(name).length,
+  );
+  const notPerformed = candidates.filter((name) => !performersOf(name).length);
+  return [
+    { label: "Performed by other parts", names: performedElsewhere },
+    { label: "Not performed by any part", names: notPerformed },
+  ];
+}
+
+/** The design's action defs that are not scenarios (a sheet performs those, filed in groups). */
+function partActionDefs() {
+  return model
+    .designPackages()
+    .flatMap((sysmlPackage) => sysmlPackage.model.package.actionDefs || [])
+    .map((definition) => definition.name)
+    .filter(
+      (name) => !performersOf(name).some((each) => model.isSheet(each.defName)),
+    );
+}
+
+/** forwardWrite, then forwardWrite_2, ... (a name this part does not use). */
+function suggestedName(defName, actionDef) {
+  if (!actionDef) return "";
+  const base = actionDef.charAt(0).toLowerCase() + actionDef.slice(1);
+  let name = base;
+  for (let number = 2; !isFreePerformName(defName, name); number += 1)
+    name = `${base}_${number}`;
+  return name;
+}
+
+function isFreePerformName(defName, name) {
+  const taken = performsOf(defName).some((perform) => perform.name === name);
+  return state.NAME_RE.test(name) && !taken;
 }
 
 async function newActionDef(defName) {
