@@ -1913,3 +1913,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   Checked: no action def contains itself; WriteImuRegister (ESS) has its
   one step forwardWriteM0; IMU_CONTROL_SUBSYSTEM performs
   writeImuControlRegister (in write by csr). ha check: ok.
+- 21:24 Closed the window; clicked IMU_CONTROL_SUBSYSTEM.
