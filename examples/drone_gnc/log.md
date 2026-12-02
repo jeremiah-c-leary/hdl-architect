@@ -1894,3 +1894,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:19 Picked ForwardWrite → M0; IMU_CONTROL_SUBSYSTEM got ▶;
   clicked it.
 - 21:19 IMU_CONTROL_SUBSYSTEM: no actions; Define actions of ….
+- 21:20 In IMU_CONTROL_SUBSYSTEM's window the user walks through the
+  tabs "to get my bearings" (the window covers the context: 75).
