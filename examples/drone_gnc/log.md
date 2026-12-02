@@ -1914,3 +1914,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   one step forwardWriteM0; IMU_CONTROL_SUBSYSTEM performs
   writeImuControlRegister (in write by csr). ha check: ok.
 - 21:24 Closed the window; clicked IMU_CONTROL_SUBSYSTEM.
+- 21:24 Picked WriteImuControlRegister at IMU_CONTROL_SUBSYSTEM: level 2
+  (ESS) walked.
