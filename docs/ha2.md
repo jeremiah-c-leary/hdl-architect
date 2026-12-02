@@ -420,7 +420,9 @@ call the actions of a composed action def "steps": `add_step`, ...)
   def has one breakdown wherever it is performed: give each level its
   own); Description, **Rename…**, ✕; its Items (direction, name, item def:
   **+ Item** picks a direction and an item def, named after it); **+
-  Action def**. **Perform actions** [perform action usage]: each action
+  Action def**. **+ Existing action def…** performs one the design has
+  already (another part's, or one nothing performs; not a scenario) under
+  a name of its own (a second crossbar's ForwardWrite). **Perform actions** [perform action usage]: each action
   def with this part's performs of it; **+ Perform action** (each item's
   only fitting port set with it); a row per item, its Port and the port's
   Item chosen from what carries its item def that way; ✕ on a perform or
