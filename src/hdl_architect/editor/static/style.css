@@ -1212,8 +1212,6 @@ svg text {
 /* assigning a net's sinks: the sheet dims but for the ports that can join */
 #canvas.assigning .wire,
 #canvas.assigning .comp,
-#canvas.assigning .comp-name,
-#canvas.assigning .comp-type,
 #canvas.assigning .port-type,
 #canvas.assigning .pair,
 #canvas.assigning .port-label:not(.lit),
@@ -1221,6 +1219,14 @@ svg text {
 #canvas.assigning .port:not(.halo, .on-armed),
 #canvas.assigning .edge-port:not(.halo, .on-armed) {
   opacity: 0.2;
+}
+/* the part usages' names stay readable (the user, 2026-12-02) */
+#canvas.assigning .comp-name {
+  fill: var(--ink);
+  font-weight: 600;
+}
+#canvas.assigning .comp-type {
+  opacity: 0.6;
 }
 #canvas.assigning .halo {
   stroke-width: 2;
