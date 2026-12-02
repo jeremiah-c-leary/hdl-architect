@@ -1856,3 +1856,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:06 Started at PS (FpdCsr1RegisterWrite → FPD_CSR_1); clicked
   AXI4LITE_XBAR_S1_M2.
 - 21:06 Picked forwardWrite_M1 (s1 → M1).
+- 21:07 Clicked EXTERNAL_SENSOR_SUBSYSTEM: nothing defined; chose
+  Define actions of EXTERNAL_SENSOR_SUBSYSTEM….
