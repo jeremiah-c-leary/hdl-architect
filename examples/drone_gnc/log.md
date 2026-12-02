@@ -1917,3 +1917,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:24 Picked WriteImuControlRegister at IMU_CONTROL_SUBSYSTEM: level 2
   (ESS) walked.
 - 21:25 The user checked the ESS sequence: "it looks correct".
+- 21:25 Moving to the IMU control subsystem's sheet (level 3).
