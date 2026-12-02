@@ -1946,3 +1946,6 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
 - 21:33 ESS expanded: "I see the sensor xbar and the ICS...I see the
   write go through the sensor xbar and into the ICS."
 - 21:33 Expanded the ICS lifeline (level 3).
+- 21:34 ICS expanded: "I now see the reg file." The top sheet's
+  sequence shows all three levels (PS → xbar → ESS[SENSOR_XBAR →
+  ICS[REG_FILE]]).
