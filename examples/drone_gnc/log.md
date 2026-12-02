@@ -1927,3 +1927,11 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   it."
 - 21:29 Made EnableImuScheduleReads on REG_FILE (in write by csr; no
   writeResponse: "not important for this exercise").
+- 21:29 Picked EnableImuScheduleReads: three levels walked. Checked: top
+  (PS → AXI4LITE_XBAR_S1_M2 forwardWrite_M1 → ESS writeImuRegister),
+  ESS (forwardWriteM0 on SENSOR_XBAR → IMU_CONTROL_SUBSYSTEM
+  writeImuControlRegister), IMU control (REG_FILE enableImuScheduleReads),
+  each level's steps allocated on its own part def, the input bound into
+  the first step at each level; no action def contains itself; ha check
+  ok. 21:03 to 21:29: 26 min with defining the actions at three levels
+  (and the self-containing detour).
