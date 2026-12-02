@@ -1936,3 +1936,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   ok. 21:03 to 21:29: 26 min with defining the actions at three levels
   (and the self-containing detour).
 - 21:30 The user: "sequence looks correct" (three levels).
+- 21:30 Back to the top sheet to check the hierarchical sequence.
