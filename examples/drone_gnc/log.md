@@ -1855,3 +1855,4 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   nothing in (scope the choices).
 - 21:06 Started at PS (FpdCsr1RegisterWrite → FPD_CSR_1); clicked
   AXI4LITE_XBAR_S1_M2.
+- 21:06 Picked forwardWrite_M1 (s1 → M1).
