@@ -1853,3 +1853,5 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   lists every action of the part; one that takes an input cannot start a
   walk. Candidate (74): offer to start with only actions that take
   nothing in (scope the choices).
+- 21:06 Started at PS (FpdCsr1RegisterWrite → FPD_CSR_1); clicked
+  AXI4LITE_XBAR_S1_M2.
