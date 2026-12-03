@@ -363,6 +363,25 @@ What it found (logged in log.md, numbered on from K):
     A <select> has only one level of groups, so this wants a small
     tree picker of its own (keyboard-first).
 
+90. **Synchronous clock groups** (the user, 12-02): "a 100 MHz and 50 MHz
+    clock are different clock domains, but they could be synchronous to
+    each other." Clocks are assigned to a group; clocks in one group are
+    related (a crossing between them is a timed path, not a CDC). Changes
+    88: refuse only across groups, not across nets. Options for the model
+    (to decide; must be SysML, no ad hoc field):
+    a. an explicit group: a setting on the clock source (ClockOut, or a
+       sheet's own clock input), e.g. `clock_group = "ps_pll"`; the user
+       says which clocks are related.
+    b. derived clocks: a ClockOut names the clock it is derived from (like
+       SDC's create_generated_clock -source); a group is everything
+       derived from one root. Gives the ratio too, but the PS's PL clocks
+       come from PLLs the model cannot see, so a still needed there.
+    Output: the clock groups an XDC needs (set_clock_groups -asynchronous
+    between groups). Internal clock constraints have no owning tool yet
+    (stacv owns the external interfaces): raise before building.
+    In HA 2: the group in the Clocks & resets banner (source list grouped
+    by clock group, with 89) and in the Clock tree.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
