@@ -1,479 +1,464 @@
-/* HA 2: the clock tree and reset tree views (like HA 1's Chain diagram).
- *
- * Built from the clock nets of the open sheet (netsOf in app.js), which are
- * plain SysML binds and connects:
- *   input clocks (the sheet's own clock inputs)  ->  generators (blocks with a
- *   clock output, e.g. a PLL)  ->  ...  ->  the blocks they drive.
- * Columns are ranks: an input clock is rank 0; a generator sits one past the
- * deepest clock it uses; blocks that only consume clocks share the last
- * column. "Flatten hierarchy" looks inside subsystems (their own sheets), so a
- * clock generated three levels down shows where it really comes from.
- * Read-only: clock assignment stays on the sheets.
- */
-import { KIND_COLORS, editor } from "./state.js";
-import { el, tip, trunc } from "./svg.js";
-import {
-  kindOf,
-  partDef,
-  partType,
-  partsOf,
-  unqualifiedName,
-} from "./model.js";
-import { NET_COLORS, fmtHz, netsOf, portUsage } from "./nets.js";
+// HA 2: the clock tree and reset tree windows (like HA 1's Chain diagram),
+// opened from the Clocks & resets banner. Read-only: clocks and resets are
+// assigned on the sheets.
+//
+//   ps_ref_clk ─▶ ┌ PS ────────┐
+//                 │ sys_clk_100 ├──▶ timestamp
+//                 │             ├──▶ ┌ ▼ EXTERNAL_SENSOR_SUBSYSTEM ─────┐
+//                 │             │    │ clk ──▶ SENSOR_XBAR             │
+//                 │             │    │     ──▶ ▶ IMU_CONTROL_SUBSYSTEM │
+//                 └─────────────┘    └──────────────────────────────────┘
+//
+// A subsystem opens in place (▶) to show how the clocks it gets reach the
+// parts inside it, and closes again (▼): the user, 2026-12-02, in place of
+// "flatten hierarchy". clocktreegraph.js builds each level, clocktreelayout.js
+// places it; this file draws it and its lines.
+import * as graphs from "./clocktreegraph.js";
+import * as layouts from "./clocktreelayout.js";
+import * as model from "./model.js";
+import * as nets from "./nets.js";
+import * as state from "./state.js";
+import * as svg from "./svg.js";
 
-export const CT = { open: false, mode: "clock", sysref: true, flatten: false }; // mode: 'clock' or 'reset'
+/** The window's state; `opened`: each sheet's opened subsystem paths. */
+export const TREE = {
+  open: false,
+  mode: "clock",
+  sysref: true,
+  opened: new Map(),
+};
 
-export function buildClockTree(D) {
-  const cats = new Set(
-    CT.mode === "reset"
-      ? ["reset"]
-      : ["clock", ...(CT.sysref ? ["sysref"] : [])],
-  );
-  const nodes = new Map(); // id -> {id, kind, label, sub, ins: Map(port -> src), outs: Map(port -> info)}
-  const edges = []; // {src: {node, port}, dst: {node, port}, cat, name, freq}
-  const node = (id, kind, label, sub) => {
-    if (!nodes.has(id))
-      nodes.set(id, { id, kind, label, sub, ins: new Map(), outs: new Map() });
-    return nodes.get(id);
-  };
-  const freqOf = (Dx, end) => {
-    const u = portUsage(Dx, end),
-      f = u && u.redefines && u.redefines.frequency_hz;
-    return typeof f === "number" ? f : null;
-  };
+const MARGIN = { x: 20, y: 30 };
+const INPUT_FILL = "#e9edf3";
+const OUTPUT_FILL = "#f3ede9";
+const FRAME_FILL = "#ffffff";
+const NO_SOURCE_COLOR = "#9ca3af";
+const NAME_CHARACTER = 8.8; // a bold name's character, about, in pixels
+const TYPE_CHARACTER = 7; // a type's
 
-  // One sheet: `incoming` maps an edge port (a clock coming into this sheet) to the
-  // source feeding it from outside. Returns the sources behind this sheet's
-  // clock outputs (edge port -> source), so the level above can use them.
-  function sheet(Dx, prefix, incoming, depth) {
-    const { nets } = netsOf(Dx);
-    const out = {};
-    const inner = {}; // flattened part -> its sources by its output port
-    const flat = (part) =>
-      CT.flatten &&
-      depth < 8 &&
-      (partDef(partType(Dx, part)).parts || []).length > 0;
-    // flattened subsystems first, inputs resolved from this sheet's nets
-    for (const p of partsOf(Dx)) {
-      if (!flat(p.name)) continue;
-      const P = unqualifiedName(p.type),
-        inc = {};
-      for (const n of nets)
-        if (cats.has(n.cat))
-          for (const m of n.members)
-            if (
-              m.kind === "part" &&
-              m.part === p.name &&
-              !n.sources.includes(m)
-            )
-              inc[m.port] = srcOf(n);
-      inner[p.name] = sheet(P, `${prefix}${p.name}/`, inc, depth + 1);
-    }
-    function srcOf(n) {
-      const s = n.src;
-      if (!s) return null;
-      if (s.kind === "edge") {
-        if (incoming && incoming[s.port] !== undefined) return incoming[s.port];
-        const nd = node(
-          `in:${prefix}${s.port}`,
-          "input",
-          s.port,
-          `${n.cat}${n.freq ? " · " + fmtHz(n.freq) : ""}`,
-        );
-        nd.outs.set(s.port, { cat: n.cat, name: s.port, freq: n.freq });
-        return {
-          node: nd.id,
-          port: s.port,
-          cat: n.cat,
-          name: `${prefix}${s.port}`,
-          freq: n.freq,
-        };
-      }
-      if (inner[s.part]) return inner[s.part][s.port] || null;
-      const nd = node(
-        `b:${prefix}${s.part}`,
-        "block",
-        `${prefix}${s.part}`,
-        partType(Dx, s.part),
-      );
-      const f = freqOf(Dx, s);
-      nd.outs.set(s.port, { cat: n.cat, name: s.port, freq: f });
-      return {
-        node: nd.id,
-        port: s.port,
-        cat: n.cat,
-        name: `${prefix}${s.part}.${s.port}`,
-        freq: f,
-      };
-    }
-    for (const n of nets) {
-      if (!cats.has(n.cat)) continue;
-      const src = srcOf(n);
-      for (const m of n.members) {
-        if (n.sources.includes(m)) continue;
-        if (m.kind === "edge") {
-          out[m.port] = src;
-          continue;
-        } // leaves this sheet
-        if (inner[m.part]) continue; // handled inside
-        const nd = node(
-          `b:${prefix}${m.part}`,
-          "block",
-          `${prefix}${m.part}`,
-          partType(Dx, m.part),
-        );
-        nd.ins.set(m.port, src);
-        if (src)
-          edges.push({
-            src: { node: src.node, port: src.port },
-            dst: { node: nd.id, port: m.port },
-            cat: n.cat,
-            name: src.name,
-            freq: src.freq,
-          });
-      }
-    }
-    // a clock output of this sheet that nothing inside drives yet
-    for (const n of nets)
-      if (
-        n.src &&
-        n.src.kind === "part" &&
-        !inner[n.src.part] &&
-        cats.has(n.cat)
-      )
-        srcOf(n);
-    return out;
-  }
-  const outs = sheet(D, "", null, 0);
-  for (const [port, src] of Object.entries(outs)) {
-    // clocks leaving the top sheet
-    if (!src) continue;
-    const nd = node(`out:${port}`, "output", port, "leaves the sheet");
-    nd.ins.set(port, src);
-    edges.push({
-      src: { node: src.node, port: src.port },
-      dst: { node: nd.id, port },
-      cat: src.cat,
-      name: src.name,
-      freq: src.freq,
-    });
-  }
-  return { nodes: [...nodes.values()], edges };
-}
-
-export function layoutClockTree(g) {
-  const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  const rank = new Map();
-  const rankOf = (id, seen = new Set()) => {
-    if (rank.has(id)) return rank.get(id);
-    const n = byId.get(id);
-    if (n.kind === "input") {
-      rank.set(id, 0);
-      return 0;
-    }
-    if (seen.has(id)) return 1; // a loop: break it
-    seen.add(id);
-    const srcs = g.edges
-      .filter((e) => e.dst.node === id)
-      .map((e) => e.src.node);
-    const r = srcs.length
-      ? 1 + Math.max(...srcs.map((s) => rankOf(s, seen)))
-      : 1;
-    rank.set(id, r);
-    return r;
-  };
-  g.nodes.forEach((n) => rankOf(n.id));
-  // Clock tree: blocks that only use clocks share the last column (HA 1's rule), so the
-  // generation chain reads left to right. Reset tree: every block stays at its depth,
-  // so all the blocks one synchroniser resets line up. Clocks leaving the sheet: one past.
-  const gens = g.nodes.filter((n) => n.kind === "block" && n.outs.size);
-  const last =
-    CT.mode === "reset"
-      ? Math.max(
-          1,
-          ...g.nodes
-            .filter((n) => n.kind === "block")
-            .map((n) => rank.get(n.id)),
-        )
-      : Math.max(1, ...gens.map((n) => rank.get(n.id) + 1));
-  for (const n of g.nodes) {
-    if (CT.mode !== "reset" && n.kind === "block" && !n.outs.size)
-      rank.set(n.id, last);
-    if (n.kind === "output") rank.set(n.id, last + 1);
-  }
-  // rows: column by column, ordered by where their clocks come from
-  const cols = new Map();
-  for (const n of g.nodes) {
-    const r = rank.get(n.id);
-    if (!cols.has(r)) cols.set(r, []);
-    cols.get(r).push(n);
-  }
-  const pos = new Map(),
-    W = 190,
-    GAP = 120,
-    X0 = 20,
-    Y0 = 50,
-    VGAP = 18;
-  const ranks = [...cols.keys()].sort((a, b) => a - b);
-  const heightOf = (n) => 34 + 20 * Math.max(1, n.ins.size, n.outs.size);
-  const portY = (n, side, port) => {
-    const keys = [...(side === "in" ? n.ins : n.outs).keys()];
-    return 34 + 20 * keys.indexOf(port) + 4;
-  };
-  ranks.forEach((r, ci) => {
-    const col = cols.get(r);
-    const key = (n) => {
-      const ys = g.edges
-        .filter((e) => e.dst.node === n.id && pos.has(e.src.node))
-        .map(
-          (e) =>
-            pos.get(e.src.node).y +
-            portY(byId.get(e.src.node), "out", e.src.port),
-        );
-      return ys.length ? Math.min(...ys) : 0;
-    };
-    col.sort((a, b) => key(a) - key(b) || a.label.localeCompare(b.label));
-    let y = Y0;
-    for (const n of col) {
-      pos.set(n.id, { x: X0 + ci * (W + GAP), y, w: W, h: heightOf(n) });
-      y += heightOf(n) + VGAP;
-    }
-  });
-  return {
-    pos,
-    portY,
-    W,
-    GAP,
-    X0,
-    colOf: (id) => Math.round((pos.get(id).x - X0) / (W + GAP)),
-    cols,
-    ranks,
-    width: X0 * 2 + ranks.length * (W + GAP),
-    height: Math.max(200, ...[...pos.values()].map((p) => p.y + p.h)) + 40,
-  };
-}
-
-export function renderClockTree() {
-  const D = editor.sheet,
-    box = document.getElementById("ctSvg");
-  box.innerHTML = "";
-  if (!D || !partDef(D)) return;
-  const g = buildClockTree(D),
-    L = layoutClockTree(g);
-  const byId = new Map(g.nodes.map((n) => [n.id, n]));
-  box.setAttribute("width", L.width);
-  box.setAttribute("height", L.height);
-  document.getElementById("ctTitle").textContent =
-    `${CT.mode === "reset" ? "Reset" : "Clock"} tree: ${D}`;
-  document.getElementById("ctSysrefL").hidden = CT.mode === "reset";
-  if (!g.nodes.length) {
-    el(
-      "text",
-      { x: 20, y: 40 },
-      box,
-      CT.mode === "reset"
-        ? "No resets on this sheet yet."
-        : "No clocks on this sheet yet.",
-    );
-    return;
-  }
-  // colours: one per source (an input clock or a generated clock)
-  const srcKeys = [
-    ...new Set(g.edges.map((e) => `${e.src.node}|${e.src.port}`)),
-  ];
-  const colorOf = (k) => NET_COLORS[srcKeys.indexOf(k) % NET_COLORS.length];
-  // Routing: every line runs in the gaps between columns, never behind a box.
-  // In a gap each source gets its own vertical lane; a line that skips columns
-  // crosses them at a height that is free in every one of them.
-  const gapX = (c) => L.X0 + c * (L.W + L.GAP) + L.W; // the gap after column c starts here
-  const lanes = new Map(),
-    laneCount = new Map();
-  const lane = (c, k) => {
-    const key = `${c}|${k}`;
-    if (!lanes.has(key)) {
-      const n = laneCount.get(c) || 0;
-      laneCount.set(c, n + 1);
-      lanes.set(key, gapX(c) + 14 + ((n * 9) % (L.GAP - 28)));
-    }
-    return lanes.get(key);
-  };
-  const boxesIn = (c0, c1) =>
-    [...L.pos.entries()]
-      .filter(([id]) => {
-        const c = L.colOf(id);
-        return c >= c0 && c <= c1;
-      })
-      .map(([, p]) => p);
-  const freeY = (c0, c1, want) => {
-    const boxes = boxesIn(c0, c1);
-    const blocked = (y) => boxes.some((b) => y > b.y - 5 && y < b.y + b.h + 5);
-    const cands = [
-      want,
-      ...boxes.flatMap((b) => [b.y - 9, b.y + b.h + 9]),
-    ].filter((y) => y > 10);
-    cands.sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
-    let y =
-      cands.find((y) => !blocked(y)) ??
-      Math.max(...boxes.map((b) => b.y + b.h)) + 14;
-    for (let i = 0; i < 6 && usedY.some((u) => Math.abs(u - y) < 4); i++)
-      // keep crossing lines apart
-      if (!blocked(y + 5)) y += 5;
-      else if (!blocked(y - 5)) y -= 5;
-      else break;
-    usedY.push(y);
-    return y;
-  };
-  const usedY = [];
-  for (const e of g.edges) {
-    const a = L.pos.get(e.src.node),
-      b = L.pos.get(e.dst.node);
-    if (!a || !b) continue;
-    const k = `${e.src.node}|${e.src.port}`,
-      col = colorOf(k);
-    const y1 = a.y + L.portY(byId.get(e.src.node), "out", e.src.port),
-      y2 = b.y + L.portY(byId.get(e.dst.node), "in", e.dst.port);
-    const ca = L.colOf(e.src.node),
-      cb = L.colOf(e.dst.node),
-      x1 = a.x + a.w,
-      x2 = b.x;
-    let d;
-    if (cb === ca + 1) d = `M${x1},${y1} H${lane(ca, k)} V${y2} H${x2}`;
-    else if (cb > ca + 1) {
-      const yc = freeY(ca + 1, cb - 1, y2);
-      d = `M${x1},${y1} H${lane(ca, k)} V${yc} H${lane(cb - 1, k)} V${y2} H${x2}`;
-    } else {
-      // backwards (a loop): round the bottom
-      const yb = Math.max(...[...L.pos.values()].map((p) => p.y + p.h)) + 16;
-      d = `M${x1},${y1} H${x1 + 10} V${yb} H${x2 - 10} V${y2} H${x2}`;
-    }
-    const p = el(
-      "path",
-      {
-        d,
-        class:
-          "ct-edge" +
-          (e.cat === "reset" ? " reset" : e.cat === "sysref" ? " sysref" : ""),
-        style: `stroke:${col}`,
-      },
-      box,
-    );
-    tip(p, `${e.name}${e.freq ? " · " + fmtHz(e.freq) : ""} (${e.cat})`);
-    el(
-      "path",
-      {
-        d: `M${x2 - 6},${y2 - 4} L${x2},${y2} L${x2 - 6},${y2 + 4}`,
-        style: `stroke:${col};fill:none;stroke-width:1.5`,
-      },
-      box,
-    );
-  }
-  for (const n of g.nodes) {
-    const p = L.pos.get(n.id);
-    const kind = n.kind === "block" ? kindOf(n.sub) : null;
-    const fill =
-      n.kind === "input"
-        ? "#e9edf3"
-        : n.kind === "output"
-          ? "#f3ede9"
-          : KIND_COLORS[kind] || "#6b7280";
-    const on = n.kind === "block" ? "on-kind" : "";
-    const r = el(
-      "rect",
-      {
-        x: p.x,
-        y: p.y,
-        width: p.w,
-        height: p.h,
-        rx: 4,
-        class: "ct-node",
-        style: `fill:${fill}`,
-      },
-      box,
-    );
-    tip(
-      r,
-      n.kind === "block"
-        ? `${n.label} : ${n.sub}${n.outs.size ? "\ngenerates clocks" : ""}`
-        : `${n.label} (${n.sub})`,
-    );
-    el(
-      "text",
-      {
-        x: p.x + p.w / 2,
-        y: p.y + 16,
-        "text-anchor": "middle",
-        class: "comp-name " + on,
-      },
-      box,
-      trunc(n.label, 26),
-    );
-    el(
-      "text",
-      {
-        x: p.x + p.w / 2,
-        y: p.y + 29,
-        "text-anchor": "middle",
-        class: "comp-type " + on,
-      },
-      box,
-      trunc(
-        n.kind === "block"
-          ? `${n.sub}${n.outs.size ? " · generator" : ""}`
-          : n.sub,
-        30,
-      ),
-    );
-    for (const [port] of n.ins)
-      el(
-        "text",
-        {
-          x: p.x + 6,
-          y: p.y + L.portY(n, "in", port) + 4,
-          class: "port-label " + on,
-        },
-        box,
-        trunc(port, 14),
-      );
-    for (const [port, info] of n.outs) {
-      if (n.kind === "input") continue;
-      el(
-        "text",
-        {
-          x: p.x + p.w - 6,
-          y: p.y + L.portY(n, "out", port) + 4,
-          "text-anchor": "end",
-          class: "port-label " + on,
-        },
-        box,
-        trunc(`${port}${info.freq ? " " + fmtHz(info.freq) : ""}`, 18),
-      );
-    }
-  }
-}
+// ------------------------------------------------------------------ the window
 
 export function openClockTree(mode) {
-  CT.open = true;
-  CT.mode = mode || "clock";
-  document.getElementById("clockTree").hidden = false;
+  TREE.open = true;
+  TREE.mode = mode || "clock";
+  svg.$("clockTree").hidden = false;
   renderClockTree();
 }
+
 export function closeClockTree() {
-  CT.open = false;
-  document.getElementById("clockTree").hidden = true;
+  TREE.open = false;
+  svg.$("clockTree").hidden = true;
 }
 
-document.getElementById("ctClose").onclick = closeClockTree;
-for (const [id, key] of [
-  ["ctSysref", "sysref"],
-  ["ctFlatten", "flatten"],
-]) {
-  const cb = document.getElementById(id);
-  cb.checked = CT[key];
-  cb.onchange = () => {
-    CT[key] = cb.checked;
-    renderClockTree();
+/** Open a closed subsystem, or close an opened one, on the open sheet. */
+export function toggleSubsystem(path) {
+  const opened = openedOf(state.editor.sheet);
+  if (opened.has(path)) closeWithInside(opened, path);
+  else opened.add(path);
+  renderClockTree();
+}
+
+/** Closing a subsystem closes those inside it too. */
+function closeWithInside(opened, path) {
+  for (const other of [...opened])
+    if (other === path || other.startsWith(path + "/")) opened.delete(other);
+}
+
+function openedOf(sheet) {
+  if (!TREE.opened.has(sheet)) TREE.opened.set(sheet, new Set());
+  return TREE.opened.get(sheet);
+}
+
+function kindsShown() {
+  if (TREE.mode === "reset") return new Set(["reset"]);
+  if (TREE.sysref) return new Set(["clock", "sysref"]);
+  return new Set(["clock"]);
+}
+
+/** Draw the open sheet's tree again. */
+export function renderClockTree() {
+  const sheet = state.editor.sheet;
+  const canvas = svg.$("ctSvg");
+  canvas.innerHTML = "";
+  if (!sheet || !model.partDef(sheet)) return;
+  showTitle(sheet);
+  const graph = graphs.buildGraph(sheet, kindsShown(), openedOf(sheet));
+  if (!graph.nodes.length) {
+    drawNothing(canvas);
+    return;
+  }
+  const layout = layouts.layoutGraph(graph, TREE.mode);
+  canvas.setAttribute("width", layout.width + 2 * MARGIN.x + layouts.SIZE.GAP);
+  canvas.setAttribute("height", Math.max(200, layout.height + 2 * MARGIN.y));
+  const group = levelGroup(canvas, MARGIN);
+  drawLevel(group, { graph, layout, palette: newPalette() });
+}
+
+function showTitle(sheet) {
+  const what = TREE.mode === "reset" ? "Reset" : "Clock";
+  svg.$("ctTitle").textContent = `${what} tree: ${sheet}`;
+  svg.$("ctSysrefL").hidden = TREE.mode === "reset";
+}
+
+function drawNothing(canvas) {
+  const what = TREE.mode === "reset" ? "resets" : "clocks";
+  svg.el("text", { x: 20, y: 40 }, canvas, `No ${what} on this sheet yet.`);
+}
+
+function levelGroup(parent, offset) {
+  const transform = `translate(${offset.x},${offset.y})`;
+  return svg.el("g", { transform }, parent);
+}
+
+// ------------------------------------------------------------------ colours
+
+/** One colour per source, across levels; a frame's inputs take the colour coming in. */
+function newPalette() {
+  return { shared: { keys: new Map() }, path: "", entering: new Map() };
+}
+
+function colorOf(palette, from) {
+  if (from.node === `in:${from.port}` && palette.entering.has(from.port))
+    return palette.entering.get(from.port);
+  const key = `${palette.path}|${from.node}|${from.port}`;
+  const keys = palette.shared.keys;
+  if (!keys.has(key))
+    keys.set(key, nets.NET_COLORS[keys.size % nets.NET_COLORS.length]);
+  return keys.get(key);
+}
+
+/** The palette inside a frame: its inputs coloured like what feeds them outside. */
+function framePalette(palette, frame) {
+  const entering = new Map();
+  for (const [port, source] of frame.ins)
+    entering.set(port, source ? colorOf(palette, source) : NO_SOURCE_COLOR);
+  return { shared: palette.shared, path: frame.path, entering };
+}
+
+// ------------------------------------------------------------------ a level
+
+/** A level's lines, then its boxes over them; an opened subsystem draws its own level inside. */
+function drawLevel(group, level) {
+  const router = {
+    layout: level.layout,
+    lanes: new Map(),
+    laneCount: new Map(),
+    usedY: [],
+  };
+  for (const edge of level.graph.edges)
+    drawEdge(group, level, { edge, router });
+  for (const node of level.graph.nodes) drawNode(group, level, node);
+}
+
+function drawNode(group, level, node) {
+  const place = level.layout.place.get(node.id);
+  if (node.kind === "frame") drawFrame(group, level, { node, place });
+  else drawBox(group, node, place);
+}
+
+// ------------------------------------------------------------------ boxes
+
+function drawBox(group, node, place) {
+  const rect = svg.el("rect", boxAttributes(place, "ct-node"), group);
+  rect.style.fill = boxFill(node);
+  svg.tip(rect, boxTip(node));
+  const onKind = graphs.isPart(node) ? " on-kind" : "";
+  drawTitle(group, { node, place, onKind });
+  drawPortLabels(group, { node, place, onKind });
+  if (node.kind === "sub") makeToggle(rect, node);
+}
+
+function boxAttributes(place, className) {
+  return {
+    x: place.x,
+    y: place.y,
+    width: place.w,
+    height: place.h,
+    rx: 4,
+    class: className,
   };
 }
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && CT.open) closeClockTree();
+
+function boxFill(node) {
+  if (node.kind === "input") return INPUT_FILL;
+  if (node.kind === "output") return OUTPUT_FILL;
+  return kindColor(node);
+}
+
+function kindColor(node) {
+  return state.KIND_COLORS[model.kindOf(node.defName)] || "#6b7280";
+}
+
+function boxTip(node) {
+  if (node.kind === "sub")
+    return `${node.label} : ${node.defName}\nClick to open it here.`;
+  if (graphs.isPart(node)) return `${node.label} : ${node.defName}`;
+  return `${node.label} (${typeLine(node)})`;
+}
+
+/** The name, and under it the type: centred at the top of the box. */
+function drawTitle(group, box) {
+  const { node, place, onKind } = box;
+  const name = centredText(place, 16, "comp-name" + onKind);
+  svg.el(
+    "text",
+    name,
+    group,
+    svg.trunc(titleText(node), charactersIn(place.w, NAME_CHARACTER)),
+  );
+  const type = centredText(place, 29, "comp-type" + onKind);
+  svg.el(
+    "text",
+    type,
+    group,
+    svg.trunc(typeLine(node), charactersIn(place.w, TYPE_CHARACTER)),
+  );
+}
+
+function centredText(place, below, className) {
+  const middle = place.x + place.w / 2;
+  return {
+    x: middle,
+    y: place.y + below,
+    "text-anchor": "middle",
+    class: className,
+  };
+}
+
+/** How many characters of that width fit across the box, with a margin. */
+function charactersIn(width, characterWidth) {
+  return Math.floor((width - 16) / characterWidth);
+}
+
+function titleText(node) {
+  if (node.kind === "sub") return `▶ ${node.label}`;
+  if (node.kind === "frame") return `▼ ${node.label}`;
+  return node.label;
+}
+
+/** "clock · 100 MHz" for an input; "leaves the sheet"; a part's def. */
+function typeLine(node) {
+  if (node.kind === "output") return "leaves the sheet";
+  if (node.kind === "input") return inputLine(node);
+  if (node.outs.size && node.kind !== "frame")
+    return `${node.defName} · generator`;
+  return node.defName;
+}
+
+function inputLine(node) {
+  const [info] = node.outs.values();
+  if (!info) return "";
+  if (!info.freq) return info.cat;
+  return `${info.cat} · ${nets.fmtHz(info.freq)}`;
+}
+
+function drawPortLabels(group, box) {
+  const { node, place, onKind } = box;
+  for (const port of node.ins.keys()) {
+    const y = place.y + layouts.portOffset(node, "in", port) + 4;
+    const label = { x: place.x + 6, y, class: "port-label" + onKind };
+    svg.el("text", label, group, svg.trunc(port, 14));
+  }
+  if (node.kind === "input") return;
+  for (const [port, info] of node.outs)
+    drawOutputLabel(group, box, { port, info });
+}
+
+function drawOutputLabel(group, box, output) {
+  const { node, place, onKind } = box;
+  const y = place.y + layouts.portOffset(node, "out", output.port) + 4;
+  const anchor = { x: place.x + place.w - 6, y, "text-anchor": "end" };
+  const text = output.info.freq
+    ? `${output.port} ${nets.fmtHz(output.info.freq)}`
+    : output.port;
+  svg.el(
+    "text",
+    { ...anchor, class: "port-label" + onKind },
+    group,
+    svg.trunc(text, 18),
+  );
+}
+
+function makeToggle(element, node) {
+  element.classList.add("ct-toggle");
+  element.onclick = () => toggleSubsystem(node.path);
+}
+
+// ------------------------------------------------------------------ an opened subsystem
+
+/** A frame in its kind's colour, ▼ and its name on top, its own level inside. */
+function drawFrame(group, level, frame) {
+  const { node, place } = frame;
+  const rect = svg.el("rect", boxAttributes(place, "ct-frame"), group);
+  rect.style.fill = FRAME_FILL;
+  rect.style.stroke = kindColor(node);
+  drawTitle(group, { node, place, onKind: "" });
+  const head = svg.el("rect", headAttributes(place), group);
+  svg.tip(head, `${node.label} : ${node.defName}\nClick to close it.`);
+  makeToggle(head, node);
+  const inside = {
+    x: place.x + layouts.SIZE.PAD,
+    y: place.y + layouts.SIZE.HEAD,
+  };
+  const palette = framePalette(level.palette, node);
+  drawLevel(levelGroup(group, inside), {
+    graph: node.inner,
+    layout: node.layout,
+    palette,
+  });
+}
+
+/** The frame's title strip: the place to click to close it. */
+function headAttributes(place) {
+  const size = { width: place.w, height: layouts.SIZE.HEAD };
+  return { x: place.x, y: place.y, ...size, class: "ct-head" };
+}
+
+// ------------------------------------------------------------------ lines
+
+/**
+ * Every line runs in the gaps between columns, never behind a box. In a gap
+ * each source gets its own vertical lane; a line that skips columns crosses
+ * them at a height that is free in every one of them.
+ */
+function drawEdge(group, level, routed) {
+  const { edge, router } = routed;
+  const ends = edgeEnds(level, edge);
+  if (!ends) return;
+  const color = colorOf(level.palette, edge.from);
+  const key = `${edge.from.node}|${edge.from.port}`;
+  const path = svg.el(
+    "path",
+    { d: edgePath(router, ends, key), class: edgeClass(edge) },
+    group,
+  );
+  path.style.stroke = color;
+  svg.tip(path, edgeTip(edge));
+  drawArrowHead(group, ends, color);
+}
+
+/** Where the line starts and ends, and the columns it runs between. */
+function edgeEnds(level, edge) {
+  const { graph, layout } = level;
+  const from = layout.place.get(edge.from.node);
+  const target = layout.place.get(edge.to.node);
+  if (!from || !target) return null;
+  const fromNode = graph.byId.get(edge.from.node);
+  const toNode = graph.byId.get(edge.to.node);
+  return {
+    x1: from.x + from.w,
+    y1: from.y + layouts.portOffset(fromNode, "out", edge.from.port),
+    x2: target.x,
+    y2: target.y + layouts.portOffset(toNode, "in", edge.to.port),
+    fromColumn: layout.column.get(edge.from.node),
+    toColumn: layout.column.get(edge.to.node),
+  };
+}
+
+function edgePath(router, ends, key) {
+  const { x1, y1, x2, y2, fromColumn, toColumn } = ends;
+  const start = `M${x1},${y1} H${lane(router, fromColumn, key)}`;
+  if (toColumn === fromColumn + 1) return `${start} V${y2} H${x2}`;
+  if (toColumn > fromColumn + 1) {
+    const crossing = freeY(router, {
+      first: fromColumn + 1,
+      last: toColumn - 1,
+      want: y2,
+    });
+    return `${start} V${crossing} H${lane(router, toColumn - 1, key)} V${y2} H${x2}`;
+  }
+  return loopPath(router, ends);
+}
+
+/** Backwards (a loop): round the bottom. */
+function loopPath(router, ends) {
+  const { x1, y1, x2, y2 } = ends;
+  const bottom = router.layout.height + 16;
+  return `M${x1},${y1} H${x1 + 10} V${bottom} H${x2 - 10} V${y2} H${x2}`;
+}
+
+/** The source's own vertical lane in the gap after a column. */
+function lane(router, column, key) {
+  const laneKey = `${column}|${key}`;
+  if (!router.lanes.has(laneKey)) {
+    const count = router.laneCount.get(column) || 0;
+    router.laneCount.set(column, count + 1);
+    const gapStart =
+      router.layout.columnX[column] + router.layout.columnWidth[column];
+    const inGap = (count * 9) % (layouts.SIZE.GAP - 28);
+    router.lanes.set(laneKey, gapStart + 14 + inGap);
+  }
+  return router.lanes.get(laneKey);
+}
+
+/** A height free of boxes in the columns from first to last, near `want`. */
+function freeY(router, span) {
+  const boxes = boxesIn(router.layout, span);
+  const blocked = (y) =>
+    boxes.some((box) => y > box.y - 5 && y < box.y + box.h + 5);
+  const candidates = [
+    span.want,
+    ...boxes.flatMap((box) => [box.y - 9, box.y + box.h + 9]),
+  ];
+  const usable = candidates.filter((y) => y > -20 && !blocked(y));
+  usable.sort(
+    (first, second) =>
+      Math.abs(first - span.want) - Math.abs(second - span.want),
+  );
+  const y = usable.length ? usable[0] : router.layout.height + 14;
+  return apartFromOthers(router, y, blocked);
+}
+
+function boxesIn(layout, span) {
+  const inSpan = ([id]) => {
+    const column = layout.column.get(id);
+    return column >= span.first && column <= span.last;
+  };
+  return [...layout.place.entries()].filter(inSpan).map(([, place]) => place);
+}
+
+/** Keep crossing lines a few pixels apart. */
+function apartFromOthers(router, start, blocked) {
+  let y = start;
+  for (let tries = 0; tries < 6 && isTaken(router, y); tries++) {
+    const moved = [y + 5, y - 5].find((other) => !blocked(other));
+    if (moved === undefined) break;
+    y = moved;
+  }
+  router.usedY.push(y);
+  return y;
+}
+
+function isTaken(router, y) {
+  return router.usedY.some((used) => Math.abs(used - y) < 4);
+}
+
+function edgeClass(edge) {
+  if (edge.cat === "reset") return "ct-edge reset";
+  if (edge.cat === "sysref") return "ct-edge sysref";
+  return "ct-edge";
+}
+
+function edgeTip(edge) {
+  const frequency = edge.freq ? ` · ${nets.fmtHz(edge.freq)}` : "";
+  return `${edge.name}${frequency} (${edge.cat})`;
+}
+
+function drawArrowHead(group, ends, color) {
+  const { x2, y2 } = ends;
+  const head = `M${x2 - 6},${y2 - 4} L${x2},${y2} L${x2 - 6},${y2 + 4}`;
+  const arrow = svg.el("path", { d: head }, group);
+  arrow.style.cssText = `stroke:${color};fill:none;stroke-width:1.5`;
+}
+
+// ------------------------------------------------------------------ the controls
+
+svg.$("ctClose").onclick = closeClockTree;
+svg.$("ctSysref").checked = TREE.sysref;
+svg.$("ctSysref").onchange = () => {
+  TREE.sysref = svg.$("ctSysref").checked;
+  renderClockTree();
+};
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && TREE.open) closeClockTree();
 });

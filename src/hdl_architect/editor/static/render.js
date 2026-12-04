@@ -121,7 +121,7 @@ function canvasHeight(places) {
 
 /** The clock tree view, if open, follows every change. */
 function keepClockTreeInStep() {
-  if (clockTree.CT.open) clockTree.renderClockTree();
+  if (clockTree.TREE.open) clockTree.renderClockTree();
 }
 
 // ------------------------------------------------------------------ bands

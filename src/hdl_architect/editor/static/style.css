@@ -426,6 +426,17 @@ svg text {
 .ct-node {
   stroke: #8795a8;
 }
+/* an opened subsystem in the clock tree: a frame, its title strip to click */
+.ct-frame {
+  stroke-width: 2;
+}
+.ct-head {
+  fill: transparent;
+  cursor: pointer;
+}
+.ct-toggle {
+  cursor: pointer;
+}
 .ct-edge {
   fill: none;
   stroke-width: 2;
