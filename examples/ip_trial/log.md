@@ -48,3 +48,11 @@
   was still running afterwards; left alone. Finding: for a newcomer
   Kactus2 is not usable without training, which is the adoption risk
   the user raised.
+- 10:40 The import worked (checked in the file): component
+  hdl-architect:flat:SPI:1.0 with all 23 ports, IP-XACT **2022**, saved in
+  Kactus2's own library folder (~/tools/kactus2/Library), not the trial's:
+  no default location was set. An earlier try (10:33) had made a bus
+  definition by mistake (Mine:spi_dsn:SPI), not a component.
+- 10:41 The user: "I now have a spi block diagram but no ports are shown."
+  Kactus2's block shows bus interfaces only; plain ports are "ad-hoc" and
+  hidden until ticked visible. Nothing says so on the screen.
