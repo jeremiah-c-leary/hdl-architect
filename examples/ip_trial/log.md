@@ -29,3 +29,12 @@
      (a reset's `active`, a clock's `frequency_hz`).
 - Kactus2 3.14.2 on Linux has to be built from source; the Qt6 packages
   need sudo (the user's call).
+- Kactus2 3.14.2 built from source (the user installed the Qt6 packages
+  with sudo): `~/tools/kactus2`, started with `~/tools/kactus2/run-kactus2`
+  (sets its library path). 0 build errors; the VHDL import plugin is built.
+- The user's questions while it built: IP-XACT as the database instead of
+  JSON (no: IP-XACT has no actions, scenarios, requirements or estimates;
+  it fits as the exchange format at the IP boundary); generate IP-XACT
+  for HA's blocks alongside the cores (a good idea, logged); an IP's own
+  SysML package (model JSON) in its folder, made from its component.xml
+  and completed in HA 2 with actions and estimates (candidate 64).
