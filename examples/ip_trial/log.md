@@ -174,3 +174,17 @@
     (candidate 94, the library question).
   - `ha scaffold`'s status table still warns for the vendor IP and the
     register file (unchanged from the drone trial's step 10).
+- 12:44 The user: "it seems that I should do the `ha new-ip SPI_MASTER_NEW`
+  and then load it into HA2. Then put all the ports on it." IP first,
+  ports second. Changes for it:
+  - `ha new-ip` with a name the model lacks makes a new, empty UserIp in
+    its folder, importing only PartKinds; each port added in HA 2 imports
+    its own port def's package (HA 2's add_port did this already).
+  - `ha check-map NAME --fill` adds a blank for every model signal the
+    map lacks and keeps the answers; blanks show as "? (to fill in)".
+  - HA 2 no longer offers "Add UserIp…" or UserIp as a kind: a UserIp
+    made on a sheet would have no folder.
+  Tried on a scratch copy (HA 2's steps as `ha op`): the IP's package
+  imported only PartKinds and PortDefs, so an IP made this way does not
+  depend on the design's package, unlike the moved SPI_MASTER.
+  A copy of the user's drone is in drone/ here to try it (not committed).

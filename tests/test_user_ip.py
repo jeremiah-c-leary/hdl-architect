@@ -167,3 +167,19 @@ def test_a_user_ip_without_a_map_is_a_problem(design):
     make_ip(design)
     _, problems = structural(load_ir([design], TOP))
     assert any("UserIp with no HDL map" in p for p in problems)
+
+
+# ---------------------------------------------------------------- IP first
+
+
+def test_a_new_name_makes_an_empty_user_ip(design):
+    docs = read_model_files([design])
+    model = ops.Model(docs)
+    file_id = str(design / "ip/new_spi/new_spi.json")
+    result = ops.run(
+        model, "make_user_ip", {"def": "NEW_SPI", "file": file_id, "package": "NewSpiIp"}
+    )
+    assert result.changed == [file_id]
+    package = docs[file_id]["package"]
+    assert package["partDefs"] == [{"name": "NEW_SPI", "specializes": ["UserIp"]}]
+    assert package["imports"] == [{"name": "PartKinds::*"}]

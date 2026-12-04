@@ -5,6 +5,9 @@ is, never generates.
   of its own in a new model file (the IP's folder), and make it a UserIp.
   The action defs only it performs go with it (an action def is one block's
   behaviour). Every package with a part of that def imports the new package.
+  A name the model does not have yet makes a new, empty UserIp there
+  instead (the user, 2026-12-04: make the IP first, then add its ports in
+  HA 2; each port's port def is imported as the port is added).
 
 The IP's other files (its FuseSoC core, its HDL map, the IP's own HDL) are
 not model files: `ha new-ip` (flow/user_ip.py) writes them around this.
@@ -17,18 +20,23 @@ from pathlib import Path
 from hdl_architect.core.ops import KINDS, Model, OpError, Result, short
 
 USER_IP_KIND = "UserIp"
+KIND_PACKAGE = "PartKinds"
 CONTAINER_KINDS = {"SystemPart", "FpgaPart", "Fpga", "Subsystem", "Container"}
 
 
 def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Result:
-    """Move part def `def_name` into a new file `file_id` with package `package`."""
+    """Move part def `def_name` into a new file `file_id` with package `package`
+    (or make it there, empty, if the model has no such part def)."""
+    if short(def_name) not in model.part_defs:
+        return new_user_ip(model, def_name, file_id, package)
     source_file, source_package, definition = model.part_def(def_name)
     check_can_move(model, definition, file_id, package)
     source_doc = model.docs[source_file]
     moved_actions = take_own_action_defs(model, definition, source_package)
     take_part_def(source_package, definition)
     make_kind_user_ip(definition)
-    new_package = new_ip_package(package, definition, moved_actions, source_doc)
+    imports = source_doc["package"].get("imports", [])
+    new_package = new_ip_package(package, definition, moved_actions, imports)
     model.docs[file_id] = {
         "schemaVersion": source_doc["schemaVersion"],
         "package": new_package,
@@ -41,16 +49,38 @@ def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Res
     return Result(changed, notes_for(definition, moved_actions, still_needed))
 
 
+def new_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Result:
+    """A new, empty UserIp in its own package; HA 2 adds its ports."""
+    check_can_place(model, file_id, package)
+    if KIND_PACKAGE not in model.package_name.values():
+        raise OpError("not_found", "the model has no PartKinds package")
+    definition = {"name": def_name, "specializes": [USER_IP_KIND]}
+    new_package = new_ip_package(package, definition, [], [])
+    add_import(new_package, f"{KIND_PACKAGE}::*")
+    schema = next(iter(model.docs.values()))["schemaVersion"]
+    model.docs[file_id] = {"schemaVersion": schema, "package": new_package}
+    model.reindex()
+    note = (
+        f"{def_name} is a new, empty UserIp. In HA 2: Add an instance of a "
+        "library part…, then give it its ports."
+    )
+    return Result({file_id}, [note])
+
+
+def check_can_place(model: Model, file_id: str, package: str) -> None:
+    if file_id in model.docs or Path(file_id).exists():
+        raise OpError("exists", f"{file_id} exists already")
+    if package_exists(model, package):
+        raise OpError("exists", f"a package named {package} exists already")
+
+
 def check_can_move(model: Model, definition: dict, file_id: str, package: str) -> None:
     kind = current_kind(definition)
     if kind in CONTAINER_KINDS:
         raise OpError(
             "bad_kind", f"{definition['name']} is a {kind}: only a leaf can be IP"
         )
-    if file_id in model.docs or Path(file_id).exists():
-        raise OpError("exists", f"{file_id} exists already")
-    if package_exists(model, package):
-        raise OpError("exists", f"a package named {package} exists already")
+    check_can_place(model, file_id, package)
 
 
 def current_kind(definition: dict) -> str | None:
@@ -107,13 +137,13 @@ def performed_elsewhere(model: Model, action: str, definition: dict) -> bool:
 
 
 def new_ip_package(
-    name: str, definition: dict, actions: list[dict], source_doc: dict
+    name: str, definition: dict, actions: list[dict], imports: list[dict]
 ) -> dict:
     package = {
         "name": name,
         "doc": f"{definition['name']}: existing IP, instantiated as it is "
         "(UserIp). Its entity and port map are in the HDL map next to this file.",
-        "imports": [dict(i) for i in source_doc["package"].get("imports", [])],
+        "imports": [dict(i) for i in imports],
         "partDefs": [definition],
     }
     if actions:

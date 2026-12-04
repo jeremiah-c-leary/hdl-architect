@@ -46,6 +46,7 @@ class Row:
     invert: bool = False
     bits: str | None = None
     note: str = ""
+    unused: bool = False  # the map says the IP has no such input
 
 
 @dataclass
@@ -126,6 +127,7 @@ def row_of(port_name: str, signal, hdl_name: str, spec, prefix) -> Row:
     spec = spec or {}
     row.note = spec.get("note", "")
     if spec.get("unused"):
+        row.unused = True
         return row
     row.entity_port = spec.get("from") or (prefix + signal.name if prefix else None)
     row.invert = bool(spec.get("invert"))
