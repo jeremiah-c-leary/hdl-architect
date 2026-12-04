@@ -82,7 +82,9 @@ frozen in `~/projects/sysmlpy_spike`).
   `~/.bashrc` only, so non-interactive shells must set them. Starter runs
   UVM, but `randomize()`/`randcase`/`randsequence`/covergroups need a
   licence it lacks.
-- Vivado is NOT installed: anything needing it is blocked; say so.
+- Vivado 2026.1 is installed at `~/tools/amd/2026.1/Vivado/bin` (not on
+  `PATH`). Use it to learn and to check, never as a requirement: HA must not
+  force anyone to use Vivado (the user, 2026-12-04).
 - Install companion tools into the venv when a task needs them, at a pinned
   version: vsg, elfws, peakrdl, rdlfmt, pandoc (pypandoc-binary). stacv is
   in `~/projects/sta-constraint-validator` (read its `AGENTS.md` first).
