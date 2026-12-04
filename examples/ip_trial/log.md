@@ -129,3 +129,15 @@
   requires. If that is two or more files, that is fine." So no generated
   wrapper: the IP carries its own description files, and HA instantiates
   its entity directly.
+- 12:03 The IP library and the bid (the user: "for a bid I would need to
+  somehow pull in all the IP so it could be scanned?"; IP is "scattered
+  across svn and git repos"). Proposed: a generated catalog (every IP's
+  part def and estimates, no VHDL) for the bid; the IPs pulled in as
+  submodules/externals at award; a hand-kept list of where IP lives.
+  Checked in FuseSoC 2.4.6's installed source: a *library* syncs only as
+  local, git or url (zip) (librarymanager.py), no SVN; but a *core* can
+  name a provider, svn among them (url, revision, ignore_externals), and
+  FuseSoC checks the core's files out of SVN when the core is used. So a
+  git repo of thin .core files, each pointing at its IP by provider, is
+  FuseSoC's own form of "the list of where IP lives" (as the public
+  fusesoc-cores library does). No svn client on this machine.
