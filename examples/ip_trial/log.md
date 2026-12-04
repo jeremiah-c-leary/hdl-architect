@@ -71,3 +71,6 @@
   an empty DefaultLocation, and the rtl folder added as a library
   location. In its source, the default is set by clicking a row's cell in
   the "Default" column (a check mark): nothing on screen says so.
+- 10:55 Back where we were (the user): the default location set (to the
+  trial folder), the component made again as hdl-architect:flat:SPI:2.0,
+  23 ports, now saved in examples/ip_trial/hdl-architect/.
