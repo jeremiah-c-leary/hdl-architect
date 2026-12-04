@@ -41,3 +41,10 @@
 - 10:27 Kactus2 started (the user). Before using it: "I'm starting to question
   the utility of IP-XACT if the goal is to have the JSON file. We will see
   what happens with kactus2."
+- 10:31 Kactus2 crashed (the user): "kactus2 crashed on me. I have no idea how
+  to load the file or do anything, really." About 5 minutes in. Its
+  settings show the library still at Kactus2's own default, so the run
+  did not get as far as HA's bus definitions. A kactus2 process (17828)
+  was still running afterwards; left alone. Finding: for a newcomer
+  Kactus2 is not usable without training, which is the adoption risk
+  the user raised.
