@@ -115,7 +115,7 @@
   VHDL and the wrapper as the IP's new top). The user: IP lives inside
   the design as a git submodule or svn external ("in the design, but
   outside the design's repo").
-- Consequences (Claude): load by ; the scaffolder finds a
+- Consequences (Claude): load by `[model] paths`; the scaffolder finds a
   block's core by folder, not by a project-named pattern; editing an IP
   from a design writes into another repo; the IP's port defs must be the
   same in every design, so **the IP question and the library question
