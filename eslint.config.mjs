@@ -15,7 +15,6 @@ const NOT_YET_CLEAN = [
   "export.js",
   "interaction.js",
   "layout.js",
-  "netpanel.js",
   "nets.js",
   "problems.js",
   "statusbar.js",
