@@ -8,6 +8,9 @@
 //   frame   a subsystem opened (the user, 2026-12-02): its own graph inside
 //   output  a clock leaving the sheet
 //
+// Inside a frame, an input or output is not a box but a line from the
+// frame's edge (atFrameEdge).
+//
 // An edge runs from a source {node, port} to a sink {node, port}.
 import * as model from "./model.js";
 import * as nets from "./nets.js";
@@ -68,12 +71,13 @@ function nodeOfEnd(graph, level, end) {
   if (end.kind === "part") return partNode(graph, level, end.part);
   const info = nets.globalInfo(level.sheet, end);
   if (info.source)
-    return newNode(graph, `in:${end.port}`, edgeFields("input", end));
-  return newNode(graph, `out:${end.port}`, edgeFields("output", end));
+    return newNode(graph, `in:${end.port}`, edgeFields("input", end, level));
+  return newNode(graph, `out:${end.port}`, edgeFields("output", end, level));
 }
 
-function edgeFields(kind, end) {
-  return () => ({ kind, label: end.port });
+/** Inside an opened subsystem, an input or output is at the frame's edge. */
+function edgeFields(kind, end, level) {
+  return () => ({ kind, label: end.port, atFrameEdge: Boolean(level.path) });
 }
 
 function partNode(graph, level, partName) {

@@ -130,9 +130,12 @@ function colorOf(palette, from) {
 /** The palette inside a frame: its inputs coloured like what feeds them outside. */
 function framePalette(palette, frame) {
   const entering = new Map();
-  for (const [port, source] of frame.ins)
+  const enteringFreq = new Map();
+  for (const [port, source] of frame.ins) {
     entering.set(port, source ? colorOf(palette, source) : NO_SOURCE_COLOR);
-  return { shared: palette.shared, path: frame.path, entering };
+    enteringFreq.set(port, source ? source.freq : null);
+  }
+  return { shared: palette.shared, path: frame.path, entering, enteringFreq };
 }
 
 // ------------------------------------------------------------------ a level
@@ -152,8 +155,82 @@ function drawLevel(group, level) {
 
 function drawNode(group, level, node) {
   const place = level.layout.place.get(node.id);
-  if (node.kind === "frame") drawFrame(group, level, { node, place });
+  if (node.atFrameEdge) drawFrameEdge(group, level, { node, place });
+  else if (node.kind === "frame") drawFrame(group, level, { node, place });
   else drawBox(group, node, place);
+}
+
+// ------------------------------------------------------------------ a frame's inputs and outputs
+
+/**
+ * Inside an opened subsystem, a clock coming in (or going out) is a line from
+ * the frame's edge to the parts, its name above and its frequency under
+ * (the user, 2026-12-03), not a box.
+ */
+function drawFrameEdge(group, level, edgePort) {
+  const { node, place } = edgePort;
+  const y = place.y + layouts.portOffset(node, "out", node.label);
+  const line = frameEdgeLine(level, edgePort);
+  const path = `M${line.start},${y} H${line.end}`;
+  const drawn = svg.el("path", { d: path, class: edgeClass(line) }, group);
+  drawn.style.stroke = line.color;
+  drawFrameEdgeLabels(group, { line, y, texts: [node.label, line.frequency] });
+}
+
+/** {start, end, color, cat, frequency, anchorX, anchor}: input from the left edge, output to the right. */
+function frameEdgeLine(level, edgePort) {
+  const { node, place } = edgePort;
+  if (node.kind === "input") return incomingLine(level, node, place);
+  return outgoingLine(level, node, place);
+}
+
+function incomingLine(level, node, place) {
+  const start = -layouts.SIZE.PAD;
+  const [info] = node.outs.values();
+  const color = level.palette.entering.get(node.label) || NO_SOURCE_COLOR;
+  const freq = level.palette.enteringFreq.get(node.label) || null;
+  const frequency = freq ? nets.fmtHz(freq) : "";
+  const labelAt = { anchorX: start + 6, anchor: "start" };
+  return {
+    start,
+    end: place.x + place.w,
+    color,
+    cat: info.cat,
+    frequency,
+    ...labelAt,
+  };
+}
+
+function outgoingLine(level, node, place) {
+  const end = level.layout.width + layouts.SIZE.PAD;
+  const [source] = node.ins.values();
+  const color = source ? colorOf(level.palette, source) : NO_SOURCE_COLOR;
+  const frequency = source && source.freq ? nets.fmtHz(source.freq) : "";
+  const labelAt = { anchorX: end - 6, anchor: "end" };
+  return {
+    start: place.x,
+    end,
+    color,
+    cat: source ? source.cat : "clock",
+    frequency,
+    ...labelAt,
+  };
+}
+
+function drawFrameEdgeLabels(group, labels) {
+  const { line, y, texts } = labels;
+  const [name, frequency] = texts;
+  const placed = { x: line.anchorX, "text-anchor": line.anchor };
+  const nameAttributes = { ...placed, y: y - 5, class: "ct-edge-label" };
+  svg.el("text", nameAttributes, group, name);
+  if (!frequency) return;
+  const frequencyClass = "ct-edge-label ct-frequency";
+  svg.el(
+    "text",
+    { ...placed, y: y + 13, class: frequencyClass },
+    group,
+    frequency,
+  );
 }
 
 // ------------------------------------------------------------------ boxes
@@ -334,7 +411,8 @@ function drawEdge(group, level, routed) {
   );
   path.style.stroke = color;
   svg.tip(path, edgeTip(edge));
-  drawArrowHead(group, ends, color);
+  const target = level.graph.byId.get(edge.to.node);
+  if (!target.atFrameEdge) drawArrowHead(group, ends, color); // it goes on to the edge
 }
 
 /** Where the line starts and ends, and the columns it runs between. */
