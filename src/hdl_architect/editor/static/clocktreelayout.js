@@ -17,6 +17,8 @@ export const SIZE = {
   HEAD: 34, // a box's name and type, above its ports
   ROW: 20, // a port's row
   PAD: 14, // inside a frame, around its graph
+  FRAME_EDGE_WIDTH: 90, // a frame's input or output: a line and its labels
+  FRAME_EDGE_HEIGHT: 40, // its name above the line, its frequency under
 };
 
 /** {place: Map id -> {x, y, w, h}, column: Map id -> index, columnX, columnWidth, width, height}. */
@@ -144,12 +146,14 @@ function finishSize(layout) {
 }
 
 export function widthOf(node) {
+  if (node.atFrameEdge) return SIZE.FRAME_EDGE_WIDTH;
   if (node.kind === "frame") return node.layout.width + 2 * SIZE.PAD;
   if (graphs.isPart(node)) return SIZE.WIDTH;
   return SIZE.EDGE_WIDTH;
 }
 
 export function heightOf(node) {
+  if (node.atFrameEdge) return SIZE.FRAME_EDGE_HEIGHT;
   if (node.kind === "frame") return SIZE.HEAD + node.layout.height + SIZE.PAD;
   return SIZE.HEAD + SIZE.ROW * Math.max(1, node.ins.size, node.outs.size);
 }
@@ -162,6 +166,7 @@ export function heightOf(node) {
  * (or output) of that name.
  */
 export function portOffset(node, side, port) {
+  if (node.atFrameEdge) return SIZE.FRAME_EDGE_HEIGHT / 2;
   if (node.kind === "frame") return framePortOffset(node, side, port);
   const ports = [...(side === "in" ? node.ins : node.outs).keys()];
   return SIZE.HEAD + SIZE.ROW * ports.indexOf(port) + 4;

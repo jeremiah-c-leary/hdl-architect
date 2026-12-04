@@ -197,10 +197,10 @@ clock source; hover a line for its net and frequency. Toggle: SYSREF
 
 **A subsystem opens in place** (the user, 2026-12-02, in place of "flatten
 hierarchy"): click a subsystem (▶ before its name) and it becomes a frame
-holding its own clock tree: the clock comes in at its edge port (drawn as an
-input box inside the frame, level with the line coming in, and in that
-line's colour) and runs to the parts inside; a clock made inside leaves on
-the frame's right. Subsystems inside open the same way, as deep as you go.
+holding its own clock tree: the line coming in carries on from the frame's
+edge to the parts inside, in the same colour, the edge port's name above
+it and its frequency under (the user, 2026-12-03: no box); a clock made
+inside leaves the same way on the frame's right. Subsystems inside open the same way, as deep as you go.
 Click the frame's title (▼) to close it, and those inside it. What is open is
 kept per sheet while HA 2 runs.
 
