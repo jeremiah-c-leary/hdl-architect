@@ -394,6 +394,23 @@ What it found (logged in log.md, numbered on from K):
     so which part runs on which clock, and where data crosses, are seen on
     the drawing itself. With 88 and 90.
 
+93. **Stack the parts of one clock domain** in the clock tree (the user,
+    12-03): the parts that only use the same clock are drawn as one stack,
+    a box with the edges of the others behind it, and one line into it:
+
+         +-------------+
+         |             |+
+    ---->|   part      ||+
+         |             |||
+         +-------------+||
+          +-------------+|
+           +-------------+
+
+    A quick way to see everything in the stack: clicking cycles through the
+    names, or hovering lists them all. Which one is not decided. Keeps the
+    tree to its purpose (91, who drives each clock) when a clock has many
+    parts. With 90 (one stack per clock group?).
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
