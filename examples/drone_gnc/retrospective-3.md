@@ -382,6 +382,18 @@ What it found (logged in log.md, numbered on from K):
     In HA 2: the group in the Clocks & resets banner (source list grouped
     by clock group, with 89) and in the Clock tree.
 
+91. **The clock tree's purpose** (decided by the user, 12-03): the
+    topology, for understanding it and communicating it to others: who
+    drives each clock. "Maybe that is enough for this diagram." Built:
+    subsystems open in place (▶/▼), flatten hierarchy removed. Polish for a
+    communication diagram: the PS's in and out port names overlap; a
+    frame's entry could be a tab on its edge, not a full box.
+92. **Clock domains on the sheet** (from the same talk): what the clock
+    tree cannot show, crossings. Each part usage banded in its clock's
+    colour (with 45) and wires between parts on different clocks marked,
+    so which part runs on which clock, and where data crosses, are seen on
+    the drawing itself. With 88 and 90.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
