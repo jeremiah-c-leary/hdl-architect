@@ -1994,3 +1994,12 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   been assigned. I can view the topology. I might want to change some
   things, but for now I think it is good." Clock-domain groups and
   clock-domain crossings left for later (candidates 90, 92).
+
+## Step 9: memory map (2026-12-03)
+
+- 21:24 Step 9 started. Found: no root marked yet; four crossbars, all
+  already Crossbar (AXI4LITE_XBAR_S1_M2 and Control_XBAR at the top,
+  SENSOR_XBAR in EXTERNAL_SENSOR_SUBSYSTEM, comm_xbar in
+  EXTERNAL_COMMUNICATION_SUBSYSTEM); two PS managers (FPD_CSR_1 to
+  AXI4LITE_XBAR_S1_M2, FPD_CSR_2 to Control_XBAR), so two maps; 11 blocks
+  with a csr port; SENSOR_XBAR.M3 reaches nothing.
