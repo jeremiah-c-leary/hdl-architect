@@ -308,7 +308,11 @@ Setting up a map, click by click:
 
 The **Map** tab shows the same map as it is read: every block in address
 order, the blocks behind a crossbar indented under it, and the space between
-them marked "(unused)". Click a block to go to it on its sheet. Both tabs list
+them marked "(unused)". Click a block to go to it on its sheet. Right-click
+a block for **Window (crossbar.port: base, size)…**, its crossbar's
+windows with the cursor on its row; a crossbar also has **Memory map
+windows…** (all of its own); the heading has **Memory map root…**. So the
+windows can be set from the Map tab alone. Both tabs list
 the problems (overlapping windows, a missing window, a window outside its
 crossbar's, two maps with one name, a root with no base, ...) and warnings (a
 base that is not a multiple of its size; a block with a subordinate port

@@ -272,3 +272,31 @@ test("Map and Define open the view; pressed again they close it; ✕ leaves the 
   assert.equal(await isLit("memoryMapBtn"), false);
   assert.equal(await text("modeBanner"), "");
 });
+
+test("on the Map tab, right-click a block for its window, a crossbar for all", async () => {
+  await E(page, "openMemoryMap('map')");
+  await mapShows("serial.regs");
+  await page.click("#mmMap .mm-row:has-text('serial.regs')", {
+    button: "right",
+  });
+  assert.match(
+    await menuText(),
+    /Window \(crossbar\.m1: 0x8000_2000, 4 KiB\)…/,
+  );
+  await page.click("#menu >> text=/^Window \\(/");
+  await page.waitForSelector(DIALOG);
+  assert.equal(
+    await E(page, "document.activeElement.value"),
+    "0x0000_2000",
+    "m1's base has the cursor",
+  );
+  await page.click(`${DIALOG} button[value=cancel]`);
+  await page.click("#mmMap .mm-row:has-text('crossbar')", { button: "right" });
+  assert.match(
+    await menuText(),
+    /Memory map windows… \(all of this crossbar's\)/,
+  );
+  await page.click("#mmMap .mm-heading", { button: "right" });
+  assert.match(await menuText(), /Memory map root…/);
+  await E(page, "hideMenu()");
+});

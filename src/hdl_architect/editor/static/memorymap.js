@@ -150,12 +150,19 @@ function drawMapTab(memoryMap, flagged) {
   const lines = [];
   mapLines(memoryMap.top, 0, lines);
   for (const line of lines) holder.append(mapRow(line, flagged));
-  holder.append(mapSummary(lines));
+  holder.append(mapSummary(lines), element("div", "mm-summary", MAP_HINT));
 }
 
+const MAP_HINT =
+  "Right-click a block for its window, a crossbar for all its windows, the heading for the root · click a block to go to it on its sheet";
+
+/** "Memory map PS_FPD_CSR_1: from …, at …": right-click it for the root's values. */
 function mapHeading(memoryMap) {
   const text = `Memory map ${memoryMap.name}: from ${memoryMap.root}, at ${addresses.addressText(memoryMap.base)}`;
-  return element("div", "mm-heading", text);
+  const heading = element("div", "mm-heading", text);
+  heading.oncontextmenu = (event) =>
+    nodeMenu(event, { kind: "root", map: memoryMap });
+  return heading;
 }
 
 /**
@@ -201,8 +208,49 @@ function mapRow(line, flagged) {
   if (line.block && flagged.has(line.block.path))
     row.classList.add("mm-flagged");
   row.append(element("span", "mm-address", rowAddress(line)), rowBox(line));
-  if (line.block) row.onclick = () => rowClicked(line);
+  if (!line.block) return row;
+  row.onclick = () => rowClicked(line);
+  row.oncontextmenu = (event) => blockMenu(event, line.block);
   return row;
+}
+
+/**
+ * A block's right-click menu on the Map tab: the window it is reached
+ * through (its crossbar's windows, the cursor on its row), a crossbar's own
+ * windows, and going to it.
+ */
+function blockMenu(event, block) {
+  event.preventDefault();
+  menus.menu(event.clientX, event.clientY, [
+    { head: shortPath(block.path) },
+    windowEntry(block),
+    block.role === "crossbar" ? windowsEntry(block) : null,
+    {
+      label: "Go to it on its sheet",
+      act: () => goTo(block.sheet, block.part),
+    },
+  ]);
+}
+
+/** "Window (crossbar.m1: 0x4000_1000, 4 KiB)…": the window the block is in. */
+function windowEntry(block) {
+  const crossbar = block.via ? crossbarAbove(block) : null;
+  if (!crossbar) return null;
+  const port = block.via.port;
+  const now = block.windowSet
+    ? `${addresses.addressText(block.base)}, ${addresses.sizeText(block.size)}`
+    : "not set";
+  return {
+    label: `Window (${shortPath(crossbar.path)}.${port}: ${now})…`,
+    act: () => addressDialogs.editWindows(crossbar.sheet, crossbar.part, port),
+  };
+}
+
+function windowsEntry(crossbar) {
+  return {
+    label: "Memory map windows… (all of this crossbar's)",
+    act: () => addressDialogs.editWindows(crossbar.sheet, crossbar.part),
+  };
 }
 
 function rowAddress(line) {
