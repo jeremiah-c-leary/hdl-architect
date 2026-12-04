@@ -140,4 +140,5 @@
   FuseSoC checks the core's files out of SVN when the core is used. So a
   git repo of thin .core files, each pointing at its IP by provider, is
   FuseSoC's own form of "the list of where IP lives" (as the public
-  fusesoc-cores library does). No svn client on this machine.
+  fusesoc-cores library does, from memory, not checked). No svn client
+  on this machine.
