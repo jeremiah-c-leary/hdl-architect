@@ -63,3 +63,5 @@
   namespace, onMaster/onSlave renamed onInitiator/onTarget, the
   description moved after the version. Valid against Accellera's 2022
   schema. To test whether the 2014/2022 mix caused the crash.
+- 10:47 The user: "I can't seem to load the SPI again. I will delete it and
+  start over." (After the second crash the component would not open.)
