@@ -15,7 +15,7 @@ map the entity onto them, HA reads the `component.xml`. Log: [log.md](log.md).
   definitions for four of the drone library's port defs (Axi4LiteManager,
   Spi4WireController, ClockOut, ResetOut), written by Claude with a
   throwaway script, standing in for a future HA generator. Valid against
-  the Accellera 1685-2022 schema (first written as 2014; converted at 10:5x, when Kactus2 crashed). Conventions used: one bus per driver port
+  the Accellera 1685-2022 schema (first written as 2014; converted at 10:44, after Kactus2 crashed). Conventions used: one bus per driver port
   def; master = the driver port def, slave = its `conjugateOf`; logical
   ports = the port def's signal names; every signal `required` (HA has no
   optional signals).
