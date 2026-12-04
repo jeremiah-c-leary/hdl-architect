@@ -89,3 +89,11 @@
   signal and a slot that do not exist, so the wizard is out of step with
   the editor it uses. That is in Kactus2's own code, so its Windows build
   likely has it too; the Qt version is probably not the cause.
+- 11:05 Decided by the user: **top down**. "We should define the port usages
+  in HA and then map them to the IP. If we need a new port def, then we
+  create one." The mapping is read from the model's side (each model
+  signal ← an entity port), the table's Part B; filling it in by hand is
+  not needed: "mapping is going to be a pain, and probably not an easy
+  thing to automate except to have an agent do it." Open: "I'm not sure
+  there is a cheap way to get the VHDL ports into HA without using a
+  parser." Kactus2 dropped (four crashes on the bus interface step).
