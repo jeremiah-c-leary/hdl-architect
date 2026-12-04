@@ -2024,3 +2024,17 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   (DISCRETES, MOTOR_CTRL, watchdog, 64 KiB each). The user wondered if
   the Define tab is needed, then: "I think we will keep the define tab
   for now."
+- 23:15 Retrospective on step 9 (the user):
+  1. Roots by port def: "Having a defined root is the way to go. The
+     architect should know where they are. Forcing him/her to
+     positively identify them is a reasonable ask."
+  2. Banner counts: "I like the banner counts. Anything to communicate
+     completeness. Not sure I noticed the links that jump to the first
+     missing window though." (The links are underlined text in the
+     banner; not seen, so not yet a way in.)
+  3. Windows on the Map tab: "I liked setting the windows on the Map
+     tab. The map is what I am used to. The define tab is something
+     new. It is nice to look at, but I'm not sure if we should keep it
+     yet. I think it might grow on me." Define stays for now.
+  Candidate 95 logged (wire check, buses with no named roles; older
+  than this step).

@@ -429,6 +429,18 @@ What it found (logged in log.md, numbered on from K):
        a root does not need); "Root of a memory map" and "Memory-mapped
        bus" as switches on a port def.
 
+95. **The wire check passes two unconjugated ports of a bus with no
+    named mirror role** (found 12-03 while building step 9's root
+    wiring; older than it). A port def with no `conjugateOf` partner is
+    its own counterpart, so `connect a.csr to b.csr` with both typed
+    `AxiLite` (FpgaOne's bus, which uses `~AxiLite` for the other side)
+    fits in `core/ops.py` (interfaces_fit) and HA 2's wire check
+    (problems.js), though both ends drive the same signals. The VHDL
+    generator does catch it ("signals have the same direction on both
+    ends"). The drone is not affected: its buses have named roles
+    (Axi4LiteManager / Axi4LiteSubordinate). Fix: with no named roles,
+    a connect needs one end conjugated.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
