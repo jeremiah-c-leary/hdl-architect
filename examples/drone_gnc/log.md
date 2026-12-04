@@ -2038,3 +2038,27 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
      yet. I think it might grow on me." Define stays for now.
   Candidate 95 logged (wire check, buses with no named roles; older
   than this step).
+
+## Step 10: generation (2026-12-03)
+
+- 23:20 Generation is not HA 2's: `ha scaffold` (the user's choice over
+  `ha gen vhdl`, which needs @HdlSource in the model: "I would prefer a
+  configuration file that gets consumed. Then the configuration file can
+  be kept under configuration control."). The user added `[scaffold]` to
+  ha.toml (workspace ../../ws/drone, git-ignored).
+- 23:25 Dry run on a copy: stopped at four ports inside
+  IMUCTRLSUBSYSTEM with no port def. With stand-in types: 13 Rtl
+  skeletons, 5 containers, 24 skeleton files analyse with GHDL,
+  CLKRSTCTRL2 compiles; six blocks need a core from a vendor or by hand
+  (PS, REG_FILE, four crossbars), exit 1. Found: the scaffolder's
+  fpga_part is the template's default (xczu19eg-ffvc1760-2-e), not the
+  model's XCZU5EG; vendor `acme`; snake names of ALL-CAPS defs
+  (rstsync50_m, axi4_litexbars1_m2). The user: HA should say what is
+  missing for a goal, `ha check scaffold` (candidate 96).
+- 23:41 The user typed the four ports in HA 2 (IMU_SEQUENCER.SPI_MASTER
+  Axi4LiteManager to SPI_MASTER's Axi4LiteSubordinate; ControlOut /
+  ControlIn between REG_FILE and IMU_SEQUENCER) and ran `ha scaffold`:
+  the workspace was built (12 components, 4 subsystems, the FPGA; 29 VHDL
+  files, 17 cores). The new AXI-Lite link gives one warning in `ha report
+  addresses`: SPI_MASTER is reached by IMU_SEQUENCER's own manager port,
+  not by a map.
