@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, HERE, openPage, startServer } from "./harness.mjs";
+import { E, HERE, TOP, openPage, startServer } from "./harness.mjs";
 
 const GOLDEN = join(HERE, "golden");
 let server, page;
@@ -77,4 +77,23 @@ test("a sheet port with no interface yet has nothing under its name", async () =
   );
   assert.ok(texts.includes("spare"), "the port is drawn");
   assert.ok(!texts.includes("undefined"), "no 'undefined' under it");
+});
+
+test("a subsystem opens in the clock tree, and closes again", async () => {
+  await E(page, `openSheet('${TOP}')`);
+  await E(page, "openClockTree('clock')");
+  const frames = () =>
+    E(page, "document.querySelectorAll('#ctSvg .ct-frame').length");
+  assert.equal(await frames(), 0);
+  await E(
+    page,
+    "document.querySelector('#ctSvg rect.ct-toggle').dispatchEvent(new MouseEvent('click'))",
+  );
+  assert.equal(await frames(), 1, "opened in place");
+  await E(
+    page,
+    "document.querySelector('#ctSvg rect.ct-head').dispatchEvent(new MouseEvent('click'))",
+  );
+  assert.equal(await frames(), 0, "closed again");
+  await E(page, "closeClockTree()");
 });

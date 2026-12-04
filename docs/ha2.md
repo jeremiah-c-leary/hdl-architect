@@ -192,10 +192,17 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
 diagram did: input clocks on the left; generators (any block with a clock
 output, e.g. a PLL fed by sys_clock) ranked by depth in the middle; the blocks
 they drive on the right, all consumers in the last column. One colour per
-clock source; hover a line for its net and frequency. Toggles: SYSREF
-(dotted), and **flatten hierarchy**, which looks inside subsystems so a clock
-generated three levels down shows where it comes from (nested blocks are
-named `Control/core`).
+clock source; hover a line for its net and frequency. Toggle: SYSREF
+(dotted).
+
+**A subsystem opens in place** (the user, 2026-12-02, in place of "flatten
+hierarchy"): click a subsystem (▶ before its name) and it becomes a frame
+holding its own clock tree: the clock comes in at its edge port (drawn as an
+input box inside the frame, level with the line coming in, and in that
+line's colour) and runs to the parts inside; a clock made inside leaves on
+the frame's right. Subsystems inside open the same way, as deep as you go.
+Click the frame's title (▼) to close it, and those inside it. What is open is
+kept per sheet while HA 2 runs.
 
 **Reset tree** is the same view for resets alone (dashed lines): the reset
 inputs, the blocks that synchronise or generate resets (e.g. CLK_RST_CTRL),
@@ -205,8 +212,8 @@ share a column.
 
 Both are read-only: clocks and resets are assigned on the sheets. A
 generated clock: give the PLL block a clock output (right-click, Add a port
-▸ ClocksAndResets ▸ ClockOut), set its frequency in the panel, pick its net, click the ports it
-drives.
+▸ ClocksAndResets ▸ ClockOut), set its frequency (right-click ▸
+Frequency…), then right-click ▸ Assign sinks and click the ports it drives.
 
 ## Resource estimates
 

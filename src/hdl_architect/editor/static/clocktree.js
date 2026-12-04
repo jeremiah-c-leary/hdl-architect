@@ -33,6 +33,8 @@ const INPUT_FILL = "#e9edf3";
 const OUTPUT_FILL = "#f3ede9";
 const FRAME_FILL = "#ffffff";
 const NO_SOURCE_COLOR = "#9ca3af";
+const NAME_CHARACTER = 8.8; // a bold name's character, about, in pixels
+const TYPE_CHARACTER = 7; // a type's
 
 // ------------------------------------------------------------------ the window
 
@@ -198,9 +200,19 @@ function boxTip(node) {
 function drawTitle(group, box) {
   const { node, place, onKind } = box;
   const name = centredText(place, 16, "comp-name" + onKind);
-  svg.el("text", name, group, svg.trunc(titleText(node), 26));
+  svg.el(
+    "text",
+    name,
+    group,
+    svg.trunc(titleText(node), charactersIn(place.w, NAME_CHARACTER)),
+  );
   const type = centredText(place, 29, "comp-type" + onKind);
-  svg.el("text", type, group, svg.trunc(typeLine(node), 30));
+  svg.el(
+    "text",
+    type,
+    group,
+    svg.trunc(typeLine(node), charactersIn(place.w, TYPE_CHARACTER)),
+  );
 }
 
 function centredText(place, below, className) {
@@ -211,6 +223,11 @@ function centredText(place, below, className) {
     "text-anchor": "middle",
     class: className,
   };
+}
+
+/** How many characters of that width fit across the box, with a margin. */
+function charactersIn(width, characterWidth) {
+  return Math.floor((width - 16) / characterWidth);
 }
 
 function titleText(node) {

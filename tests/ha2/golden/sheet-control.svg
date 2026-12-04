@@ -82,6 +82,9 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .ct-bar { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid #d8dde5; }
 .ct-body { flex: 1 1 0%; overflow: auto; background: #f6f7f9; }
 .ct-node { stroke: rgb(135, 149, 168); }
+.ct-frame { stroke-width: 2; }
+.ct-head { fill: transparent; cursor: pointer; }
+.ct-toggle { cursor: pointer; }
 .ct-edge { fill: none; stroke-width: 2; }
 .ct-edge.reset { stroke-dasharray: 6, 3; }
 .ct-edge.sysref { stroke-dasharray: 2, 3; }
