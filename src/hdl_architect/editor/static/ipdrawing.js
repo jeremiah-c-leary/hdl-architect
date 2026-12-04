@@ -97,6 +97,11 @@ function portMenu(event, target) {
   menus.menu(event.clientX, event.clientY, [
     { head: `${target.port}` },
     {
+      label: "Properties…",
+      note: "its settings (a reset's active level, ...) and description",
+      act: () => portDialogs.portProperties(target.def, target.port),
+    },
+    {
       label: `Move to the ${other} side`,
       act: () => movePort(target, other),
     },

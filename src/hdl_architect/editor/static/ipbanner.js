@@ -1,10 +1,11 @@
 // HA 2: the IP banner (IP mode; the user, 2026-12-04):
 //
-//   IP mode · IP folders: ip              [Load IP] [Create IP]        [✕]
+//   IP mode · IP folders: ip         [Load IP] [Create IP] [Copy IP]   [✕]
 //
 // Create IP makes an IP in a folder of its own and opens its window; Load
 // IP opens one already made. Every edit saves in the IP's own files.
 import * as dom from "./dom.js";
+import * as ipCopy from "./ipcopy.js";
 import * as ipDialogs from "./ipdialogs.js";
 import * as ipList from "./iplist.js";
 import * as modes from "./modes.js";
@@ -20,7 +21,7 @@ export function refreshBanner() {
   banner.innerHTML = "";
   banner.append(dom.element("b", "", "IP mode"), foldersText());
   banner.append(dom.element("span", "rv-spacer"));
-  banner.append(loadButton(), createButton(), closeButton());
+  banner.append(loadButton(), createButton(), copyButton(), closeButton());
   if (!ipList.latestList()) fetchThenRedraw();
 }
 
@@ -50,6 +51,13 @@ function createButton() {
   const button = dom.element("button", "", "Create IP");
   button.title = "A new IP, in a folder of its own";
   button.onclick = () => ipDialogs.createIp();
+  return button;
+}
+
+function copyButton() {
+  const button = dom.element("button", "", "Copy IP");
+  button.title = "Another version of an IP, in a folder of its own";
+  button.onclick = () => ipCopy.copyIp();
   return button;
 }
 

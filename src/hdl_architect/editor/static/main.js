@@ -61,6 +61,7 @@ import * as newDesign from "./newdesign.js";
 import * as interfaces from "./interfaces.js";
 import * as portDialogs from "./portdialogs.js";
 import * as ipDialogs from "./ipdialogs.js";
+import * as ipCopy from "./ipcopy.js";
 import * as ipDrawing from "./ipdrawing.js";
 import * as ipList from "./iplist.js";
 
@@ -119,6 +120,7 @@ window.ha2 = Object.assign(
   interfaces,
   portDialogs,
   ipDialogs,
+  ipCopy,
   ipDrawing,
   ipList,
 );

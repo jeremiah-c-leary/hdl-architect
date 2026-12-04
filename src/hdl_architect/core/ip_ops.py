@@ -16,12 +16,20 @@ is, never generates.
   Either way it is IP because of where it lives. Every later edit saves in
   that file, as any part def's does.
 
+- copy_ip: another version of an IP, in a folder of its own (the user,
+  2026-12-04: "copy within the IP library"). Its part def, ports, perform
+  actions, flows, estimates and metadata are copied; its own action defs
+  (in its package, performed by it) are copied under new names, as names
+  are global; anything else its package defines (port defs, ...) is shared:
+  the copy imports the original's package.
+
 The IP's other files (its FuseSoC core, its HDL map, the IP's own HDL) are
 not model files: `ha new-ip` (flow/user_ip.py) writes them around this.
 """
 
 from __future__ import annotations
 
+import copy
 import re
 from pathlib import Path, PurePosixPath
 
@@ -104,11 +112,90 @@ def create_ip(model: Model, name: str, folder: str, has_hdl: bool) -> Result:
     return Result({file_id}, [], {"file": file_id, "def": name})
 
 
+def copy_ip(model: Model, source: str, target: dict, renames: dict) -> Result:
+    """Copy IP `source` as `target` = {name, folder}; `renames` gives each of
+    its own action defs' new name."""
+    source_file, source_package, definition = model.part_def(source)
+    check_ip_name(model, target["name"])
+    own = own_action_defs(model, definition, source_package)
+    check_renames(model, own, renames)
+    stem = folder_name(target["name"])
+    file_id = str(PurePosixPath(target["folder"]) / stem / f"{stem}.json")
+    package = package_for(target["name"])
+    check_can_place(model, file_id, package)
+    copied = copied_definition(definition, target["name"], renames)
+    actions = [renamed_action(action, renames) for action in own]
+    imports = source_package.get("imports", [])
+    new_package = new_ip_package(package, copied, actions, imports)
+    if shares_definitions(source_package, definition, own):
+        add_import(new_package, f"{source_package['name']}::*")
+    schema = model.docs[source_file]["schemaVersion"]
+    model.docs[file_id] = {"schemaVersion": schema, "package": new_package}
+    model.reindex()
+    return Result({file_id}, [], {"file": file_id, "def": target["name"]})
+
+
+def own_action_defs(model: Model, definition: dict, package: dict) -> list[dict]:
+    """The action defs in `package` that `definition` performs."""
+    performed = {short(p["type"]) for p in definition.get("performs", [])}
+    return [a for a in package.get("actionDefs", []) if a["name"] in performed]
+
+
+def check_renames(model: Model, own: list[dict], renames: dict) -> None:
+    wanted = {action["name"] for action in own}
+    if set(renames) != wanted:
+        missing = ", ".join(sorted(wanted - set(renames))) or "none"
+        raise OpError("bad_request", f"give a new name for each action def ({missing})")
+    new_names = list(renames.values())
+    for name in new_names:
+        check_new_definition_name(model, name)
+    if len(set(new_names)) != len(new_names):
+        raise OpError("exists", "two action defs would have the same name")
+
+
+def check_new_definition_name(model: Model, name: str) -> None:
+    if not NAME_RE.match(name or ""):
+        raise OpError("bad_name", f"{name!r}: a name is a letter, then letters, digits or _")
+    if any(name in index for index in definition_indexes(model)):
+        raise OpError("exists", f"{name} is already the name of a definition")
+
+
+def definition_indexes(model: Model) -> tuple:
+    return (
+        model.part_defs,
+        model.port_defs,
+        model.attribute_defs,
+        model.action_defs,
+        model.item_defs,
+    )
+
+
+def copied_definition(definition: dict, name: str, renames: dict) -> dict:
+    copied = copy.deepcopy(definition)
+    copied["name"] = name
+    for perform in copied.get("performs", []):
+        perform["type"] = renames.get(short(perform["type"]), perform["type"])
+    return copied
+
+
+def renamed_action(action: dict, renames: dict) -> dict:
+    copied = copy.deepcopy(action)
+    copied["name"] = renames[action["name"]]
+    return copied
+
+
+def shares_definitions(package: dict, definition: dict, own: list[dict]) -> bool:
+    """Does the original's package define more than its IP and own action defs?"""
+    others = [d for d in package.get("partDefs", []) if d is not definition]
+    extra_actions = [a for a in package.get("actionDefs", []) if a not in own]
+    kinds = ("portDefs", "itemDefs", "attributeDefs", "packages")
+    return bool(others or extra_actions or any(package.get(k) for k in kinds))
+
+
 def check_ip_name(model: Model, name: str) -> None:
     if not NAME_RE.match(name or ""):
         raise OpError("bad_name", f"{name!r}: a name is a letter, then letters, digits or _")
-    if name in model.part_defs:
-        raise OpError("exists", f"a part def named {name} exists already")
+    check_new_definition_name(model, name)
 
 
 def folder_name(name: str) -> str:
@@ -307,6 +394,13 @@ def notes_for(definition: dict, actions: list[dict], still_needed: list[str]) ->
 
 
 IP_OPERATIONS = {
+    "copy_ip": (
+        lambda m, a: copy_ip(
+            m, a["def"], {"name": a["name"], "folder": a["folder"]}, a["renames"]
+        ),
+        ["def", "name", "folder", "renames"],
+        [],
+    ),
     "create_ip": (
         lambda m, a: create_ip(m, a["name"], a["folder"], bool(a.get("hasHdl"))),
         ["name", "folder"],

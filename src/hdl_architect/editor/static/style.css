@@ -1700,3 +1700,6 @@ svg text {
   text-align: center;
   align-self: center;
 }
+.ipc-renames {
+  margin: 6px 0;
+}

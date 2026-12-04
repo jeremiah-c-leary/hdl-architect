@@ -72,6 +72,7 @@ export function openPartActions(part, def, tab) {
   actionDefsTab.clearDrafts();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
+  placeBelowBanner(part === null);
   drawWindow();
   focusFirst();
 }
@@ -85,6 +86,15 @@ export function closePartActions() {
   svg.$("partActionsView").hidden = true;
   shown = null;
   state.editor.ipDef = null;
+}
+
+/** IP mode: the IP's window starts under the mode banner, so Load IP,
+ * Create IP and Copy IP stay in reach while it is open. */
+function placeBelowBanner(isIpWindow) {
+  const view = svg.$("partActionsView");
+  if (!isIpWindow) return view.style.removeProperty("top");
+  const bannerBottom = svg.$("modeBanner").getBoundingClientRect().bottom;
+  view.style.top = `${Math.round(bannerBottom) + 6}px`;
 }
 
 /** IP mode: an IP's window, on its own (no part on a sheet), on Port usages

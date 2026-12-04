@@ -247,3 +247,45 @@ def test_server_lists_ip_and_creates_its_folder(design):
     listed = store.ip_list()
     assert [ip["group"] for ip in listed["ips"]] == ["xbar"]
     assert listed["ips"][0]["folder"].endswith("ip/xbar/axi_xbar")
+
+
+def xbar_ip(design: Path) -> dict:
+    """An IP with an own action def, performed twice, and a flow."""
+    docs = read_model_files([design])
+    folder = str(design / "ip" / "xbar")
+    result = ops.run(ops.Model(docs), "create_ip", {"name": "XBAR_S1_M2", "folder": folder})
+    package = docs[result.data["file"]]["package"]
+    package["actionDefs"] = [{"name": "Forward"}]
+    package["partDefs"][0]["performs"] = [
+        {"name": "forwardM0", "type": "Forward"},
+        {"name": "forwardM1", "type": "Forward"},
+    ]
+    return docs
+
+
+def test_copy_ip_renames_its_own_action_defs(design):
+    docs = xbar_ip(design)
+    folder = str(design / "ip" / "xbar")
+    args = {
+        "def": "XBAR_S1_M2",
+        "name": "XBAR_S1_M3",
+        "folder": folder,
+        "renames": {"Forward": "XBAR_S1_M3_Forward"},
+    }
+    result = ops.run(ops.Model(docs), "copy_ip", args)
+    package = docs[result.data["file"]]["package"]
+    copied = package["partDefs"][0]
+    assert copied["name"] == "XBAR_S1_M3"
+    assert {p["type"] for p in copied["performs"]} == {"XBAR_S1_M3_Forward"}
+    assert [a["name"] for a in package["actionDefs"]] == ["XBAR_S1_M3_Forward"]
+    assert [p["name"] for p in copied["ports"]] == ["clk", "rst"]
+    original = docs[f"{folder}/xbar_s1_m2/xbar_s1_m2.json"]["package"]
+    assert original["partDefs"][0]["performs"][0]["type"] == "Forward"
+
+
+def test_copy_ip_refuses_a_missing_or_taken_new_name(design):
+    docs = xbar_ip(design)
+    base = {"def": "XBAR_S1_M2", "name": "XBAR_S1_M3", "folder": str(design / "ip")}
+    for renames in ({}, {"Forward": "Forward"}, {"Forward": TOP}):
+        with pytest.raises(OpError):
+            ops.run(ops.Model(docs), "copy_ip", {**base, "renames": renames})

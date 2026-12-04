@@ -108,8 +108,70 @@ test("a port added on the right side is drawn and saved there", async () => {
   );
 });
 
-test("Load IP opens the IP again; closing the mode closes its window", async () => {
+test("Properties… on a port of the drawing sets the reset's active level", async () => {
+  await page.click('.ipd-left .ipd-port:has-text("rst")', { button: "right" });
+  await page.click('#menu .mi:has-text("Properties…")');
+  await page.waitForSelector("dialog[open]");
+  assert.match(
+    await E(page, "document.querySelector('dialog[open]').innerText"),
+    /active/,
+  );
+  await page.keyboard.press("Escape");
+});
+
+test("Copy IP: a new version, its own action def renamed, sides kept", async () => {
+  // an action def of the IP's own, performed once (it goes in the IP's file)
+  await E(
+    page,
+    "applyOp('add_part_action', {def: 'AxiXbar', action: 'Forward'})",
+  );
+  await saved(page);
+  assert.deepEqual(
+    readModel(server.dir, IP_FILE).package.actionDefs.map((a) => a.name),
+    ["Forward"],
+  );
+  await page.click('#modeBanner button:text-is("Copy IP")');
+  await page.waitForSelector("dialog[open] .pdc-entry");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector(
+    "dialog[open] input[placeholder^='e.g. AxiXbar_v2']",
+  );
+  await page.keyboard.type("AxiXbarV2");
+  const renamed = await E(
+    page,
+    "document.querySelector('dialog[open] .ipc-renames input').value",
+  );
+  assert.equal(renamed, "AxiXbarV2_Forward");
+  await page.keyboard.press("Enter");
+  await waitFor(
+    async () => /^IP AxiXbarV2/.test(await windowTitle()),
+    "the copy",
+  );
+  await saved(page);
+  const copyFile = join("ip", "xbar", "axi_xbar_v2", "axi_xbar_v2.json");
+  const copy = readModel(server.dir, copyFile).package;
+  assert.deepEqual(
+    copy.actionDefs.map((a) => a.name),
+    ["AxiXbarV2_Forward"],
+  );
+  assert.deepEqual(
+    copy.partDefs[0].performs.map((perform) => perform.type),
+    ["AxiXbarV2_Forward"],
+  );
+  const copyLayout = join(
+    "ip",
+    "xbar",
+    "axi_xbar_v2",
+    "axi_xbar_v2.layout.json",
+  );
+  assert.equal(
+    readModel(server.dir, copyLayout).ports.AxiXbarV2.s0.side,
+    "right",
+  );
   await page.click("#paClose");
+});
+
+test("Load IP opens the IP again; closing the mode closes its window", async () => {
   await page.click('#modeBanner button:text-is("Load IP")');
   await page.waitForSelector("dialog[open] .pdc-entry");
   assert.match(

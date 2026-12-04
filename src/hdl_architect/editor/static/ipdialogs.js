@@ -18,9 +18,9 @@ import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as store from "./store.js";
 
-const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
-const GROUP_RE = /^([A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*)?$/;
-const NO_FOLDERS =
+export const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
+export const GROUP_RE = /^([A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+)*)?$/;
+export const NO_FOLDERS =
   'No IP folders yet: add [ip] paths = ["ip"] to ha.toml, then restart HA 2.';
 
 // ------------------------------------------------------------------ Create IP
@@ -135,7 +135,7 @@ function groupFolder(form) {
   return group ? `${form.root.value}/${group}` : form.root.value;
 }
 
-function folderName(name) {
+export function folderName(name) {
   return name.replace(/(?<=[a-z0-9])(?=[A-Z])/g, "_").toLowerCase();
 }
 
@@ -158,6 +158,16 @@ function placeClockAndReset(def) {
 export async function loadIp() {
   const list = await ipList.refreshList();
   if (!list.roots.length) return alert(NO_FOLDERS);
+  const picked = await chooseIp(list, {
+    title: "Load IP",
+    okText: "Open",
+  });
+  if (picked) partActionsWindow.openIp(picked);
+  return picked;
+}
+
+/** Pick an IP from the list (Load IP, Copy IP); resolves to its part def or null. */
+export async function chooseIp(list, texts) {
   const chooser = {
     filter: dom.input("type to narrow, e.g. xbar", ""),
     list: dom.element("div", "pdc-list"),
@@ -167,19 +177,18 @@ export async function loadIp() {
   chooser.filter.oninput = () => drawList(chooser);
   chooser.filter.onkeydown = (event) => moveOnArrow(event, chooser);
   drawList(chooser);
-  if ((await formDialog.askInDialog(loadDialog(chooser))) !== "ok") return null;
-  partActionsWindow.openIp(chooser.picked);
-  return chooser.picked;
+  const pressed = await formDialog.askInDialog(chooseDialog(chooser, texts));
+  return pressed === "ok" ? chooser.picked : null;
 }
 
-function loadDialog(chooser) {
+function chooseDialog(chooser, texts) {
   return {
-    title: "Load IP",
+    title: texts.title,
     hint: "The IP in the IP folders, by group. Type to narrow; ↑ ↓ and Enter.",
     body: [chooser.filter, chooser.list],
     canSave: () => Boolean(chooser.picked),
     focus: chooser.filter,
-    okText: "Open",
+    okText: texts.okText,
     className: "pdc-dialog",
   };
 }
