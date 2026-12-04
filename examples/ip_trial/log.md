@@ -38,3 +38,6 @@
   for HA's blocks alongside the cores (a good idea, logged); an IP's own
   SysML package (model JSON) in its folder, made from its component.xml
   and completed in HA 2 with actions and estimates (candidate 64).
+- 10:27 Kactus2 started (the user). Before using it: "I'm starting to question
+  the utility of IP-XACT if the goal is to have the JSON file. We will see
+  what happens with kactus2."
