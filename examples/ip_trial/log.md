@@ -56,3 +56,6 @@
 - 10:41 The user: "I now have a spi block diagram but no ports are shown."
   Kactus2's block shows bus interfaces only; plain ports are "ad-hoc" and
   hidden until ticked visible. Nothing says so on the screen.
+- 10:44 Second crash (the user): Ports ▸ right-click ▸ New bus interface ▸
+  Use existing bus definition crashed Kactus2. Suspected: our bus
+  definitions are IP-XACT 2014, the component Kactus2 made is 2022.
