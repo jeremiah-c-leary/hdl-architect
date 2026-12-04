@@ -79,3 +79,13 @@
   not the cause. Four crashes in about 30 minutes; no bus interface made
   yet. Possible cause: Kactus2 targets Qt 6.6.2, this build used Ubuntu's
   Qt 6.10.2.
+- 10:56 Kactus2's terminal output at the crash (pasted by the user):
+  `QWizard::setField: Couldn't write to property ''` (twice); help pages
+  missing (general2022.html, wirePorts.html); and two failed connections
+  in the Bus Interface Wizard: `No such signal
+  BusDefinitionEditor::portRenamed(...)` and `No such slot
+  BusInterfaceWizardBusDefinitionEditorPage::portRemoved(...)`. Checked in
+  its source (3.14.2): the wizard's bus definition page connects to a
+  signal and a slot that do not exist, so the wizard is out of step with
+  the editor it uses. That is in Kactus2's own code, so its Windows build
+  likely has it too; the Qt version is probably not the cause.
