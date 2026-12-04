@@ -261,6 +261,7 @@ def test_no_roots(model_dir, capsys):
         defs[name]["ports"][0] = port("m")
     report = report_of(model_dir, defs)
     assert report.maps == [] and report.problems == []
+    assert report.unreached == [] and report.warnings == []  # said once: no root
     lines = report_command.report_lines(report, "Top")
     assert lines[0].startswith("Top has no memory map")
 

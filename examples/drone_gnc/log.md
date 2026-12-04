@@ -2003,3 +2003,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   EXTERNAL_COMMUNICATION_SUBSYSTEM); two PS managers (FPD_CSR_1 to
   AXI4LITE_XBAR_S1_M2, FPD_CSR_2 to Control_XBAR), so two maps; 11 blocks
   with a csr port; SENSOR_XBAR.M3 reaches nothing.
+- 22:30 Roots by port def (decided by the user): a root's port def
+  specializes MemoryMapRoot as well as its bus (Axi4LiteManagerRoot :>
+  Axi4LiteManager, MemoryMapRoot), so an IP comes with its roots; the
+  port gives the base and map name. Built in the core; FpgaOne migrated.
+  How the drone gets the new port def: the user chose to copy HA 2's
+  new library over the design's ("We are still building this thing");
+  libraries and IP to be worked out after the drone (candidate 94).

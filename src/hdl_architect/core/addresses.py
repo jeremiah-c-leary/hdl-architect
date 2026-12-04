@@ -140,7 +140,9 @@ def check_map_names(report: AddressReport) -> None:
 
 def check_reached(walk: MapWalk, top: Place, report: AddressReport) -> None:
     """A block with a subordinate port that no map reaches: likely a wire
-    missing (or a root not made yet)."""
+    missing. With no map at all, that is said once (no root), not per block."""
+    if not report.maps:
+        return
     reached = set()
     for memory_map in report.maps:
         reached |= block_paths(memory_map.top)

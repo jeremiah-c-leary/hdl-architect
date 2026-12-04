@@ -411,6 +411,24 @@ What it found (logged in log.md, numbered on from K):
     tree to its purpose (91, who drives each clock) when a clock has many
     parts. With 90 (one stack per clock group?).
 
+94. **Libraries and IP** (the user, 12-03, step 9: "Once everything is
+    settled, we can figure out how to handle libraries and IP"). Found
+    when the drone needed a root port def: the design's library is a copy
+    made when the project started, and HA 2 has no way to update it (the
+    new library was copied over by hand, the user's call: "We are still
+    building this thing"). Still to work out, after the drone example:
+    a. updating a design's library from HA 2's;
+    b. more memory-mapped buses and their roots (Avalon-MM, AXI4,
+       Wishbone, ...);
+    c. a pared-down port def (an Axi4LiteManagerRoot without the optional
+       signals) kept in a library for others;
+    d. part def libraries, and IP that can be put in a library (a
+       processor that comes with its root ports and bases);
+    e. making a port def built on a library one from HA 2 (Specialize…
+       is offered only for the design's own port defs, and makes a mirror
+       a root does not need); "Root of a memory map" and "Memory-mapped
+       bus" as switches on a port def.
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 

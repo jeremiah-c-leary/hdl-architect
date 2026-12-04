@@ -135,6 +135,14 @@ test("the root dialog renames the map and moves it", async () => {
   assert.match(await text("mmMap"), /0x8000_2000\s+serial\.regs/);
 });
 
+test("a root's port def is filed in its bus's family, not MemoryMapRoot's", async () => {
+  assert.equal(await E(page, "familyOf('AxiLiteRoot')"), "MemoryMappedManager");
+  assert.equal(
+    await E(page, "familyOf('AxiLiteRoot')"),
+    await E(page, "familyOf('AxiLite')"),
+  );
+});
+
 test("the menus: a root port's values, a crossbar's windows", async () => {
   await E(page, `partPortMenu(${CLICK}, 'ZynqPs', 'csr')`);
   assert.match(await menuText(), /Memory map root \(cpu\)…/);
