@@ -166,4 +166,18 @@ cost). The order is a proposal; the user decides.
 
 ## The user's view (after reading this)
 
-(To add.)
+"It looks like you got everything down." The biggest takeaway: **a common
+understanding of what to build**, before building it:
+
+1. "Discovering we should use mockups."
+2. "The prose that walked through what the user did and the desired
+   responses."
+3. "Not trying to do too much at once. The last part with the
+   Axi4LiteMRoot issue. I had to stop to understand what you were
+   proposing." (Step 9: the root port def, the library copy and the
+   right-click conversion came in one proposal; the user took them one
+   at a time.)
+
+"Once we get this working well, I can see it saving a lot of time. There
+are quite a few issues to resolve and some things we have not touched
+(like building the library)."
