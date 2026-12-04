@@ -183,3 +183,67 @@ def test_a_new_name_makes_an_empty_user_ip(design):
     package = docs[file_id]["package"]
     assert package["partDefs"] == [{"name": "NEW_SPI", "specializes": ["UserIp"]}]
     assert package["imports"] == [{"name": "PartKinds::*"}]
+
+
+# ---------------------------------------------------------------- HA 2's IP mode
+
+
+def test_create_ip_makes_a_folder_with_a_clock_and_reset(design):
+    docs = read_model_files([design])
+    folder = str(design / "ip" / "xbar")
+    result = ops.run(
+        ops.Model(docs), "create_ip", {"name": "AxiXbar", "folder": folder}
+    )
+    file_id = f"{folder}/axi_xbar/axi_xbar.json"
+    assert result.data == {"file": file_id, "def": "AxiXbar"}
+    package = docs[file_id]["package"]
+    assert package["name"] == "AxiXbarIp"
+    definition = package["partDefs"][0]
+    assert definition["specializes"] == ["Rtl"]
+    assert [p["name"] for p in definition["ports"]] == ["clk", "rst"]
+    assert {i["name"] for i in package["imports"]} == {"PartKinds::*", "PortDefs::*"}
+
+
+def test_create_ip_with_existing_hdl_is_a_user_ip(design):
+    docs = read_model_files([design])
+    args = {"name": "SPI_OLD", "folder": str(design / "ip"), "hasHdl": True}
+    result = ops.run(ops.Model(docs), "create_ip", args)
+    definition = docs[result.data["file"]]["package"]["partDefs"][0]
+    assert definition["specializes"] == ["UserIp"]
+
+
+def test_create_ip_refuses_a_taken_or_bad_name(design):
+    docs = read_model_files([design])
+    for name in (TOP, "2fast", ""):
+        with pytest.raises(OpError):
+            ops.run(
+                ops.Model(docs), "create_ip", {"name": name, "folder": str(design)}
+            )
+
+
+def test_ip_paths_join_the_model_paths(tmp_path):
+    from hdl_architect.core import config
+
+    (tmp_path / "ha.toml").write_text(
+        '[model]\npaths = ["design"]\n[ip]\npaths = ["design/ip", "../shared_ip"]\n'
+    )
+    settings, _ = config.load(tmp_path / "ha.toml")
+    paths = [Path(p).resolve() for p in settings["model"]["paths"]]
+    assert paths == [(tmp_path / "design").resolve(), (tmp_path.parent / "shared_ip").resolve()]
+
+
+def test_server_lists_ip_and_creates_its_folder(design):
+    from hdl_architect.editor.server import Store
+
+    ip_root = design / "ip"
+    ip_root.mkdir()
+    store = Store([design], [ip_root])
+    bases = {p["file"]: p["version"] for p in store.scan()}
+    code, answer = store.apply_op(
+        {"op": "create_ip", "name": "AxiXbar", "folder": f"{ip_root}/xbar", "bases": bases}
+    )
+    assert code == 200, answer
+    assert (ip_root / "xbar" / "axi_xbar" / "axi_xbar.json").is_file()
+    listed = store.ip_list()
+    assert [ip["group"] for ip in listed["ips"]] == ["xbar"]
+    assert listed["ips"][0]["folder"].endswith("ip/xbar/axi_xbar")

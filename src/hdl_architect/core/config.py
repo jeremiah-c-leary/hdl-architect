@@ -9,7 +9,13 @@
     templates = "../../templates"    # the team's Copier templates
     project = "wifi"                 # project name (first scaffold only)
 
-Paths are relative to the file. Commands find the file with --config, or
+    [ip]
+    paths = ["ip"]                   # IP folders (HA 2's IP mode; the user, 2026-12-04)
+
+Paths are relative to the file. The [ip] paths are part of the model, so
+every command reads them with [model] paths (each IP is a model file).
+
+Commands find the file with --config, or
 look for ha.toml in the current directory and its parents. Command-line
 options override the file. Unknown sections or keys are errors (a typo must
 not be silently ignored).
@@ -31,6 +37,7 @@ KEYS = {
         "templates": (str, True),
         "project": (str, False),
     },
+    "ip": {"paths": (list, True)},
 }
 
 
@@ -81,4 +88,20 @@ def load(path: Path | str | None = None) -> tuple[dict, Path | None]:
             out[section][key] = v
     if problems:
         raise ModelError(f"{f}:\n  " + "\n  ".join(problems))
+    add_ip_to_model(out)
     return out, f
+
+
+def add_ip_to_model(settings: dict) -> None:
+    """The [ip] paths join [model] paths, unless a model path holds them."""
+    ip_paths = settings.get("ip", {}).get("paths", [])
+    model_paths = settings.get("model", {}).get("paths")
+    if not ip_paths or model_paths is None:
+        return
+    for folder in ip_paths:
+        if not any(is_inside(folder, outer) for outer in model_paths):
+            model_paths.append(folder)
+
+
+def is_inside(folder: str, outer: str) -> bool:
+    return Path(folder).resolve().is_relative_to(Path(outer).resolve())

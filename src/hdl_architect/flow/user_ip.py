@@ -20,13 +20,12 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import sys
 from pathlib import Path
 
 from hdl_architect.core import config, hdl_map, ops
 from hdl_architect.core.files import read_model_files, write_model_file
-from hdl_architect.core.ip_ops import make_user_ip
+from hdl_architect.core.ip_ops import make_user_ip, package_for
 from hdl_architect.core.model import ModelError, hdl_map_file, load_ir
 from hdl_architect.flow.scaffold import copier
 from hdl_architect.generators.vhdl import entity_name, hdl_ports
@@ -86,12 +85,6 @@ def make_ip_folder(definition: str, folder: Path, settings: dict) -> int:
     write_empty_map(settings["paths"], definition, model_file)
     report_new_ip(definition, folder, result)
     return 0
-
-
-def package_for(definition: str) -> str:
-    """SPI_MASTER -> SpiMasterIp (packages and definitions share one namespace)."""
-    words = [w for w in re.split(r"[_\W]+", definition) if w]
-    return "".join(w[:1].upper() + w[1:].lower() for w in words) + "Ip"
 
 
 def apply_template(definition: str, folder: Path, stem: str, templates: Path) -> None:

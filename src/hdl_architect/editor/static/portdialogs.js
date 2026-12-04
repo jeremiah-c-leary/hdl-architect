@@ -49,11 +49,13 @@ export async function newEdgePort(place, type) {
 }
 
 /** The New port window for a port of a component's part def `def`. */
-export async function newComponentPort(def, type) {
+/** A new port of part def `def`, of port def `type`; drawn on `side`
+ * (IP mode's drawing says which), else where HA 2 places one. */
+export async function newComponentPort(def, type, side) {
   const form = portForm({ def, type, usage: null });
   if ((await formDialog.askInDialog(portDialog(form))) !== "ok") return null;
   return store.applyOp("new_port", newPortArgs(form), (res) =>
-    edits.placePort(def, res.data.name, componentSide(type)),
+    edits.placePort(def, res.data.name, side || componentSide(type)),
   );
 }
 
@@ -323,7 +325,7 @@ function interfaceDialog(form) {
   const check = () => onInterfaceInput(form, problem);
   return {
     title: "New interface",
-    hint: "Two port defs: the side that drives the signals, and its mirror. Signals are seen from the driving side. It goes in your design's own interfaces file.",
+    hint: interfaceHint(),
     body: interfaceBody(form, problem),
     canSave: () => interfaceProblems(form).length === 0,
     focus: form.fields.family,
@@ -573,7 +575,7 @@ function interfaceArgs(form) {
   const { fields } = form;
   const isNew = fields.family.value === NEW_FAMILY;
   return {
-    top: model.fpgaSheet() || state.editor.sheet,
+    top: interfacesOwner(),
     family: isNew ? fields.familyName.value.trim() : fields.family.value,
     familyDoc: isNew ? fields.familyDoc.value.trim() : "",
     driver: fields.driver.value.trim(),
@@ -582,6 +584,19 @@ function interfaceArgs(form) {
     signals: rowsOf(form.signals).map(signalArgs),
     settings: rowsOf(form.settings).map(settingArgs),
   };
+}
+
+function interfaceHint() {
+  const where = state.editor.ipDef
+    ? `the IP's own interfaces file, in ${state.editor.ipDef}'s folder`
+    : "your design's own interfaces file";
+  return `Two port defs: the side that drives the signals, and its mirror. Signals are seen from the driving side. It goes in ${where}.`;
+}
+
+/** Whose interfaces file a new interface goes in: the IP open in IP mode
+ * (its own folder), else the design's. */
+function interfacesOwner() {
+  return state.editor.ipDef || model.fpgaSheet() || state.editor.sheet;
 }
 
 function signalArgs(signal) {

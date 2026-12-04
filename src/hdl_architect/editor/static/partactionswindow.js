@@ -43,6 +43,7 @@ import * as actionDefsTab from "./partactiondefstab.js";
 import * as itemsTab from "./partitemstab.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portsTab from "./partportstab.js";
+import * as ipDrawing from "./ipdrawing.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
@@ -65,6 +66,7 @@ const HEADINGS = ["Direction", "Port", "Item", "Item def", ""];
  */
 export function openPartActions(part, def, tab) {
   shown = { part, def };
+  state.editor.ipDef = part === null ? def : null;
   pendingPorts.clear();
   portDefsTab.clearPicks();
   actionDefsTab.clearDrafts();
@@ -82,6 +84,13 @@ function firstTabToFix() {
 export function closePartActions() {
   svg.$("partActionsView").hidden = true;
   shown = null;
+  state.editor.ipDef = null;
+}
+
+/** IP mode: an IP's window, on its own (no part on a sheet), on Port usages
+ * with its drawing. Every edit saves in the IP's folder (its own files). */
+export function openIp(def) {
+  openPartActions(null, def, "ports");
 }
 
 function isOpen() {
@@ -124,8 +133,15 @@ function drawWindow() {
 }
 
 function drawTab(body) {
+  if (openTab === "ports" && isIp())
+    body.append(ipDrawing.ipDrawing(shown.def, drawWindow));
   if (openTab === "actions") drawActions(body);
   else body.append(TAB_TABLES[openTab]());
+}
+
+/** Open as an IP (IP mode), not as a part on a sheet. */
+function isIp() {
+  return shown.part === null;
 }
 
 function drawActions(body) {
@@ -144,7 +160,14 @@ function drawActions(body) {
 function titleText() {
   const kind = model.kindOf(shown.def);
   const kindText = kind ? ` (${kind})` : "";
+  if (isIp()) return `IP ${shown.def}${kindText} · ${ipFolderText()}`;
   return `${shown.part} : ${shown.def}${kindText}`;
+}
+
+/** The IP's folder: where every edit in this window saves. */
+function ipFolderText() {
+  const file = model.packageOf(shown.def).file;
+  return `saves in ${file.split("/").slice(0, -1).join("/")}/`;
 }
 
 // ------------------------------------------------------------------ the tabs

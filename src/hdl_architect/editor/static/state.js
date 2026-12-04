@@ -58,5 +58,6 @@ export const editor = {
   armedNet: null, // the net whose sinks are being assigned: clicking ports puts them on it
   armedCat: null, // its kind: "clock", "reset" or "sysref"
   armedColor: null, // its colour on the open sheet (render.js)
-  mode: null, // the open mode (modes.js): "scenarios", "clocks" or null
+  mode: null, // the open mode (modes.js): "scenarios", "clocks", "memory", "ip" or null
+  ipDef: null, // IP mode: the IP whose window is open (its edits save in its folder)
 };

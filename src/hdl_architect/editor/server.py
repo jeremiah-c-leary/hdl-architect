@@ -111,10 +111,15 @@ def to_file(doc: dict) -> dict:
 
 # ---------------------------------------------------------------- the model on disk
 class Store:
-    def __init__(self, paths: list[Path]):
+    def __init__(self, paths: list[Path], ip_paths: list[Path] = ()):
         import jsonschema
 
-        self.paths = paths
+        self.ip_paths = list(ip_paths)  # [ip] paths in ha.toml: HA 2's IP mode
+        self.paths = paths + [
+            folder
+            for folder in self.ip_paths
+            if not any(folder.resolve().is_relative_to(d.resolve()) for d in paths)
+        ]
         self.validator = jsonschema.Draft202012Validator(SCHEMA)
         self.files: dict[str, Path] = {}  # id (path relative to ROOT) -> file
 
@@ -226,6 +231,8 @@ class Store:
             if errs:
                 return 422, {"error": {"code": "invalid", "message": "; ".join(errs)}}
         out = []
+        for fid in created:
+            self.files[fid].parent.mkdir(parents=True, exist_ok=True)
         for fid in changed:
             write_model_file(self.files[fid], docs[fid])
             out.append(
@@ -251,6 +258,18 @@ class Store:
     def inside_paths(self, path: Path) -> bool:
         resolved = path.resolve()
         return any(resolved.is_relative_to(d.resolve()) for d in self.paths)
+
+    def ip_list(self) -> dict:
+        """IP mode: the IP folders ([ip] paths) and every model file in them,
+        with its group (the folders between the IP path and the IP's own)."""
+        self.scan()
+        roots = [{"folder": file_id_of(d)} for d in self.ip_paths]
+        ips = []
+        for fid, path in self.files.items():
+            root = next((d for d in self.ip_paths if is_under(path, d)), None)
+            if root is not None:
+                ips.append(ip_entry(fid, path, root))
+        return {"roots": roots, "ips": sorted(ips, key=lambda ip: ip["folder"])}
 
     def new_design_offer(self) -> dict:
         """What the Start box shows: the folder, the devices, and whether the
@@ -360,6 +379,30 @@ def shown_path(folder: Path) -> str:
     return str(resolved)
 
 
+def file_id_of(path: Path) -> str:
+    """As files are named to the browser: relative to where the server started."""
+    resolved = path.resolve()
+    if resolved.is_relative_to(ROOT):
+        return str(resolved.relative_to(ROOT))
+    return str(resolved)
+
+
+def is_under(path: Path, folder: Path) -> bool:
+    return path.resolve().is_relative_to(folder.resolve())
+
+
+def ip_entry(fid: str, path: Path, root: Path) -> dict:
+    """{file, folder, group}: group is the path between the IP folder (the
+    one holding the file) and the [ip] path, e.g. "xbar"; "" if none."""
+    ip_folder = path.resolve().parent
+    group = ip_folder.parent.relative_to(root.resolve())
+    return {
+        "file": fid,
+        "folder": file_id_of(ip_folder),
+        "group": "" if str(group) == "." else str(group),
+    }
+
+
 def layout_file(f: Path) -> Path:
     return f.with_name(f.stem + ".layout.json")
 
@@ -390,6 +433,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/new-design":
             with LOCK:
                 return self._json(self.store.new_design_offer())
+        if path == "/api/ip":
+            with LOCK:
+                return self._json(self.store.ip_list())
         if path == "/api/check":
             with LOCK:
                 return self._json({"errors": self.store.check()})
@@ -468,6 +514,18 @@ class Handler(BaseHTTPRequestHandler):
         self._json(res, code)
 
 
+def ip_paths_from_settings(model_folder: Path) -> list[Path]:
+    """[ip] paths from the design's ha.toml (in its first --path folder or
+    above), for IP mode; [] without one."""
+    from hdl_architect.core import config
+
+    settings_file = config.find(model_folder)
+    if settings_file is None:
+        return []
+    settings, _ = config.load(settings_file)
+    return [Path(p) for p in settings.get("ip", {}).get("paths", [])]
+
+
 def startup_line(port: int, file_count: int) -> str:
     address = f"HA 2: http://127.0.0.1:{port}"
     if file_count == 0:
@@ -497,7 +555,12 @@ def main(argv=None) -> int:
         if not p.is_dir():
             print(f"error: {p} is not a directory")
             return 1
-    store = Store(paths)
+    try:
+        ip_paths = ip_paths_from_settings(paths[0])
+    except core_model.ModelError as error:
+        print(f"error: {error}")
+        return 1
+    store = Store(paths, ip_paths)
     if args.normalize:
         changed = 0
         for pkg in store.scan():

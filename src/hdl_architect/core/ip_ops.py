@@ -9,17 +9,31 @@ is, never generates.
   instead (the user, 2026-12-04: make the IP first, then add its ports in
   HA 2; each port's port def is imported as the port is added).
 
+- create_ip: HA 2's IP mode (the user, 2026-12-04): a new IP in a folder of
+  its own, `<folder>/<name>/<name>.json`, with a clock and a reset. Its kind
+  says how HA treats its HDL: Rtl (new HDL: HA writes the skeleton, the
+  names follow the model) or UserIp (the HDL exists: an HDL map joins it).
+  Either way it is IP because of where it lives. Every later edit saves in
+  that file, as any part def's does.
+
 The IP's other files (its FuseSoC core, its HDL map, the IP's own HDL) are
 not model files: `ha new-ip` (flow/user_ip.py) writes them around this.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
+import re
+from pathlib import Path, PurePosixPath
 
 from hdl_architect.core.ops import KINDS, Model, OpError, Result, short
 
 USER_IP_KIND = "UserIp"
+NEW_HDL_KIND = "Rtl"
+NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+CLOCK_AND_RESET = [
+    {"name": "clk", "type": "ClockIn"},
+    {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
+]
 KIND_PACKAGE = "PartKinds"
 CONTAINER_KINDS = {"SystemPart", "FpgaPart", "Fpga", "Subsystem", "Container"}
 
@@ -65,6 +79,55 @@ def new_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Resu
         "library part…, then give it its ports."
     )
     return Result({file_id}, [note])
+
+
+def create_ip(model: Model, name: str, folder: str, has_hdl: bool) -> Result:
+    """A new IP, `name`, in `<folder>/<name in snake case>/`."""
+    check_ip_name(model, name)
+    stem = folder_name(name)
+    file_id = str(PurePosixPath(folder) / stem / f"{stem}.json")
+    package = package_for(name)
+    check_can_place(model, file_id, package)
+    kind = USER_IP_KIND if has_hdl else NEW_HDL_KIND
+    definition = {
+        "name": name,
+        "specializes": [kind],
+        "ports": [dict(port) for port in CLOCK_AND_RESET],
+    }
+    new_package = new_ip_package(package, definition, [], [])
+    add_import(new_package, f"{KIND_PACKAGE}::*")
+    schema = next(iter(model.docs.values()))["schemaVersion"]
+    model.docs[file_id] = {"schemaVersion": schema, "package": new_package}
+    model.reindex()
+    for port in CLOCK_AND_RESET:
+        model.ensure_import(new_package, port["type"])
+    return Result({file_id}, [], {"file": file_id, "def": name})
+
+
+def check_ip_name(model: Model, name: str) -> None:
+    if not NAME_RE.match(name or ""):
+        raise OpError("bad_name", f"{name!r}: a name is a letter, then letters, digits or _")
+    if name in model.part_defs:
+        raise OpError("exists", f"a part def named {name} exists already")
+
+
+def folder_name(name: str) -> str:
+    """The IP's folder and entity name: AxiXbar -> axi_xbar, SPI_MASTER -> spi_master
+    (as the VHDL generator names entities)."""
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
+
+
+def package_for(name: str) -> str:
+    """SPI_MASTER -> SpiMasterIp, AxiXbar -> AxiXbarIp (packages and
+    definitions share one namespace)."""
+    words = [word for word in re.split(r"[_\W]+", name) if word]
+    return "".join(capitalized(word) for word in words) + "Ip"
+
+
+def capitalized(word: str) -> str:
+    """SPI -> Spi (a word in capitals); Xbar, xBar -> Xbar, XBar (mixed: kept)."""
+    rest = word[1:].lower() if word.isupper() else word[1:]
+    return word[:1].upper() + rest
 
 
 def check_can_place(model: Model, file_id: str, package: str) -> None:
@@ -232,6 +295,11 @@ def notes_for(definition: dict, actions: list[dict], still_needed: list[str]) ->
 
 
 IP_OPERATIONS = {
+    "create_ip": (
+        lambda m, a: create_ip(m, a["name"], a["folder"], bool(a.get("hasHdl"))),
+        ["name", "folder"],
+        ["hasHdl"],
+    ),
     "make_user_ip": (
         lambda m, a: make_user_ip(m, a["def"], a["file"], a["package"]),
         ["def", "file", "package"],

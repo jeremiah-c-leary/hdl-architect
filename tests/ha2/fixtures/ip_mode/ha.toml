@@ -1,0 +1,8 @@
+# Settings for the `ha` commands on this design (paths are relative to this file).
+
+[model]
+paths = ["."]  # where the model files are
+top = "DroneFpga"  # the FPGA part def
+
+[ip]
+paths = ["ip"]  # IP mode's folders
