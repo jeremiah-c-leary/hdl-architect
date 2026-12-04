@@ -107,3 +107,19 @@
   instance of spi_master_axi (rename, invert, slice, open, three unused
   inputs) analyses and elaborates with GHDL. The leaf's .core would also
   list (or depend on) the IP's file.
+- After the wrapper (the user, thinking aloud): "it seems we lose something
+  by just having a wrapper ... maybe the new wrapper is the new top level
+  of the IP ... maybe we need a UserIP part def. It shouldn't generate in
+  the block directory. The .core handles all the files." Mockup of an IP
+  folder (README, core, SysML package with the part def, the original
+  VHDL and the wrapper as the IP's new top). The user: IP lives inside
+  the design as a git submodule or svn external ("in the design, but
+  outside the design's repo").
+- Consequences (Claude): load by ; the scaffolder finds a
+  block's core by folder, not by a project-named pattern; editing an IP
+  from a design writes into another repo; the IP's port defs must be the
+  same in every design, so **the IP question and the library question
+  are the same: shared, versioned packages a design pulls in** (with 94a).
+  Proposed next: a plain folder ip/spi_master in the drone standing in
+  for a submodule, to see what breaks.
+- 11:31 Break (the user): "I think I need a break."
