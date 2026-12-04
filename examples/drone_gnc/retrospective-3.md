@@ -441,6 +441,25 @@ What it found (logged in log.md, numbered on from K):
     (Axi4LiteManager / Axi4LiteSubordinate). Fix: with no named roles,
     a connect needs one end conjugated.
 
+96. **Readiness checks by goal** (the user, 12-03, step 10: "It seems
+    like HA (on the CLI) should be able to tell us what is missing based
+    on what we want to do ... I would like an agent would want something
+    like that too"). `ha check scaffold` lists what scaffolding needs,
+    each item done or not, with what is missing:
+
+        clocks assigned: done
+        resets assigned: done
+        memory map assigned: done
+        port defs created: Error
+           port def x is not defined
+
+    Found by the step 10 dry run: four ports inside IMUCTRLSUBSYSTEM with
+    no port def stop `ha scaffold` at the first one; the device chosen in
+    step 6 does not reach the scaffolder's answers (xczu19eg, the
+    template's default); six blocks need a core from a vendor or by hand.
+    Output for an agent and CI as well as a person (JSON; non-zero exit;
+    JUnit XML, the project's CI convention).
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 
