@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ipxact:busDefinition xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.accellera.org/XMLSchema/IPXACT/1685-2014 http://www.accellera.org/XMLSchema/IPXACT/1685-2014/index.xsd">
+<ipxact:busDefinition xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2022" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.accellera.org/XMLSchema/IPXACT/1685-2022 http://www.accellera.org/XMLSchema/IPXACT/1685-2022/index.xsd">
   <ipxact:vendor>hdl-architect</ipxact:vendor>
   <ipxact:library>interface</ipxact:library>
   <ipxact:name>Axi4LiteManager</ipxact:name>
   <ipxact:version>1.0</ipxact:version>
+  <ipxact:description>AMBA AXI4-Lite, the manager side (issues reads and writes; AXI's old name: master). Synchronous to the block's ACLK. A register bus: one transfer per address, no bursts. Generated from HA's port def Axi4LiteManager.</ipxact:description>
   <ipxact:directConnection>true</ipxact:directConnection>
   <ipxact:isAddressable>true</ipxact:isAddressable>
-  <ipxact:description>AMBA AXI4-Lite, the manager side (issues reads and writes; AXI's old name: master). Synchronous to the block's ACLK. A register bus: one transfer per address, no bursts. Generated from HA's port def Axi4LiteManager.</ipxact:description>
 </ipxact:busDefinition>

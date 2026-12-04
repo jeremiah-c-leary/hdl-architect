@@ -1,71 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<ipxact:abstractionDefinition xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2014" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.accellera.org/XMLSchema/IPXACT/1685-2014 http://www.accellera.org/XMLSchema/IPXACT/1685-2014/index.xsd">
+<ipxact:abstractionDefinition xmlns:ipxact="http://www.accellera.org/XMLSchema/IPXACT/1685-2022" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.accellera.org/XMLSchema/IPXACT/1685-2022 http://www.accellera.org/XMLSchema/IPXACT/1685-2022/index.xsd">
   <ipxact:vendor>hdl-architect</ipxact:vendor>
   <ipxact:library>interface</ipxact:library>
   <ipxact:name>Spi4WireController_rtl</ipxact:name>
   <ipxact:version>1.0</ipxact:version>
+  <ipxact:description>Signals of HA's port def Spi4WireController (initiator side); the target side is Spi4WireTarget.</ipxact:description>
   <ipxact:busType vendor="hdl-architect" library="interface" name="Spi4WireController" version="1.0"/>
   <ipxact:ports>
     <ipxact:port>
       <ipxact:logicalName>sclk</ipxact:logicalName>
       <ipxact:wire>
-          <ipxact:onMaster>
+          <ipxact:onInitiator>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>out</ipxact:direction>
-          </ipxact:onMaster>
-          <ipxact:onSlave>
+          </ipxact:onInitiator>
+          <ipxact:onTarget>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>in</ipxact:direction>
-          </ipxact:onSlave>
+          </ipxact:onTarget>
       </ipxact:wire>
     </ipxact:port>
     <ipxact:port>
       <ipxact:logicalName>csb</ipxact:logicalName>
       <ipxact:wire>
-          <ipxact:onMaster>
+          <ipxact:onInitiator>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>out</ipxact:direction>
-          </ipxact:onMaster>
-          <ipxact:onSlave>
+          </ipxact:onInitiator>
+          <ipxact:onTarget>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>in</ipxact:direction>
-          </ipxact:onSlave>
+          </ipxact:onTarget>
       </ipxact:wire>
     </ipxact:port>
     <ipxact:port>
       <ipxact:logicalName>sdi</ipxact:logicalName>
       <ipxact:wire>
-          <ipxact:onMaster>
+          <ipxact:onInitiator>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>out</ipxact:direction>
-          </ipxact:onMaster>
-          <ipxact:onSlave>
+          </ipxact:onInitiator>
+          <ipxact:onTarget>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>in</ipxact:direction>
-          </ipxact:onSlave>
+          </ipxact:onTarget>
       </ipxact:wire>
     </ipxact:port>
     <ipxact:port>
       <ipxact:logicalName>sdo</ipxact:logicalName>
       <ipxact:wire>
-          <ipxact:onMaster>
+          <ipxact:onInitiator>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>in</ipxact:direction>
-          </ipxact:onMaster>
-          <ipxact:onSlave>
+          </ipxact:onInitiator>
+          <ipxact:onTarget>
             <ipxact:presence>required</ipxact:presence>
             <ipxact:width>1</ipxact:width>
             <ipxact:direction>out</ipxact:direction>
-          </ipxact:onSlave>
+          </ipxact:onTarget>
       </ipxact:wire>
     </ipxact:port>
   </ipxact:ports>
-  <ipxact:description>Signals of HA's port def Spi4WireController (master side); the slave side is Spi4WireTarget.</ipxact:description>
 </ipxact:abstractionDefinition>

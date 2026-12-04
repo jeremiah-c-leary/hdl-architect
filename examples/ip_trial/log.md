@@ -59,3 +59,7 @@
 - 10:44 Second crash (the user): Ports ▸ right-click ▸ New bus interface ▸
   Use existing bus definition crashed Kactus2. Suspected: our bus
   definitions are IP-XACT 2014, the component Kactus2 made is 2022.
+- 10:44 Bus definitions rewritten as IP-XACT 2022 (Kactus2 writes 2022): the
+  namespace, onMaster/onSlave renamed onInitiator/onTarget, the
+  description moved after the version. Valid against Accellera's 2022
+  schema. To test whether the 2014/2022 mix caused the crash.
