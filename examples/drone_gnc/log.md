@@ -2017,3 +2017,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   case, Map/Define). Found on the way: HA 2's wire check called the
   root port against Axi4LiteSubordinate a mismatch; fixed (a root's
   port def wires as its bus).
+- 23:11 Step 9 done: every window set, from the Map tab's right-click
+  menus. `ha report addresses`: two maps, no problems, no warnings.
+  PS_FPD_CSR_1 at 0xA000_0000 (comm_xbar, SENSOR_XBAR 64 KiB each, 4 KiB
+  per block inside; timestamp 64 KiB), PS_FPD_CSR_2 at 0xB000_0000
+  (DISCRETES, MOTOR_CTRL, watchdog, 64 KiB each). The user wondered if
+  the Define tab is needed, then: "I think we will keep the define tab
+  for now."
