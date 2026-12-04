@@ -204,14 +204,26 @@ def new_ip_package(
 ) -> dict:
     package = {
         "name": name,
-        "doc": f"{definition['name']}: existing IP, instantiated as it is "
-        "(UserIp). Its entity and port map are in the HDL map next to this file.",
+        "doc": package_doc(definition),
         "imports": [dict(i) for i in imports],
         "partDefs": [definition],
     }
     if actions:
         package["actionDefs"] = actions
     return package
+
+
+def package_doc(definition: dict) -> str:
+    """What the package is, by its IP's kind (UserIp: existing HDL; else new)."""
+    if USER_IP_KIND in definition.get("specializes", []):
+        return (
+            f"{definition['name']}: existing IP, instantiated as it is (UserIp). "
+            "Its entity and port map are in the HDL map next to this file."
+        )
+    return (
+        f"{definition['name']}: IP whose HDL HA starts (an entity skeleton, "
+        "the names the model's); its HDL is the designer's from then on."
+    )
 
 
 def add_import(package: dict, name: str) -> None:
