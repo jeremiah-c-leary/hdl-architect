@@ -3,7 +3,9 @@
 //
 // - a memory-mapped bus's port def specializes MemoryMappedManager; its
 //   manager ports carry addresses (a conjugated port is the subordinate);
-// - a root is `attribute root : MemoryMapRoot` on a manager port;
+// - a root's port def specializes MemoryMapRoot as well as its bus
+//   (`AxiLiteRoot :> AxiLite, MemoryMapRoot`), and the port gives its map's
+//   name and base as values (`redefines`);
 // - a crossbar's part def specializes Crossbar as well as its kind;
 // - a window is `attribute window : AddressWindow` on a connection from a
 //   crossbar's manager port.
@@ -114,10 +116,16 @@ function portGenerals(defName) {
   return found;
 }
 
-/** The values of a port's root mark ({map_name, base}), or null if it is not a root. */
+/** Is the port a root's: a manager port whose port def is :> MemoryMapRoot? */
+export function isRootPort(port) {
+  if (!isManagerPort(port)) return false;
+  return portGenerals(model.unqualifiedName(port.type)).has(ROOT);
+}
+
+/** A root port's values ({map_name, base}, either may be missing), or null if it is not a root. */
 export function rootOf(port) {
-  const attribute = typedAttribute(port, ROOT);
-  return attribute ? attribute.redefines || {} : null;
+  if (!isRootPort(port)) return null;
+  return port.redefines || {};
 }
 
 /** The values of a connection's window ({base, size}), or null if it has none. */

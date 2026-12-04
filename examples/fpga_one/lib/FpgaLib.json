@@ -37,20 +37,6 @@
             "type": "Natural"
           }
         ]
-      },
-      {
-        "name": "MemoryMapRoot",
-        "doc": "Where a memory map starts (decision 14): on the manager port of what addresses the design (a processor, a PCIe bridge), its map's name and the address it sees the map at, in bytes. A design may have several roots.",
-        "attributes": [
-          {
-            "name": "map_name",
-            "type": "String"
-          },
-          {
-            "name": "base",
-            "type": "Natural"
-          }
-        ]
       }
     ],
     "metadataDefs": [
@@ -130,6 +116,21 @@
         "name": "MemoryMappedManager",
         "doc": "The manager role of a memory-mapped bus (AXI4, AXI4-Lite, Avalon-MM, ...): a port def that specializes it carries addresses. Its manager ports can be a memory map's root, or a crossbar's windows; its subordinate ports (conjugated) are what a window reaches.",
         "isAbstract": true
+      },
+      {
+        "name": "MemoryMapRoot",
+        "doc": "Where a memory map starts (decision 14): a port def that specializes it, as well as its bus, is a root's (`port def AxiLiteRoot :> AxiLite, MemoryMapRoot`): the manager port of what addresses the design (a processor, a PCIe bridge). The port gives its map's name and the address its manager sees the map at, in bytes: `port csr : AxiLiteRoot { :>> map_name = \"ps\"; :>> base = 1073741824; }`. A design may have several roots.",
+        "isAbstract": true,
+        "attributes": [
+          {
+            "name": "map_name",
+            "type": "String"
+          },
+          {
+            "name": "base",
+            "type": "Natural"
+          }
+        ]
       },
       {
         "name": "ClockIn",
@@ -354,6 +355,14 @@
             "direction": "out",
             "type": "Logic"
           }
+        ]
+      },
+      {
+        "name": "AxiLiteRoot",
+        "doc": "AXI4-Lite, master perspective, where a memory map starts (a processor's).",
+        "specializes": [
+          "AxiLite",
+          "MemoryMapRoot"
         ]
       }
     ],

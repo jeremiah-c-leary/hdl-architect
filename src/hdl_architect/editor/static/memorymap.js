@@ -90,7 +90,7 @@ export function drawMemoryMap() {
 }
 
 const NO_MAP =
-  "No memory map yet: right-click the manager port of a memory-mapped bus (a processor's, a PCIe bridge's) and choose Memory map root….";
+  "No memory map yet: a map starts at a root, a port whose port def is a root's (one :> MemoryMapRoot, such as Axi4LiteManagerRoot). Give that port def to the manager port of what addresses the design (a processor's, a PCIe bridge's), then right-click it for Memory map root… to set its base.";
 
 function showTabButtons() {
   svg.$("mmTabMap").classList.toggle("cur", shownTab === MAP_TAB);

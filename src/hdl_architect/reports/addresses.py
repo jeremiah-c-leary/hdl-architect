@@ -53,8 +53,8 @@ def parse_arguments(argv) -> argparse.Namespace:
 def report_lines(report: AddressReport, top: str) -> list[str]:
     if not report.maps:
         return [
-            f"{top} has no memory map: no port is marked as a root "
-            "(attribute root : MemoryMapRoot)."
+            f"{top} has no memory map: no port is a root (typed by a port "
+            "def :> MemoryMapRoot)."
         ] + note_lines(report)
     lines = []
     for memory_map in report.maps:

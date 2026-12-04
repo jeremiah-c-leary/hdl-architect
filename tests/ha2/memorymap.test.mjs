@@ -130,14 +130,20 @@ test("the root dialog renames the map and moves it", async () => {
   await mapShows("Memory map cpu");
   const root = readModel(server.dir, PS_FILE).package.partDefs[0].ports.find(
     (port) => port.name === "csr",
-  ).attributes[0];
+  );
   assert.deepEqual(root.redefines, { map_name: "cpu", base: 0x8000_0000 });
   assert.match(await text("mmMap"), /0x8000_2000\s+serial\.regs/);
 });
 
-test("the menus: a manager port's root, a crossbar's windows", async () => {
+test("the menus: a root port's values, a crossbar's windows", async () => {
   await E(page, `partPortMenu(${CLICK}, 'ZynqPs', 'csr')`);
-  assert.match(await menuText(), /Memory map root ✓ \(cpu\)…/);
+  assert.match(await menuText(), /Memory map root \(cpu\)…/);
+  await E(page, `partPortMenu(${CLICK}, 'AxiCrossbar1to2', 'm0')`);
+  assert.doesNotMatch(
+    await menuText(),
+    /Memory map root/,
+    "not on a manager port that is not a root's",
+  );
   await E(page, `partPortMenu(${CLICK}, 'DeviceCsr', 'csr')`);
   assert.doesNotMatch(
     await menuText(),

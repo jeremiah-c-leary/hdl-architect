@@ -133,7 +133,14 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     is found through its FuseSoC `.core` file, not a naming convention
     (user, 2026-11-27: less fragile), so showing registers in the memory
     map view, and checking a `.rdl` fits its window, wait on per-block
-    cores.
+    cores. Changed 2026-12-03 (the user, drone trial step 9): a root is
+    said by its port def, not marked on the port. A root's port def
+    specializes the abstract port def `MemoryMapRoot` as well as its bus
+    (`port def AxiLiteRoot :> AxiLite, MemoryMapRoot`), so an IP such as
+    a processor comes with its roots; the port gives the values (`port
+    csr : AxiLiteRoot { :>> map_name = "ps"; :>> base = ...; }`), the
+    name defaulting to its part and port (`ps_csr`). One form only: the
+    old `attribute root : MemoryMapRoot` is gone and FpgaOne was migrated.
 
 ## Waiting on the user
 

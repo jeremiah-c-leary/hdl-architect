@@ -76,22 +76,24 @@ def window(base, size):
 
 
 def root(name, base):
-    return [
-        {
-            "name": "root",
-            "type": "MemoryMapRoot",
-            "redefines": {"map_name": name, "base": base},
-        }
-    ]
+    """A root port's values: its map's name and base."""
+    return {"map_name": name, "base": base}
 
 
-def port(name, conjugated=False, attributes=None):
+def port(name, conjugated=False, root_values=None):
+    """An AxiLite port; with root values, an AxiLiteRoot one (a root)."""
     made = {"name": name, "type": "AxiLite"}
     if conjugated:
         made["conjugated"] = True
-    if attributes:
-        made["attributes"] = attributes
+    if root_values is not None:
+        made["type"] = "AxiLiteRoot"
+        made["redefines"] = root_values
     return made
+
+
+def make_root(port_usage, values):
+    port_usage["type"] = "AxiLiteRoot"
+    port_usage["redefines"] = values
 
 
 def connect(a, b, attributes=None):
@@ -108,9 +110,9 @@ def design():
     bridge reaches a register file straight, with no window."""
     defs = [
         {"name": "Cpu", "specializes": ["HardMacro"],
-         "ports": [port("m", attributes=root("cpu", 0x8000_0000))]},
+         "ports": [port("m", root_values=root("cpu", 0x8000_0000))]},
         {"name": "Pcie", "specializes": ["VendorIp"],
-         "ports": [port("m", attributes=root("pcie", 0))]},
+         "ports": [port("m", root_values=root("pcie", 0))]},
         {"name": "Xbar", "specializes": ["VendorIp", "Crossbar"],
          "ports": [port("s0", conjugated=True), port("m0"), port("m1")]},
         {"name": "Regs", "specializes": ["RegisterFile"],
@@ -157,7 +159,10 @@ def report_of(model_dir, defs):
 
 def test_two_roots_nested_crossbars_and_a_leaf_with_its_own_manager(model_dir):
     report = report_of(model_dir, design())
-    assert report.problems == [] and report.warnings == []
+    assert report.problems == []
+    # mem is reached only by the DMA engine's own manager port: no map's
+    assert report.warnings == ["Top.mem: no memory map reaches it"]
+    assert report.unreached == ["Top.mem"]
     cpu, pcie = report.maps
     assert (cpu.name, cpu.root, cpu.base) == ("cpu", "Top.cpu.m", 0x8000_0000)
     assert spans(cpu.top) == {
@@ -196,7 +201,7 @@ def test_a_window_not_aligned_to_its_size_is_a_warning(model_dir):
     sub_window(defs, "xbar.m1", 0x180, 0x100)
     report = report_of(model_dir, defs)
     assert report.problems == []
-    (warning,) = report.warnings
+    (warning,) = [w for w in report.warnings if "not a multiple" in w]
     assert "Top.sub.b: its window's base (0x8000_1180)" in warning
 
 
@@ -232,14 +237,14 @@ def test_a_window_from_a_part_that_is_not_a_crossbar(model_dir):
 
 def test_a_root_must_be_a_manager_port(model_dir):
     defs = design()
-    defs["Regs"]["ports"][0]["attributes"] = root("wrong", 0)
+    make_root(defs["Regs"]["ports"][0], root("wrong", 0))
     problems = report_of(model_dir, defs).problems
     assert any("a memory map root must be the manager port" in p for p in problems)
 
 
 def test_two_maps_with_one_name(model_dir):
     defs = design()
-    defs["Pcie"]["ports"][0]["attributes"] = root("cpu", 0)
+    defs["Pcie"]["ports"][0]["redefines"] = root("cpu", 0)
     assert "two memory maps are named cpu" in report_of(model_dir, defs).problems
 
 
@@ -253,8 +258,34 @@ def test_a_root_that_goes_nowhere(model_dir):
 def test_no_roots(model_dir, capsys):
     defs = design()
     for name in ("Cpu", "Pcie"):
-        del defs[name]["ports"][0]["attributes"]
+        defs[name]["ports"][0] = port("m")
     report = report_of(model_dir, defs)
     assert report.maps == [] and report.problems == []
     lines = report_command.report_lines(report, "Top")
     assert lines[0].startswith("Top has no memory map")
+
+
+def test_a_root_with_no_name_is_named_after_its_part_and_port(model_dir):
+    defs = design()
+    defs["Pcie"]["ports"][0]["redefines"] = {"base": 0}
+    names = [memory_map.name for memory_map in report_of(model_dir, defs).maps]
+    assert names == ["cpu", "pcie_m"]
+
+
+def test_a_root_with_no_base(model_dir):
+    defs = design()
+    del defs["Pcie"]["ports"][0]["redefines"]
+    problems = report_of(model_dir, defs).problems
+    assert problems == [
+        "memory map pcie_m: Top.pcie.m has no base (the address its manager "
+        "sees the map at)"
+    ]
+
+
+def test_a_block_no_map_reaches(model_dir):
+    """Its crossbar's wire is gone: the block is a warning, not a problem.
+    Inside a subsystem, the block is named, not the subsystem."""
+    defs = design()
+    defs["Sub"]["connections"].pop()  # xbar.m1 to b.csr
+    report = report_of(model_dir, defs)
+    assert report.unreached == ["Top.sub.b", "Top.mem"]

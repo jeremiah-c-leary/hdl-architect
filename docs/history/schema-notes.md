@@ -264,7 +264,7 @@ starts at one or more roots.
 |---|---|
 | port def `isAbstract`, `specializes` | `abstract port def MemoryMappedManager;`, `port def AxiLite :> MemoryMappedManager { ... }`: a memory-mapped bus's manager role (AXI4, AXI4-Lite, Avalon-MM, ...) |
 | connection `attributes[]` | `connect crossbar.m0 to csr.csr { attribute window : AddressWindow { attribute :>> base = 0; attribute :>> size = 4096; } }`: a crossbar's window, base as an offset from the crossbar's own |
-| port usage `attributes[]` | `port csr : AxiLite { attribute root : MemoryMapRoot { attribute :>> map_name = "ps"; attribute :>> base = 1073741824; } }`: where a memory map starts |
+| port usage `attributes[]` | `port csr : AxiLite { attribute root : MemoryMapRoot { attribute :>> map_name = "ps"; attribute :>> base = 1073741824; } }`: where a memory map starts (until 2026-12-03; see below) |
 
 A crossbar says it is one (the user, 2026-11-27: recognising it from its
 ports would be fragile, and the generator writes its `addrmap` from it): its
@@ -290,6 +290,22 @@ SysON check of `:> VendorIp, Crossbar` (project
 `crossbar-specialization-check`): FpgaOne's regenerated text loads with no
 messages, and `AxiCrossbar1to2` has two specializations, resolving to
 FpgaLib's `VendorIp` and `Crossbar`.
+
+Roots by port def (2026-12-03, decision 14 changed; no new construct, so
+the schema stays 0.12): `MemoryMapRoot` is an abstract port def with
+`map_name` and `base`; a root's port def specializes it as well as its bus,
+`port def AxiLiteRoot :> AxiLite, MemoryMapRoot`, and the port gives the
+values as redefinitions, `port csr : AxiLiteRoot { attribute :>> map_name =
+"ps"; attribute :>> base = 1073741824; }` (JSON: the port usage's
+`redefines`, as a clock's `frequency_hz`). A port def that adds nothing and
+specializes one concrete port def (and abstract marks) carries that one's
+signals and connects to its other end (`core/model.py`, `_bus_name`).
+SysON check (project `memory-root-check`, since deleted): the generated
+text of FpgaLib's root defs, ZynqPs and a part connecting `ps.csr` to a
+`~AxiLite` port loads; `AxiLiteRoot`'s two specializations resolve to
+`AxiLite` and `MemoryMapRoot`, the 2 redefinitions on `ZynqPs::csr` to
+`MemoryMapRoot`'s `map_name` and `base`, and both connect ends to the
+right ports.
 
 
 ## Version 0.11: interface families and @ExcludeFromHdl (2026-11-28)

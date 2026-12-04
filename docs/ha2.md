@@ -262,19 +262,23 @@ design (a processor, a PCIe bridge). A design may have several. A **crossbar**
 divides its address space into one **window** (base and size) per manager
 port. A window's base is an offset from the crossbar's own base, so a
 crossbar inside a subsystem is placed by the window above it. The rest of the
-model (`MemoryMappedManager`, `Crossbar`, `AddressWindow`, `MemoryMapRoot`)
+model (`MemoryMappedManager`, `MemoryMapRoot`, `Crossbar`, `AddressWindow`)
 is described in `core/addresses.py` and in decision 14 in `../HANDOFF.md`.
 
 Setting up a map, click by click:
 
-1. Right-click the root's port on its part (e.g. `ps`'s `csr`) and choose
-   **Memory map root…**. It is offered only on the manager port of a
-   memory-mapped bus (a port def that specializes `MemoryMappedManager`,
-   such as AxiLite).
-2. Type the map's name (it becomes the SystemRDL addrmap name) and the base
-   address the manager sees the map at, then **Save**. This sets the port on
-   the part def, so every instance of the part def is a root.
-   **Remove root** takes the mark off.
+1. Give the root's port a root's port def: one that specializes the
+   abstract port def `MemoryMapRoot` as well as its bus (`port def
+   Axi4LiteManagerRoot :> Axi4LiteManager, MemoryMapRoot`; the library has
+   it, and an IP such as a processor comes with it). Being a root is the
+   port def's to say, not marked on the port (decision 14, changed
+   2026-12-03). It still connects to the bus's other end.
+2. Right-click the root's port on its part and choose **Memory map
+   root…** (offered only on a root's port). Type the base address the
+   manager sees the map at and, if you like, the map's name (it becomes
+   the SystemRDL addrmap name; empty, the map is named after the part and
+   port: `PS_FPD_CSR_1`), then **Save**. The values are on the part def's
+   port, so every instance of the part def has them.
 3. Open the view: **Memory map** in the top bar. On the **Define** tab, the
    tree runs from the root, through each crossbar, to each block. Each line
    carries its window's absolute address and size.
@@ -292,8 +296,9 @@ The **Map** tab shows the same map as it is read: every block in address
 order, the blocks behind a crossbar indented under it, and the space between
 them marked "(unused)". Click a block to go to it on its sheet. Both tabs list
 the problems (overlapping windows, a missing window, a window outside its
-crossbar's, two maps with one name, ...) and warnings (a base that is not a
-multiple of its size). These are the same as `ha report addresses` prints.
+crossbar's, two maps with one name, a root with no base, ...) and warnings (a
+base that is not a multiple of its size; a block with a subordinate port
+that no map reaches, which is often a wire missing). These are the same as `ha report addresses` prints.
 The picker in the bar chooses the root when there are several.
 
 On a sheet, right-click any part for **Crossbar** (✓ when its part def
