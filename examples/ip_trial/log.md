@@ -65,3 +65,9 @@
   schema. To test whether the 2014/2022 mix caused the crash.
 - 10:47 The user: "I can't seem to load the SPI again. I will delete it and
   start over." (After the second crash the component would not open.)
+- 10:52 Third crash, while trying to set the library's default location (the
+  user: "trying to figure out how to set the default and it crashed
+  again. How do I set the default location?"). Kactus2's settings now have
+  an empty DefaultLocation, and the rtl folder added as a library
+  location. In its source, the default is set by clicking a row's cell in
+  the "Default" column (a check mark): nothing on screen says so.
