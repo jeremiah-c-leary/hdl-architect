@@ -1,0 +1,169 @@
+"""User IP (the IP trial, 2026-12-04): core.ip_ops.make_user_ip moves a part
+def into its own package; the loader attaches its HDL map; core.hdl_map
+resolves it; the VHDL generator instantiates the existing entity through it."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from hdl_architect.core import hdl_map, ops
+from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.model import check_model, load_ir
+from hdl_architect.core.new_design import create_design
+from hdl_architect.core.ops import OpError
+from hdl_architect.generators.vhdl import hdl_ports, structural
+
+TOP = "DroneFpga"
+IP_FILE = "ip/spi_master/spi_master.json"
+
+PORTS = [
+    {"name": "clk", "type": "ClockIn"},
+    {"name": "rst", "type": "ResetIn"},
+    {"name": "imu", "type": "Spi4WireController"},
+]
+
+MAP = {
+    "entity": "spi_master_axi",
+    "ports": {
+        "clk": {"clk": "s_axi_aclk"},
+        "rst": {"rst": {"from": "s_axi_aresetn", "invert": True}},
+        "imu": {"prefix": "spi_", "csb": "spi_cs_n"},
+    },
+    "open": {"irq": "no port for it yet"},
+}
+
+
+@pytest.fixture
+def design(tmp_path):
+    """A top with clk, rst and imu, each bound to part `spi : SPI_MASTER`."""
+    create_design(tmp_path, TOP)
+    path = tmp_path / "drone_fpga.json"
+    doc = json.loads(path.read_text())
+    package = doc["package"]
+    top = package["partDefs"][0]
+    top["ports"] = [dict(p) for p in PORTS]
+    top["parts"] = [{"name": "spi", "type": "SPI_MASTER"}]
+    top["bindings"] = [{"ends": [p["name"], f"spi.{p['name']}"]} for p in PORTS]
+    package["partDefs"].append(
+        {"name": "SPI_MASTER", "specializes": ["Rtl"], "ports": [dict(p) for p in PORTS]}
+    )
+    write_model_file(path, doc)
+    return tmp_path
+
+
+def make_ip(folder: Path) -> ops.Result:
+    docs = read_model_files([folder])
+    model = ops.Model(docs)
+    result = ops.run(
+        model,
+        "make_user_ip",
+        {"def": "SPI_MASTER", "file": str(folder / IP_FILE), "package": "SpiMasterIp"},
+    )
+    (folder / IP_FILE).parent.mkdir(parents=True)
+    for fid in result.changed:
+        write_model_file(fid, docs[fid])
+    return result
+
+
+def write_map(folder: Path, content: dict) -> None:
+    (folder / "ip/spi_master/spi_master.hdlmap.json").write_text(json.dumps(content))
+
+
+# ---------------------------------------------------------------- make_user_ip
+
+
+def test_part_def_moves_to_its_own_package(design):
+    make_ip(design)
+    ip_doc = json.loads((design / IP_FILE).read_text())
+    assert ip_doc["package"]["name"] == "SpiMasterIp"
+    assert ip_doc["package"]["partDefs"][0]["specializes"] == ["UserIp"]
+    design_doc = json.loads((design / "drone_fpga.json").read_text())
+    names = [d["name"] for d in design_doc["package"]["partDefs"]]
+    assert names == [TOP]
+    imports = [i["name"] for i in design_doc["package"]["imports"]]
+    assert "SpiMasterIp::*" in imports
+    check_model([design])
+
+
+def test_a_container_cannot_become_ip(design):
+    docs = read_model_files([design])
+    with pytest.raises(OpError):
+        ops.run(
+            ops.Model(docs),
+            "make_user_ip",
+            {"def": TOP, "file": str(design / "x.json"), "package": "TopIp"},
+        )
+
+
+# ---------------------------------------------------------------- the map
+
+
+def test_loader_attaches_the_map_and_skips_it_as_a_model_file(design):
+    make_ip(design)
+    write_map(design, MAP)
+    spi = load_ir([design], TOP).children[0]
+    assert spi.kind == "UserIp"
+    assert spi.metadata["HdlMap"]["entity"] == "spi_master_axi"
+
+
+def test_resolve_uses_names_prefix_and_invert(design):
+    make_ip(design)
+    write_map(design, MAP)
+    spi = load_ir([design], TOP).children[0]
+    mapped = hdl_map.resolve(spi, hdl_ports(spi))
+    entity_ports = {(r.port, r.signal): r.entity_port for r in mapped.rows}
+    assert mapped.problems == []
+    assert entity_ports[("imu", "csb")] == "spi_cs_n"
+    assert entity_ports[("imu", "sclk")] == "spi_sclk"
+    assert [r.invert for r in mapped.rows if r.port == "rst"] == [True]
+
+
+def test_blank_and_misspelled_entries_are_problems(design):
+    make_ip(design)
+    broken = json.loads(json.dumps(MAP))
+    broken["ports"]["imu"] = {"sclk": "", "cbs": "cs_n"}
+    write_map(design, broken)
+    spi = load_ir([design], TOP).children[0]
+    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
+    assert any("has no signal 'cbs'" in p for p in problems)
+    assert any("imu.sclk: no entity port" in p for p in problems)
+
+
+def test_an_unused_output_is_refused(design):
+    make_ip(design)
+    broken = json.loads(json.dumps(MAP))
+    broken["ports"]["imu"]["sdo"] = {"unused": True}
+    write_map(design, broken)
+    spi = load_ir([design], TOP).children[0]
+    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
+    assert problems == []  # sdo is an input to the controller: unused is fine
+    broken["ports"]["imu"]["sclk"] = {"unused": True}
+    write_map(design, broken)
+    spi = load_ir([design], TOP).children[0]
+    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
+    assert any("cannot be unused" in p for p in problems)
+
+
+# ---------------------------------------------------------------- the VHDL
+
+
+def test_container_instantiates_the_entity_through_the_map(design):
+    make_ip(design)
+    write_map(design, MAP)
+    lines, problems = structural(load_ir([design], TOP))
+    text = " ".join(" ".join(lines).split())  # alignment aside
+    assert problems == []
+    assert "u_spi : entity work.spi_master_axi" in text
+    assert "s_axi_aresetn => not rst" in text
+    assert "spi_cs_n => imu_csb" in text
+    assert "irq => open -- no port for it yet" in text
+    assert "component" not in text
+
+
+def test_a_user_ip_without_a_map_is_a_problem(design):
+    make_ip(design)
+    _, problems = structural(load_ir([design], TOP))
+    assert any("UserIp with no HDL map" in p for p in problems)

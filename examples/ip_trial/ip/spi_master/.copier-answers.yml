@@ -1,0 +1,7 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_src_path: /home/jcleary/projects/hdl-architect-worktrees/ip-trial/templates/ip
+entity: spi_master
+library: ip
+logical_name: spi_master_lib
+name: SPI_MASTER
+vendor: acme

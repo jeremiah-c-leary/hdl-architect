@@ -62,7 +62,7 @@ class Port:
 class Instance:
     name: str  # instance name, e.g. "tx_core"
     definition: str  # definition name, e.g. "UartTx"
-    kind: str | None  # Rtl, VendorIp, HardMacro, RegisterFile, Subsystem, Fpga
+    kind: str | None  # Rtl, VendorIp, UserIp, HardMacro, RegisterFile, Subsystem, Fpga
     metadata: dict[str, dict]  # {"HdlSource": {...}, "Provenance": {...}, ...}
     generics: dict[str, object]  # values for this instance (overrides applied)
     generic_defaults: dict[str, object]  # defaults declared on the definition
@@ -501,6 +501,32 @@ def _is_generic(attribute: dict) -> bool:
     return is_scalar and attribute["name"] not in RESOURCE_ATTRS
 
 
+HDL_MAP_SUFFIX = ".hdlmap.json"
+
+
+def hdl_map_file(source_file: Path) -> Path:
+    """A UserIp's HDL map: next to its model file, `<stem>.hdlmap.json`."""
+    return source_file.with_name(source_file.stem + HDL_MAP_SUFFIX)
+
+
+def _attach_hdl_map(inst: Instance) -> None:
+    """A UserIp carries its HDL map (entity, and each model signal's entity
+    port) into the IR, so generators stay pure functions of the IR. Not a
+    model file: a sidecar next to the IP's model file (the user, 2026-12-04)."""
+    import json
+
+    if inst.kind != "UserIp" or inst.source_file is None:
+        return
+    path = hdl_map_file(inst.source_file)
+    if not path.is_file():
+        return
+    try:
+        inst.metadata["HdlMap"] = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as error:
+        raise ModelError(f"{path}: not valid JSON ({error})") from error
+    inst.metadata["HdlMap"]["file"] = str(path)
+
+
 def _jelaborate(
     model: _JsonModel, defn: dict, source_file: Path, name: str, path: str
 ) -> Instance:
@@ -526,6 +552,7 @@ def _jelaborate(
         source_file=source_file,
     )
     _resolve_sources(inst.metadata, inst.source_file)
+    _attach_hdl_map(inst)
     for part in defn.get("parts", []):
         sub, sub_file = model.get(part["type"], "partDefs", f"{path}/{part['name']}")
         child = _jelaborate(

@@ -6,6 +6,8 @@
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
     ha gen NAME ...                            run a generator (ha gen --list)
     ha scaffold ...                            create or update a workspace
+    ha new-ip DEF [--dir ip/name]              make a drawn part def a user IP folder
+    ha check-map DEF                           a user IP's HDL map, as a table
     ha report resources                        estimates vs the target device
     ha report devices                          the design on every device of the family
     ha report actions                          what the FPGA does, step by step
@@ -341,6 +343,14 @@ def main(argv=None) -> int:
         return _op_generic(rest)
     if cmd == "report":
         return _report(rest)
+    if cmd == "new-ip":
+        from hdl_architect.flow.user_ip import new_ip
+
+        return new_ip(rest)
+    if cmd == "check-map":
+        from hdl_architect.flow.user_ip import check_map
+
+        return check_map(rest)
     if cmd == "scaffold":
         from hdl_architect.flow.scaffold import main as run
 

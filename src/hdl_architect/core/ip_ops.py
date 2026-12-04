@@ -1,0 +1,210 @@
+"""User IP (the IP trial, 2026-12-04): existing IP that HA instantiates as it
+is, never generates.
+
+- make_user_ip: move a part def, drawn top down in a design, into a package
+  of its own in a new model file (the IP's folder), and make it a UserIp.
+  The action defs only it performs go with it (an action def is one block's
+  behaviour). Every package with a part of that def imports the new package.
+
+The IP's other files (its FuseSoC core, its HDL map, the IP's own HDL) are
+not model files: `ha new-ip` (flow/user_ip.py) writes them around this.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from hdl_architect.core.ops import KINDS, Model, OpError, Result, short
+
+USER_IP_KIND = "UserIp"
+CONTAINER_KINDS = {"SystemPart", "FpgaPart", "Fpga", "Subsystem", "Container"}
+
+
+def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Result:
+    """Move part def `def_name` into a new file `file_id` with package `package`."""
+    source_file, source_package, definition = model.part_def(def_name)
+    check_can_move(model, definition, file_id, package)
+    source_doc = model.docs[source_file]
+    moved_actions = take_own_action_defs(model, definition, source_package)
+    take_part_def(source_package, definition)
+    make_kind_user_ip(definition)
+    new_package = new_ip_package(package, definition, moved_actions, source_doc)
+    model.docs[file_id] = {
+        "schemaVersion": source_doc["schemaVersion"],
+        "package": new_package,
+    }
+    model.reindex()
+    still_needed = names_from_file(model, source_file, definition, moved_actions)
+    if still_needed:
+        add_import(new_package, f"{source_doc['package']['name']}::*")
+    changed = {source_file, file_id} | import_where_used(model, definition["name"])
+    return Result(changed, notes_for(definition, moved_actions, still_needed))
+
+
+def check_can_move(model: Model, definition: dict, file_id: str, package: str) -> None:
+    kind = current_kind(definition)
+    if kind in CONTAINER_KINDS:
+        raise OpError(
+            "bad_kind", f"{definition['name']} is a {kind}: only a leaf can be IP"
+        )
+    if file_id in model.docs or Path(file_id).exists():
+        raise OpError("exists", f"{file_id} exists already")
+    if package_exists(model, package):
+        raise OpError("exists", f"a package named {package} exists already")
+
+
+def current_kind(definition: dict) -> str | None:
+    kinds = [short(name) for name in definition.get("specializes", [])]
+    return next((name for name in kinds if name in KINDS), None)
+
+
+def package_exists(model: Model, package: str) -> bool:
+    return any(doc["package"]["name"] == package for doc in model.docs.values())
+
+
+def take_part_def(package: dict, definition: dict) -> None:
+    package["partDefs"] = [d for d in package["partDefs"] if d is not definition]
+    if not package["partDefs"]:
+        package.pop("partDefs")
+
+
+def make_kind_user_ip(definition: dict) -> None:
+    others = [n for n in definition.get("specializes", []) if short(n) not in KINDS]
+    definition["specializes"] = [USER_IP_KIND, *others]
+
+
+# ---------------------------------------------------------------- its action defs
+
+
+def take_own_action_defs(model: Model, definition: dict, package: dict) -> list[dict]:
+    """The action defs `definition` performs that no other part def performs
+    and that live in the same package: removed from it, returned."""
+    performed = {short(p["type"]) for p in definition.get("performs", [])}
+    own = [
+        action
+        for action in package.get("actionDefs", [])
+        if action["name"] in performed
+        and not performed_elsewhere(model, action["name"], definition)
+    ]
+    if own:
+        kept = [a for a in package["actionDefs"] if a not in own]
+        package["actionDefs"] = kept
+        if not kept:
+            package.pop("actionDefs")
+    return own
+
+
+def performed_elsewhere(model: Model, action: str, definition: dict) -> bool:
+    for _, _, other in model.part_defs.values():
+        if other is definition:
+            continue
+        if any(short(p["type"]) == action for p in other.get("performs", [])):
+            return True
+    return False
+
+
+# ---------------------------------------------------------------- the new package
+
+
+def new_ip_package(
+    name: str, definition: dict, actions: list[dict], source_doc: dict
+) -> dict:
+    package = {
+        "name": name,
+        "doc": f"{definition['name']}: existing IP, instantiated as it is "
+        "(UserIp). Its entity and port map are in the HDL map next to this file.",
+        "imports": [dict(i) for i in source_doc["package"].get("imports", [])],
+        "partDefs": [definition],
+    }
+    if actions:
+        package["actionDefs"] = actions
+    return package
+
+
+def add_import(package: dict, name: str) -> None:
+    names = {i["name"] for i in package.get("imports", [])}
+    if name not in names:
+        package.setdefault("imports", []).append({"name": name})
+
+
+def names_from_file(
+    model: Model, file_id: str, definition: dict, actions: list[dict]
+) -> list[str]:
+    """Definitions the moved elements still use from the design's file."""
+    used = referenced_names(definition) | set().union(
+        *(referenced_names(a) for a in actions)
+    )
+    defined_there = definitions_in_file(model, file_id)
+    return sorted(used & defined_there)
+
+
+def referenced_names(element) -> set[str]:
+    """Every name an element refers to by type or specialization."""
+    found: set[str] = set()
+    collect_references(element, found)
+    return found
+
+
+def collect_references(element, found: set[str]) -> None:
+    if isinstance(element, list):
+        for item in element:
+            collect_references(item, found)
+        return
+    if not isinstance(element, dict):
+        return
+    for key, value in element.items():
+        if key == "type" and isinstance(value, str):
+            found.add(short(value))
+        elif key == "specializes":
+            found.update(short(name) for name in value)
+        else:
+            collect_references(value, found)
+
+
+def definitions_in_file(model: Model, file_id: str) -> set[str]:
+    indexes = (
+        model.part_defs,
+        model.port_defs,
+        model.attribute_defs,
+        model.action_defs,
+        model.item_defs,
+    )
+    return {
+        name
+        for index in indexes
+        for name, (where, _, _) in index.items()
+        if where == file_id
+    }
+
+
+def import_where_used(model: Model, def_name: str) -> set[str]:
+    """Every package with a part of `def_name` imports its new package."""
+    changed = set()
+    for file_id, package, owner in list(model.part_defs.values()):
+        if any(short(p["type"]) == def_name for p in owner.get("parts", [])):
+            model.ensure_part_import(model.file_package.get(id(package), package), def_name)
+            changed.add(file_id)
+    return changed
+
+
+def notes_for(definition: dict, actions: list[dict], still_needed: list[str]) -> list:
+    notes = [f"{definition['name']} is now a UserIp in its own package."]
+    if actions:
+        moved = ", ".join(a["name"] for a in actions)
+        notes.append(f"Its action defs went with it: {moved}.")
+    if still_needed:
+        notes.append(
+            "It still uses definitions from the design's file, so the IP "
+            f"imports the design's package: {', '.join(still_needed)}. A "
+            "shared IP needs them in a shared library instead."
+        )
+    return notes
+
+
+IP_OPERATIONS = {
+    "make_user_ip": (
+        lambda m, a: make_user_ip(m, a["def"], a["file"], a["package"]),
+        ["def", "file", "package"],
+        [],
+    ),
+}

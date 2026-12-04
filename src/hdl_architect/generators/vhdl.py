@@ -41,6 +41,7 @@ import textwrap
 import sys
 from pathlib import Path
 
+from hdl_architect.core import hdl_map
 from hdl_architect.core.model import Instance, ModelError, Port, Signal, load_ir
 
 CONTAINERS = ("Subsystem", "Fpga")
@@ -346,6 +347,8 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
 
     components = []
     for c in inst.children:
+        if c.kind == USER_IP:
+            continue  # its own entity, instantiated directly
         if not library_of(c) and c.definition not in components:
             components.append(c.definition)
             out.append(
@@ -377,12 +380,14 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
                 f"{inst.definition}: {c.name}[{c.count}] - multiplicity "
                 f"(for-generate) is not supported yet"
             )
+        mapped = hdl_map.resolve(c, hdl_ports(c)) if c.kind == USER_IP else None
+        if mapped:
+            nl.problems += [f"{inst.definition}: {p}" for p in mapped.problems]
         lib = library_of(c)
-        target = (
-            f"entity {lib}.{entity_name(c.definition)}"
-            if lib
-            else entity_name(c.definition)
-        )
+        entity = mapped.entity if mapped else entity_name(c.definition)
+        if mapped and not lib:
+            lib = "work"  # an existing entity: never a component declaration
+        target = f"entity {lib}.{entity}" if lib else entity
         out += ["", f"  u_{c.name} : {target}"]
         gens = [(g, v) for g, v in c.generics.items() if v is not None]
         if gens:
@@ -397,6 +402,9 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
                 + [line + "," for line in lines[:-1]]
                 + [lines[-1], "    )"]
             )
+        if mapped:
+            out += user_ip_port_map(inst, c, nl, mapped)
+            continue
         maps, groups = [], []
         for p in hdl_ports(c):
             group = []
@@ -442,6 +450,68 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
             )
     out += ["", "end architecture;", ""]
     return out, nl.problems
+
+
+# ----------------------------------------------------------------------
+# user IP: its entity, as it is, through its HDL map (core/hdl_map.py)
+# ----------------------------------------------------------------------
+USER_IP = "UserIp"
+
+
+def user_ip_port_map(inst: Instance, child: Instance, nl: Netlist, mapped) -> list:
+    """The port map of an existing entity: each model signal's net meets the
+    entity port its HDL map names; unused model inputs and open entity
+    outputs are listed as comments and `open`."""
+    groups = []
+    for port in hdl_ports(child):
+        rows = [r for r in mapped.rows if r.port == port.name]
+        if rows:
+            groups.append(port_group(inst, child, nl, port, rows))
+    if mapped.open_outputs:
+        groups.append(open_group(mapped.open_outputs))
+    if not any(kind == "code" for group in groups for kind, _ in group):
+        return []
+    return ["    port map ("] + join_groups(groups, ",", blank=False) + ["    );"]
+
+
+def port_group(inst, child, nl, port, rows) -> list[tuple[str, str]]:
+    width = max(len(r.entity_port or "") for r in rows)
+    group = [("comment", f"      -- {port.name} : {port.declared or port.type}")]
+    for row in rows:
+        group.append(mapped_line(inst, child, nl, row, width))
+    return group
+
+
+def mapped_line(inst, child, nl, row, width: int) -> tuple[str, str]:
+    if row.entity_port is None:
+        reason = f": {row.note}" if row.note else ""
+        return ("comment", f"      -- {row.hdl_name}: not used by the IP{reason}")
+    actual = mapped_actual(inst, child, nl, row)
+    note = f"  -- {row.note}" if row.note else ""
+    return ("code", f"      {row.entity_port:<{width}} => {actual}{note}")
+
+
+def mapped_actual(inst, child, nl, row) -> str:
+    net = nl.actual.get((child.name, row.port, row.signal))
+    if net is None:
+        if row.direction == "in":
+            nl.problems.append(
+                f"{inst.definition}: input {child.name}.{row.hdl_name} is unconnected"
+            )
+            return "open  -- UNCONNECTED INPUT"
+        return "open"
+    if row.bits:
+        net = f"{net}({row.bits})"
+    return f"not {net}" if row.invert else net
+
+
+def open_group(open_outputs: dict[str, str]) -> list[tuple[str, str]]:
+    width = max(len(name) for name in open_outputs)
+    group = [("comment", "      -- entity outputs the model does not use")]
+    for name, reason in open_outputs.items():
+        note = f"  -- {reason}" if reason else ""
+        group.append(("code", f"      {name:<{width}} => open{note}"))
+    return group
 
 
 # ----------------------------------------------------------------------
@@ -542,6 +612,8 @@ def main(argv=None) -> int:
                     files[0].parent.mkdir(parents=True, exist_ok=True)
                     files[0].write_text("\n".join(text))
                 written.append((files[0], "structural"))
+            elif inst.kind == USER_IP:
+                continue  # existing IP: never a skeleton
             elif files and not args.no_skeletons:
                 for f in files[:-1]:
                     if f.name.endswith("_pkg.vhd") and not f.exists():

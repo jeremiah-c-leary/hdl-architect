@@ -35,6 +35,11 @@
         "isAbstract": true
       },
       {
+        "name": "UserIp",
+        "doc": "Existing IP brought in as it is (the IP trial, 2026-12-04): it lives in its own folder (often a git submodule or svn external) with its SysML package, its FuseSoC core and its HDL map (<name>.hdlmap.json: each model signal to an entity port). HA instantiates its entity directly; nothing is generated for it.",
+        "isAbstract": true
+      },
+      {
         "name": "HardMacro",
         "doc": "A hard block of the FPGA itself (transceiver, PLL, ...) (2026-11-22).",
         "isAbstract": true

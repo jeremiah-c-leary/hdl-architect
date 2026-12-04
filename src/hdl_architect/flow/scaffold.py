@@ -14,12 +14,16 @@ carried over from the spike10 trial.
   entity skeleton from the model's ports. Never touches it again.
 - Container (Subsystem, FpgaPart): applies the subsystem template once (folder),
   then regenerates gen/<entity>.vhd and gen/<entity>.core every run.
+- UserIp (existing IP, the IP trial 2026-12-04): its core is the one in its
+  model file's folder; FuseSoC is told where (fusesoc.conf), nothing is
+  written for it, and its container instantiates its entity directly.
 - Anything else with no core: reported as missing.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -55,9 +59,45 @@ def find_cores(ws: Path) -> dict[str, tuple[Path, dict]]:
     for f in ws.rglob("*.core"):
         if "build" in f.parts:
             continue
-        core = yaml.safe_load(f.read_text().split("\n", 1)[1])
+        core = read_core(f)
         out[":".join(core["name"].split(":")[:3])] = (f, core)
     return out
+
+
+def read_core(path: Path) -> dict:
+    return yaml.safe_load(path.read_text().split("\n", 1)[1])
+
+
+def user_ip_core(inst) -> tuple[Path, dict] | None:
+    """A UserIp's core: the one .core in the folder of its model file."""
+    if inst.source_file is None:
+        return None
+    found = sorted(inst.source_file.parent.glob("*.core"))
+    return (found[0], read_core(found[0])) if len(found) == 1 else None
+
+
+def core_key(core: dict) -> str:
+    """vendor:library:name, without the version (a dependency's form)."""
+    return ":".join(core["name"].split(":")[:3])
+
+
+def add_fusesoc_library(ws: Path, name: str, folder: Path) -> None:
+    """Let FuseSoC find a user IP's core where it is (local, no sync). Added
+    to fusesoc.conf as text, so the file's own lines and comments stay."""
+    conf_file = ws / "fusesoc.conf"
+    text = conf_file.read_text() if conf_file.is_file() else ""
+    section = f"[library.{name}]"
+    if section in text.splitlines():
+        return
+    location = os.path.relpath(folder.resolve(), ws.resolve())
+    entry = f"{section}\nlocation = {location}\nsync-type = local\nauto-sync = false\n"
+    separator = "\n" if text and not text.endswith("\n\n") else ""
+    conf_file.write_text(text + separator + entry)
+
+
+def shown_path(folder: Path, ws: Path) -> str:
+    """A folder as the status table shows it: relative to the workspace."""
+    return os.path.relpath(folder.resolve(), ws.resolve())
 
 
 def logical_name(core: dict) -> str | None:
@@ -133,6 +173,7 @@ def main(argv=None) -> int:
     }
 
     cores = find_cores(ws)
+    ip_cores: dict[str, tuple[Path, dict]] = {}  # UserIp definition -> its core
     status, problems, seen = [], [], set()
     for inst in top.walk_post():  # children first: their libraries are known
         if inst.definition in seen:
@@ -141,6 +182,19 @@ def main(argv=None) -> int:
         ent = entity_name(inst.definition)
         key = f"{vendor}:{library}:{ent}"
         lib = f"{ent}_lib"
+        if inst.kind == "UserIp":
+            found = user_ip_core(inst)
+            if found is None:
+                where = inst.source_file.parent if inst.source_file else "?"
+                status.append((inst.definition, inst.kind, None, "MISSING: core"))
+                problems.append(f"{inst.definition}: no single .core in {where}")
+                continue
+            ip_cores[inst.definition] = found
+            add_fusesoc_library(ws, ent, found[0].parent)
+            status.append(
+                (inst.definition, inst.kind, found[0].parent, "ok (user IP's core)")
+            )
+            continue
         if inst.kind in CONTAINERS:
             folder = (
                 cores[key][0].parent.parent
@@ -157,9 +211,10 @@ def main(argv=None) -> int:
             # its children's libraries come from their cores, not from the model
             for c in inst.children:
                 ckey = f"{vendor}:{library}:{entity_name(c.definition)}"
-                if ckey in cores:
+                child_core = ip_cores.get(c.definition) or cores.get(ckey)
+                if child_core:
                     c.metadata["HdlSource"] = {
-                        "vhdl_library": logical_name(cores[ckey][1])
+                        "vhdl_library": logical_name(child_core[1])
                     }
             text, probs = structural(inst)
             problems += [f"{inst.definition}: {p}" for p in probs]
@@ -168,7 +223,11 @@ def main(argv=None) -> int:
             (gen / f"{ent}.vhd").write_text("\n".join(text))
             deps = sorted(
                 {
-                    f"{vendor}:{library}:{entity_name(c.definition)}"
+                    (
+                        core_key(ip_cores[c.definition][1])
+                        if c.definition in ip_cores
+                        else f"{vendor}:{library}:{entity_name(c.definition)}"
+                    )
                     for c in inst.children
                 }
             )
@@ -245,7 +304,7 @@ def main(argv=None) -> int:
             problems.append(f"{inst.definition}: no core named {key}")
 
     for d, k, f, s in status:
-        print(f"{d:22} {k or '-':10} {str(f.relative_to(ws)) if f else '-':32} {s}")
+        print(f"{d:22} {k or '-':10} {shown_path(f, ws) if f else '-':32} {s}")
     for p in problems:
         print(f"warning: {p}")
     return 1 if problems else 0

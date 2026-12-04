@@ -12,6 +12,7 @@ export const KIND_COLORS = {
   Container: "#6b7280",
   Rtl: "#2f8f57",
   VendorIp: "#c9822f",
+  UserIp: "#a0662a",
   HardMacro: "#2f5aa8",
   RegisterFile: "#b8960c",
   FpgaComponent: "#8a8f98",

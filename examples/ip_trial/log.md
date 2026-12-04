@@ -142,3 +142,35 @@
   FuseSoC's own form of "the list of where IP lives" (as the public
   fusesoc-cores library does, from memory, not checked). No svn client
   on this machine.
+- 12:05 The user: "yes, I think we need some example IP folders to see how
+  this could work. We should be able to scaffold them up so they are
+  consistent." Then: "start with spi_master only, use a new UserIp kind".
+- 12:35 Built and tried on a scratch copy of the user's drone (the user's
+  files untouched). What exists now:
+  - **UserIp**, a new abstract part def in the library's part kinds
+    (`part def UserIp :> ...` like VendorIp; no schema change).
+  - **`ha new-ip SPI_MASTER`**: moves the part def drawn in the design into
+    its own package (SpiMasterIp) in `ip/spi_master/spi_master.json`, makes
+    it a UserIp, adds `import SpiMasterIp::*` to the design, applies the
+    `ip` Copier template (README, `spi_master.core`, rtl/), and writes
+    `spi_master.hdlmap.json` with every model signal and a blank entity port.
+  - **`ha check-map SPI_MASTER`**: the map as a table from the model's
+    side, every problem listed, exit 1 if any (a blank, a typo in a signal
+    name, an IP output marked unused).
+  - **`ha scaffold`**: uses the core in the IP's folder (nothing written in
+    components/), adds the folder to the workspace's fusesoc.conf, and the
+    container's core depends on `acme:ip:spi_master`. FuseSoC lists it.
+  - **The container VHDL** instantiates `spi_master_lib.spi_master_axi`
+    directly: renames, `prefix`, `not rst`, `(5 downto 0)`, unused model
+    inputs as comments, `irq => open` with its reason. GHDL analyses the
+    IP, a sibling and the subsystem.
+  The agent's part (filling in the map) was played by Claude from the
+  entity; it took one edit, 16 lines. The example folder is kept in
+  `ip/spi_master/` here.
+  Seen on the way:
+  - The IP's package copies all the design's imports, including the
+    design's own interfaces package (DroneControlFPGAInterfaces): this IP
+    can't leave the drone until its port defs live in a shared library
+    (candidate 94, the library question).
+  - `ha scaffold`'s status table still warns for the vendor IP and the
+    register file (unchanged from the drone trial's step 10).

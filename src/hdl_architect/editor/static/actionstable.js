@@ -26,7 +26,7 @@ const EGRESS = "out";
 const DEFINE_ACTIONS = "(define actions)";
 const NOT_PERFORMED = "not performed";
 /** Part kinds that bring their own actions (core/action_ops.py, IP_KINDS). */
-const IP_KINDS = new Set(["VendorIp", "HardMacro"]);
+const IP_KINDS = new Set(["VendorIp", "UserIp", "HardMacro"]);
 
 const COLUMNS = [
   "#",

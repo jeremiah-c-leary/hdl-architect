@@ -1,0 +1,64 @@
+{
+  "schemaVersion": "0.12",
+  "package": {
+    "name": "SpiMasterIp",
+    "doc": "SPI_MASTER: existing IP, instantiated as it is (UserIp). Its entity and port map are in the HDL map next to this file.",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "FpgaDevices::*"
+      },
+      {
+        "name": "PortDefs::*"
+      },
+      {
+        "name": "DroneControlFPGAInterfaces::*"
+      },
+      {
+        "name": "PartMetadata::*"
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "SPI_MASTER",
+        "specializes": [
+          "UserIp"
+        ],
+        "attributes": [
+          {
+            "name": "zynqUltraScalePlusEstimate",
+            "type": "ZynqUltraScalePlusResources",
+            "redefines": {
+              "lut": 500,
+              "ff": 1000
+            }
+          }
+        ],
+        "ports": [
+          {
+            "name": "IMU_SPI",
+            "type": "Spi4WireController"
+          },
+          {
+            "name": "clk",
+            "type": "ClockIn"
+          },
+          {
+            "name": "rst",
+            "type": "ResetIn",
+            "redefines": {
+              "active": "High",
+              "clock_port": "clk"
+            }
+          },
+          {
+            "name": "IMU_SEQUENCER",
+            "type": "Axi4LiteSubordinate"
+          }
+        ]
+      }
+    ]
+  }
+}
