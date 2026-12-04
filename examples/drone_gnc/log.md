@@ -1989,3 +1989,8 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   is nice. The dimming and haloing is nice. It just guides you to what you
   need to do without going to a completely new page and something new to
   learn."
+- 2026-12-03 21:20 Clock and reset trees reworked (subsystems open in place,
+  lines from the frame edge). Step 8 closed: "Every clock and reset has
+  been assigned. I can view the topology. I might want to change some
+  things, but for now I think it is good." Clock-domain groups and
+  clock-domain crossings left for later (candidates 90, 92).
