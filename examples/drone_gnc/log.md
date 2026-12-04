@@ -2062,7 +2062,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   files, 17 cores). The new AXI-Lite link gives one warning in `ha report
   addresses`: SPI_MASTER is reached by IMU_SEQUENCER's own manager port,
   not by a map.
-- 23:48 The user reviewed the generated files: "everything seemed fine.
+- 23:45 The user reviewed the generated files: "everything seemed fine.
   the fact I didn't have to write all the VHDL code is nice." Step 10
   done as far as the model goes; not done: cores for PS, REG_FILE and
   the four crossbars (vendor or by hand; candidate 94), the generated
