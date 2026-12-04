@@ -12,10 +12,15 @@
 //
 // The maps are the core's (GET /api/addresses), fetched whenever the model
 // changes on disk; the problems it finds are listed under both tabs.
+//
+// The view belongs to the Memory map mode (modes.js, since 2026-12-03): the
+// mode opens it, and its banner (memorybanner.js) picks the root, counts what
+// is left to do, and opens the view on a tab or closes it.
 import * as addressDialogs from "./addressdialogs.js";
 import * as addresses from "./addresses.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
+import * as modes from "./modes.js";
 import * as render from "./render.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
@@ -46,17 +51,21 @@ export async function openMemoryMap(tab) {
   if (tab) shownTab = tab;
   if (sequenceView.dockedAction() !== null) sequenceView.closeSequence();
   svg.$("memoryMapView").hidden = false;
-  svg.$("memoryMapBtn").classList.add("cur");
   await refreshMemoryMap();
 }
 
 export function closeMemoryMap() {
   svg.$("memoryMapView").hidden = true;
-  svg.$("memoryMapBtn").classList.remove("cur");
+  modes.refreshModeBanner();
 }
 
 export function isMemoryMapOpen() {
   return !svg.$("memoryMapView").hidden;
+}
+
+/** The tab shown ("map" or "define"), open or not. */
+export function shownTabName() {
+  return shownTab;
 }
 
 export function showMapTab(tab) {
@@ -64,9 +73,18 @@ export function showMapTab(tab) {
   drawMemoryMap();
 }
 
-/** Fetch the maps again and redraw; the model changed, or the view opened. */
+/** Show the map named `name` (the banner's Roots list). */
+export function showMap(name) {
+  shownMapName = name;
+  drawMemoryMap();
+}
+
+/**
+ * Fetch the maps again and redraw the view and the banner: the model
+ * changed, the view opened, or the Memory map mode did.
+ */
 export async function refreshMemoryMap() {
-  if (!isMemoryMapOpen()) return;
+  if (!isMemoryMapOpen() && state.editor.mode !== "memory") return;
   await addresses.fetchMaps();
   drawMemoryMap();
 }
@@ -74,6 +92,11 @@ export async function refreshMemoryMap() {
 // ------------------------------------------------------------------ drawing
 
 export function drawMemoryMap() {
+  modes.refreshModeBanner();
+  if (isMemoryMapOpen()) drawView();
+}
+
+function drawView() {
   const report = addresses.latestMaps();
   showTabButtons();
   clearTabs();
@@ -134,7 +157,8 @@ function rootOptionText(memoryMap) {
   return `${memoryMap.name}  (from ${memoryMap.root})`;
 }
 
-function shownMap(maps) {
+/** The map shown: the one picked, else the first. */
+export function shownMap(maps) {
   const named = maps.find((memoryMap) => memoryMap.name === shownMapName);
   return named || maps[0] || null;
 }
@@ -263,7 +287,8 @@ function rowClicked(line) {
   goTo(line.block.sheet, line.block.part);
 }
 
-function crossbarAbove(block) {
+/** The crossbar a block is reached through, in any map; null if none. */
+export function crossbarAbove(block) {
   const report = addresses.latestMaps();
   for (const memoryMap of report.maps) {
     const found = parentOf(memoryMap.top, block);
@@ -504,7 +529,7 @@ function showNotes(report) {
 // ------------------------------------------------------------------ helpers
 
 /** Open the sheet a part is on, with the part selected. */
-function goTo(sheet, part) {
+export function goTo(sheet, part) {
   if (!sheet) return;
   interaction.openSheet(sheet);
   if (state.editor.sheet !== sheet) return;
@@ -513,7 +538,7 @@ function goTo(sheet, part) {
 }
 
 /** A path without the top's name: FpgaOne.serial.regs -> serial.regs. */
-function shortPath(path) {
+export function shortPath(path) {
   const dot = path.indexOf(".");
   return dot < 0 ? path : path.slice(dot + 1);
 }
@@ -527,7 +552,6 @@ function element(tag, className, text) {
 
 // ------------------------------------------------------------------ wiring
 
-svg.$("memoryMapBtn").onclick = () => openMemoryMap();
 svg.$("mmClose").onclick = closeMemoryMap;
 svg.$("mmTabMap").onclick = () => showMapTab(MAP_TAB);
 svg.$("mmTabDefine").onclick = () => showMapTab(DEFINE_TAB);

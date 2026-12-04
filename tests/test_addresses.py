@@ -12,6 +12,7 @@ from hdl_architect.core.addresses import (
     REGISTERS,
     address_report,
     address_text,
+    report_as_dict,
     size_text,
 )
 from hdl_architect.reports import addresses as report_command
@@ -290,3 +291,19 @@ def test_a_block_no_map_reaches(model_dir):
     defs["Sub"]["connections"].pop()  # xbar.m1 to b.csr
     report = report_of(model_dir, defs)
     assert report.unreached == ["Top.sub.b", "Top.mem"]
+    assert report.unreached_places == [("Sub", "b"), ("Top", "mem")]
+    (found,) = [
+        block
+        for block in report_as_dict(report)["unreached"]
+        if block["path"] == "Top.sub.b"
+    ]
+    assert found == {"path": "Top.sub.b", "sheet": "Sub", "part": "b"}
+
+
+def test_the_report_for_ha2_counts_overlaps_and_roots_with_no_base(model_dir):
+    defs = design()
+    sub_window(defs, "xbar.m1", 0x80, 0x100)  # over a's 0..0xFF
+    del defs["Pcie"]["ports"][0]["redefines"]
+    found = report_as_dict(report_of(model_dir, defs))
+    assert found["overlaps"] == [["Top.sub.a", "Top.sub.b"]]
+    assert [m["hasBase"] for m in found["maps"]] == [True, False]

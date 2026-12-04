@@ -36,6 +36,8 @@ import * as actionTree from "./actiontree.js";
 import * as actionStatus from "./actionstatus.js";
 import * as actionsBanner from "./actionsbanner.js";
 import * as clocksBanner from "./clocksbanner.js";
+import * as memoryBanner from "./memorybanner.js";
+import * as rootsList from "./rootslist.js";
 import * as modes from "./modes.js";
 import * as actionsWindow from "./actionswindow.js";
 import * as actionProperties from "./actionproperties.js";
@@ -89,6 +91,8 @@ window.ha2 = Object.assign(
   actionStatus,
   actionsBanner,
   clocksBanner,
+  memoryBanner,
+  rootsList,
   modes,
   actionsWindow,
   actionProperties,

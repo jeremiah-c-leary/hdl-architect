@@ -350,6 +350,30 @@ export function shown(port) {
  * An interface without a named second role is its own counterpart (the far
  * end uses it conjugated, ~T).
  */
+/**
+ * The port def whose signals a port carries: one that adds nothing of its
+ * own and specializes one concrete port def (and abstract marks, such as
+ * MemoryMapRoot: Axi4LiteManagerRoot :> Axi4LiteManager, MemoryMapRoot) is
+ * that one, so it wires to that one's other end (as core.ops.Model.bus).
+ */
+export function busOf(portDefName) {
+  let current = unqualifiedName(portDefName);
+  for (;;) {
+    const definition = portDef(current);
+    if (!definition || addsOwn(definition)) return current;
+    const concrete = (definition.specializes || [])
+      .map(unqualifiedName)
+      .filter((name) => portDef(name) && !portDef(name).isAbstract);
+    if (concrete.length !== 1) return current;
+    current = concrete[0];
+  }
+}
+
+function addsOwn(definition) {
+  const own = [definition.attributes || [], definition.items || []];
+  return own.some((list) => list.length > 0);
+}
+
 export function counterpart(portDefName) {
   if (!portDefName) return undefined;
   const ownDefinition = portDef(portDefName);

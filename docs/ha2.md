@@ -279,9 +279,23 @@ Setting up a map, click by click:
    the SystemRDL addrmap name; empty, the map is named after the part and
    port: `PS_FPD_CSR_1`), then **Save**. The values are on the part def's
    port, so every instance of the part def has them.
-3. Open the view: **Memory map** in the top bar. On the **Define** tab, the
-   tree runs from the root, through each crossbar, to each block. Each line
-   carries its window's absolute address and size.
+3. Click **Memory map** in the top bar. It is a mode, like Scenarios and
+   Clocks & resets (opening it closes them), and it opens the memory map
+   view under the sheet. Its banner:
+
+       [Roots ▾] ● PS_FPD_CSR_1 @ 0xA000_0000   11 windows missing · 0 overlaps
+                 · 0 blocks no map reaches                  [Map] [Define] [✕]
+
+   **Roots ▾** lists every root under the parts it is on (type to narrow,
+   ↑↓, Enter shows that map), with ⚠ for a root with no base or that goes
+   nowhere, and at its foot the root port defs and the memory-mapped buses
+   of the model. The counts are over every map; click one to go to its
+   first case (a missing window opens its crossbar's windows; a block no
+   map reaches opens its sheet). **Map** and **Define** open the view on
+   that tab, and close it when pressed again; **✕** (or Memory map again)
+   leaves the mode. On the **Define** tab, the tree runs from the root,
+   through each crossbar, to each block. Each line carries its window's
+   absolute address and size.
 4. Click a line's label (or right-click a crossbar box and choose
    **Memory map windows…**) to open the crossbar's windows. There is one row
    per manager port: what it reaches, the base (an offset from the
@@ -299,7 +313,7 @@ the problems (overlapping windows, a missing window, a window outside its
 crossbar's, two maps with one name, a root with no base, ...) and warnings (a
 base that is not a multiple of its size; a block with a subordinate port
 that no map reaches, which is often a wire missing). These are the same as `ha report addresses` prints.
-The picker in the bar chooses the root when there are several.
+The picker in the view's bar chooses the root too.
 
 On a sheet, right-click any part for **Crossbar** (✓ when its part def
 specializes `Crossbar`; click it to change that). A crossbar's menu also has

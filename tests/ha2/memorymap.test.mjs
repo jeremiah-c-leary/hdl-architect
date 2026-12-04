@@ -195,3 +195,80 @@ test("a block in the Map tab goes to it on its sheet", async () => {
   assert.equal(await E(page, "editor.sheet"), "SerialSubsystem");
   assert.deepEqual(await E(page, "editor.sel"), { kind: "part", name: "regs" });
 });
+
+// ------------------------------------------------------------------ the mode and its banner
+
+const BANNER = "#modeBanner";
+
+async function bannerShows(fragment) {
+  await waitFor(
+    async () => (await text("modeBanner")).includes(fragment),
+    `the banner to show ${fragment}`,
+  );
+}
+
+const isLit = (id) =>
+  E(page, `document.getElementById('${id}').classList.contains('cur')`);
+
+test("Memory map is a mode: it closes Clocks & resets and shows its banner", async () => {
+  await E(page, "openMode('clocks')");
+  await page.click("#memoryMapBtn");
+  assert.equal(await E(page, "editor.mode"), "memory");
+  assert.equal(await isLit("memoryMapBtn"), true);
+  assert.equal(await isLit("clocksModeBtn"), false);
+  assert.equal(await E(page, "isMemoryMapOpen()"), true, "the view opens");
+  await bannerShows("● cpu @ 0x8000_0000");
+  await bannerShows("Every window set, no problems ✓");
+});
+
+test("a window missing is counted; the count opens its crossbar's windows", async () => {
+  const m1 = ["crossbar.m1", "serial.csr"];
+  await E(
+    page,
+    `applyOp('set_windows', {sheet: '${TOP}', windows: [{ends: ${JSON.stringify(m1)}}]})`,
+  );
+  await bannerShows("1 window missing");
+  await page.click(`${BANNER} button.mb-count`);
+  await page.waitForSelector(DIALOG);
+  assert.equal(await E(page, "document.activeElement.value"), "", "m1's base");
+  await page.fill(`${DIALOG} tr:nth-child(3) input >> nth=0`, "0x2000");
+  await page.fill(`${DIALOG} tr:nth-child(3) input >> nth=1`, "4K");
+  await page.click(`${DIALOG} button[value=ok]`);
+  await bannerShows("Every window set, no problems ✓");
+  assert.equal(await E(page, "shownTabName()"), "define");
+});
+
+test("Roots ▾ lists each root under its part, and the root port defs", async () => {
+  await page.click(`${BANNER} .mb-roots`);
+  await page.waitForSelector("dialog.mb-roots-dialog");
+  const listed = await E(
+    page,
+    "document.querySelector('dialog.mb-roots-dialog').innerText",
+  );
+  assert.match(listed, /^ps$/m, "the part, as a heading");
+  assert.match(listed, /csr\s+cpu\s+@ 0x8000_0000/);
+  assert.match(listed, /Root port defs: AxiLiteRoot/);
+  assert.match(listed, /Memory-mapped buses: AxiLite$/m);
+  await page.keyboard.press("Enter");
+  await waitFor(
+    async () =>
+      !(await E(
+        page,
+        "Boolean(document.querySelector('dialog.mb-roots-dialog'))",
+      )),
+    "the list to close",
+  );
+  await bannerShows("● cpu");
+});
+
+test("Map and Define open the view; pressed again they close it; ✕ leaves the mode", async () => {
+  await page.click(`${BANNER} .mb-tab:has-text('Map')`);
+  assert.equal(await E(page, "shownTabName()"), "map");
+  assert.equal(await E(page, "isMemoryMapOpen()"), true);
+  await page.click(`${BANNER} .mb-tab.cur`);
+  assert.equal(await E(page, "isMemoryMapOpen()"), false);
+  await page.click(`${BANNER} .ab-close`);
+  assert.equal(await E(page, "editor.mode"), null);
+  assert.equal(await isLit("memoryMapBtn"), false);
+  assert.equal(await text("modeBanner"), "");
+});

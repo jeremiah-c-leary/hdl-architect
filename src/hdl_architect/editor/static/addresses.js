@@ -128,6 +128,16 @@ export function rootOf(port) {
   return port.redefines || {};
 }
 
+/** The port defs (not abstract, not a mirror) that specialize `general`, e.g. every root's. */
+export function portDefsSpecializing(general) {
+  return model.portDefNames().filter((name) => {
+    const definition = model.portDef(name);
+    if (!definition || definition.isAbstract || definition.conjugateOf)
+      return false;
+    return portGenerals(name).has(general);
+  });
+}
+
 /** The values of a connection's window ({base, size}), or null if it has none. */
 export function windowOf(connection) {
   const attribute = typedAttribute(connection, WINDOW);

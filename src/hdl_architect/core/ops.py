@@ -106,6 +106,29 @@ class Model:
                 return name
         return t
 
+    def bus(self, t: str) -> str:
+        """The port def whose signals a port carries: one that adds nothing of
+        its own and specializes one concrete port def (and abstract marks,
+        such as MemoryMapRoot: `AxiLiteRoot :> AxiLite, MemoryMapRoot`) is
+        that one (as core.model reads it for the generators)."""
+        current = short(t)
+        while True:
+            entry = self.port_defs.get(current)
+            if entry is None or adds_own(entry[2]):
+                return current
+            concrete = [
+                short(general)
+                for general in entry[2].get("specializes", [])
+                if not self.is_abstract_port_def(short(general))
+            ]
+            if len(concrete) != 1:
+                return current
+            current = concrete[0]
+
+    def is_abstract_port_def(self, name: str) -> bool:
+        entry = self.port_defs.get(name)
+        return entry is None or bool(entry[2].get("isAbstract"))
+
     def ensure_part_import(self, pkg: dict, def_name: str) -> None:
         """Make part def `def_name` visible in package `pkg` (add `Pkg::*`)."""
         entry = self.part_defs.get(short(def_name))
@@ -186,14 +209,21 @@ class End:
         return short(self.usage["type"]) + ("~" if self.usage.get("conjugated") else "")
 
 
+def adds_own(definition: dict) -> bool:
+    """Does the port def declare signals, settings or items of its own?"""
+    return bool(definition.get("attributes") or definition.get("items"))
+
+
 def matching(model: Model, usage: dict, is_bind: bool) -> tuple[str, bool]:
     """The interface (type, conjugated) the other end of a wire from `usage`
     needs: the same across a bind; across a connect the other role (named
     roles via conjugateOf), or the same def conjugated when it has no named
-    roles (Bus goes with ~Bus)."""
+    roles (Bus goes with ~Bus). A root's port def is its bus's here: the
+    other end of an Axi4LiteManagerRoot is an Axi4LiteSubordinate."""
     t, conj = usage["type"], bool(usage.get("conjugated"))
     if is_bind:
         return t, conj
+    t = model.bus(t)
     other = model.counterpart(t)
     return other, (not conj) if short(other) == short(t) else conj
 
@@ -209,8 +239,9 @@ def give_type(model: Model, end: "End", type_: str, conjugated: bool) -> None:
 
 def interfaces_fit(model: Model, ua: dict, ub: dict, is_bind: bool) -> bool:
     """A bind joins the same interface; a connect joins the two roles of one
-    (named roles via conjugateOf, or the same def with one end conjugated)."""
-    ta, tb = short(ua["type"]), short(ub["type"])
+    (named roles via conjugateOf, or the same def with one end conjugated).
+    Each end is taken as its bus (Model.bus): a root's port is its bus's."""
+    ta, tb = model.bus(ua["type"]), model.bus(ub["type"])
     ca, cb = bool(ua.get("conjugated")), bool(ub.get("conjugated"))
     if is_bind:
         return ta == tb and ca == cb

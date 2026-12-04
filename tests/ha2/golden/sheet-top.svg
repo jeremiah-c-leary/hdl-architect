@@ -259,6 +259,12 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .cb-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #d8dde5; }
 .cb-count, .cb-unassigned { color: #6b7686; }
 .cb-done { color: rgb(21, 128, 61); }
+.mb-root { font-weight: 600; }
+.mb-problem { color: rgb(185, 28, 28); }
+.mb-counts { display: inline-flex; gap: 4px; align-items: center; color: #6b7686; }
+.mb-counts button.mb-count { border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; padding: 0px 2px; color: #2f6fde; text-decoration: underline; cursor: pointer; }
+.mb-counts .mb-count + .mb-count::before { content: "· "; color: #6b7686; }
+.mb-done { color: rgb(21, 128, 61); }
 #canvas.assigning .wire, #canvas.assigning .comp, #canvas.assigning .port-type, #canvas.assigning .pair, #canvas.assigning .port-label:not(.lit), #canvas.assigning .net-tag:not(.lit), #canvas.assigning .port:not(.halo, .on-armed), #canvas.assigning .edge-port:not(.halo, .on-armed) { opacity: 0.2; }
 #canvas.assigning .comp-name { fill: #1d2430; font-weight: 600; }
 #canvas.assigning .comp-type { opacity: 0.6; }

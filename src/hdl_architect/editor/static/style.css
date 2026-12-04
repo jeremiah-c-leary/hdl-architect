@@ -1229,6 +1229,34 @@ svg text {
 .cb-done {
   color: #15803d;
 }
+/* the Memory map banner (memorybanner.js) */
+.mb-root {
+  font-weight: 600;
+}
+.mb-problem {
+  color: #b91c1c;
+}
+.mb-counts {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+}
+.mb-counts button.mb-count {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mb-counts .mb-count + .mb-count::before {
+  content: "· ";
+  color: var(--muted);
+}
+.mb-done {
+  color: #15803d;
+}
 /* assigning a net's sinks: the sheet dims but for the ports that can join */
 #canvas.assigning .wire,
 #canvas.assigning .comp,

@@ -97,6 +97,7 @@ class MemoryMap:
     port: str = ""  # that port: csr
     sheet: str = ""  # the part def the root's part is in: FpgaOne
     part: str | None = None  # that part: ps (None: the sheet's own port)
+    has_base: bool = True  # False: its port gives no base (0 is used)
 
 
 @dataclass
@@ -106,6 +107,8 @@ class AddressReport:
     warnings: list[str]  # worth a look, e.g. a window not aligned to its size
     flagged: list[str] = field(default_factory=list)  # blocks a problem is about
     unreached: list[str] = field(default_factory=list)  # blocks no map reaches
+    unreached_places: list[tuple] = field(default_factory=list)  # (sheet, part)
+    overlaps: list[tuple] = field(default_factory=list)  # (path, path)
 
 
 @dataclass
@@ -146,7 +149,11 @@ def check_reached(walk: MapWalk, top: Place, report: AddressReport) -> None:
     reached = set()
     for memory_map in report.maps:
         reached |= block_paths(memory_map.top)
-    report.unreached = walk.unreached(top, reached)
+    places = walk.unreached(top, reached)
+    report.unreached = [place.path for place in places]
+    report.unreached_places = [
+        (place.parent.definition["name"], place.part) for place in places
+    ]
     for path in report.unreached:
         report.warnings.append(f"{path}: no memory map reaches it")
 
@@ -172,6 +179,7 @@ class Root:
     name: str
     base: int
     port_def: str = ""  # the part def the port is on
+    has_base: bool = True
 
 
 @dataclass
@@ -227,12 +235,15 @@ class MapWalk:
                 f"memory map {name}: {end_path(place, ref)} has no base (the "
                 "address its manager sees the map at)"
             )
-        return Root(place, ref, name, values.get("base", 0), port_def)
+        root = Root(place, ref, name, values.get("base", 0), port_def)
+        root.has_base = "base" in values
+        return root
 
     def memory_map(self, root: Root) -> MemoryMap:
         path = end_path(root.place, root.ref)
         port = root.ref.split(".")[-1]
         found = MemoryMap(root.name, path, root.base, None, root.port_def, port)
+        found.has_base = root.has_base
         found.sheet = root.place.definition["name"]
         found.part = root.ref.split(".")[0] if "." in root.ref else None
         hop = self.hop(root.place, root.ref)
@@ -360,7 +371,7 @@ class MapWalk:
             )
         return found
 
-    def unreached(self, place: Place, reached: set) -> list[str]:
+    def unreached(self, place: Place, reached: set) -> list[Place]:
         """The blocks under `place` with a subordinate port, not in `reached`;
         a subsystem is looked inside, not counted itself."""
         found = []
@@ -371,7 +382,7 @@ class MapWalk:
             if inner.definition.get("parts"):
                 found += self.unreached(inner, reached)
             elif self.is_addressed(inner) and inner.path not in reached:
-                found.append(inner.path)
+                found.append(inner)
         return found
 
     def is_addressed(self, place: Place) -> bool:
@@ -402,6 +413,7 @@ def check_windows(crossbar: Block, report: AddressReport) -> None:
                 f"overlap ({span_text(first)} and {span_text(second)})"
             )
             report.flagged += [first.path, second.path]
+            report.overlaps.append((first.path, second.path))
 
 
 def check_inside(crossbar: Block, child: Block, report: AddressReport) -> None:
@@ -561,7 +573,11 @@ def report_as_dict(report: AddressReport) -> dict:
         "problems": report.problems,
         "warnings": report.warnings,
         "flagged": sorted(set(report.flagged)),
-        "unreached": report.unreached,
+        "unreached": [
+            {"path": path, "sheet": sheet, "part": part}
+            for path, (sheet, part) in zip(report.unreached, report.unreached_places)
+        ],
+        "overlaps": [list(pair) for pair in report.overlaps],
     }
 
 
@@ -575,6 +591,7 @@ def map_as_dict(memory_map: MemoryMap) -> dict:
         "port": memory_map.port,
         "sheet": memory_map.sheet,
         "part": memory_map.part,
+        "hasBase": memory_map.has_base,
         "top": block_as_dict(top) if top is not None else None,
     }
 

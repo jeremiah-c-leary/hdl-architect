@@ -174,3 +174,19 @@ def test_the_server_answers_and_writes_valid_files(fpga_one):
     data = store.addresses(TOP)
     assert data["maps"][0]["top"]["children"][0]["base"] == 0x4000_2000
     assert "error" in store.addresses("Nope")
+
+
+# ---------------------------------------------------------------- a root's wires
+
+
+def test_a_root_port_wires_like_its_bus(fpga_one):
+    """AxiLiteRoot adds nothing to AxiLite: it fits ~AxiLite across a
+    connect, and an untyped far end gets ~AxiLite, not ~AxiLiteRoot."""
+    docs = read_model_files([fpga_one / layer for layer in LAYERS])
+    model = ops.Model(docs)
+    assert model.bus("AxiLiteRoot") == "AxiLite"
+    assert model.bus("AxiLite") == "AxiLite"
+    root = {"type": "AxiLiteRoot"}
+    subordinate = {"type": "AxiLite", "conjugated": True}
+    assert ops.interfaces_fit(model, root, subordinate, False)
+    assert ops.matching(model, root, False) == ("AxiLite", True)

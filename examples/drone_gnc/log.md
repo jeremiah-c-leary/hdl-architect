@@ -2010,3 +2010,10 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   How the drone gets the new port def: the user chose to copy HA 2's
   new library over the design's ("We are still building this thing");
   libraries and IP to be worked out after the drone (candidate 94).
+- 22:47 The user made FPD_CSR_1 and FPD_CSR_2 Axi4LiteManagerRoots (Set
+  interface, in place) and set their bases (one slipped digit,
+  0x0B00_0000, caught by reading the report and fixed). Memory map built
+  as a mode with its banner (roots list, counts that go to the first
+  case, Map/Define). Found on the way: HA 2's wire check called the
+  root port against Axi4LiteSubordinate a mismatch; fixed (a root's
+  port def wires as its bus).
