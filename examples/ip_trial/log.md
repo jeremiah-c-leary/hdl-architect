@@ -1,0 +1,31 @@
+# IP trial log
+
+## 2026-12-04
+
+- Research (before the trial): IP-XACT holds bus interfaces and port maps
+  (checked in a Xilinx component.xml), generics as model parameters with
+  port widths that depend on them, and clocks per port (timingConstraint
+  clockName) or, by Xilinx convention, per interface (ASSOCIATED_BUSIF,
+  ASSOCIATED_RESET). FuseSoC cores have none of it; IP-XACT does not
+  replace the cores (no dependencies, no tool flows). Editors: Kactus2
+  (open source), Vivado's IP Packager (not to be required).
+- The user: "I just realized how difficult this part is going to be ...
+  It is one thing to draw boxes in a diagram and another to tie it to
+  existing designs. Especially ones with generics." Generics left for
+  later; the trial starts without them.
+- The user, on Kactus2: "I am a little reticent about using Kactus2, but I
+  suppose I should give it a chance to see what someone else has already
+  done."
+- Stand-in SPI master and four bus definitions written (README.md). Found
+  while writing them, for later:
+  1. A bus needs a name; HA has none for the pair (the bus is named after
+     the driver port def: `Spi4WireController`). The abstract family
+     (SPI) covers 3-wire and 4-wire, so it is not the bus.
+  2. HA has no optional signals: every logical port is `required`, so an
+     IP without `awprot` cannot map cleanly.
+  3. Widths set by a port def attribute (`addr_width`) are left open in
+     the abstraction definition.
+  4. Not carried: the port defs' items (SpiTransfer, ...) and settings
+     (a reset's `active`, a clock's `frequency_hz`).
+- Kactus2 3.14.2 on Linux has to be built from source; the Qt6 packages
+  need sudo (the user's call).
