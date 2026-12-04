@@ -1,7 +1,7 @@
 // HA 2: the memory map view, docked under the sheet (decision 14). Like the
 // clock tree, it shows the whole design at once, so the crossbars need not be
-// hunted for on the sheets. One root's map at a time (the picker), on two
-// tabs:
+// hunted for on the sheets. One root's map at a time (the banner's Roots ▾),
+// on two tabs (the banner's Map and Define; the view has no bar of its own):
 //
 // - Map: the memory map as it is read, in address order. Each crossbar's
 //   blocks are indented under it, with the gaps between them shown as
@@ -98,13 +98,11 @@ export function drawMemoryMap() {
 
 function drawView() {
   const report = addresses.latestMaps();
-  showTabButtons();
   clearTabs();
   if (!report || report.error) {
     showMessage(report ? report.error : "Loading…");
     return;
   }
-  fillRootPicker(report.maps);
   const memoryMap = shownMap(report.maps);
   if (!memoryMap) showMessage(NO_MAP);
   else if (shownTab === MAP_TAB) drawMapTab(memoryMap, flaggedOf(report));
@@ -114,11 +112,6 @@ function drawView() {
 
 const NO_MAP =
   "No memory map yet: a map starts at a root, a port whose port def is a root's (one :> MemoryMapRoot, such as Axi4LiteManagerRoot). Give that port def to the manager port of what addresses the design (a processor's, a PCIe bridge's), then right-click it for Memory map root… to set its base.";
-
-function showTabButtons() {
-  svg.$("mmTabMap").classList.toggle("cur", shownTab === MAP_TAB);
-  svg.$("mmTabDefine").classList.toggle("cur", shownTab === DEFINE_TAB);
-}
 
 function clearTabs() {
   svg.$("mmMap").replaceChildren();
@@ -130,31 +123,11 @@ function clearTabs() {
 function showMessage(text) {
   svg.$("mmMap").hidden = false;
   svg.$("mmMap").append(element("div", "mm-message", text));
-  svg.$("mmRoot").replaceChildren();
   svg.$("mmNotes").replaceChildren();
 }
 
 function flaggedOf(report) {
   return new Set(report.flagged || []);
-}
-
-// ------------------------------------------------------------------ the root picker
-
-function fillRootPicker(maps) {
-  const picker = svg.$("mmRoot");
-  picker.replaceChildren();
-  for (const memoryMap of maps)
-    picker.append(new Option(rootOptionText(memoryMap), memoryMap.name));
-  const shown = shownMap(maps);
-  if (shown) picker.value = shown.name;
-  picker.onchange = () => {
-    shownMapName = picker.value;
-    drawMemoryMap();
-  };
-}
-
-function rootOptionText(memoryMap) {
-  return `${memoryMap.name}  (from ${memoryMap.root})`;
 }
 
 /** The map shown: the one picked, else the first. */
@@ -552,9 +525,6 @@ function element(tag, className, text) {
 
 // ------------------------------------------------------------------ wiring
 
-svg.$("mmClose").onclick = closeMemoryMap;
-svg.$("mmTabMap").onclick = () => showMapTab(MAP_TAB);
-svg.$("mmTabDefine").onclick = () => showMapTab(DEFINE_TAB);
 window.addEventListener(state.MODEL_SAVED_EVENT, refreshMemoryMap);
 sequenceView.onDockOpen(closeMemoryMap); // one dock under the sheet at a time
 document.addEventListener("keydown", (event) => {

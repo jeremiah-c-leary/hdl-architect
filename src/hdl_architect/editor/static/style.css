@@ -1209,8 +1209,10 @@ svg text {
   color: #ffffff;
   font-weight: 600;
 }
-/* the top bar's mode buttons (modes.js) and the memory map's, lit while open */
-#top button.cur {
+/* the top bar's mode buttons (modes.js), lit while open; the Memory map
+   banner's Map and Define, lit while the view shows that tab */
+#top button.cur,
+#modeBanner button.mb-tab.cur {
   background: var(--accent);
   color: #ffffff;
   border-color: var(--accent);

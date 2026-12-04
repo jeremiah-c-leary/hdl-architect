@@ -255,7 +255,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pd-indent[hidden] { display: none; }
 .pd-row input, .pd-row select { padding: 3px 5px; font: inherit; min-width: 0px; }
 .dlg-primary { background: #2f6fde; border-color: #2f6fde; color: rgb(255, 255, 255); font-weight: 600; }
-#top button.cur { background: #2f6fde; color: rgb(255, 255, 255); border-color: #2f6fde; }
+#top button.cur, #modeBanner button.mb-tab.cur { background: #2f6fde; color: rgb(255, 255, 255); border-color: #2f6fde; }
 .cb-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #d8dde5; }
 .cb-count, .cb-unassigned { color: #6b7686; }
 .cb-done { color: rgb(21, 128, 61); }
