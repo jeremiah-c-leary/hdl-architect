@@ -123,3 +123,9 @@
   Proposed next: a plain folder ip/spi_master in the drone standing in
   for a submodule, to see what breaks.
 - 11:31 Break (the user): "I think I need a break."
+- 11:36 Back from the break (the user): "the key with user IP is that it
+  exists already and we do not need to generate it, we just need to
+  instantiate it. The user IP must present all the information HA
+  requires. If that is two or more files, that is fine." So no generated
+  wrapper: the IP carries its own description files, and HA instantiates
+  its entity directly.
