@@ -97,3 +97,13 @@
   thing to automate except to have an agent do it." Open: "I'm not sure
   there is a cheap way to get the VHDL ports into HA without using a
   parser." Kactus2 dropped (four crashes on the bus interface step).
+- 11:18 The user, after the hdlmap.json mockup ("I am feeling discouraged. I
+  just can't see how this is going to be reasonable to work with"): "we
+  handle user IP like we handle vendor IP and use a wrapper. So the
+  SPI_MASTER is essentially a wrapper. We generate the entity and the
+  architecture. The user then instantiates their IP in our architecture."
+  (Option C.) It works today with nothing new: on a scratch copy, the
+  scaffolder's spi_master.vhd skeleton with its tie-offs replaced by an
+  instance of spi_master_axi (rename, invert, slice, open, three unused
+  inputs) analyses and elaborates with GHDL. The leaf's .core would also
+  list (or depend on) the IP's file.
