@@ -185,7 +185,8 @@ function newItem(group, itemDef, direction) {
   const taken = new Set(
     portItems.interfaceItems(group.name).map((item) => item.name),
   );
-  const base = itemDef.charAt(0).toLowerCase() + itemDef.slice(1);
+  const bare = model.unqualifiedName(itemDef);
+  const base = bare.charAt(0).toLowerCase() + bare.slice(1);
   let name = base;
   for (let number = 2; taken.has(name); number += 1) name = `${base}${number}`;
   return { name, direction, type: itemDef };

@@ -136,3 +136,27 @@ test("in its own window an IP's action defs are all bare, clashing or not", asyn
   ]);
   await E(page, "closePartActions()");
 });
+
+test("+ Perform action on its own clashing ForwardWrite suggests forwardWrite", async () => {
+  // the key is XbarM3::ForwardWrite (the design has a ForwardWrite too); a
+  // name made from the key was never legal, and the page looped for ever
+  await E(page, "openPartActions('XbarM3', 'XbarM3', 'actions')");
+  await E(
+    page,
+    "document.querySelector('[data-role=\"XbarM3::ForwardWrite|addPerform\"]').click()",
+  );
+  await page.waitForSelector("dialog[open] input");
+  assert.equal(
+    await E(page, "document.querySelector('dialog[open] input').value"),
+    "forwardWrite",
+  );
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const xbar = readModel(server.dir, "XbarM3Ip.json").package.partDefs[0];
+  assert.ok(
+    xbar.performs.some(
+      (each) => each.name === "forwardWrite" && each.type === "ForwardWrite",
+    ),
+  );
+  await E(page, "closePartActions()");
+});

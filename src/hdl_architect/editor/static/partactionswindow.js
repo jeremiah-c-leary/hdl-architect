@@ -610,8 +610,10 @@ function deleteAction(perform) {
 
 // ------------------------------------------------------------------ + Action and + Perform action
 
+/** ForwardWrite (or Owner::ForwardWrite, a key) -> forwardWrite. */
 function usageName(actionDef) {
-  return actionDef.charAt(0).toLowerCase() + actionDef.slice(1);
+  const bare = model.unqualifiedName(actionDef);
+  return bare.charAt(0).toLowerCase() + bare.slice(1);
 }
 
 /** + Perform action: the action def performed (once more), under a name of its own. */
@@ -640,6 +642,7 @@ function suggestedName(group) {
 /** enableCounter -> enableCounter_2; enableCounter_2 -> enableCounter_3; never a name taken. */
 function nextName(name) {
   const base = name.replace(/_\d+$/, "");
+  if (!state.NAME_RE.test(base)) return ""; // never legal: no suggestion (no endless loop)
   let number = 2;
   while (!canSaveName(`${base}_${number}`)) number += 1;
   return `${base}_${number}`;
