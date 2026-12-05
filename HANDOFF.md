@@ -5,7 +5,27 @@ Current state, decisions, open questions and the task list. Read
 spike, 2026-10 to 2026-11-24, and the Claude.ai strategy session of
 2026-11-15 to 24, referred to below as **[S]** with its section number).
 
-## Where we are (2026-11-26)
+## Where we are (2026-12-04)
+
+- **The drone trial** (2026-11-27 to 12-03, PRs for its work: "Drone trial
+  start" to "Memory map mode, end of trial"): a new FPGA design built in HA
+  2 from a made-up design package (`examples/drone_gnc/`), from an empty
+  folder to a generated workspace, in ten steps. Built on the way: a new
+  design from an empty folder; the actions window and the part def window
+  (Items, Port defs, Port usages, Action defs, Perform actions; schema
+  0.12); the package window; modes with a banner each (Scenarios, Clocks &
+  resets, Memory map); memory map roots by port def. Numbers, phases and 96
+  candidate fixes: `examples/drone_gnc/retrospective-4.md` (and 1 to 3);
+  the user's view at its end.
+- **IP** (2026-12-04, PRs "IP trial" and "IP mode"; decision 15): the user
+  judged the method viable ("the IP method itself seems to be viable").
+  `UserIp` kind, `ha new-ip`, `ha check-map`, the HDL map; HA 2's IP mode
+  (Create, Load and Copy IP; the IP's drawing). Log:
+  `examples/ip_trial/log.md`. Kactus2 and IP-XACT were tried and set aside
+  (the log has why).
+- Checks: `scripts/check` passes: 282 pytest, plus the HA 2 behaviour tests.
+
+The state before the drone trial (2026-11-26):
 
 - **Moved here from `~/projects/sysmlpy_spike`** (now frozen) on branch
   `ha2`. HA 1 is the tag `ha1`. Checked after the move: FpgaOne generates
@@ -142,6 +162,25 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     name defaulting to its part and port (`ps_csr`). One form only: the
     old `attribute root : MemoryMapRoot` is gone and FpgaOne was migrated.
 
+15. **IP** (2026-12-04, the IP trial; `examples/ip_trial/log.md`): an IP
+    is a part def in a package of its own, in a folder of its own, with its
+    core and its HDL; every edit to it saves there. IP folders are listed in
+    ha.toml (`[ip] paths`; they join the model's paths), and the folders
+    under them group the IP. Two kinds: **Rtl** (new HDL: HA writes the
+    entity skeleton, the names are the model's) and **UserIp** (the HDL
+    exists: an HDL map, `<ip>.hdlmap.json` next to its model file, says
+    which entity port each model signal meets; not a model file, so the
+    model stays SysML). A UserIp's entity is instantiated directly in the
+    container, with no wrapper. Top down: ports are defined in HA first,
+    then mapped; a new port def is made if needed; nobody writes IP-XACT
+    or a map by hand (an agent can fill the map). An IP's action defs are
+    its own (local to its part def). An IP brings its own port defs (in its
+    folder) or uses the library's; one that uses the design's own cannot
+    leave the design. In HA 2: IP mode (Create IP, Load IP, Copy IP, the
+    IP's drawing); `ha new-ip` makes an IP of a part def drawn in a design.
+    Not shown yet: `ha scaffold` for an IP made in IP mode, and a design
+    with them compiled end to end.
+
 ## Waiting on the user
 
 1. **Address map ownership** [S A6]: decided 2026-11-27 (decision 14).
@@ -165,6 +204,23 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
    returnTemp, forwardTemp, transmitFrame; an interrupt from `ethernet` to
    `Control`). The user enters them in the HA 2 actions table once it is
    built (`tests/test_action_links.py` has the same rows, on a scratch copy).
+
+10. **IP, open** (2026-12-04; decision 15):
+    - **Names are global**, so a copied IP renames its own action defs
+      (Copy IP does), and two versions of one IP need different part def
+      names. Package-scoped names are the SysML way; a large change.
+    - **A shared library of port defs** that IP depends on (candidate 94),
+      and **IP across designs**: the list of IP locations (git and svn),
+      FuseSoC, who pins an IP's version.
+    - **`ha check-map` reading the entity** (names, directions, widths;
+      with GHDL) and proposing the map; the user found writing it by hand
+      "a pain and error prone" (a swapped pair compiles silently).
+    - **SPI signal names**: the library's Spi4WireController names its
+      signals from the target's view (sdi, sdo); `mosi` / `miso` would read
+      the same from both ends (the user names pins from the device's view).
+    - **The IP window's Description and Settings tabs** (mocked up): what
+      Description holds besides `doc`, and whether every part def window
+      gets both.
 
 ## Corrections to the Claude.ai session (it could not see the repo)
 
@@ -294,6 +350,19 @@ as friction shows.
       item defs for untyped items.
 - [ ] A user guide (`docs/user-guide/`), click by click, one chapter per
       feature, starting with the walk.
+
+**IP (decision 15)**
+- [x] `UserIp`, `ha new-ip`, `ha check-map [--fill]`, the HDL map; the
+      container instantiates a UserIp's entity directly (IP trial).
+- [x] HA 2's IP mode: Create IP, Load IP, Copy IP, the IP's drawing,
+      port Properties… in the IP window.
+- [ ] Description and Settings tabs (Crossbar, kind; more as needed).
+- [ ] Resources tab in the IP window.
+- [ ] Scaffold for IP: the scaffolder treats anything under `[ip] paths`
+      as IP (a new-HDL IP's skeleton and core in its own folder, not in the
+      workspace's `components/`); a [Scaffold] button in IP mode.
+- [ ] A design using IP-mode IPs, generated and compiled end to end.
+- [ ] The open questions in "Waiting on the user", 10.
 
 **Estimates (E)**
 - [x] Resources: model, roll-up, margins, device library, reports, HA 2
