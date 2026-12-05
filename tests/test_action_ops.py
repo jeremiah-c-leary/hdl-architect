@@ -72,16 +72,15 @@ def steps_of(report) -> dict:
 # ---------------------------------------------------------------- performs
 
 
-def test_add_perform_of_a_new_action_def_goes_in_the_part_defs_package(wifi):
+def test_add_perform_of_a_new_action_def_is_owned_by_the_part_def(wifi):
+    """Schema 0.13: the part def that performs it owns it."""
     session = Session(wifi)
     result = session.run("add_perform", **{"def": "Uart", "action": "SendStatus"})
-    assert session.part_def("Uart")["performs"] == [
-        {"name": "sendStatus", "type": "SendStatus"}
-    ]
+    uart = session.part_def("Uart")
+    assert uart["performs"] == [{"name": "sendStatus", "type": "SendStatus"}]
+    assert uart["actionDefs"] == [{"name": "SendStatus"}]
     assert result.data == {"name": "sendStatus"}
-    assert result.notes == [
-        "New action def SendStatus in package WifiPacketRouterSubsystems."
-    ]
+    assert result.notes == ["New action def SendStatus, owned by Uart."]
     assert result.changed == [session.file(SUBSYSTEMS)]
 
 
@@ -140,7 +139,8 @@ def test_a_step_needs_its_part_to_perform_the_action_def_first(wifi):
     session.run("add_perform", **{"def": "Control", "action": "LogReading"})
     session.run("add_step", **step, part="Control")
     steps = session.action_def("ReadTemperature")["actions"]
-    assert steps[-1] == {"name": "logReading", "type": "LogReading"}
+    # owned by Control: outside it, written qualified (0.13)
+    assert steps[-1] == {"name": "logReading", "type": "Control::LogReading"}
     assert {
         "from": "readTemperature.logReading",
         "to": "Control.logReading",
@@ -218,7 +218,7 @@ def test_set_step_action_drops_flows_to_items_the_new_def_lacks(wifi):
     ]
     action = session.action_def("ReadTemperature")
     types = {step["name"]: step["type"] for step in action["actions"]}
-    assert types["decodeCommand"] == "Decode2"
+    assert types["decodeCommand"] == "Processing::Decode2"
     assert all("decodeCommand" not in flow["from"] for flow in action["flows"])
     session.report()
 

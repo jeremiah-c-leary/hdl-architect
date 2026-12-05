@@ -86,7 +86,7 @@ def ops_port_defs(model):
     """port_def_of for core.ops.Model."""
 
     def port_def_of(name: str):
-        entry = model.port_defs.get(name.split("::")[-1])
+        entry = model.port_defs.get(name)
         return entry[2] if entry else None
 
     return port_def_of

@@ -228,7 +228,7 @@ def file_action(model: Model, sheet: str, perform: str, to: dict) -> Result:
     last): its action def moves to that package."""
     filing = filing_of(model, sheet)
     definition = performed_def(model, filing, perform)
-    home = home_of(filing.root, definition)
+    home = home_of(filing.root, definition) or owned_by(filing.owner, definition)
     if home is None:
         raise OpError(
             "other_file",
@@ -245,7 +245,15 @@ def file_action(model: Model, sheet: str, perform: str, to: dict) -> Result:
 
 def performed_def(model: Model, filing: Filing, perform: str) -> dict:
     the_perform = action_ops.find_perform(filing.owner, perform)
-    return action_ops.action_def(model, the_perform["type"])[2]
+    return action_ops.action_def(model, the_perform["type"], filing.owner)[2]
+
+
+def owned_by(owner: dict, definition: dict) -> dict | None:
+    """The sheet's part def, if it owns the action def (0.13): filing moves
+    it out, into the group's package."""
+    if any(owned is definition for owned in owner.get("actionDefs", [])):
+        return owner
+    return None
 
 
 def sheet_actions_position(filing: Filing, target: dict, to: dict) -> int:
@@ -270,25 +278,35 @@ def delete_action(model: Model, sheet: str, perform: str) -> Result:
     filing = filing_of(model, sheet)
     definition = performed_def(model, filing, perform)
     notes = action_ops.delete_perform(model, sheet, perform).notes
-    if is_used(model, definition["name"]):
+    if is_used(model, definition):
         return Result([], notes + [f"{definition['name']} is used elsewhere: kept."])
-    home = model.action_defs[definition["name"]][1]
+    home = model.action_defs[model.qualified_of(definition)][1]
     home["actionDefs"].remove(definition)
     action_ops.drop_if_empty(home, "actionDefs")
     model.reindex()
     return Result([], notes + [f"Deleted action def {definition['name']}."])
 
 
-def is_used(model: Model, action_name: str) -> bool:
+def is_used(model: Model, definition: dict) -> bool:
     """Whether any part def performs the action def, or any action def has a
     step of it."""
     for _, _, owner in model.part_defs.values():
-        if any(short(p["type"]) == action_name for p in owner.get("performs", [])):
+        if performs_it(model, owner, definition):
             return True
     for _, _, action in model.action_defs.values():
-        if any(short(s.get("type")) == action_name for s in action.get("actions", [])):
+        if has_step_of(model, action, definition):
             return True
     return False
+
+
+def performs_it(model: Model, owner: dict, definition: dict) -> bool:
+    performs = owner.get("performs", [])
+    return any(model.means(p["type"], definition, owner) for p in performs)
+
+
+def has_step_of(model: Model, action: dict, definition: dict) -> bool:
+    steps = action.get("actions", [])
+    return any(model.means(s.get("type"), definition, action) for s in steps)
 
 
 def add_action(model: Model, sheet: str, spec: dict) -> Result:
@@ -299,7 +317,7 @@ def add_action(model: Model, sheet: str, spec: dict) -> Result:
     filing = filing_of(model, sheet)
     target = group_at(filing, spec.get("group") or [])
     action_name = identifier_of(spec["name"])
-    added = action_ops.add_perform(model, sheet, action_name)
+    added = action_ops.add_perform(model, sheet, action_name, owned=False)
     definition = model.action_defs[action_name][2]
     if target is not filing.root:
         filing.root["actionDefs"].remove(definition)

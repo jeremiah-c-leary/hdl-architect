@@ -317,7 +317,9 @@ def test_a_step_is_set_to_another_perform_usage_of_its_part(design):
     action = design.model.action_defs[
         design.model.part_def(TOP)[2]["performs"][-1]["type"]
     ]
-    assert action[2]["actions"] == [{"name": "send", "type": "EnableCounter"}]
+    assert action[2]["actions"] == [
+        {"name": "send", "type": "Timestamp::EnableCounter"}
+    ]
     assert design.part_def(TOP)["allocations"][-1]["to"] == "timestamp.enableCounter"
     assert design.refused("set_step_perform", **step, performedAs="nope") == "not_found"
 
@@ -339,7 +341,7 @@ def test_a_walk_can_start_at_a_part(design):
     )
     action = design.model.action_defs[design.part_def(TOP)["performs"][-1]["type"]]
     assert action[2]["actions"] == [
-        {"name": "sendTimestampTo1", "type": "SendTimestamp"}  # after its perform
+        {"name": "sendTimestampTo1", "type": "Timestamp::SendTimestamp"}  # its perform
     ]
     assert design.part_def(TOP)["allocations"][-1] == {
         "from": f"{scenario}.sendTimestampTo1",

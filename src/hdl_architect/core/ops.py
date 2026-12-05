@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import re
 
+from hdl_architect.core.names import Ambiguous, Entry, NameIndex
+
 # A name that is also a legal VHDL identifier (the schema's Name)
 NAME_RE = re.compile(r"^[A-Za-z](_?[A-Za-z0-9])*$")
 
@@ -48,6 +50,79 @@ def ident(usage: dict) -> str:
     return usage.get("shortName") or usage["name"]
 
 
+class KindIndex:
+    """One kind's definitions (part defs, port defs, ...), read like the
+    dict it used to be (`get(name)`, `[name]`, `in`): name -> (file, package,
+    def). Names are scoped by package (0.13): a name may be bare or qualified
+    (core/names.py); a bare one two packages define is refused."""
+
+    def __init__(self, names: NameIndex, kind: str):
+        self.names = names
+        self.kind = kind
+        self.places: dict[str, tuple[str, dict, dict]] = {}  # qualified -> place
+
+    def add(self, entry: Entry, pkg: dict) -> None:
+        self.places[entry.qualified] = (entry.file, pkg, entry.definition)
+
+    def entry(
+        self, name: str | None, owner: str | None = None, lenient=True
+    ) -> Entry | None:
+        """`lenient` (core/names.py): a bare name may mean the one owned
+        definition so named, as typed into an operation. Not when asking
+        whether a part def can see one (it would find another's)."""
+        try:
+            return self.names.find(
+                name or "", kinds=(self.kind,), owner=owner, lenient=lenient
+            )
+        except Ambiguous as error:
+            raise OpError("ambiguous", str(error)) from error
+
+    def get(self, name: str | None, default=None, owner: str | None = None):
+        found = self.entry(name, owner)
+        return self.places[found.qualified] if found else default
+
+    def visible(self, name: str | None, owner: str | None):
+        """The place a reference written in part def `owner` means, read
+        strictly (its own, else package-level, else qualified), or None."""
+        found = self.entry(name, owner, lenient=False)
+        return self.places[found.qualified] if found else None
+
+    def __getitem__(self, name: str):
+        found = self.get(name)
+        if found is None:
+            raise KeyError(name)
+        return found
+
+    def __contains__(self, name: str) -> bool:
+        return self.get(name) is not None
+
+    def items(self):
+        """(the shortest name that means it, place), for every definition."""
+        for qualified, place in self.places.items():
+            yield self.names.reference(qualified), place
+
+    def keys(self):
+        return [name for name, _ in self.items()]
+
+    def values(self):
+        return self.places.values()
+
+    def __iter__(self):
+        return iter(self.keys())
+
+    def __len__(self) -> int:
+        return len(self.places)
+
+
+_KIND_OF_INDEX = {
+    "partDefs": "part_defs",
+    "portDefs": "port_defs",
+    "attributeDefs": "attribute_defs",
+    "actionDefs": "action_defs",
+    "itemDefs": "item_defs",
+}
+
+
 class Model:
     """The model files, {file id: document (file form)}, indexed by definition."""
 
@@ -57,12 +132,14 @@ class Model:
 
     def reindex(self) -> None:
         """Rebuild the index (after an operation renamed or added definitions)."""
-        # name -> (file, package, def)
-        self.part_defs: dict[str, tuple[str, dict, dict]] = {}
-        self.port_defs: dict[str, tuple[str, dict, dict]] = {}
-        self.attribute_defs: dict[str, tuple[str, dict, dict]] = {}
-        self.action_defs: dict[str, tuple[str, dict, dict]] = {}
-        self.item_defs: dict[str, tuple[str, dict, dict]] = {}
+        # name -> (file, package, def), names read as core/names.py reads them
+        self.names = NameIndex()
+        self.qualified: dict[int, str] = {}  # id(definition) -> qualified name
+        self.part_defs = KindIndex(self.names, "partDefs")
+        self.port_defs = KindIndex(self.names, "portDefs")
+        self.attribute_defs = KindIndex(self.names, "attributeDefs")
+        self.action_defs = KindIndex(self.names, "actionDefs")
+        self.item_defs = KindIndex(self.names, "itemDefs")
         # id(package dict) -> qualified name
         self.package_name: dict[int, str] = {}
         # id(package dict) -> its file's package (itself, for a file's own)
@@ -75,21 +152,70 @@ class Model:
         qname = prefix + pkg["name"]
         self.package_name[id(pkg)] = qname
         self.file_package[id(pkg)] = self.docs[fid]["package"]
-        for d in pkg.get("partDefs", []):
-            self.part_defs[d["name"]] = (fid, pkg, d)
-        for d in pkg.get("portDefs", []):
-            self.port_defs[d["name"]] = (fid, pkg, d)
-        for d in pkg.get("attributeDefs", []):
-            self.attribute_defs[d["name"]] = (fid, pkg, d)
-        for d in pkg.get("actionDefs", []):
-            self.action_defs[d["name"]] = (fid, pkg, d)
-        for d in pkg.get("itemDefs", []):
-            self.item_defs[d["name"]] = (fid, pkg, d)
+        root = self.docs[fid]["package"]["name"]
+        for coll, attr in _KIND_OF_INDEX.items():
+            for d in pkg.get(coll, []):
+                self._add(Entry(f"{qname}::{d['name']}", coll, d, root, fid), pkg)
+        for d in pkg.get("partDefs", []):  # the action defs it owns (0.13)
+            owner = f"{qname}::{d['name']}"
+            # an owned action def's home is its part def (it holds the list);
+            # imports for it name the part def's package
+            self.package_name[id(d)] = qname
+            self.file_package[id(d)] = self.docs[fid]["package"]
+            for owned in d.get("actionDefs", []):
+                name = f"{owner}::{owned['name']}"
+                self._add(Entry(name, "actionDefs", owned, root, fid, owner), d)
         for sub in pkg.get("packages", []):
             self._index(fid, sub, qname + "::")
 
+    def _add(self, entry: Entry, pkg: dict) -> None:
+        if entry.qualified in self.names.by_qualified:
+            return  # a clash: the model reader reports it
+        self.names.add(entry)
+        self.qualified[id(entry.definition)] = entry.qualified
+        getattr(self, _KIND_OF_INDEX[entry.kind]).add(entry, pkg)
+
+    def scope_of(self, definition: dict | None) -> str | None:
+        """The part def whose own definitions a reference written in
+        `definition` sees first: the part def itself, or an owned action
+        def's owner (core/names.py)."""
+        qualified = self.qualified_of(definition or {})
+        if qualified is None:
+            return None
+        entry = self.names.by_qualified[qualified]
+        return qualified if entry.kind == "partDefs" else entry.owner
+
+    def means(self, reference: str | None, definition: dict, context=None) -> bool:
+        """Whether `reference`, written in `context` (a part def or an action
+        def; None: a package), is `definition`: two part defs may each own a
+        `Forward`, so names alone do not say (decision 17)."""
+        target = self.qualified_of(definition)
+        if not reference or target is None:
+            return short(reference) == definition["name"]
+        entry = self.names.by_qualified[target]
+        try:
+            found = self.names.find(
+                reference, kinds=(entry.kind,), owner=self.scope_of(context)
+            )
+        except Ambiguous:
+            return False
+        return found is entry
+
+    def qualified_of(self, definition: dict) -> str | None:
+        """A definition's qualified name (the very dict), or None."""
+        return self.qualified.get(id(definition))
+
+    def reference(self, definition: dict, context: dict | None = None) -> str:
+        """How to write a reference to a definition from inside `context` (a
+        part def, or an action def), or from a package: as short as it can
+        be (core/names.py)."""
+        target = self.qualified_of(definition)
+        if target is None:
+            return definition["name"]
+        return self.names.reference(target, self.scope_of(context))
+
     def part_def(self, name: str) -> tuple[str, dict, dict]:
-        entry = self.part_defs.get(short(name))
+        entry = self.part_defs.get(name)
         if entry is None:
             raise OpError("not_found", f"no part def {name}")
         return entry
@@ -131,7 +257,7 @@ class Model:
 
     def ensure_part_import(self, pkg: dict, def_name: str) -> None:
         """Make part def `def_name` visible in package `pkg` (add `Pkg::*`)."""
-        entry = self.part_defs.get(short(def_name))
+        entry = self.part_defs.get(def_name)
         if entry is None or entry[1] is pkg:
             return
         owner = self.package_name[id(entry[1])]
@@ -141,7 +267,7 @@ class Model:
 
     def ensure_attribute_import(self, pkg: dict, def_name: str) -> None:
         """Make attribute def `def_name` visible in package `pkg` (add `Pkg::*`)."""
-        entry = self.attribute_defs.get(short(def_name))
+        entry = self.attribute_defs.get(def_name)
         if entry is None or entry[1] is pkg:
             return
         owner = self.package_name[id(entry[1])]
@@ -155,7 +281,7 @@ class Model:
         group of scenarios) has no imports: it sees its file's package's
         definitions and imports, so the import goes there, and none is
         needed for a definition of the same file."""
-        entry = index.get(short(def_name))
+        entry = index.get(def_name)
         if entry is None:
             return
         pkg = self.file_package.get(id(pkg), pkg)
@@ -168,7 +294,7 @@ class Model:
 
     def ensure_import(self, pkg: dict, type_name: str) -> None:
         """Make port def `type_name` visible in package `pkg` (add `Pkg::*`)."""
-        entry = self.port_defs.get(short(type_name))
+        entry = self.port_defs.get(type_name)
         if entry is None or entry[1] is pkg:
             return
         owner = self.package_name[id(entry[1])]
@@ -313,7 +439,7 @@ def set_interface(
     """Set the interface of ports, given as (part def, port identifier); None
     clears it. With `sheet_name`, an untyped port at the other end of a wire on
     that sheet gets the matching interface too (see `matching`)."""
-    if type_ is not None and short(type_) not in model.port_defs:
+    if type_ is not None and type_ not in model.port_defs:
         raise OpError("not_found", f"no port def {type_}")
     sheet = model.part_def(sheet_name)[2] if sheet_name else None
     changed, notes = set(), []
@@ -379,9 +505,10 @@ def _check_name(owner: dict, name: str) -> None:
 
 def _sheets_using(model: Model, def_name: str):
     """(file, sheet def, part name) for every part typed by `def_name`."""
+    definition = model.part_def(def_name)[2]
     for fid, _, d in model.part_defs.values():
         for part in d.get("parts", []):
-            if short(part.get("type")) == def_name:
+            if model.means(part.get("type"), definition, d):
                 yield fid, d, part["name"]
 
 
@@ -400,7 +527,7 @@ def add_port(
     while n in taken:
         n, i = f"{name}_{i}", i + 1
     _check_name({"name": def_name}, n)
-    if type_ is not None and short(type_) not in model.port_defs:
+    if type_ is not None and type_ not in model.port_defs:
         raise OpError("not_found", f"no port def {type_}")
     owner.setdefault("ports", []).append(
         {"name": n, **({"type": type_} if type_ else {})}
@@ -642,7 +769,7 @@ def add_part(
         model.part_def(def_name)
         type_ = short(def_name)
     else:
-        if short(kind) not in KINDS or short(kind) not in model.part_defs:
+        if short(kind) not in KINDS or kind not in model.part_defs:
             raise OpError("not_found", f"no kind {kind}")
         taken, base = _def_names(model), pascal(name) or "Part"
         type_, i = base, 2
@@ -651,7 +778,7 @@ def add_part(
         pkg.setdefault("partDefs", []).append(
             {"name": type_, "specializes": [short(kind)]}
         )
-        model.part_defs[type_] = (file, pkg, pkg["partDefs"][-1])
+        model.reindex()
         model.ensure_part_import(pkg, kind)
     model.ensure_part_import(pkg, type_)
     sheet.setdefault("parts", []).append({"name": name, "type": type_})
@@ -789,7 +916,7 @@ def set_part_def(
 def set_kind(model: Model, def_name: str, kind: str) -> Result:
     """Make a part def of another kind: its kind specialization is replaced."""
     file, pkg, d = model.part_def(def_name)
-    if short(kind) not in KINDS or short(kind) not in model.part_defs:
+    if short(kind) not in KINDS or kind not in model.part_defs:
         raise OpError("not_found", f"no kind {kind}")
     rest = [x for x in d.get("specializes", []) if short(x) not in KINDS]
     d["specializes"] = [short(kind), *rest]
@@ -824,10 +951,10 @@ def global_info(end: End) -> tuple[str, bool] | None:
 
 
 def _base_def(model: Model, type_: str) -> dict | None:
-    entry = model.port_defs.get(short(type_))
+    entry = model.port_defs.get(type_)
     d = entry[2] if entry else None
     if d and d.get("conjugateOf"):
-        base = model.port_defs.get(short(d["conjugateOf"]))
+        base = model.port_defs.get(d["conjugateOf"])
         d = base[2] if base else d
     return d
 

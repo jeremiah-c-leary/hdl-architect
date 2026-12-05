@@ -49,7 +49,7 @@ CONTAINER_KINDS = {"SystemPart", "FpgaPart", "Fpga", "Subsystem", "Container"}
 def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Result:
     """Move part def `def_name` into a new file `file_id` with package `package`
     (or make it there, empty, if the model has no such part def)."""
-    if short(def_name) not in model.part_defs:
+    if def_name not in model.part_defs:
         return new_user_ip(model, def_name, file_id, package)
     source_file, source_package, definition = model.part_def(def_name)
     check_can_move(model, definition, file_id, package)
@@ -67,7 +67,7 @@ def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Res
     still_needed = names_from_file(model, source_file, definition, moved_actions)
     if still_needed:
         add_import(new_package, f"{source_doc['package']['name']}::*")
-    changed = {source_file, file_id} | import_where_used(model, definition["name"])
+    changed = {source_file, file_id} | import_where_used(model, definition)
     return Result(changed, notes_for(definition, moved_actions, still_needed))
 
 
@@ -112,21 +112,27 @@ def create_ip(model: Model, name: str, folder: str, has_hdl: bool) -> Result:
     return Result({file_id}, [], {"file": file_id, "def": name})
 
 
-def copy_ip(model: Model, source: str, target: dict, renames: dict) -> Result:
-    """Copy IP `source` as `target` = {name, folder}; `renames` gives each of
-    its own action defs' new name."""
+def copy_ip(
+    model: Model, source: str, target: dict, renames: dict | None = None
+) -> Result:
+    """Copy IP `source` as `target` = {name, folder}. Its own action defs
+    come inside the copy (owned by it, schema 0.13), so they keep their
+    names: each IP's are its own. `renames` (optional) still renames some."""
+    renames = renames or {}
     source_file, source_package, definition = model.part_def(source)
     check_ip_name(model, target["name"])
     own = own_action_defs(model, definition, source_package)
-    check_renames(model, own, renames)
+    check_renames(definition, own, renames)
     stem = folder_name(target["name"])
     file_id = str(PurePosixPath(target["folder"]) / stem / f"{stem}.json")
     package = package_for(target["name"])
     check_can_place(model, file_id, package)
     copied = copied_definition(definition, target["name"], renames)
-    actions = [renamed_action(action, renames) for action in own]
+    moved = [renamed_action(action, renames) for action in own]
+    if moved:  # the package's ones it performs: now owned by the copy
+        copied["actionDefs"] = copied.get("actionDefs", []) + moved
     imports = source_package.get("imports", [])
-    new_package = new_ip_package(package, copied, actions, imports)
+    new_package = new_ip_package(package, copied, [], imports)
     if shares_definitions(source_package, definition, own):
         add_import(new_package, f"{source_package['name']}::*")
     schema = model.docs[source_file]["schemaVersion"]
@@ -141,35 +147,25 @@ def own_action_defs(model: Model, definition: dict, package: dict) -> list[dict]
     return [a for a in package.get("actionDefs", []) if a["name"] in performed]
 
 
-def check_renames(model: Model, own: list[dict], renames: dict) -> None:
-    wanted = {action["name"] for action in own}
-    if set(renames) != wanted:
-        missing = ", ".join(sorted(wanted - set(renames))) or "none"
-        raise OpError("bad_request", f"give a new name for each action def ({missing})")
-    new_names = list(renames.values())
-    for name in new_names:
-        check_new_definition_name(model, name)
-    if len(set(new_names)) != len(new_names):
+def check_renames(definition: dict, own: list[dict], renames: dict) -> None:
+    """Only the copy's action defs may be renamed, each to a legal name; the
+    names must stay unique inside the copy (they need not be anywhere else)."""
+    names = [a["name"] for a in definition.get("actionDefs", []) + own]
+    unknown = sorted(set(renames) - set(names))
+    if unknown:
+        raise OpError("not_found", f"the IP has no action def {', '.join(unknown)}")
+    for name in renames.values():
+        check_legal_name(name)
+    final = [renames.get(name, name) for name in names]
+    if len(set(final)) != len(final):
         raise OpError("exists", "two action defs would have the same name")
 
 
-def check_new_definition_name(model: Model, name: str) -> None:
+def check_legal_name(name: str) -> None:
     if not NAME_RE.match(name or ""):
         raise OpError(
             "bad_name", f"{name!r}: a name is a letter, then letters, digits or _"
         )
-    if any(name in index for index in definition_indexes(model)):
-        raise OpError("exists", f"{name} is already the name of a definition")
-
-
-def definition_indexes(model: Model) -> tuple:
-    return (
-        model.part_defs,
-        model.port_defs,
-        model.attribute_defs,
-        model.action_defs,
-        model.item_defs,
-    )
 
 
 def copied_definition(definition: dict, name: str, renames: dict) -> dict:
@@ -177,12 +173,20 @@ def copied_definition(definition: dict, name: str, renames: dict) -> dict:
     copied["name"] = name
     for perform in copied.get("performs", []):
         perform["type"] = renames.get(short(perform["type"]), perform["type"])
+    copied_owned = copied.get("actionDefs", [])
+    copied["actionDefs"] = [renamed_action(a, renames) for a in copied_owned]
+    if not copied["actionDefs"]:
+        del copied["actionDefs"]
     return copied
 
 
 def renamed_action(action: dict, renames: dict) -> dict:
+    """A copy of an action def, renamed if asked; its steps follow renames."""
     copied = copy.deepcopy(action)
-    copied["name"] = renames[action["name"]]
+    copied["name"] = renames.get(action["name"], action["name"])
+    for step in copied.get("actions", []):
+        if step.get("type"):
+            step["type"] = renames.get(step["type"], step["type"])
     return copied
 
 
@@ -195,11 +199,9 @@ def shares_definitions(package: dict, definition: dict, own: list[dict]) -> bool
 
 
 def check_ip_name(model: Model, name: str) -> None:
-    if not NAME_RE.match(name or ""):
-        raise OpError(
-            "bad_name", f"{name!r}: a name is a letter, then letters, digits or _"
-        )
-    check_new_definition_name(model, name)
+    """A legal name. It need not be new: the IP gets a package of its own
+    (decision 17), and check_can_place refuses a package that is taken."""
+    check_legal_name(name)
 
 
 def folder_name(name: str) -> str:
@@ -268,7 +270,7 @@ def take_own_action_defs(model: Model, definition: dict, package: dict) -> list[
         action
         for action in package.get("actionDefs", [])
         if action["name"] in performed
-        and not performed_elsewhere(model, action["name"], definition)
+        and not performed_elsewhere(model, action, definition)
     ]
     if own:
         kept = [a for a in package["actionDefs"] if a not in own]
@@ -278,11 +280,12 @@ def take_own_action_defs(model: Model, definition: dict, package: dict) -> list[
     return own
 
 
-def performed_elsewhere(model: Model, action: str, definition: dict) -> bool:
+def performed_elsewhere(model: Model, action: dict, definition: dict) -> bool:
     for _, _, other in model.part_defs.values():
         if other is definition:
             continue
-        if any(short(p["type"]) == action for p in other.get("performs", [])):
+        performs = other.get("performs", [])
+        if any(model.means(p["type"], action, other) for p in performs):
             return True
     return False
 
@@ -373,13 +376,15 @@ def definitions_in_file(model: Model, file_id: str) -> set[str]:
     }
 
 
-def import_where_used(model: Model, def_name: str) -> set[str]:
-    """Every package with a part of `def_name` imports its new package."""
+def import_where_used(model: Model, definition: dict) -> set[str]:
+    """Every package with a part of `definition` imports its new package."""
     changed = set()
+    qualified = model.qualified_of(definition)
     for file_id, package, owner in list(model.part_defs.values()):
-        if any(short(p["type"]) == def_name for p in owner.get("parts", [])):
+        parts = owner.get("parts", [])
+        if any(model.means(p["type"], definition, owner) for p in parts):
             model.ensure_part_import(
-                model.file_package.get(id(package), package), def_name
+                model.file_package.get(id(package), package), qualified
             )
             changed.add(file_id)
     return changed
@@ -402,10 +407,10 @@ def notes_for(definition: dict, actions: list[dict], still_needed: list[str]) ->
 IP_OPERATIONS = {
     "copy_ip": (
         lambda m, a: copy_ip(
-            m, a["def"], {"name": a["name"], "folder": a["folder"]}, a["renames"]
+            m, a["def"], {"name": a["name"], "folder": a["folder"]}, a.get("renames")
         ),
-        ["def", "name", "folder", "renames"],
-        [],
+        ["def", "name", "folder"],
+        ["renames"],
     ),
     "create_ip": (
         lambda m, a: create_ip(m, a["name"], a["folder"], bool(a.get("hasHdl"))),

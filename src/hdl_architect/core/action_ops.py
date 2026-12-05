@@ -72,11 +72,23 @@ class Performance:
 # ---------------------------------------------------------------- lookups
 
 
-def action_def(model: Model, name: str) -> tuple[str, dict, dict]:
-    entry = model.action_defs.get(short(name))
+def action_def(
+    model: Model, name: str, context: dict | None = None
+) -> tuple[str, dict, dict]:
+    """(file, home, action def) the name means, read where it is written:
+    in `context` (a part def, or an action def) a part def's own action
+    defs come first (0.13). `home` holds it: its package, or its part def."""
+    entry = model.action_defs.get(name, owner=model.scope_of(context))
     if entry is None:
         raise OpError("not_found", f"no action def {name}")
     return entry
+
+
+def performed_def(model: Model, performer: str | None, action: str) -> dict:
+    """The action def a step's part performs by that name: the part def's
+    own first (0.13), else the one the name means in the model."""
+    context = model.part_def(performer)[2] if performer else None
+    return action_def(model, action, context)[2]
 
 
 def find_perform(owner: dict, name: str) -> dict:
@@ -89,7 +101,7 @@ def find_perform(owner: dict, name: str) -> dict:
 def performance(model: Model, def_name: str, perform_name: str) -> Performance:
     file, package, owner = model.part_def(def_name)
     perform = find_perform(owner, perform_name)
-    action_file, action_package, action = action_def(model, perform["type"])
+    action_file, action_package, action = action_def(model, perform["type"], owner)
     return Performance(
         file, package, owner, perform, action_file, action_package, action
     )
@@ -155,17 +167,35 @@ def names_step(end: str, step: str) -> bool:
 # ---------------------------------------------------------------- action defs
 
 
-def new_action_def(model: Model, def_name: str, action_name: str) -> list[str]:
-    """Make action def `action_name` in the package of part def `def_name`,
-    the part that will perform it. Returns the note to show."""
+def new_action_def(
+    model: Model, def_name: str, action_name: str, owned=True
+) -> list[str]:
+    """Make action def `action_name` for part def `def_name`, the part that
+    will perform it: owned by it (0.13: action defs local to the part def,
+    the user 2026-12-04), or in its package (a sheet's scenarios, filed in
+    groups). Returns the note to show."""
     check_name(action_name, "action def")
-    if action_name in model.action_defs:
+    _, package, owner = model.part_def(def_name)
+    if owned:
+        add_owned_action_def(model, owner, {"name": action_name})
+        return [f"New action def {action_name}, owned by {owner['name']}."]
+    if model.action_defs.get(action_name) is not None:
         raise OpError("exists", f"there is already an action def {action_name}")
-    file, package, _ = model.part_def(def_name)
     package.setdefault("actionDefs", []).append({"name": action_name})
-    model.action_defs[action_name] = (file, package, package["actionDefs"][-1])
-    where = model.package_name[id(package)]
-    return [f"New action def {action_name} in package {where}."]
+    model.reindex()
+    return [
+        f"New action def {action_name} in package {model.package_name[id(package)]}."
+    ]
+
+
+def add_owned_action_def(model: Model, owner: dict, definition: dict) -> None:
+    """Put an action def in the part def `owner`; its name must be new there."""
+    if any(a["name"] == definition["name"] for a in owner.get("actionDefs", [])):
+        raise OpError(
+            "exists", f"{owner['name']} already has an action def {definition['name']}"
+        )
+    owner.setdefault("actionDefs", []).append(definition)
+    model.reindex()
 
 
 def performed_names(model: Model, def_name: str) -> str:
@@ -185,7 +215,7 @@ def unique_perform_name(owner: dict, base: str) -> str:
 
 
 def add_perform(
-    model: Model, def_name: str, action: str, name: str | None = None
+    model: Model, def_name: str, action: str, name: str | None = None, owned=True
 ) -> Result:
     """Part def `def_name` performs action def `action` (made in its package
     if there is none by that name; for IP too, as this is how its own model
@@ -204,10 +234,13 @@ def add_perform(
     if any(perform["name"] == name for perform in owner.get("performs", [])):
         raise OpError("exists", f"{def_name} already performs an action {name}")
     notes = []
-    if short(action) not in model.action_defs:  # IP too: this models the IP itself
-        notes = new_action_def(model, def_name, action)
-    owner.setdefault("performs", []).append({"name": name, "type": short(action)})
-    model.ensure_def_import(package, model.action_defs, action)
+    scope = model.qualified_of(owner)
+    if model.action_defs.visible(action, scope) is None:  # IP too: models the IP
+        notes = new_action_def(model, def_name, action, owned)
+    _, _, definition = action_def(model, action, owner)
+    reference = model.reference(definition, owner)
+    owner.setdefault("performs", []).append({"name": name, "type": reference})
+    model.ensure_def_import(package, model.action_defs, model.qualified_of(definition))
     return Result([], notes, data={"name": name})
 
 
@@ -273,10 +306,13 @@ def add_step(
     check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, step.get("perform")))
     notes = []
+    definition = performed_def(model, performer, action_name)
     found.action.setdefault("actions", []).append(
-        {"name": name, "type": short(action_name)}
+        {"name": name, "type": model.reference(definition, found.action)}
     )
-    model.ensure_def_import(found.action_package, model.action_defs, action_name)
+    model.ensure_def_import(
+        found.action_package, model.action_defs, model.qualified_of(definition)
+    )
     choice = {"part": step["part"], "action": action_name}
     choice["perform"] = step.get("perform")
     allocate(found, name, perform_target(model, found, choice))
@@ -372,10 +408,13 @@ def set_step_action(
     if performer:
         check_performs(model, performer, action)
     notes = []
-    the_step["type"] = short(action)
+    definition = performed_def(model, performer, action)
+    the_step["type"] = model.reference(definition, found.action)
     reallocate(model, found, the_step)
-    model.ensure_def_import(found.action_package, model.action_defs, action)
-    kept = {p["name"] for p in action_def(model, action)[2].get("parameters", [])}
+    model.ensure_def_import(
+        found.action_package, model.action_defs, model.qualified_of(definition)
+    )
+    kept = {p["name"] for p in definition.get("parameters", [])}
     notes += remove_step_ends(found.action, step, kept)
     return Result([], notes)
 
@@ -404,24 +443,34 @@ def check_not_inside_itself(model: Model, container: str, step_def: str) -> None
     """A step's action def must not be, or contain, the action def it is a
     step of: an action inside itself (WriteImuRegister performed at two
     levels and walked at the lower one, 2026-12-01)."""
-    todo, seen = [short(step_def)], set()
+    outer = action_def(model, container)[2]
+    entry = model.action_defs.get(step_def)
+    todo, seen = [entry[2]] if entry else [], set()
     while todo:
-        name = todo.pop()
-        if name == short(container):
+        definition = todo.pop()
+        if definition is outer:
             raise OpError(
                 "inside_itself",
                 f"{short(step_def)} is, or contains, {short(container)}: an "
                 "action cannot be a step of itself. Give this level its own "
                 "action def.",
             )
-        if name in seen:
+        if id(definition) in seen:
             continue
-        seen.add(name)
-        entry = model.action_defs.get(name)
+        seen.add(id(definition))
+        todo += step_defs(model, definition)
+
+
+def step_defs(model: Model, definition: dict) -> list[dict]:
+    """The action defs of an action def's steps (the ones the model has)."""
+    found = []
+    for step in definition.get("actions", []):
+        entry = model.action_defs.get(
+            step.get("type"), owner=model.scope_of(definition)
+        )
         if entry:
-            todo += [
-                short(s["type"]) for s in entry[2].get("actions", []) if s.get("type")
-            ]
+            found.append(entry[2])
+    return found
 
 
 def step_performer(found: Performance, step: str) -> str | None:
@@ -477,17 +526,17 @@ def delete_step(model: Model, sheet: str, perform: str, step: str) -> Result:
     found.action["actions"].remove(find_step(found.action, step))
     drop_if_empty(found.action, "actions")
     notes = remove_step_ends(found.action, step, set())
-    for _, owner, its_perform in performers_of(model, found.action["name"]):
+    for _, owner, its_perform in performers_of(model, found.action):
         ref = f"{its_perform['name']}.{step}"
         remove_matching(owner, "allocations", lambda a: a["from"] == ref)
     return Result([], notes)
 
 
-def performers_of(model: Model, action_name: str):
+def performers_of(model: Model, definition: dict):
     """(file, part def, perform) for every part def that performs the action def."""
     for file, _, owner in model.part_defs.values():
         for perform in owner.get("performs", []):
-            if short(perform["type"]) == action_name:
+            if model.means(perform["type"], definition, owner):
                 yield file, owner, perform
 
 
@@ -542,12 +591,12 @@ def type_of(item: dict) -> str | None:
 def ensure_item_def(model: Model, where: tuple[str, dict], type_: str) -> list[str]:
     """Make item def `type_` in package `where` (file, package) if there is
     none by that name. Returns the notes to show."""
-    if short(type_) in model.item_defs:
+    if type_ in model.item_defs:
         return []
     check_name(short(type_), "item def")
     file, package = where
     package.setdefault("itemDefs", []).append({"name": short(type_)})
-    model.item_defs[short(type_)] = (file, package, package["itemDefs"][-1])
+    model.reindex()
     where = model.package_name[id(package)]
     return [f"New item def {short(type_)} in package {where}."]
 
@@ -562,23 +611,23 @@ def delete_action_item(model: Model, action: str, item: str) -> Result:
     removed = remove_matching(
         definition, "bindings", lambda binding: item in binding["ends"]
     )
-    for where, owner, usage in users_of(model, action):
+    for where, owner, usage in users_of(model, definition):
         ref = f"{usage}.{item}"
         removed += remove_matching(owner, where, lambda e: ref in flow_ends(e))
     notes = [f"Removed what referred to {item}: {removed} flow(s) or binding(s)."]
     return Result([], notes if removed else [])
 
 
-def users_of(model: Model, action: str):
+def users_of(model: Model, definition: dict):
     """Where action def `action` is used, and so where its items are named:
     (key, owner, usage name) for the flows and bindings of each composed
     action def with a step of it, and the flows of each part def performing it."""
     for _, _, composed in model.action_defs.values():
         for step in composed.get("actions", []):
-            if short(step.get("type")) == short(action):
+            if model.means(step.get("type"), definition, composed):
                 yield "flows", composed, step["name"]
                 yield "bindings", composed, step["name"]
-    for _, owner, perform in performers_of(model, short(action)):
+    for _, owner, perform in performers_of(model, definition):
         yield "flows", owner, perform["name"]
 
 
