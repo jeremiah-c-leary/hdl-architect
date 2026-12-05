@@ -254,3 +254,33 @@ test("undo after New interface leaves the interfaces file empty", async () => {
   const portDefs = readModel(server.dir, INTERFACES_FILE).package.portDefs;
   assert.deepEqual(portDefs, []);
 });
+
+test("Items of an interface…: + Item, typed in, Enter saves (on the driving role)", async () => {
+  await E(page, "void (window.__items = editInterfaceItems('BitIn'))");
+  await waitFor(
+    () => E(page, "document.querySelector('dialog.ii-dialog') !== null"),
+    "the Items window",
+  );
+  assert.match(
+    await E(page, "document.querySelector('dialog.ii-dialog b').textContent"),
+    /^Items BitOut carries/,
+  );
+  await E(
+    page,
+    "[...document.querySelectorAll('dialog.ii-dialog button')].find((b) => b.textContent === '+ Item').click()",
+  );
+  await page.keyboard.type("pulse");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Pulse");
+  await page.keyboard.press("Enter");
+  await E(page, "window.__items");
+  await saved(page);
+  const library = readModel(server.dir, "library/port_defs.json").package;
+  const bitOut = library.portDefs.find(
+    (definition) => definition.name === "BitOut",
+  );
+  assert.deepEqual(bitOut.items, [
+    { name: "pulse", direction: "out", type: "Pulse" },
+  ]);
+  assert.ok(library.itemDefs.some((definition) => definition.name === "Pulse"));
+});

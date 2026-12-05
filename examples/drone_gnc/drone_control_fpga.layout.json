@@ -389,7 +389,7 @@
         "side": "left"
       },
       "disable": {
-        "offset": 147,
+        "offset": 149,
         "side": "left"
       },
       "rst": {
@@ -509,15 +509,15 @@
     },
     "SENSORXBAR": {
       "M0": {
-        "offset": 108,
+        "offset": 109,
         "side": "left"
       },
       "M1": {
-        "offset": 285,
+        "offset": 286,
         "side": "left"
       },
       "M2": {
-        "offset": 402,
+        "offset": 403,
         "side": "left"
       },
       "M3": {
@@ -633,7 +633,7 @@
         "side": "left"
       },
       "csr": {
-        "offset": 100,
+        "offset": 98,
         "side": "left"
       },
       "disable": {
@@ -791,7 +791,7 @@
         "watchdog": {
           "col": 5,
           "h": 124,
-          "y": 427.265625
+          "y": 429.265625
         }
       }
     },
@@ -906,7 +906,7 @@
         },
         "csr": {
           "side": "right",
-          "y": 369.265625
+          "y": 368.265625
         },
         "gnss_int": {
           "side": "right",
@@ -948,7 +948,7 @@
         "SENSOR_XBAR": {
           "col": 1,
           "h": 431,
-          "y": 163.265625
+          "y": 162.265625
         }
       }
     },

@@ -1,11 +1,13 @@
 // HA 2: drawing the open sheet: its columns, the ports on its two edges, its
 // components with their ports, and the wires between them; and the trail of
 // sheets above it. render() redraws everything after any change: the side
-// panel (sidepanel.js), the sheet, the problem list (problems.js).
+// panel (sidepanel.js), the actions banner (actionsbanner.js), the sheet, the
+// problem list (problems.js).
 //
 // Every drawing function takes `sheet` (see sheetDrawing): the canvas and the
 // open sheet's facts. A component's drawing functions also take `component`
 // (see componentOf), and a port's, `drawing` (see portDrawing).
+import * as actionsBanner from "./actionsbanner.js";
 import * as clockTree from "./clocktree.js";
 import * as edits from "./edits.js";
 import * as footprint from "./footprint.js";
@@ -37,9 +39,10 @@ const NO_KIND_FILL = "#888";
 
 // ------------------------------------------------------------------ render
 
-/** Redraw the side panel, the trail, the open sheet and the problem list. */
+/** Redraw the side panel, the actions banner, the trail, the open sheet and the problem list. */
 export function render() {
   sidePanel.renderSide();
+  actionsBanner.refreshBanner();
   renderCrumbs();
   const canvas = svg.$("canvas");
   canvas.innerHTML = "";

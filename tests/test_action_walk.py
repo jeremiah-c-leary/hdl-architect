@@ -6,8 +6,6 @@ same path is walked again, picking those action defs."""
 
 import copy
 
-from hdl_architect.generators import sysml
-
 from test_action_hops import click_through
 from test_action_links import PERFORM, TOP, Session, start_over, succession, wifi
 
@@ -109,61 +107,91 @@ def test_a_walk_needs_a_wire_and_a_way_in_and_a_refusal_changes_nothing(wifi):
     assert no_way_in == "no_line"
 
 
-# A bid: the path only, every action def new, no item defs yet.
-SKETCH = [
-    (("ethernet", "eth_rgmii"), "ReceiveFrame", "Interrupt"),
-    (("Control", "eth_int"), "ReadFrame", "temp_if"),
-    (("temp_if", "temp_read"), "ReturnTemp", "temp_read"),
-    (("Control", "temp_if"), "ForwardTemp", "ethernet"),
-    (("ethernet", "cmd"), "TransmitFrame", "eth_rgmii"),
-]
+# ---------------------------------------------------------------- one action
+# def, performed more than once (a crossbar forwards to each manager)
 
 
-def sketched(wifi) -> Session:
-    session = Session(wifi)
-    start_over(session)
-    came_from = {"step": None, "port": "eth_rgmii"}
-    for (part, port), action, exit_port in SKETCH:
-        result = session.run(
-            "walk_step",
-            sheet=TOP,
-            perform=PERFORM,
-            **{"from": came_from},
-            at={"part": part, "port": port},
-            action=action,
-            exit=exit_port,
-            newItems=True,
-        )
-        came_from = {"step": result.data["step"], "port": exit_port}
+def with_second_read_frame(wifi) -> Session:
+    """The seven rows walked; then Control performs ReadFrame a second time,
+    defined first (as Actions… on Control does it): in by eth_int, out by
+    temp_if instead of ethernet."""
+    session = walked(wifi)
+    session.run(
+        "add_part_action",
+        **{"def": "Control"},
+        action="ReadFrame",
+        name="readFrameToTempIf",
+        ports={"int": "eth_int", "axi4liteRead": "temp_if"},
+    )
     return session
 
 
-def test_new_action_defs_get_untyped_items_named_after_their_ports(wifi):
-    session = sketched(wifi)
-    assert session.action_def("ReturnTemp")["parameters"] == [
-        {"name": "temp_read", "direction": "in"},
-        {"name": "temp_read_2", "direction": "out"},
-    ]
-    temp_if = session.part_def("TempSensorInterface")
-    temp_read = next(u for u in temp_if["ports"] if u["name"] == "temp_read")
-    assert {"name": "temp_read", "direction": "in"} in temp_read["items"]
-    read_temperature = session.action_def("ReadTemperature")
-    assert read_temperature["flows"] == [
-        succession("receiveFrame.Interrupt", "readFrame.eth_int"),
-        succession("readFrame.temp_if", "returnTemp.temp_read"),
-        succession("returnTemp.temp_read_2", "forwardTemp.temp_if"),
-        succession("forwardTemp.ethernet", "transmitFrame.cmd"),
-    ]
-    assert read_temperature["bindings"] == [
-        {"ends": ["receiveFrame.eth_rgmii", "eth_rgmii"]},
-        {"ends": ["transmitFrame.eth_rgmii", "eth_rgmii_2"]},
-    ]
+def walk_second_path(session: Session, performed_as: str | None):
+    """From the sheet's eth_rgmii again: ReceiveFrame, then ReadFrame at
+    Control leaving by temp_if."""
+    first = session.run(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": {"step": None, "port": "eth_rgmii"}},
+        at={"part": "ethernet", "port": "eth_rgmii"},
+        action="ReceiveFrame",
+        exit="Interrupt",
+    )
+    args = {"performedAs": performed_as} if performed_as else {}
+    return session.run(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": {"step": first.data["step"], "port": "Interrupt"}},
+        at={"part": "Control", "port": "eth_int"},
+        action="ReadFrame",
+        exit="temp_if",
+        **args,
+    )
 
 
-def test_the_sketch_reads_back_valid_and_wired_and_prints_untyped(wifi):
-    session = sketched(wifi)
-    report = session.report()  # writes the files: each is validated
-    unwired = [flow for flow in report.actions[0].flows if flow.wired is not True]
-    assert unwired == []
-    text = "\n".join(sysml.item({"direction": "in", "name": "temp_read"}, ""))
-    assert text == "in item temp_read;"
+def test_the_step_is_allocated_to_the_perform_usage_picked(wifi):
+    session = with_second_read_frame(wifi)
+    result = walk_second_path(session, "readFrameToTempIf")
+    step = result.data["step"]
+    allocations = session.part_def(TOP)["allocations"]
+    assert {"from": f"{PERFORM}.readFrame", "to": "Control.readFrame"} in allocations
+    assert {"from": f"{PERFORM}.{step}", "to": "Control.readFrameToTempIf"} in (
+        allocations
+    )
+    report = session.report()
+    steps = {step.name: step for step in report.actions[0].steps}
+    exits = {
+        name: [item.port for item in steps[name].items if item.direction == "out"]
+        for name in ("readFrame", step)
+    }
+    assert exits == {"readFrame": ["ethernet"], step: ["temp_if"]}
+    assert steps[step].performed_as == "readFrameToTempIf"
+
+
+def test_the_walk_makes_no_actions_and_a_wrong_perform_usage_is_refused(wifi):
+    session = walked(wifi)
+    before = copy.deepcopy(session.docs)
+    refused = session.refused(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": {"step": None, "port": "eth_rgmii"}},
+        at={"part": "ethernet", "port": "eth_rgmii"},
+        action="NewThing",
+        exit="Interrupt",
+    )
+    assert refused == "not_performed"  # define first: nothing made on the way
+    wrong = session.refused(
+        "walk_step",
+        sheet=TOP,
+        perform=PERFORM,
+        **{"from": {"step": None, "port": "eth_rgmii"}},
+        at={"part": "ethernet", "port": "eth_rgmii"},
+        action="ReceiveFrame",
+        exit="Interrupt",
+        performedAs="transmitFrame",
+    )
+    assert wrong == "not_performed"
+    assert session.docs == before

@@ -31,7 +31,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from hdl_architect.core import action_ops
-from hdl_architect.core.actions import allocated_part, has_wire, port_end_for
+from hdl_architect.core.port_items import carrying_view, ops_port_defs
+from hdl_architect.core.actions import (
+    AllocatedStep,
+    allocated_part,
+    allocated_perform_name,
+    has_wire,
+    perform_for_step,
+    port_end_for,
+)
 from hdl_architect.core.ops import Model, OpError, Result, _port, ident, short
 
 INGRESS = "in"
@@ -115,7 +123,7 @@ def set_action_end(model: Model, row: Row, end: ActionEnd) -> Result:
     if end.port is None:
         return clear_end(model, (found, performer, row), end)
     port = _port(model, performer.def_name, end.port)[3]
-    port_item = chosen_port_item(port, end)
+    port_item = chosen_port_item(carrying_view(ops_port_defs(model), port), end)
     notes = remove_replaced(model, performer, (end, port_item))
     item = chosen_action_item(model, performer, end, port_item)
     notes += add_port_item(model, (performer, port), end)
@@ -163,7 +171,8 @@ def performer_of(model: Model, found, step: str) -> Performer:
         raise OpError("not_allocated", f"{step} is not performed by a part yet")
     def_name = short(part["type"])
     owner = model.part_def(def_name)[2]
-    perform = action_ops.perform_of(owner, the_step["type"])
+    performed_as = allocated_perform_name(found.owner, found.step_ref(step))
+    perform = perform_for_step(owner, AllocatedStep(the_step["type"], performed_as))
     if perform is None:
         raise OpError(
             "not_performed", f"{def_name} does not perform {the_step['type']}"
@@ -292,7 +301,7 @@ def add_port_item(model: Model, where: tuple, end: ActionEnd) -> list[str]:
     performer, port = where
     if not end.new_port_item:
         return []
-    item = new_port_item(port, end)
+    item = new_port_item(carrying_view(ops_port_defs(model), port), end)
     file, package, _ = model.part_def(performer.def_name)
     notes = action_ops.ensure_item_def(model, (file, package), item["type"])
     model.ensure_def_import(package, model.item_defs, item["type"])
@@ -360,15 +369,20 @@ def placed_actions(model: Model, found) -> list[Placed]:
         made = Placed(index, step["name"])
         part = allocated_part(found.owner, found.step_ref(step["name"]))
         if part is not None:
-            made.lines = lines_of(model, step, part)
+            performed_as = allocated_perform_name(
+                found.owner, found.step_ref(step["name"])
+            )
+            made.lines = lines_of(model, (step, performed_as), part)
         placed.append(made)
     return placed
 
 
-def lines_of(model: Model, step: dict, part: dict) -> list[Line]:
-    """A placed action's items, and the port of its part each one uses."""
+def lines_of(model: Model, allocated: tuple, part: dict) -> list[Line]:
+    """A placed action's items, and the port of its part each one uses.
+    `allocated` is (step, the perform usage its allocation names or None)."""
+    step, performed_as = allocated
     owner = model.part_def(short(part["type"]))[2]
-    perform = action_ops.perform_of(owner, step["type"])
+    perform = perform_for_step(owner, AllocatedStep(step["type"], performed_as))
     if perform is None:
         return []
     action = action_ops.action_def(model, step["type"])[2]

@@ -143,13 +143,6 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .rv-status { font-style: italic; color: #6b7686; }
 .est-field { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .est-field input { width: 9em; padding: 3px 6px; border: 1px solid #d8dde5; border-radius: 4px; background: #f6f7f9; color: #1d2430; }
-.perform { white-space: normal; padding: 3px 6px; }
-.perform-head { display: flex; gap: 6px; }
-.perform-count { margin-left: auto; color: #6b7686; font-size: 11px; }
-.perform-summary { color: #6b7686; font-size: 11px; }
-.perform-summary.has-missing { color: #c0392b; }
-#footprintBar { position: sticky; top: 0px; left: 0px; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 4px 12px; background: #ffffff; border-bottom: 1px solid #d8dde5; }
-#footprintBar[hidden] { display: none; }
 .fp-dim { opacity: 0.3; }
 .wire.fp-used { stroke-width: 3; }
 .fp-missing { fill: none; stroke: #c0392b; stroke-width: 2; stroke-dasharray: 6, 4; }
@@ -263,7 +256,84 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pd-head { color: #6b7686; font-size: 11px; align-self: stretch; }
 .pd-indent[hidden] { display: none; }
 .pd-row input, .pd-row select { padding: 3px 5px; font: inherit; min-width: 0px; }
-.dlg-primary { background: #2f6fde; border-color: #2f6fde; color: rgb(255, 255, 255); font-weight: 600; }</style><rect x="0" y="0" width="1280" height="648" fill="#f6f7f9"/><path d="M520,88 H534 V376 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,372 L640,376 L634,380" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V88 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,84 L640,88 L634,92" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V304 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,300 L640,304 L634,308" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V520 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,516 L640,520 L634,524" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V592 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,588 L640,592 L634,596" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V448 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,444 L640,448 L634,452" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V232 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,228 L640,232 L634,236" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V160 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,156 L640,160 L634,164" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M210,88 H224 V88 H330" class="ct-edge reset" style="stroke:#d62728"><title>sys_reset_f (reset)</title></path><path d="M324,84 L330,88 L324,92" style="stroke:#d62728;fill:none;stroke-width:1.5"/><path d="M830,304 H844 V88 H950" class="ct-edge reset" style="stroke:#2ca02c"><title>dac_if.dac_reset (reset)</title></path><path d="M944,84 L950,88 L944,92" style="stroke:#2ca02c;fill:none;stroke-width:1.5"/><path d="M830,376 H853 V160 H950" class="ct-edge reset" style="stroke:#9467bd"><title>ethernet.eth_reset_f (reset)</title></path><path d="M944,156 L950,160 L944,164" style="stroke:#9467bd;fill:none;stroke-width:1.5"/><rect x="330" y="50" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>CLK_RST_CTRL : CLKRSTCTRL
+.dlg-primary { background: #2f6fde; border-color: #2f6fde; color: rgb(255, 255, 255); font-weight: 600; }
+#actionsBanner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 12px; background: #ffffff; border-bottom: 1px solid #d8dde5; font-size: 12px; }
+#actionsBanner:empty { display: none; }
+.ab-none, .ab-number, .ab-summary { color: #6b7686; }
+.ab-view.cur { background: #2f6fde; color: rgb(255, 255, 255); border-color: #2f6fde; }
+#actionsView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
+#actionsView[hidden] { display: none; }
+#avSummary { color: #6b7686; font-size: 12px; }
+#avTree { font-size: 13px; padding: 6px 0px; }
+.av-row { display: grid; grid-template-columns: minmax(0px, 1fr) 220px 60px; gap: 8px; padding: 2px 12px 2px 0px; cursor: default; white-space: nowrap; }
+.av-row:focus { outline: none; }
+.av-row.cur { background: color-mix(in srgb, #2f6fde 18%, transparent); }
+.av-heading { color: #6b7686; font-size: 11px; border-bottom: 1px solid #d8dde5; }
+.av-group { font-weight: 600; }
+.av-name { overflow: hidden; text-overflow: ellipsis; }
+.av-fold { display: inline-block; width: 16px; color: #6b7686; cursor: pointer; }
+.av-number { margin-right: 8px; color: #6b7686; }
+.av-status { color: #6b7686; font-weight: 400; }
+.av-status.av-problems { color: #c0392b; }
+.av-steps { text-align: right; color: #6b7686; font-weight: 400; }
+.av-fixed { color: #6b7686; }
+.av-empty { padding: 12px; }
+.av-keys { padding: 6px 12px; border-top: 1px solid #d8dde5; }
+.ap-doc { width: 100%; font-family: inherit; }
+#partActionsView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
+#partActionsView[hidden] { display: none; }
+.pa-hint, .pa-empty { padding: 8px 12px 0px; }
+#paBody { padding: 6px 12px 12px; font-size: 13px; }
+.pa-action { padding: 8px 0px; border-bottom: 1px solid #d8dde5; }
+.pa-heading { display: flex; align-items: center; gap: 12px; }
+.pa-used { margin-left: auto; color: #6b7686; font-size: 12px; }
+.pa-kinds { color: #6b7686; font-size: 11px; }
+.pa-table { margin: 4px 0px 0px 24px; border-collapse: collapse; }
+.pa-table th { text-align: left; font-weight: normal; color: #6b7686; font-size: 12px; padding: 2px 10px 2px 0px; }
+.pa-table td { padding: 2px 10px 2px 0px; }
+.pa-table select { min-width: 9em; }
+.pa-direction, .pa-type { color: #6b7686; }
+.pa-add { display: flex; gap: 6px; padding: 4px 0px 0px 24px; }
+.pa-shared { padding-left: 24px; }
+#packageView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
+#packageView[hidden] { display: none; }
+.pk-tabs { display: flex; gap: 4px; padding: 8px 12px 0px; border-bottom: 1px solid #d8dde5; }
+.pk-tab { border-top-color: ; border-top-style: ; border-top-width: ; border-right-color: ; border-right-style: ; border-right-width: ; border-left-color: ; border-left-style: ; border-left-width: ; border-image-source: ; border-image-slice: ; border-image-width: ; border-image-outset: ; border-image-repeat: ; border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; border-radius: 6px 6px 0px 0px; padding: 4px 12px; background: none; }
+.pk-tab.pk-open { background: #ffffff; font-weight: bold; }
+.pk-tab.pk-todo { color: rgb(180, 83, 9); }
+#pkBody { padding: 6px 12px 12px; font-size: 13px; }
+.pk-hint, .pk-empty { padding: 4px 0px 8px; }
+.pk-table { border-collapse: collapse; }
+.pk-table th { text-align: left; font-weight: normal; color: #6b7686; font-size: 12px; padding: 2px 12px 2px 0px; }
+.pk-table td { padding: 3px 12px 3px 0px; vertical-align: top; }
+.pk-mark, .pk-problems { color: rgb(180, 83, 9); }
+.pk-tab-row { display: flex; gap: 4px; }
+.pa-ports-table { margin-top: 4px; }
+.ii-grid { grid-template-columns: 5em minmax(9em, 1fr) minmax(16em, 1.5fr) 2em; }
+.ii-dialog { min-width: 40em; }
+.pa-chip { display: inline-flex; align-items: center; gap: 2px; margin-right: 10px; }
+.pa-pick { display: flex; align-items: center; gap: 6px; margin-top: 3px; }
+.pa-library td { color: #6b7686; }
+.pa-portdefs-table td:nth-child(5) { white-space: nowrap; }
+.pa-group { padding: 8px 0px; border-bottom: 1px solid #d8dde5; }
+.pa-group .pa-action { margin-left: 20px; padding: 6px 0px; border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; }
+.pa-group-heading b { font-size: 14px; }
+.pa-add-perform { padding-left: 20px; }
+.pd-description { width: 32em; }
+.pd-section { margin: 6px 0px 0px 20px; }
+.pd-section-title { font-weight: bold; font-size: 12px; color: #6b7686; }
+.pd-width { width: 5em; }
+.pd-group .est-field { margin: 4px 0px 0px 20px; }
+.pd-group .est-field { display: flex; justify-content: flex-start; align-items: center; gap: 10px; }
+.pd-group .est-field input { width: 32em; }
+.pdc-dialog { min-width: 28em; }
+.pdc-list { max-height: 22em; overflow-y: auto; border: 1px solid #d8dde5; border-radius: 4px; padding: 4px 0px; }
+.pdc-label { color: #6b7686; font-size: 11px; padding: 4px 8px 0px; }
+.pdc-entry { padding: 2px 16px; cursor: pointer; }
+.pdc-entry.pdc-picked { background: rgb(37, 99, 235); color: rgb(255, 255, 255); }
+.pa-buttons { white-space: nowrap; }
+.pa-dialog { min-width: 36em; }
+.pa-dialog .est-field input { flex: 1 1 0%; width: auto; }</style><rect x="0" y="0" width="1280" height="648" fill="#f6f7f9"/><path d="M520,88 H534 V376 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,372 L640,376 L634,380" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V88 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,84 L640,88 L634,92" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V304 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,300 L640,304 L634,308" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V520 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,516 L640,520 L634,524" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V592 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,588 L640,592 L634,596" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V448 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,444 L640,448 L634,452" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V232 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,228 L640,232 L634,236" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M520,88 H534 V160 H640" class="ct-edge reset" style="stroke:#1f77b4"><title>CLK_RST_CTRL.rst_out (reset)</title></path><path d="M634,156 L640,160 L634,164" style="stroke:#1f77b4;fill:none;stroke-width:1.5"/><path d="M210,88 H224 V88 H330" class="ct-edge reset" style="stroke:#d62728"><title>sys_reset_f (reset)</title></path><path d="M324,84 L330,88 L324,92" style="stroke:#d62728;fill:none;stroke-width:1.5"/><path d="M830,304 H844 V88 H950" class="ct-edge reset" style="stroke:#2ca02c"><title>dac_if.dac_reset (reset)</title></path><path d="M944,84 L950,88 L944,92" style="stroke:#2ca02c;fill:none;stroke-width:1.5"/><path d="M830,376 H853 V160 H950" class="ct-edge reset" style="stroke:#9467bd"><title>ethernet.eth_reset_f (reset)</title></path><path d="M944,156 L950,160 L944,164" style="stroke:#9467bd;fill:none;stroke-width:1.5"/><rect x="330" y="50" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>CLK_RST_CTRL : CLKRSTCTRL
 generates clocks</title></rect><text x="425" y="66" text-anchor="middle" class="comp-name on-kind">CLK_RST_CTRL</text><text x="425" y="79" text-anchor="middle" class="comp-type on-kind">CLKRSTCTRL · generator</text><text x="336" y="92" class="port-label on-kind">rst</text><text x="514" y="92" text-anchor="end" class="port-label on-kind">rst_out</text><rect x="640" y="338" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>ethernet : Ethernet
 generates clocks</title></rect><text x="735" y="354" text-anchor="middle" class="comp-name on-kind">ethernet</text><text x="735" y="367" text-anchor="middle" class="comp-type on-kind">Ethernet · generator</text><text x="646" y="380" class="port-label on-kind">rst</text><text x="824" y="380" text-anchor="end" class="port-label on-kind">eth_reset_f</text><rect x="640" y="50" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>adc_if : AdcInterface</title></rect><text x="735" y="66" text-anchor="middle" class="comp-name on-kind">adc_if</text><text x="735" y="79" text-anchor="middle" class="comp-type on-kind">AdcInterface</text><text x="646" y="92" class="port-label on-kind">rst</text><rect x="640" y="266" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>dac_if : DacInterface
 generates clocks</title></rect><text x="735" y="282" text-anchor="middle" class="comp-name on-kind">dac_if</text><text x="735" y="295" text-anchor="middle" class="comp-type on-kind">DacInterface · generator</text><text x="646" y="308" class="port-label on-kind">rst</text><text x="824" y="308" text-anchor="end" class="port-label on-kind">dac_reset</text><rect x="640" y="482" width="190" height="54" rx="4" class="ct-node" style="fill:#2f8f57"><title>temp_if : TempSensorInterface</title></rect><text x="735" y="498" text-anchor="middle" class="comp-name on-kind">temp_if</text><text x="735" y="511" text-anchor="middle" class="comp-type on-kind">TempSensorInterface</text><text x="646" y="524" class="port-label on-kind">rst</text><rect x="640" y="554" width="190" height="54" rx="4" class="ct-node" style="fill:#2f8f57"><title>uart : Uart</title></rect><text x="735" y="570" text-anchor="middle" class="comp-name on-kind">uart</text><text x="735" y="583" text-anchor="middle" class="comp-type on-kind">Uart</text><text x="646" y="596" class="port-label on-kind">rst</text><rect x="640" y="410" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>processing : Processing</title></rect><text x="735" y="426" text-anchor="middle" class="comp-name on-kind">processing</text><text x="735" y="439" text-anchor="middle" class="comp-type on-kind">Processing</text><text x="646" y="452" class="port-label on-kind">rst</text><rect x="640" y="194" width="190" height="54" rx="4" class="ct-node" style="fill:#6b7280"><title>Control : Control</title></rect><text x="735" y="210" text-anchor="middle" class="comp-name on-kind">Control</text><text x="735" y="223" text-anchor="middle" class="comp-type on-kind">Control</text><text x="646" y="236" class="port-label on-kind">rst</text><rect x="640" y="122" width="190" height="54" rx="4" class="ct-node" style="fill:#2f8f57"><title>CLK_GEN_CTRL : CLKGENCTRL</title></rect><text x="735" y="138" text-anchor="middle" class="comp-name on-kind">CLK_GEN_CTRL</text><text x="735" y="151" text-anchor="middle" class="comp-type on-kind">CLKGENCTRL</text><text x="646" y="164" class="port-label on-kind">rst</text><rect x="20" y="50" width="190" height="54" rx="4" class="ct-node" style="fill:#e9edf3"><title>sys_reset_f (reset)</title></rect><text x="115" y="66" text-anchor="middle" class="comp-name ">sys_reset_f</text><text x="115" y="79" text-anchor="middle" class="comp-type ">reset</text><rect x="950" y="50" width="190" height="54" rx="4" class="ct-node" style="fill:#f3ede9"><title>dac_reset (leaves the sheet)</title></rect><text x="1045" y="66" text-anchor="middle" class="comp-name ">dac_reset</text><text x="1045" y="79" text-anchor="middle" class="comp-type ">leaves the sheet</text><text x="956" y="92" class="port-label ">dac_reset</text><rect x="950" y="122" width="190" height="54" rx="4" class="ct-node" style="fill:#f3ede9"><title>eth_reset_f (leaves the sheet)</title></rect><text x="1045" y="138" text-anchor="middle" class="comp-name ">eth_reset_f</text><text x="1045" y="151" text-anchor="middle" class="comp-type ">leaves the sheet</text><text x="956" y="164" class="port-label ">eth_reset_f</text></svg>

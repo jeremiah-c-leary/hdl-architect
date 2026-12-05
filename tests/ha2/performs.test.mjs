@@ -1,5 +1,5 @@
-// Performed actions in HA 2 (read-only): the Performs section of the side
-// panel, the sequence view (lifelines, steps, items, ▶ to expand a part
+// Performed actions in HA 2 (read-only): the Actions window's list, the
+// sequence view (lifelines, steps, items, ▶ to expand a part
 // whose steps are broken down) and the footprint on the sheet. The data is
 // the core's (core.actions, GET /api/actions).
 import assert from "node:assert/strict";
@@ -26,11 +26,21 @@ const texts = (selector) =>
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((n) => n.textContent)`,
   );
 
-test("the Performs section lists what the sheet performs, and how far it is", async () => {
-  const text = await E(page, "document.getElementById('performs').innerText");
-  assert.match(text, /readTemperature : ReadTemperature/);
-  assert.match(text, /5 actions/);
-  assert.match(text, /4 to break down · 1 performed · ⚠ 4 missing wires/);
+test("the Actions window lists what the sheet performs, and how far it is", async () => {
+  await E(page, "openActionsWindow()");
+  const row = await E(
+    page,
+    "[...document.querySelectorAll('#avTree .av-action')].map((r) => [...r.children].map((c) => c.textContent))",
+  );
+  // Its action def is in the behaviour's file: listed, not filed here.
+  assert.deepEqual(row, [
+    ["ReadTemperature (another file)", "● walked · ⚠ 4", "5"],
+  ]);
+  assert.match(
+    await E(page, "document.getElementById('avSummary').textContent"),
+    /^1 of 1 walked · ⚠ 4$/,
+  );
+  await E(page, "closeActionsWindow()");
 });
 
 test("the sequence view: a lifeline per part, the steps in order, the items", async () => {
@@ -73,16 +83,8 @@ test("the footprint dims what the action does not use and draws the missing wire
     "actions 2, 4",
   ]);
   assert.equal((await texts("#canvas .fp-missing")).length, 4);
-  assert.equal(
-    await E(page, "document.getElementById('footprintBar').hidden"),
-    false,
-  );
   await E(page, "hideFootprint()");
   assert.equal((await texts("#canvas .fp-dim")).length, 0);
-  assert.equal(
-    await E(page, "document.getElementById('footprintBar').hidden"),
-    true,
-  );
 });
 
 test("▶ expands a part whose step is broken down into its parts' lifelines", async () => {
@@ -90,6 +92,9 @@ test("▶ expands a part whose step is broken down into its parts' lifelines", a
   const operations = [
     ["add_part", { sheet: "Ethernet", name: "mac", kind: "Rtl" }],
     ["add_part", { sheet: "Ethernet", name: "parser", kind: "Rtl" }],
+    // Define first: each part performs its action def before a step uses it.
+    ["add_perform", { def: "Mac", action: "RxMac" }],
+    ["add_perform", { def: "Parser", action: "ParseFrame" }],
     [
       "add_step",
       {
@@ -150,6 +155,8 @@ test("▶ expands a part whose step is broken down into its parts' lifelines", a
 test("a sheet that performs nothing says so", async () => {
   await E(page, "openSheet('Control')");
   await E(page, "refreshActions()");
-  const text = await E(page, "document.getElementById('performs').innerText");
-  assert.match(text, /Performs no actions yet/);
+  await E(page, "openActionsWindow()");
+  const text = await E(page, "document.getElementById('avTree').innerText");
+  assert.match(text, /No scenarios yet/);
+  await E(page, "closeActionsWindow()");
 });

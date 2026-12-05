@@ -282,21 +282,52 @@ actions, each performed by a part of the sheet; an item an action gets or
 gives travels "via a port" (HANDOFF decision 13). (The core and `ha op`
 call the actions of a composed action def "steps": `add_step`, ...)
 
-- **Performs** (side panel) lists the actions the open sheet performs:
-  how many actions, how many are performed or still to break down, and how
-  many items have no wire to travel on. Click one for its sequence;
-  right-click to edit its actions, show its footprint, or delete it.
-  **+ Perform action…** makes the sheet perform an action def: an existing
-  one, or a new name (made in the sheet's package).
-- **The Actions tab** (in the sequence view, or "Edit actions") is the
-  table that edits it, like timing arcs. It docks under the sheet, which
-  stays in sight (the Footprint, on by default, lights it; its button turns
-  it off and on). It has two kinds of row:
+- **The scenarios banner** (under the resource banner; "Actions" until
+  2026-12-01, renamed once a part def had actions of its own: a scenario is
+  in SysML an action def the sheet performs) shows the open
+  scenario: its group's number, its name, how far it is walked (○ not walked,
+  ◐ walking, ● walked, ⚠ and a count for steps no part performs and items
+  with no wire), and the same over all the sheet's actions ("9 of 37
+  walked · ⚠ 4"). **Sequence** and **Steps** open the dock under the sheet
+  on that view (pressed again, they close it); **Footprint** lights the
+  action up on the sheet; **✕** closes the action.
+- **Scenarios…** (on the banner) opens the window of the sheet's
+  scenarios, filed in **groups** you make: 1.0 Status and control,
+  1.1 External indicators, ... A group is a SysML package inside the file's
+  package (schema 0.12); filing an action moves its action def there, the
+  perform stays on the sheet's part def. The numbers come from the order.
+  In a group its own actions come first, then its groups. All from the
+  keyboard: ↑↓ select, ←→ fold, **Ctrl+Enter** (or double-click) opens an
+  action (the window closes; the banner shows it, its Steps and footprint
+  open), **Enter** makes a group (after the selected one, or first in the
+  selected action's group), **Tab** / **Shift+Tab** move in and out a
+  level (an action: into the first group below it, or out), **Alt+↑↓**
+  move (a group among its neighbours; an action through the outline, into
+  and out of groups), **F2** renames a group or opens an action's
+  **Properties…** (its name, from which the core makes its action def's
+  identifier: "Software arms motors" is `Software_arms_motors`; its group;
+  its description, the Gherkin), **Delete** deletes (a group's contents
+  move up a level; an action's def goes too unless something else uses
+  it). Dragging works too, and right-click has **Move to group**.
+  **+ Action** makes the sheet perform a new action, named in plain words,
+  in the selected group; **+ Group** is Enter. An action whose def is in
+  another file is listed but not filed ("another file"). Every change is
+  one undo step.
+- **The Steps view** (the dock's table, Steps on the banner) is the
+  table that edits the action, like timing arcs. It docks under the sheet,
+  which stays in sight (the Footprint, on by default, lights it). It has
+  two kinds of row:
   - **an action**: **#** with ↑ ↓ to move it and ✕ to delete it; **Part
-    usage** that performs it (a part whose def does not perform the action
-    def yet is made to; IP only offers what it performs); **Action**;
-    **Action def** (what the part performs, then the others, or New action
-    def…); the **Ingress** and **Egress ports** it uses (right-click one
+    usage** that performs it; **Action**: which of the part's perform
+    actions it is (`forwardWrite_M2`; its action def follows, and a new
+    row's step is named after it), or **Define actions of …**. **+ Action**
+    follows the walk: after the last action's open exit, the part its wire
+    leads to is filled in and the list offers only what that part does
+    with the item that arrives (a write response, not a read response,
+    though both come in by M2); picking one links it to the action before.
+    Before the first action, any part and its actions to start with; after
+    the walk, any part and any of its perform actions. Then the
+    **Ingress** and **Egress ports** it uses (right-click one
     for No port, to remove its item from the action def, or to remove the
     port's items nothing uses); Status;
   - **a hop** (↳, between the actions): one item going from one action to
@@ -310,26 +341,32 @@ call the actions of a composed action def "steps": `add_step`, ...)
     both ends, after asking. A hop from or to the sheet's own port binds
     the action's own item. "nobody yet" and ⚠ mark an egress nothing takes
     and an ingress nothing feeds; ⚠ also marks a hop with no wire.
-  - **Building it: walk the sheet.** With the dock open (it opens by
-    itself after **+ Perform action…**, and its Footprint is on), click the
+  - **Building it: walk the sheet.** With the dock open (Ctrl+Enter in
+    the Scenarios window opens it, with the Footprint on), click the
     sheet's own port the request comes in by: its wire and the part it
     reaches light up, marked **▶ next**. Click that part: a menu of the
     action defs it performs that come in by that port, one entry per exit
     (`ReceiveFrame → Interrupt`; IP the same, with its own action defs).
+    A part that performs one action def more than once (a crossbar
+    forwarding to each manager) lists each perform usage by name
+    (`forwardWriteToM1 → M1`): the step is allocated to that perform usage
+    (`allocate enableImuReads.forward to xbar.forwardWriteToM1;`), not just
+    to the part.
     Picking one adds the action, fed by what came before (one undo step);
     its exit's wire leads to the next part, ▶ moves there, and the sequence
     diagram grows. The walk is done when an exit leads back to a sheet port.
-    **New action…** (last in the menu) is for a part that needs an action
-    def it does not have yet: name it, then pick the port it leaves by (or
-    none). The new action def gets an item for the way in and one for the
-    exit, named after their ports and with no item def yet
-    (`in item temp_if;`): a bid needs the sequence, not the data types.
-    Type them later in the Actions table (the hop's item list).
+    A walk can also start at a part (the PS starts a register write):
+    before the first action, click the part; its menu offers each of its
+    actions (`Start: FpdCsr1RegisterWrite → FPD_CSR_1`). A step is named
+    after the perform action picked (`forwardWrite_M2`).
+    The walk makes no actions: a part that needs one gets it in its own
+    Actions window first (**Define actions of …**, last in the menu; see
+    below), and the walk offers it then.
     Where the walk is comes from the model (the last action's exit nothing
     takes yet), so it survives undo and a reload. A part the walk is not at,
     and any port of a part, click as before.
   - **+ Action** adds an action by hand: choose its part usage, then its
-    action def (what that part performs first), which makes the action,
+    action def (one that part performs; or **Define actions of …**), which makes the action,
     named after it (`ReadFrame`: `readFrame`). Right-click an action to
     move or delete it, or open the performer's sheet to break it down;
   - under the table, the action's own items (what it gets and gives as a
@@ -344,11 +381,67 @@ call the actions of a composed action def "steps": `add_step`, ...)
   its steps as their sub-steps (1.1, 1.2), the items going on to the
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
-- **Footprint** (the view's button, or right-click in Performs) shows the
-  action on the sheet: the parts that perform its steps with their step
-  numbers, the wires its items travel on thicker, the rest dimmed, and a
-  red dashed line for each item with no wire. ✕ in the bar above the
-  sheet hides it.
+- **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
+  on the package window's Parts) gathers one part def: four tabs, ✓ or
+  ⚠N, in the order they depend on each other (the user: "I need to see
+  every step going left to right"). Both tabs show only the design's own
+  definitions this part def uses, and the design's that nothing uses yet
+  (a new one, assumed for this part): not the library's (changed in the
+  library), nor other parts' (the Package window lists them all).
+  **Items** [item def]: each with its description (edited in place); **+
+  Item def** makes one, **Rename…** renames one (everything typed by it
+  follows: a misspelling fixed, a bid's quick name made right), ✕ deletes one (refused, saying what, while
+  something is typed by it); ⚠ for one nothing carries yet. **Port defs**
+  [port def]: everything about each port def in one group: its
+  description, **Specialize…** (a new pair, `ReceiverUartTX :> UartTX`
+  and its mirror `ReceiverUartRX`, with everything the general one has:
+  its signals, settings and items show greyed "(from UartTX)", and it
+  adds its own), **Rename…**, ✕ (both roles; refused while a port uses
+  one, or a port def specializes it), and three tables edited in place, each change saved as one undo
+  step: **Items** (direction, name, item def; **+ Item** picks a direction
+  and an item def, named after it: `TimeStamp`: `timeStamp`; the family's
+  greyed), **Signals** (direction in/out/inout, name, Logic or LogicVector
+  and its width; **+ Signal** adds `signal`, selected to rename) and
+  **Settings** (name, type, default, and the ports that set a value; **+
+  Setting**). A port typed by the mirror role shows that role, from its
+  side; everything is kept on the driving role. **+ Port def** is the New
+  interface… window. ⚠ for a port def that carries no items. **Port
+  usages** [port usage]: each port, in the part's order, and its port def
+  (what it carries is on Port defs). **Rename…** renames it (its wires,
+  flows and clock pairings follow); **Change…** picks its port def from a
+  short list narrowed by typing (↑ ↓, Enter): this part's port defs
+  first, then the design's, then the library's by family, then "(no port
+  def)"; **+ Port usage** picks a port def the same way, then the New port
+  window; ✕ deletes a port and its wires; ⚠ for a port with no port def. Deleting goes right to
+  left: an item an action uses, then the port def's item, then the item
+  def. The library's are read-only here. **Action defs** [action def] (2026-12-01: "an action def and a perform
+  action tab"): what the part def can do, with no ports: the action defs
+  it performs, and the design's that nothing performs or uses yet (a new
+  one). Each a group: its header says where it is performed here, who
+  else performs it, and whether it is broken down on a sheet (an action
+  def has one breakdown wherever it is performed: give each level its
+  own); Description, **Rename…**, ✕; its Items (direction, name, item def:
+  **+ Item** picks a direction and an item def, named after it); **+
+  Action def**. **+ Existing action def…** performs one the design has
+  already (another part's, or one nothing performs; not a scenario) under
+  a name of its own (a second crossbar's ForwardWrite). **Perform actions** [perform action usage]: each action
+  def with this part's performs of it; **+ Perform action** (each item's
+  only fitting port set with it); a row per item, its Port and the port's
+  Item chosen from what carries its item def that way; ✕ on a perform or
+  on the group. The core refuses a step that would put an action inside
+  itself. "Define actions of …" in the walk opens Action defs. Clocks and
+  resets are not offered: they are nets, not data.
+- **What a port carries** comes from its interface: the library's
+  interfaces declare the standard protocols' items (AXI4-Lite: `write`,
+  `writeResponse`, `readRequest`, `readData`; SPI, I2C, UART, MDIO, RGMII,
+  JESD204, AXI4-Stream, Discrete's `level`, ...), and the mirror role
+  carries them with in and out swapped. A design's own interface gets its
+  items with **Items of …** (right-click one of its ports): direction,
+  name, item def (a new name makes it next to the interface).
+- **Footprint** (the banner's button) shows the action on the sheet: the
+  parts that perform its steps with their step numbers, the wires its items
+  travel on thicker, the rest dimmed, and a red dashed line for each item
+  with no wire. Pressed again, it hides it.
 - All three follow every change; the data is the core's, as
   `ha report actions` prints it.
 

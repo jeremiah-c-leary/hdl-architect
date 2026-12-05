@@ -1108,7 +1108,7 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   needs a target to start from. The device can be set only in the Start
   box (the user left it empty in step 1) or by `ha op set_device`.
   Estimate… on a block says "no target device".
-- 21:38 The user chose option 1: a small fix in HA 2 (blocker).
+- (21:36 to 21:42, time not taken) The user chose option 1: a small fix in HA 2 (blocker).
 - 21:42 Fix built on branch `choose-device` (from `trial-fixes-a`, in a
   separate worktree) and merged into the trial branch: with no device,
   the banner says "No target device." with **Choose a device…**, which
@@ -1117,3 +1117,836 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   device comparison works without a target. Tests: 232 Python, 114
   browser (a new one drives it from the keyboard), all pass. The user
   to restart the server (Python changed) and reload.
+- 21:47 "That worked. I was able to select the XCZU5EG and now the estimate option works in a right click popup." The model file has `attribute device : XCZU5EG`. Blocker cleared.
+- 21:49 What went well: "The hierarchy shows which blocks are not estimated also."
+- 21:57 Before estimating, the user's walkthrough of a wanted feature:
+  "One thing that I crave is having a series of examples with resource
+  estimates. I need to estimate the MB_CTRL block. I have never written
+  one before so I have no idea how big it could be. I have read what it
+  needs to do. I click on a [relative estimates] button. <A window comes
+  up and a series of blocks are shown along with their resources (1 GbE
+  MAC, 10 GbE MAC, 40 GbE MAC, QDMA IP, AXI4 crossbar, AXI4 FIFO, SPI
+  controller, UART, I2C master, etc.)> I review the list and look to see
+  what matches best. The 40G MAC (35k LUTs) is too big, so is the 10 GbE
+  MAC (5k LUTs). The AXI4 crossbar doesn't really fit the function I am
+  estimating. The SPI controller is close and so is the UART. There is
+  some coordination between the four motor controllers and there are
+  four of them. So maybe 4 UARTs and half a SPI controller, then round up
+  to the nearest 1000 LUTs and FFs."
+  - Candidate feature: estimating by comparison with reference blocks.
+    Claude's design in the reply. (The example describes MOTOR_CTRL; the
+    user named MB_CTRL.)
+- 22:06 "After the trial. I will just make up numbers here from my
+  experience. The source of the estimates I get from building Vivado code
+  out of context and from past resource estimate reports. But having them
+  all in one place and the ability to filter against what I have done
+  before would be invaluable. Especially if I can compare against like
+  functions."
+  - Decided: estimate by comparison after the trial; references from
+    out-of-context Vivado builds and past resource estimate reports.
+- 22:06 "I wonder if there should be a resource estimate view that shows
+  you all the unique blocks that need estimating. I could instantiate
+  multiple SPI masters, but I only need a single estimate for all of
+  them. Same with crossbars. If I have five 1-subordinate 4-manager
+  crossbars, I only need to estimate one of them. That would be based on
+  the [part def] and the hierarchy probably doesn't matter. I just need
+  the list of things to estimate."
+  - Claude: estimates already belong to the part def (one Estimate… for
+    every instance), and the core already totals by definition
+    (/api/resources "definitions"); the view would be a list of leaf part
+    defs, each with its instance count and status, unestimated first.
+    Candidate fix.
+- 22:10 "Maybe there is a button to the right of [Hierarchy] called
+  [estimate], or the button that says '16 not estimated' could go to that
+  view. The list would also help because I don't need to navigate
+  through the hierarchy searching for [part usages] that are not
+  estimated." Candidate fix updated: the banner's "⚠ N not estimated"
+  (today it opens Hierarchy…) opens the To estimate list.
+- 22:11 Estimates started: "starting the estimates now".
+- 22:16 "I just got lost on what I had estimated and what I didn't, so I
+  had already backtracked." The To estimate list (22:06) needed within
+  five minutes. Claude listed the leaf part defs from the file: 13 of 16
+  estimated; left: CommXbar, RCVRCTRL, TLMCTRL (all in
+  EXTERNAL_COMMUNICATION_SUBSYSTEM).
+- 22:18 "I am done." `ha report resources`: 10,250 LUT, 17,300 FF, 10
+  BRAM36 (RCVR_CTRL 5, TLM_CTRL 5), no DSP: 9% / 7% / 7% of the XCZU5EG.
+  `ha report devices`: fits every device; smallest XCZU1CG (27% LUT). No
+  margins set (budget = whole device). `ha check`: model ok.
+- End of step 6: 21:36 to 22:18, 42 minutes elapsed. In it: the
+  no-device blocker and its fix (21:36 to 21:47, the user waiting), the
+  estimate-by-comparison and To estimate list discussion (21:57 to
+  22:11), and the estimating itself (about 7 minutes: 22:11 to 22:18,
+  16 leaf part defs, with one backtrack for lost track).
+  - HA 2 friction: no way to choose a first device (fixed); no list of
+    what is left to estimate (the user lost track within five minutes).
+  - Wanted: estimating by comparison with reference blocks (after the
+    trial); a To estimate list by part def, opened from the banner's
+    "⚠ N not estimated".
+- 22:19 (After step 6.) The PS's estimate (1000 LUT, 1500 FF) is the AXI4
+  to AXI4-Lite converter: "I usually put the AXI4 to AXI4 Lite converter
+  in the PS block diagram. I should make it a separate entry."
+- 22:23 Noted, not done: the AXI4 to AXI4-Lite converter(s) as their own
+  VendorIp part(s) between the PS's FPD_CSR ports and the crossbars, with
+  the PS's estimate moved to them. Library gap: no full AXI4 interface
+  (only AXI4-Lite and AXI4-Stream); candidate fix (group E).
+- 22:23 What went well: "This was one of the quickest steps. In my process
+  this takes a while. I have to run a Visual Basic macro to generate the
+  resources table in Excel. I can literally watch each row being
+  generated so it takes a while." (The roll-up and device fit follow
+  every edit.)
+- 22:26 Break. "At this point I would have enough to do the bid. The rest
+  could be done if the bid is won. The architecture could change between
+  the bid and being awarded, that has happened more than once."
+  - Finding: steps 1 to 6 are the bid: ports, PS, scenario titles,
+    breakdown, estimates and device. A milestone the tool could mark.
+  - Candidate: keep the bid's model as a baseline (a git tag, or a saved
+    copy) and show what changed since it (a model compare), for when the
+    architecture changes before award.
+- 22:35 Tagged `bid` at the user's request (the model as bid: end of step
+  6). "Being able to compare what was bid against what will be executed
+  would be helpful." Candidate: a bid-vs-now compare (parts, connections,
+  estimates, device), against the tag.
+- 2026-11-29 08:23 Totals to the bid (from this log): about 355 minutes of work (5.9
+  h; about 5.3 h without the blockers and step 6's discussion), 568
+  elapsed. The user: "It is definitely easier than the Visio/Excel method
+  I have used."
+- 09:10 (Before step 7, designing HA 2's actions view.) The user: an
+  actions banner under the resource banner ("looks good"); "Actions…"
+  opens a window like Devices… ("we will need a lot of real estate");
+  "we should use the SysML term for what the collection of [actions] are
+  and I keep forgetting what it is." A user-made behavioural hierarchy of
+  the actions, numbered (1.0 Status and Control: 1.1 External
+  indicators, 1.2 External control, 1.3 External device configuration
+  by device, 1.4 Communication status; 2.0 PPS; 3.0 Operational; 4.0
+  Communication links: 4.1 Receiver, 4.2 Telemetry), with status and
+  statistics per action: "a single list of actions is not enough for a
+  person to understand what the device does." The Performs side panel
+  and the footprint banner would go. "Is this too much for HA2 to
+  manage? Does it belong somewhere else? ... Honestly, as I wrote out
+  the example above it seems like an overwhelming amount of work for
+  this example."
+  - The outline also changed the design: telemetry transmit split by CTS
+    asserted/deasserted; "Software checks telemetry can be sent" added;
+    "what GNSS_FIX actually means" asked.
+- 09:15 "I want to understand the taxonomy of performed actions and actions etc... It doesn't sound like my numbered tree is an [action decomposition]. It is a functional breakdown in MBSE terms, but is it an [action decomposition]? Can you educate me on this so I can assess if this is the way forward?" Claude explains (from knowledge of SysML v2, no source opened): composition vs specialization vs package membership; the tree is partly each.
+- 09:45 The user worked "Software enables IMU scheduled reads" bottom up:
+  read/response/write action defs for PS (FPD_CSR_1), the top crossbar
+  (S1 to M1), the sensor crossbar (S0 to M0), and "enable IMU scheduled
+  reads from CSR" for the sensor subsystem, the IMU subsystem and
+  REG_FILE; the path PS.AD3, xbar.AD3, sensor_xbar.AD3, reg_file.AD1;
+  "AD2 = ??? Do I take this into the IMU_SEQUENCER". Asked whether each
+  step is an action def, whether the four together are an action def or
+  usage, whether perform action adds them to a part def, and: "I don't
+  see how 3.0 Operational is an [action def] though. It is a collection
+  of [action defs] that describe how software interacts with the FPGA
+  code. Software can do any of these in any order."
+  - Claude agrees on 3.0: nobody performs it as a whole, so it is filing
+    (a package), not an action; the decomposition is the walk below each
+    scenario. Recommendation changed from decomposition to packages for
+    the tree.
+- 09:59 Claude wrote SENSORXBAR as SysML text (general action defs
+  ForwardWrite, ForwardReadRequest, ReturnReadResponse; port items;
+  perform action usages per manager port; flows) and, with SysON started
+  by the user, checked it in SysON project `sensor-xbar-example`: the
+  part def specializes VendorIp and Crossbar; 5 ports with their items;
+  4 perform action usages typed by the 3 defs (ForwardWrite twice); all 8
+  flows resolved at both levels (S0 to forwardWriteToM0, writeCommand to
+  command). Not an HA 2 file; nothing in the drone model changed.
+- 10:29 Learning SysML actions with the user (multiple ins/outs; waiting for a second input). Claude checked a DacConfigure example in SysON (`sensor-xbar-example`): an AcceptActionUsage (`action waitForGo accept go : GoSignal;`) and five successions from start to done all resolved. HA 2's schema has succession flows but no accept action: a candidate if scenarios that wait mid-way are wanted.
+- 10:31 "Framing action defs in terms of Gherkin is helping me align with the SysML definition. I think I got the action def down."
+- 10:48 The user asked whether DacConfigure needs an in for the discrete. Claude: yes; checked in SysON a DacConfigure2 (in item go; inner flows from each writeRegN.spiFrame to the def's spiFrames, which the first version lacked) and a DacController part def performing it with flows from its ports: all names resolved. Open, not verified in the spec: how an accept with no `via` is tied to the def's `go` input.
+- 10:58 How a step ties to its performer: HA 2's convention (core/actions.py) is an [allocation] in the part def that performs the scenario (`allocate readTemperature.readSensor to temp_if;`), the part's def performing the step's action def. Claude checked a drone-shaped example in SysON: two AllocationUsages (enableImuReads.forward to SENSOR_XBAR, enableImuReads.enable to IMU_CONTROL_SUBSYSTEM) resolved.
+- 11:21 The user: "Wouldn't SysML need to know which [action usage] to use
+  since SENSOR_XBAR is a crossbar?" (SENSORXBAR performs ForwardWrite
+  once per manager port.) Claude: yes; allocating to the part is
+  ambiguous. SysML can allocate the step to the part's performed usage:
+  `allocate enableImuReads.forward to SENSOR_XBAR.forwardWriteToM0;`,
+  checked in SysON (the end resolves to the PerformActionUsage).
+  - Finding (HA 2 bug, likely a step 7 blocker): HA 2 allocates a step to
+    the part only, and core/actions.py performance_of takes the part
+    def's FIRST perform of the step's action def. A part performing one
+    def several times (a crossbar, once per manager port) always resolves
+    to the first, so its ports and hops would be wrong for M1 to M3.
+  - Candidate fix: allocate to the perform usage (part.perform), and the
+    walk records which one (the exit picked).
+- 12:xx to 13:33 (times not taken before 13:04) Design of the step 7
+  blockers with the user: the actions banner and the Actions… window
+  (walkthrough and mockup approved; the user said yes to empty groups, an
+  action next to groups, and Ctrl+Enter to open). Claude built them on
+  branch `actions-window` (from choose-device), 13:04 to 13:33:
+  - the allocation names the perform usage (`part.perform`); the walk
+    menu names each perform usage when a part performs a def more than
+    once; New action… with a def the part already performs makes another
+    perform usage (forwardWriteToM1);
+  - schema 0.12: packages inside packages, a group's name readable text;
+    the generated SysML qualifies references into them; checked in SysON;
+  - the banner (open action, status, "N of M walked", Sequence, Steps,
+    Footprint, ✕) and the window (groups, keyboard outliner, Properties…);
+    the Performs panel and the footprint bar removed.
+  Tried on a scratch copy of the drone model (37 actions, grouped from the
+  keyboard, `ha check` ok). Deviations from the walkthrough, reported: Tab
+  on an action files it into the first group below it (a group's own
+  actions come before its groups); readable action names are shown from
+  the identifier (`Software_arms_motors`), not stored.
+- 13:35 The user: merge it in ("I will restart the server and play with
+  it before starting step 7"), and the drone file may move to schema 0.12
+  when the first group is made. Merged into the trial branch (e1b3774);
+  245 Python tests pass there, `ha check` on the drone model ok.
+- 13:40 Trying the Actions window before step 7 (server restarted). The user
+  asked what ✕ on the actions banner does (closes the action; Esc or the
+  pressed view button only closes the dock). Possible candidate: the ✕
+  reads ambiguously; the user wants to try the rest first. "I do kind of
+  like these banners. The resource banner keeps the resource front and
+  center. We will see how the actions banner works out."
+- 13:42 Opened Actions…. "The [+group] should open an HA2 window and not a
+  browser window to get the group name." Candidate (joins C.16 and 32:
+  HA 2's own windows, not prompt()): + Group, Enter, Rename and + Action
+  ask by the browser's prompt today; Properties… is already an HA 2
+  window. Not a blocker.
+- 13:48 Asked how to make a group under a group (Claude: Enter, then Tab;
+  no "New group inside" yet: possible candidate). Then: "creating the
+  hierarchy is very keyboard friendly. I appreciate that"
+- 13:52 Filing actions: Tab did not reach 1.3.3 Barometer (it files into
+  the first group below); the user found the key tips at the bottom and
+  used Alt+arrows (one place per press). "can I select more than one
+  action and move them?" Not yet: candidate (Shift+click / Shift+arrows
+  to select several, then Move to group or Alt+arrows for all; the
+  walkthrough had promised Shift+click and drag of several).
+- 13:5x Right-click Move to group "is working well". 13:59 All 37
+  actions filed (5 top groups, 1.3 with four device groups); the user
+  will add more groups and asked for Claude's view.
+- 14:20 The user reorganized (3 top groups: status and control,
+  Operational, Initialization; pairs grouped together; 39 actions, two
+  new: "Software checks if telemetry can be sent", "software sends
+  message to GNSS") and asked for a review.
+- 14:26 The user merged the two GNSS actions; done making action defs for
+  now ("There are enough here to test out the process"). Interrupts:
+  "they will be part of the [action defs]" (each walk shows the
+  interrupt it uses). End of the Actions-window tryout, before step 7.
+- 14:3x Before step 7 the user asked whether an action def's first step
+  can come from inside the FPGA (a register read starts at the PS's
+  FPD_CSR_1). Claude: in SysML yes (a step on PS); in HA 2 no, a blocker:
+  the walk starts only at a sheet port, and PS is IP (HardMacro), which
+  "brings its own actions" (decision 13) but performs none, and HA 2 has
+  no way to give it any. Proposed: start the walk at a part's port, and
+  let New action… make actions on IP defined in the design's own files.
+- 14:38 The user: "the AXI4LITE_XBARs are IP also. I'm not sure we have a
+  strategy for handling the creation of IP at the moment. Maybe we
+  address that now...having IP for the xbars would have helped with
+  building the block diagram. I would have had all the ports and the
+  behaviors, etc... Same with the PS. It puts step 7 on pause."
+  Step 7 paused (not started). Facts: the design's four crossbar defs
+  (AXI4LITEXBARS1M2, ControlXBAR, CommXbar, SENSORXBAR) and PS were made
+  by hand in the design's file, ports only, no behaviours; HA's shipped
+  library has kinds and port defs but no IP; examples/fpga_one has one
+  package per IP (ip/axi_crossbar: ports, @IpConfig, @Provenance, no
+  performs).
+- 14:42 The user, on IP and beyond: "It seems we need something to define the
+  actions of [part defs] like timestamp. It would be the same thing we
+  would use for IP, but I think we need something. I believe we would need
+  to define the [part defs] actions before they can be used in a....forgot
+  the name, but when you chain the [part usages] together. I think before
+  I said we could just create them on the fly, but now I am not so sure.
+  Now it feels like we need to define them first and then we can use
+  them." (A turn from decision 13's top-down "a step on a part makes it
+  perform the action" toward define-first.)
+- 14:51 Decided (the user): "I don't think the walkthrough should create new
+  actions on [part defs]." One window to define a part def's actions,
+  for any part def ("so we can work with timestamp"); IP later
+  ("Anything we decide will apply to IP because each IP is also a [part
+  def]"). Claude to write the walkthrough and mockup before building.
+- 15:05 On the walkthrough of the part def's Actions window: no shortcut key
+  ("Keyboard shortcuts should be thought of holistically": right-click
+  only); starting the walk at a part's port left for later ("focus on
+  creating the actions first"). Asked: "Where does RegisterWrite get
+  defined?"
+- 15:09 Decided (the user): item defs for standard protocols go in HA 2's
+  interface library, "so IP and a project can use the same [item defs] so
+  everything will connect"; a project's own (TimeStamp) with its own
+  interfaces. (The library's PortDefs has 11 families, no item defs yet.)
+- 15:12 Decided (the user): items declared on the interface (port def), the
+  port picked first in the Actions window; a design's own interfaces get
+  an Items section (New interface…, Properties…); AXI4-Lite gets a
+  RegisterWriteResponse item. Interrupt as Level or its own item def: not
+  answered yet.
+- 15:18 Interrupt: no item def of its own (nothing needs to tell it apart;
+  the meaning is in the usage's name, like irq : std_logic). The user:
+  update the drone's library port_defs.json; "the walkthrough is good
+  enough to build and then I can provide feedback." Claude builds branch
+  part-actions (from actions-window).
+- 15:18 to 15:43 Claude built branch part-actions (from actions-window):
+  interface items in the library (17 item defs; AXI4-Lite write,
+  writeResponse, readRequest, readData), core/port_items.py (what a port
+  carries, its interface's included; the mirror swaps them), the part's
+  Actions… window (port first, then an item it carries), Items of … on a
+  port, set_interface_items; define first in the core (a step on a part
+  that does not perform its action def is refused; the walk's New action…
+  became "Define actions of …"); decision 13 revised in HANDOFF.md.
+  Checked in SysON: flows to csr.write on an Axi4LiteSubordinate (the
+  mirror's items written out) and to fpd.write on an Axi4LiteManager (the
+  item inherited from MemoryMappedManager) resolve. Tried on a scratch copy
+  of the drone model: TIMESTAMP's enableCounter (in csr · write, out csr ·
+  writeResponse), ha check ok. Deviation: New interface… does not open the
+  Items window afterwards (it collided with the New port window that
+  follows); use Items of … on the new port.
+- 15:43 Merged into the trial branch. Edit outside HA 2, at the user's request
+  (14:5x, "Go ahead an update the port_defs.json file"): the drone's
+  library/port_defs.json replaced by the new library's (it was identical to
+  the old one). `ha check` on the drone model: ok.
+- 16:54 Trying the part's Actions… window, + Action. The user: "i'm not
+  sure the a list of all the existing action defs is useful". The action
+  def field lists every [action def] in the model, the 39 scenarios
+  included, which no part performs. Candidate fix (not a blocker).
+- 17:12 The user added enableTimeStamp on TIMESTAMP (an in line, csr ·
+  write). Friction: "the "csr - write : RegisterWrite" is too confusing."
+  Wants a table (Direction, Port, Item), the [port usage] picked first and
+  then one of the [items] it carries, two clicks, + new. "Part of me wants
+  to follow SysML in this... I just added enableTimeStamp, but that is a
+  [perform action ???] and an [action def]? Maybe that is where I am
+  confused." Claude explains the two elements and mocks up the table.
+- 17:14 to 17:28 The user: "yeah, please build the table...I feel we are in
+  the phase where I'm not sure exactly what I want so we will be
+  prototyping for a bit." Claude built it on part-actions (c2512ef, merged
+  aa71227): a table per action (Direction, Port, Item, Item def), + Item
+  (direction, then port, then the port's item, picked when only one),
+  + Action asks only the action def's name (the list of all action defs
+  dropped: the 16:54 candidate fix), Perform again…, and a note naming the
+  ports that carry no items yet (TIMESTAMP's five timestamp ports:
+  TimeStampSource has none). Tried by keyboard on a copy of the drone
+  model; browser tests 123/123.
+- 17:36 The user: "that feels better. How do I set the types on the
+  timestamp [port def]? I thought I did create the timestamp item."
+  TimeStampSource has the signal `out time : LogicVector` (width 64),
+  from step 2, and no items: a signal (a wire) and an item (what travels)
+  look alike in the windows. Claude points to Items of TimeStampSource….
+- 17:44 The user added out time : TimeStamp with Items of TimeStampSource…
+  and saw it offered. Friction: closing the Actions window to find the
+  right-click menu. Idea (the user): "a [package] window with tabs for the
+  parts of the package: [Item] [action def] [part def]", with a tab
+  flagged when something is incomplete (TimeStampSource had no item).
+  Claude mocks it up; nothing built.
+- 17:49 Edit outside HA 2, at the user's request ("could you delete the
+  TimeStamp item I created? I would like to see what it feels like if it
+  is not there and I have to add it"), made with HA's own operations:
+  set_item_port (enableTimeStamp.TimeStamp no longer by timestamp1) and
+  set_interface_items (TimeStampSource: no items). Kept: EnableTimeStamp's
+  out item TimeStamp, now with no port. The user had named the item
+  TimeStamp with no item def (name and item def look alike in Items of …).
+  ha check: ok. Backup in the scratchpad. The user asked for the package
+  window (tabs) to try; Claude builds it.
+- 17:5x The user, mid-build: "it feels as if we arranged the tabs from left
+  to right in the order in which information is defined in the package
+  based on dependencies, then I would know I could work on a tab if
+  everything to the left of it was good." Tabs: Items [item def],
+  Interfaces [port def], Actions [action def], Parts [part def].
+- 17:50 to 17:54 Claude built the package window on package-window (b3b4e8e,
+  merged 4189891): top bar Package; a tab per kind, ✓ or ⚠N, opens on the
+  first tab with a ⚠; To do says why; Items… and Actions… fix a row from
+  there (the Actions window opens over it). Ports no action uses are
+  listed on Parts but not flagged (Claude's default; the user did not
+  answer). On the drone model: Items ✓, Interfaces ⚠3 (UartTX,
+  DShot600Out, TimeStampSource carry no items), Actions ⚠1
+  (EnableTimeStamp's TimeStamp has no item def), Parts ⚠1
+  (enableTimeStamp.TimeStamp travels by no port). Browser tests 126/126.
+- 18:01 The user: "how do I open the package of timestamp?" TIMESTAMP has no
+  package of its own: it is one of the 21 part defs in DroneControlFPGASys,
+  which the Package window shows whole. Expectation noted: a part def
+  (like an IP) has its own package (ties in with the deferred IP strategy).
+- 18:10 The user: "this is not turning out how I thought it would. Wouldn't
+  each part def be in its own package? Maybe it doesn't need to be, but I
+  am looking for a way to collect all the information about timestamp so I
+  can set it's [action defs]." The package window is design-wide; the user
+  wanted one part def's view. Claude proposes a part def window (tabs
+  Ports, Actions, in dependency order) in place of the Actions window.
+- to 18:15 The user: "yes, build the part def window". Claude built it on
+  part-def-window (6e55cce, merged ae4ecbb): the part's Actions window
+  became the part def window (right-click a part ▸ Open TIMESTAMP…; Open…
+  on the package window's Parts), tabs Ports then Actions, ✓ or ⚠N, opening
+  on the first with a ⚠. Ports: each port's interface and the items it
+  carries, ⚠ when none, Items… on the row. On a copy of the drone model:
+  Ports ⚠5 (the five timestamp ports), Actions ⚠1; Items… on timestamp0
+  with out time : TimeStamp made Ports ✓ and offered the timestamp ports
+  for out rows. Browser tests 126/126.
+- 18:37 The user stopped for the day ("I need a break. I will pick this up
+  tomorrow."). Not yet tried: the part def window. Open: Items… on a
+  library interface (csr) edits the library (read-only?); Items ✓ on an
+  empty tab; signal vs item look alike; per-part-def packages (IP).
+- 20:24 (after the break) The user: "I added TimeStamp as an item but the to do still says
+  "TimeStamp has no item def", how do I set the item def for it?" Again
+  the item is named TimeStamp with the item def left blank (the second
+  time: the Items window's name and item def boxes are not told apart).
+  And the action def's item copied the port item's (missing) item def
+  when its row was made; nothing sets it later except ✕ and + Item again.
+  Candidate fixes: column headings in the Items window; an action item
+  with no item def takes its port item's when it gets one.
+- 20:26 The user: "oh, the box on the right is really small and I didn't
+  know what to do with it" (the item def box in the Items window).
+- 20:25 to 20:28 Blocker fix (it caused the same wrong model twice):
+  the Items window's item def box sat in the 2em column of the signal
+  rows' grid. Own columns with headings Direction, Item, Item def, wider
+  boxes, examples as placeholders (items-window-fix, merged). Meanwhile
+  the user set the item def: TimeStamp : timestamp (item def made).
+  EnableTimeStamp's TimeStamp item still has no item def (the row copied
+  none): ✕ and + Item again, or the candidate fix.
+- 20:33 The user: "could you add an item tab to the left of Ports and
+  that is where the item will be defined. Then on the ports I just select
+  the items it carries and the direction?" Claude mocks it up first.
+- 20:3x to 20:40 The user: "go ahead, keep Items… for now,
+  description is enough". Claude built branch items-tab (merged): the part
+  def window's tabs Items, Ports, Actions; + Item def (core add_item_def,
+  in the design's interfaces package); on Ports, + picks a direction and
+  an item def for the port's interface (named after it, every port of the
+  interface, swapped for a mirror port); library interfaces read-only
+  there; an action item with no item def shows ⚠ none. Tried by keyboard
+  on a copy of the drone model (TimeStamp made, picked on timestamp0, all
+  five ports and RCVRCTRL's TimeStampSink port carry it). Python 249,
+  browser 127 tests pass.
+- 20:43 The user: "I would like the ability to add or delete items on
+  the items tab that do not come from the library. I want to be able to
+  move from left to right filling out what I need."
+- to 20:46 Claude built branch delete-item-def (merged): ✕ on the
+  design's item defs on the Items tab (core delete_item_def: refused for
+  the library's, and while something is typed by it, naming what); + Item
+  def under the table. Python 250, browser 127 tests pass.
+- 20:58 The user: "I can't delete the timestamp item def or the existing
+  assignment of timestamp on the timestamp1 port usages. I would like
+  another tab after items called port defs... add or remove port defs.
+  Then the Ports tab make Port Usage, and that is where we will assign
+  port defs to port usages. I feel like I need to see every step going
+  left to right and maybe I will combine them later, but this way the
+  method will get ingrained in my head the more I do it."
+- to 21:05 The user: "okay, I see that and it makes sense on why I
+  couldn't delete them. Yes, please build it." Claude built branch
+  port-defs-tab (merged): tabs Items, Port defs, Port usages, Actions.
+  Port defs: interfaces with their items (picked there), + Port def (New
+  interface…), ✕ both roles (core delete_interface). Port usages: each
+  port's port def picked in a list, + Port usage, ✕; ⚠ for no port def.
+  Meanwhile the user had removed the TimeStamp item and the timestamp item
+  def (TimeStampSource carries nothing now). Python 251, browser 127 tests.
+- 21:19 Server restarted. The user: "That felt pretty good going left to
+  right. Port defs indicates 2 issues but those are unrelated to
+  timestamp...hmmm...I added another action def called UpdateTimeStamp.
+  Please review." Made with the tabs: item def TimeStamp, TimeStampSource
+  carries out timeStamp, EnableTimeStamp (in write by csr),
+  UpdateTimeStamp (five out items, one per timestamp port). Claude reviews
+  dataflow: no write response, one action with five outputs vs Perform
+  again per port, the ⚠2 counting other parts' port defs.
+- 21:28 The user: "If you could filter the port defs to only those this
+  part def uses that would be good. Any new port def added would obviously
+  apply to the part def since every part usage uses the same part def. I
+  added readTimeStamp and it was pretty easy. I also added the
+  writeResponse back to EnableTimeStamp. I would like to try working on
+  the crossbar next to see how it feels."
+- to 21:30 Claude built port-defs-filter (merged): Port defs lists this
+  part def's port defs, and the design's no port uses yet (new ones);
+  either role picks items from its side. TIMESTAMP: Port defs ✓ (was ⚠2).
+  Browser 127 tests pass. Next: the user tries a crossbar's actions.
+- 21:54 The user added ForwardWrite and ForwardReadRequest to
+  AXI4LITEXBARS1M2 (three performs each, s1 to M0/M1/M2, by Perform
+  again…) and asked for a review. Idea (the user): group the actions by
+  [action def]; + Action makes the action def, + Perform Action makes a
+  [perform action usage] under it; the first perform defines the items
+  (+ Item), the rest only choose ports; "the [flow] is being wrapped up in
+  this also but the user doesn't need to know about that." Claude reviews
+  and mocks it up; nothing built.
+- to 22:02 The user: "yes, please build it." Claude built branch
+  action-groups-by-def (merged): the Actions tab grouped by action def;
+  + Action makes the group (no perform until + Perform action, so nothing
+  is written yet), + Perform action under it (suggests forwardWrite, then
+  _2); + Item and item ✕ on the first perform only; ✕ on a group (core
+  delete_part_action_def, one undo step). Also fixed: a saved row offered
+  port items of another item def (writeResponse could travel as
+  readData); now only items of its item def, so a further perform needs
+  only its ports. Python 252, browser 127 tests pass.
+- 22:16 The user: "I was able to create the first forwardReadResponse_M0
+  without having to delete and recreate. This is working really well. I
+  was able to create six [perform action] really easily."
+- 22:20 The user added ForwardWriteResponse; review asked. AXI4LITEXBARS1M2
+  now has 4 action defs x 3 managers = 12 performs, all connected:
+  requests s1 -> Mn, responses Mn -> s1. No gaps found. The other three
+  crossbars would need 12 + 8 + 16 more performs by hand (IP evidence).
+- 22:24 The user added an action to PS "to start the write sequence":
+  FpdCsr1RegisterWrite (out write by FPD_CSR_1). Review: path PS.FPD_CSR_1
+  -> xbar s1 -> forwardWrite_M2 -> timestamp.csr complete one way; no in
+  writeResponse on the PS action; action def named after its port (a
+  second for FPD_CSR_2 vs Perform action). This also answers the deferred
+  "walk starting at a part's port" question with a PS action.
+- 22:29 The user (Steps tab of a scenario): "We need to remove the Action
+  def from the steps page and do the lookup under Action so it pulls the
+  [perform action] name. Right now I get three forwardWrite options and I
+  can't tell them apart."
+- 22:3x The user: "I was able to build the steps, but I could not walk the
+  sequence. I'm assuming because HA2 doesn't support starting on a [part
+  usage]" ... "so the sequence doesn't draw and the footprint doesn't
+  work." Confirmed: the walk starts only at a sheet port; the scenario
+  (software enables the timestamp counter) starts at the PS. Blocker for
+  step 7: Claude adds starting the walk at a part (the deferred item).
+- to 22:37 Claude built branch steps-perform-column (merged):
+  Steps tab Action column lists the part's perform actions (Action def
+  column gone; core set_step_perform); the walk can start at a part before
+  its first action; steps are named after the perform picked. Found and
+  fixed the actual blocker: a step in a scenario filed in a group was
+  refused on save ("'imports' was unexpected" on the nested package), so
+  no step could be added to any filed scenario. Imports now go on the
+  file's package. Tried on a copy of the drone model: PS ▸ xbar
+  forwardWrite_M2 ▸ timestamp enableTimeStamp ▸ xbar
+  forwardWriteResponse_M2 ▸ PS, which stops: no PS action takes
+  writeResponse in. Python 255, browser 127 tests pass. Not checked in
+  SysON: a nested scenario's step naming an action def of its file's
+  package unqualified.
+- 22:41 The user (Steps tab of "software enables timestamp counter", two
+  steps added by hand): "could we filter the part usage to match what is
+  possible... the only part usage is timestamp. Maybe that could be filled
+  in automatically?" Also seen: rows added by hand are not linked to the
+  step before (no hop). Claude makes + Action follow the walk.
+- to 22:48 Claude built branch steps-follow-walk (merged): + Action in
+  the Steps tab follows the walk (next part filled in, the only choice;
+  its actions that take the arriving item; the pick is a walk step,
+  linked). The walk's menu narrows to the arriving item too: at the
+  crossbar after enableTimeStamp, only forwardWriteResponse_M2 (before:
+  forwardReadResponse_M2 first). Browser 127, Python 255 tests pass. Only
+  browser code changed: reload.
+- 22:53 The user: "I think I will stay with clicking the part for now,
+  although clicking the port would allow us to narrow the options to what
+  is defined since we are now forcing the user to define all the actions
+  of a part def when before we were not." Candidate (not built): the walk
+  by clicking the exit port; with define first, a port click picks the
+  one action (or few) that leaves by it.
+- 22:55 The user added FpdCsr1WriteResponse (a second PS action def: in
+  writeResponse by FPD_CSR_1) and walked it; review asked. "software
+  enables timestamp counter" is a complete round trip: 5 steps, each
+  allocated to its perform, the 4 hops linked (succession flows). First
+  scenario of step 7 walked end to end.
+- 23:00 SysON check (at the user's request), project drone-step7-check:
+  the generated text for the scenario and what it uses (PS, the crossbar,
+  TIMESTAMP, their action defs and flows, the top's perform and
+  allocations; signals and other parts left out), copied from
+  `ha gen sysml`. Resolved: the 5 steps of the nested scenario to the
+  action defs of the file's package (unqualified names, no import in the
+  group), the 4 succession flows to the steps, and the 5 allocations to
+  scenario.step and part.perform (e.g. AXI4LITE_XBAR_S1_M2.forwardWrite_M2).
+- 23:01 At the user's request: deleted the SysON project
+  drone-step7-check and the test packages ActionsTreeCheck,
+  WifiPacketRouterFpgaSys and InterfaceItemsCheck in sensor-xbar-example
+  (the project's other elements kept).
+- 23:06 End of day. The user: "Things seemed a little out of hand
+  getting the actions down. It started with at least an hour learning how
+  actions are defined in SysML. That was valuable time spent though, and I
+  am still trying to get my terminology correct. Then a lot of time trying
+  to get a handle on how to display all the information we need in a form
+  that can be comprehended. The final form of the actions tab is what
+  really helped. We might have to go back over the other tabs. We should
+  also consider moving some right-click options into the window also. Then
+  we would have a single window that has all the information about the
+  [part usage] separated by tabs. Overall I think we did a good job, it was
+  just hard in the middle and I was getting a little discouraged. but now
+  I am hopeful again."
+  Next candidates: revisit Items / Port defs / Port usages in the Actions
+  tab's form (grouped, the defining row first); move the part's
+  right-click entries into the part def window.
+
+## 2026-11-30
+
+- 20:50 The user is back: "let's mock up the other tabs like the actions
+  tab". Claude mocks up Items, Port defs and Port usages grouped by
+  definition (nothing built).
+- 21:16 The user: "Is there a way to edit the attributes of the
+  TimeStampSource port def? Can I add or remove attributes currently in
+  HA2?" No: an interface's signals and settings are set once, in New
+  interface…; afterwards HA 2 edits only its items and each port's setting
+  values (Properties…). Candidate: edit signals and settings on the Port
+  defs tab.
+- 21:18 The user: "yes, mock up the whole Port defs tab". Claude mocks
+  it up (Items, Signals, Settings per port def; nothing built).
+- 21:49 Discussion (where definitions live vs what is shown). The user:
+  "I am concerned about providing extraneous information to the user that
+  does not apply to what they are doing... I don't think I care where it
+  lives in the SysML model. Under the [Package] button we could list all
+  the [items] and [port defs] defined." Decided: the part def window's
+  Items and Port defs tabs show only the non-library definitions this part
+  def uses, plus new unused ones; the library is left out; the Package
+  window keeps the design-wide lists. Claude updates the mockup.
+- 20:5x to 22:03 The user: "All the information I need about the port
+  def is now in one place... Yeah, I want to see how that mockup feels."
+  Claude built branch port-defs-tables (merged): Port defs groups (only
+  the design's own port defs this part uses, and new ones), each with
+  description, Rename…, ✕, and Items / Signals / Settings tables edited in
+  place (core set_interface_attributes); Items tab: only the design's item
+  defs this part uses, and new ones, descriptions editable. Tried on a copy
+  of the drone model: time 64 -> 48 bits, + Signal valid, + Setting
+  rate_hz. Python 256, browser 128 tests pass. Not done: the Package
+  window's Interfaces tab in the same form.
+- 22:12 The user: "yeah, it feels like actions now. Actions has
+  everything I need to create an action. Now Port Defs has everything I
+  need to define a port. For items, it is really just an identifier,
+  right? could you add a rename button or the [item]? Then I wouldn't have
+  to delete it if I mispelled something. This also supports the get
+  something in quick for a bid and then come back and define it later."
+- to 22:14 Claude built rename-item-def (merged): Rename… on each row
+  of the Items tab (rename_def; every item typed by it follows, the items
+  keep their names). Browser 128 tests pass. Reload is enough.
+- 22:20 For the IP discussion (the user, logged at their request): the
+  crossbar needs no Items or Port defs of its own (all library), so
+  defining it is only ports and actions. If TIMESTAMP became IP, its
+  package would hold the TimeStamp item def, the Time family,
+  TimeStampSource and TimeStampSink, its action defs and the TIMESTAMP part
+  def ("the source of time and brings it wherever it goes"); consumers
+  import the IP package for TimeStampSink (IP imports only the library,
+  subsystems import IP). Open: if time could come from elsewhere (another
+  time source), the item def and port defs go in a shared interfaces
+  package or the library instead.
+- 22:25 Port usages tab, the user: a Rename button ("I was inconsistent
+  with the output timestamp names"); grouped by port def "seems odd";
+  remove the Carries column (it is on Port defs); "Do we make clk, rst,
+  and csr so the user can't change it's Port def? You click the selector
+  and there are a lot of options. Maybe too many." Claude mocks it up.
+- 22:30 The user: "yes, build it, keep the order on the part. I like
+  the order of the part and then package and then the library. I probably
+  wouldn't be changing the clk, rst, and csr port def anyway so I would
+  want the port defs from the Port defs tab easily available."
+- to 22:35 Claude built port-usages-flat (merged): Port usages flat in
+  the part's order (no Carries), port def as text, Rename… (the sheet's
+  rename: wires, flows, clock pairings, layout follow), Change… (a short
+  list narrowed by typing: this part's port defs, the design's, the
+  library's by family, none). Tried on a copy: timestamp1 -> timestamp_1
+  (its flow and its wire on the top sheet followed). Browser 128 tests
+  pass. Reload is enough.
+- 22:37 The user on the Port usages tab: "yeah, i think that works."
+  All four tabs of the part def window now reworked.
+- 22:39 The user: "that took a bit, but I think we got there. How
+  about a retrospective?" Claude wrote retrospective-3.md (step 7 so far;
+  candidate fixes 49 to 64).
+- 22:47 The user's takeaways (in retrospective-3.md): scope the
+  choices to the level being worked on; all the information for the work
+  in one place; grouping is critical. "I think now I can move forward with
+  step 7."
+- 22:58 The user: a contact with Cameo (reads SysML v2) asked whether it
+  can read the model. Claude generated the SysML text (ha gen sysml: 6
+  files, zipped with a README, in the scratchpad) and, at the user's
+  request, loaded it whole into SysON (project drone-full-check; docs
+  stripped, FpgaDevices cut to the device used). All resolved: 30 part
+  defs, 49 port defs, 170 ports (162 typed, 8 untyped by design), 19
+  parts, 55 performs (incl. the quoted nested packages), 47 action defs,
+  61 items typed, 47 of 47 specializations, 124 connectors with both ends
+  (28 connections, 52 bindings, 39 flows, 5 allocations), 8
+  @ExcludeFromHdl; no unresolved typing or redefinition. Noticed:
+  TimeStampSource's time is width 2 in the model (file saved 22:10).
+- 23:04 The user: "did something happen to all my actions in the
+  banner? I just see the groups." Each group said 0 of 0 walked: the user
+  was on a subsystem's sheet, which performs no scenarios (all 39 are the
+  top sheet's). "that was it, I was on the subsystem sheet." Candidate fix
+  (65): on a sheet that performs none, say so and name the sheet that does,
+  instead of empty groups.
+- 23:10 The user fixed TimeStampSource's width on the Port defs tab:
+  "Not sure how that happened. But you can see how quickly I can fix it."
+  Cause unknown; candidate 66 stays as a suspicion (Type to LogicVector
+  sets width 2).
+- 23:11 End of day. The zip goes to the Cameo contact as generated
+  (with the 2-bit width; "We just need to see what happens when it is
+  uploaded into Cameo"). Next: step 7, walking more scenarios; the Cameo
+  result when it comes.
+
+## 2026-12-01
+
+- 07:21 The user: "On the 'New item def' window, the Description text box
+  should be larger. You can stretch it from the 'Description' text to the
+  end of the window." Done (wide-dialog-fields, merged): the part def
+  window's small dialogs (New item def, + Action, + Perform action,
+  Rename…) are wider, each field to the window's edge. Reload is enough.
+- 07:24 The user made item def ReceiverMessage and gave UartRX (the
+  mirror) an item, from EXTERNAL_COMMUNICATION_SUBSYSTEM's window: "it
+  worked really well." Saved as out receiverMessage on UartTX, so every
+  UART port carries it, the GNSS and telemetry links too (dataflow
+  review point; options given to the user).
+- 07:27 The user: "Is there a way to [specialize]? I don't want to have
+  to redefine the settings for each link." SysML: yes (port def :> port
+  def inherits signals, settings, items). HA 2: no way to make one, and
+  only items are inherited today (the VHDL generator and the settings
+  read a role's own attributes). Claude mocks up Specialize….
+- 07:32 The user (mid-build): "I think I understand something now...I
+  want to change the [item] for Interrupt [port def] to 'interrupt'. Can I
+  do that in HA2?" Interrupt is a port usage; its port def is the
+  library's BitOut/BitIn, item level : Level from the Discrete family (read
+  only here). The way: Specialize… BitOut (InterruptOut/In) with its own
+  item. Candidate: redefinition (out item interrupt :>> level), so the
+  specialized one does not also carry level.
+- to 07:34 Claude built specialize-port-def (merged): Specialize… on a
+  port def group (core specialize_interface: X :> general, and its
+  mirror); signals and settings now inherited through specialization in
+  the IR (VHDL), port settings and the settings check; the SysML mirror
+  specializes the general's mirror; inherited rows greyed "(from UartTX)".
+  Tried on a copy: ReceiverUartTX :> UartTX from the communication
+  subsystem's window. Python 257, browser 129 tests pass. Restart needed.
+- 07:38 The user walked "Data from RC receiver received": "It went really
+  well. The filtering of options on PS to just what is defined on the
+  Interrupt_1 pin was amazing. I didn't have to wade through actions that
+  did not apply." Two steps: EXTERNAL_COMMUNICATION_SUBSYSTEM
+  rxMessageOnReceiver (in receiverMessage by RCVR_UART_RX, out level by
+  Interrupt), PS interrupt1Asserts. Review: started at the part, so the
+  message coming in by the sheet's RCVR_UART_RX is not linked; PS's
+  interrupt3Asserts and interrupt4Asserts have no port yet. "It took me maybe
+  10 min."
+- 07:43 The user: "I thought I started the action on the RCVR_UART_RX
+  port. That was the first port I added. Maybe I am misunderstanding
+  something." (The subsystem's action gets receiverMessage by its
+  RCVR_UART_RX port; the walk itself started at the part, not at the top
+  sheet's RCVR_UART_RX edge port: two port usages of the same name.)
+  Fixed interrupt3Asserts and interrupt4Asserts. A missing scenario:
+  "Software reads message from receiver" (or part of the existing one).
+  Asked whether actions go on subsystems first, refined inside them later.
+- 07:47 Re-walked from the top sheet's RCVR_UART_RX edge port (the
+  click-by-click above). Checked: the scenario has its own in
+  receiverMessage; the top sheet flows RCVR_UART_RX.receiverMessage into
+  it; step 1's receiverMessage is bound to it; step 1's level feeds step
+  2 (succession flow); both steps allocated to their performs; PS's five
+  interrupt actions all say their port now. ha check: ok.
+- 07:53 On the subsystem's sheet the user could not find
+  rxMessageOnReceiver ("I do see there are 0 of 1 walked"). It is the
+  first row, shown by its action def's name, RxMessageOnReceiver, above 30
+  empty groups (all "0 of 0": the top sheet's scenarios). Same cause as
+  candidate 65: empty groups on a sheet are noise (scope the choices).
+- 07:55 The user broke down RxMessageOnReceiver on the subsystem's sheet;
+  checked: one step messageReceived (MessageReceived: in receiverMessage
+  by RCVR_UART_RX, out level by Interrupt), allocated to
+  RCVR_CTRL.messageReceived, bound to the subsystem action's own in and
+  out. ha check: ok. Review: RCVR_CTRL's TimestampMessage takes the
+  message and the time but gives nothing, and no step uses it; the UART
+  ports are still UartRX (every UART link carries receiverMessage).
+- 07:57 The user: "I struggled with adding it into the
+  MessageReceived. I don't think we have the order set for an action. We
+  have the items, but not the order." An action def's items have no
+  order; order inside an action is its breakdown (sub-actions and
+  successions). HA 2 breaks down only on a sheet (a subsystem), not inside
+  a leaf part's action. Candidate (67): steps inside a leaf's action
+  (capture time, stamp, raise interrupt), with successions.
+- 08:02 The user: log the action-order gap (67) and move on. "I see the
+  hierarchical sequence diagram is working. That is very nice." Not sure
+  whether to call step 7 done; some sequence diagram changes wanted,
+  mostly cosmetic. Asked whether deleting a group on the subsystem's
+  Actions window deletes it on the parent sheet.
+- 08:11 The user's sequence diagram list (candidates 68 to 73 in
+  retrospective-3.md): lifeline head without the part def; an expanded
+  lifeline keeps its box over its inner lifelines; a lifeline per boundary
+  port; action boxes one line; arrow labels without ": ItemDef" ("maybe I
+  just need to name the action better"); short names for part usages
+  (ECS), full name on hover.
+- 08:12 The user: "log them for now and we can decide later." (68 to 73
+  logged, not built.)
+- 08:13 The user: "I think I want to do a couple of more scenarios. I
+  want to push down into the IMU_CONTROL_SUBSYSTEM so I can see what
+  happens when I have to go down multiple subsystems."
+- 08:14 Break (the user to work). Next: "Software commands scheduled
+  read of IMU" through three levels (top, ESS, IMU control), defining
+  actions on the way.
+
+### Scenario: Software commands scheduled read of IMU (three levels)
+
+- 21:03 Started. The user: "okay, I am ready to start this scenario."
+  Plan: top sheet (PS, AXI4LITE_XBAR_S1_M2 forwardWrite_M1 and
+  forwardWriteResponse_M1, EXTERNAL_SENSOR_SUBSYSTEM), then inside ESS
+  (csr, SENSOR_XBAR M0, IMU_CONTROL_SUBSYSTEM), then inside IMU control
+  (csr, REG_FILE). No part on the way below the top has actions yet.
+- 21:04 Clicked Actions… in the banner.
+- 21:04 Opened "software commands scheduled read of IMU" (double-click).
+- 21:05 Clicked PS. The user: "interrupt*Asserts is show even though
+  their are inputs only. Same with FpdCsr1WriteResponse." The Start: menu
+  lists every action of the part; one that takes an input cannot start a
+  walk. Candidate (74): offer to start with only actions that take
+  nothing in (scope the choices).
+- 21:06 Started at PS (FpdCsr1RegisterWrite → FPD_CSR_1); clicked
+  AXI4LITE_XBAR_S1_M2.
+- 21:06 Picked forwardWrite_M1 (s1 → M1).
+- 21:07 Clicked EXTERNAL_SENSOR_SUBSYSTEM: nothing defined; chose
+  Define actions of EXTERNAL_SENSOR_SUBSYSTEM….
+- 21:09 The user: "window has covered the name of the action I am
+  building...and I have no visual reference of what I am looking at
+  because it covers the entire block diagram." Candidate (75): the part
+  def window opened from the walk keeps its context in sight: the
+  scenario's name and "in by csr" in its header, and the sheet visible
+  (a side panel, not a full overlay).
+- 21:11 The user: "my names are not going to be 'good' for this
+  example, but they will be good enough to get through the process."
+- 21:12 The user made WriteImuRegister on EXTERNAL_SENSOR_SUBSYSTEM and
+  added it to the walk.
+- 21:12 Sequence: "it looks good. I see it going from the PS through
+  the xbar to the ESS." (Three steps; WriteImuRegister has no
+  writeResponse yet, so no return path.)
+- 21:12 Opened the ESS sheet (level 2).
+- 21:13 Clicked Actions… on the ESS sheet.
+- 21:13 Opened WriteImuRegister on the ESS sheet (double-click).
+- 21:15 The user: "I can't tell if the csr port is highlighted already.
+  It seems like it should be and then the xbar should be highlighted also
+  because that is the only option. I click the csr port and the xbar
+  highlights." Candidate (76): a breakdown starts by itself at the edge
+  port its input comes in by (the subsystem's flow csr.write ->
+  writeImuRegister.write says so), with ▶ on the part that wire reaches.
+- 21:15 Clicked SENSOR_XBAR: no actions. The user: "If this were a
+  library part they would already exist." (IP input: the second crossbar
+  needing the same actions by hand.) Chose Define actions of SENSOR_XBAR….
+- 21:16 SENSOR_XBAR's window: no items or port defs ("to be
+  expected"); Port usages shows S0 and M0 to M3. "I can't figure out which
+  M I need so I will close and check the block diagram again." Candidate
+  (77): Port usages (and the Actions tab's port lists) say where each port
+  is wired on the sheet ("M0 → IMU_CONTROL_SUBSYSTEM.csr").
+- 21:17 Checked the diagram: M0.
+- 21:18 Added ForwardWrite and a perform for M0 on SENSOR_XBAR.
+- 21:18 Closed the window; clicked SENSOR_XBAR.
+- 21:19 Picked ForwardWrite → M0; IMU_CONTROL_SUBSYSTEM got ▶;
+  clicked it.
+- 21:19 IMU_CONTROL_SUBSYSTEM: no actions; Define actions of ….
+- 21:20 In IMU_CONTROL_SUBSYSTEM's window the user walks through the
+  tabs "to get my bearings" (the window covers the context: 75).
+- 21:21 The user made + Action WriteImuRegister on IMU_CONTROL_SUBSYSTEM,
+  "I figure it should be a more generic name and the specific task will be
+  on the reg file. Maybe I keep the name generic on the regfile also?"
+  The name was ESS's action def's: both subsystems now perform the same
+  WriteImuRegister, which ESS has broken down (forwardWriteM0). Walking it
+  at ICS would put the action inside itself. HA 2 gave no warning.
+  Candidate (78): + Action warns when the name is an existing action def
+  (with who performs it, and whether it is broken down); the core refuses
+  an action def that contains itself.
+- 21:22 The user (messages crossed) closed the window, clicked
+  IMU_CONTROL_SUBSYSTEM and picked WriteImuRegister: the model now has
+  WriteImuRegister containing writeImuRegister : WriteImuRegister (itself).
+  Claude: undo it (one ↶), then the fix above.
+- 21:24 Recovered (undo, ✕ the group, + Action WriteImuControlRegister).
+  Checked: no action def contains itself; WriteImuRegister (ESS) has its
+  one step forwardWriteM0; IMU_CONTROL_SUBSYSTEM performs
+  writeImuControlRegister (in write by csr). ha check: ok.
+- 21:24 Closed the window; clicked IMU_CONTROL_SUBSYSTEM.
+- 21:24 Picked WriteImuControlRegister at IMU_CONTROL_SUBSYSTEM: level 2
+  (ESS) walked.
+- 21:25 The user checked the ESS sequence: "it looks correct".
+- 21:25 Moving to the IMU control subsystem's sheet (level 3).
+- 21:25 Clicked Actions… on the IMU control sheet.
+- 21:26 Opened WriteImuControlRegister (double-click).
+- 21:26 Clicked the csr edge port; REG_FILE got ▶.
+- 21:27 REG_FILE: no actions; Define actions of REG_FILE….
+- 21:27 REG_FILE's window: its IMU_SEQUENCER port has no port def (⚠
+  on Port usages); "that is not part of this walk so I am going to leave
+  it."
+- 21:29 Made EnableImuScheduleReads on REG_FILE (in write by csr; no
+  writeResponse: "not important for this exercise").
+- 21:29 Picked EnableImuScheduleReads: three levels walked. Checked: top
+  (PS → AXI4LITE_XBAR_S1_M2 forwardWrite_M1 → ESS writeImuRegister),
+  ESS (forwardWriteM0 on SENSOR_XBAR → IMU_CONTROL_SUBSYSTEM
+  writeImuControlRegister), IMU control (REG_FILE enableImuScheduleReads),
+  each level's steps allocated on its own part def, the input bound into
+  the first step at each level; no action def contains itself; ha check
+  ok. 21:03 to 21:29: 26 min with defining the actions at three levels
+  (and the self-containing detour).
+- 21:30 The user: "sequence looks correct" (three levels).
+- 21:30 Back to the top sheet to check the hierarchical sequence.
+- 21:31 Asked what ◀ does (Back: the previous sheet in history; the
+  path goes up by structure). On the top sheet, clicked Actions….
+- 21:32 Opened the scenario's sequence on the top sheet.
+- 21:32 Clicked Sequence.
+- 21:32 Sees ▶ on the ESS lifeline.
+- 21:32 Expanded the ESS lifeline.
+- 21:33 ESS expanded: "I see the sensor xbar and the ICS...I see the
+  write go through the sensor xbar and into the ICS."
+- 21:33 Expanded the ICS lifeline (level 3).
+- 21:34 ICS expanded: "I now see the reg file." The top sheet's
+  sequence shows all three levels (PS → xbar → ESS[SENSOR_XBAR →
+  ICS[REG_FILE]]).
+- 21:34 The user: "we can stop logging." End of this scenario's log.

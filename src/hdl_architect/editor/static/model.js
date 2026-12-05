@@ -42,6 +42,30 @@ export function packageInFile(file) {
   return sysmlPackages.find((sysmlPackage) => sysmlPackage.file === file);
 }
 
+/** A library file (under a library/ folder, as `ha new` makes it), not the design's own. */
+export function isLibraryPackage(sysmlPackage) {
+  return /(^|\/)library\//.test(sysmlPackage.file);
+}
+
+/** The design's own model files: every one but the library's. */
+export function designPackages() {
+  return sysmlPackages.filter(
+    (sysmlPackage) => !isLibraryPackage(sysmlPackage),
+  );
+}
+
+/** The name of a model file's SysML package. */
+export function nameOfPackage(sysmlPackage) {
+  return packageName(sysmlPackage);
+}
+
+/** A model file's definitions of one kind ("portDefs", ...), its inner packages' too. */
+export function definitionsOfKind(sysmlPackage, collection) {
+  return packageTree(sysmlPackage.model.package).flatMap(
+    (sysmlModel) => sysmlModel[collection] || [],
+  );
+}
+
 function packageName(sysmlPackage) {
   return sysmlPackage.model.package.name;
 }
@@ -59,8 +83,22 @@ export function indexSysmlDefinitions() {
 }
 
 function indexPackage(sysmlPackage) {
+  for (const sysmlModel of packageTree(sysmlPackage.model.package))
+    indexDefinitionsOf(sysmlPackage, sysmlModel);
+}
+
+/**
+ * A file's SysML package and every package inside it (schema 0.12: the
+ * groups of the Actions window). Their definitions belong to the file.
+ */
+function packageTree(sysmlModel) {
+  const inner = sysmlModel.packages || [];
+  return [sysmlModel, ...inner.flatMap(packageTree)];
+}
+
+function indexDefinitionsOf(sysmlPackage, sysmlModel) {
   for (const collection of DEFINITION_COLLECTIONS) {
-    const definitions = sysmlPackage.model.package[collection] || [];
+    const definitions = sysmlModel[collection] || [];
     for (const definition of definitions)
       sysmlDefinitions[definition.name] = {
         pkg: sysmlPackage,
@@ -70,11 +108,12 @@ function indexPackage(sysmlPackage) {
   }
 }
 
-/** Every definition in one package, of every kind. */
+/** Every definition in one package and the packages inside it, of every kind. */
 function definitionsIn(sysmlPackage) {
-  const sysmlModel = sysmlPackage.model.package;
-  return DEFINITION_COLLECTIONS.flatMap(
-    (collection) => sysmlModel[collection] || [],
+  return packageTree(sysmlPackage.model.package).flatMap((sysmlModel) =>
+    DEFINITION_COLLECTIONS.flatMap(
+      (collection) => sysmlModel[collection] || [],
+    ),
   );
 }
 

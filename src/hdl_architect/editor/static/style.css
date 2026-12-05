@@ -713,43 +713,7 @@ svg text {
   color: var(--ink);
 }
 
-/* the Performs section (performspanel.js) */
-.perform {
-  white-space: normal;
-  padding: 3px 6px;
-}
-.perform-head {
-  display: flex;
-  gap: 6px;
-}
-.perform-count {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
-.perform-summary {
-  color: var(--muted);
-  font-size: 11px;
-}
-.perform-summary.has-missing {
-  color: var(--err);
-}
 /* an action's footprint on the sheet (footprint.js) */
-#footprintBar {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 12px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
-}
-#footprintBar[hidden] {
-  display: none;
-}
 .fp-dim {
   opacity: 0.3;
 }
@@ -850,12 +814,13 @@ svg text {
   text-anchor: start;
   fill: var(--muted);
 }
-/* the Actions tab of the sequence overlay (actionstable.js) */
+/* tabs (the memory map's) */
 .seq-tabs button.cur {
   background: var(--accent);
   color: #ffffff;
   border-color: var(--accent);
 }
+/* the Steps tab of the dock (actionstable.js) */
 #actionsTable {
   padding: 10px 12px;
 }
@@ -1259,4 +1224,354 @@ svg text {
   border-color: var(--accent);
   color: #ffffff;
   font-weight: 600;
+}
+/* the actions banner (actionsbanner.js) */
+#actionsBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 5px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+#actionsBanner:empty {
+  display: none;
+}
+.ab-none,
+.ab-number,
+.ab-summary {
+  color: var(--muted);
+}
+.ab-view.cur {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+/* the Actions window (actionswindow.js) */
+#actionsView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#actionsView[hidden] {
+  display: none;
+}
+#avSummary {
+  color: var(--muted);
+  font-size: 12px;
+}
+#avTree {
+  font-size: 13px;
+  padding: 6px 0;
+}
+.av-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 220px 60px;
+  gap: 8px;
+  padding: 2px 12px 2px 0;
+  cursor: default;
+  white-space: nowrap;
+}
+.av-row:focus {
+  outline: none;
+}
+.av-row.cur {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.av-heading {
+  color: var(--muted);
+  font-size: 11px;
+  border-bottom: 1px solid var(--line);
+}
+.av-group {
+  font-weight: 600;
+}
+.av-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.av-fold {
+  display: inline-block;
+  width: 16px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.av-number {
+  margin-right: 8px;
+  color: var(--muted);
+}
+.av-status {
+  color: var(--muted);
+  font-weight: 400;
+}
+.av-status.av-problems {
+  color: var(--err);
+}
+.av-steps {
+  text-align: right;
+  color: var(--muted);
+  font-weight: 400;
+}
+.av-fixed {
+  color: var(--muted);
+}
+.av-empty {
+  padding: 12px;
+}
+.av-keys {
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+}
+.ap-doc {
+  width: 100%;
+  font-family: inherit;
+}
+/* a part def's Actions window (partactionswindow.js) */
+#partActionsView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#partActionsView[hidden] {
+  display: none;
+}
+.pa-hint,
+.pa-empty {
+  padding: 8px 12px 0;
+}
+#paBody {
+  padding: 6px 12px 12px;
+  font-size: 13px;
+}
+.pa-action {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pa-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pa-used {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
+.pa-kinds {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pa-table {
+  margin: 4px 0 0 24px;
+  border-collapse: collapse;
+}
+.pa-table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 10px 2px 0;
+}
+.pa-table td {
+  padding: 2px 10px 2px 0;
+}
+.pa-table select {
+  min-width: 9em;
+}
+.pa-direction,
+.pa-type {
+  color: var(--muted);
+}
+.pa-add {
+  display: flex;
+  gap: 6px;
+  padding: 4px 0 0 24px;
+}
+.pa-shared {
+  padding-left: 24px;
+}
+
+#packageView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#packageView[hidden] {
+  display: none;
+}
+.pk-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 8px 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pk-tab {
+  border: 1px solid var(--line);
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 4px 12px;
+  background: transparent;
+}
+.pk-tab.pk-open {
+  background: var(--panel);
+  font-weight: bold;
+}
+.pk-tab.pk-todo {
+  color: #b45309;
+}
+#pkBody {
+  padding: 6px 12px 12px;
+  font-size: 13px;
+}
+.pk-hint,
+.pk-empty {
+  padding: 4px 0 8px;
+}
+.pk-table {
+  border-collapse: collapse;
+}
+.pk-table th {
+  text-align: left;
+  font-weight: normal;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 2px 12px 2px 0;
+}
+.pk-table td {
+  padding: 3px 12px 3px 0;
+  vertical-align: top;
+}
+.pk-mark,
+.pk-problems {
+  color: #b45309;
+}
+.pk-tab-row {
+  display: flex;
+  gap: 4px;
+}
+.pa-ports-table {
+  margin-top: 4px;
+}
+/* the Items window (interfaceitems.js): direction, item, item def, ✕ */
+.ii-grid {
+  grid-template-columns: 5em minmax(9em, 1fr) minmax(16em, 1.5fr) 2em;
+}
+.ii-dialog {
+  min-width: 40em;
+}
+.pa-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 10px;
+}
+.pa-pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.pa-library td {
+  color: var(--muted);
+}
+.pa-portdefs-table td:nth-child(5) {
+  white-space: nowrap;
+}
+.pa-group {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pa-group .pa-action {
+  margin-left: 20px;
+  padding: 6px 0;
+  border-bottom: none;
+}
+.pa-group-heading b {
+  font-size: 14px;
+}
+.pa-add-perform {
+  padding-left: 20px;
+}
+/* the Port defs tab (partportdefstab.js): a group per port def */
+.pd-description {
+  width: 32em;
+}
+.pd-section {
+  margin: 6px 0 0 20px;
+}
+.pd-section-title {
+  font-weight: bold;
+  font-size: 12px;
+  color: var(--muted);
+}
+.pd-width {
+  width: 5em;
+}
+.pd-group .est-field {
+  margin: 4px 0 0 20px;
+}
+.pd-group .est-field {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 10px;
+}
+.pd-group .est-field input {
+  width: 32em;
+}
+/* the port def chooser (portdefchooser.js) */
+.pdc-dialog {
+  min-width: 28em;
+}
+.pdc-list {
+  max-height: 22em;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 4px 0;
+}
+.pdc-label {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 4px 8px 0;
+}
+.pdc-entry {
+  padding: 2px 16px;
+  cursor: pointer;
+}
+.pdc-entry.pdc-picked {
+  background: #2563eb;
+  color: #fff;
+}
+.pa-buttons {
+  white-space: nowrap;
+}
+/* the part def window's small dialogs (+ Item def, + Action, Rename…):
+   each field runs from its label to the window's edge */
+.pa-dialog {
+  min-width: 36em;
+}
+.pa-dialog .est-field input {
+  flex: 1;
+  width: auto;
 }

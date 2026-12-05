@@ -11,6 +11,7 @@ from test_action_links import (  # the same scratch copy and starting point
     ROWS,
     TOP,
     Session,
+    define,
     start_over,
     succession,
     wifi,
@@ -54,6 +55,7 @@ def click_through(session: Session) -> list[str]:
     """The seven clicks, then the last one: transmitFrame out to the sheet."""
     made = []
     for (step, port), far_port, (part, action), item in CLICKS:
+        define(session, part, action)
         source = {"step": step, "port": port}
         target = {
             "step": None,

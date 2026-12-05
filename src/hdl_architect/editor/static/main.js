@@ -33,7 +33,15 @@ import * as resourceBanner from "./resourcebanner.js";
 import * as resourceView from "./resourceview.js";
 import * as deviceView from "./deviceview.js";
 import * as actions from "./actions.js";
-import * as performsPanel from "./performspanel.js";
+import * as actionTree from "./actiontree.js";
+import * as actionStatus from "./actionstatus.js";
+import * as actionsBanner from "./actionsbanner.js";
+import * as actionsWindow from "./actionswindow.js";
+import * as actionProperties from "./actionproperties.js";
+import * as partActionsWindow from "./partactionswindow.js";
+import * as packageWindow from "./packagewindow.js";
+import * as portItems from "./portitems.js";
+import * as interfaceItems from "./interfaceitems.js";
 import * as sequenceView from "./sequenceview.js";
 import * as actionsTable from "./actionstable.js";
 import * as actionHops from "./actionhops.js";
@@ -77,7 +85,15 @@ window.ha2 = Object.assign(
   resourceView,
   deviceView,
   actions,
-  performsPanel,
+  actionTree,
+  actionStatus,
+  actionsBanner,
+  actionsWindow,
+  actionProperties,
+  partActionsWindow,
+  packageWindow,
+  portItems,
+  interfaceItems,
   sequenceView,
   actionsTable,
   actionHops,

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import textwrap
 from pathlib import Path
@@ -26,8 +27,10 @@ from pathlib import Path
 import jsonschema
 
 from hdl_architect.core.model import JSON_SCHEMA as SCHEMA  # noqa: E402
+from hdl_architect.core.port_items import interface_items
 
 SWAP = {"in": "out", "out": "in", "inout": "inout"}
+NAME_RE = re.compile(r"^[A-Za-z]\w*$")
 IND = "    "
 
 
@@ -181,9 +184,34 @@ def constraint(c: dict, indent: str) -> list[str]:
 # written with the readable name: `Control.'Processing CSR'`.
 DEFS: dict[str, dict] = {}
 
+# Definitions in a package inside a file's package (0.12: HA 2's groups of
+# actions), by name: their qualified names. The model's names are unique, but
+# SysML sees a nested package's members only qualified, so a reference to one
+# is written `DroneControlFPGASys::StatusAndControl::Software_arms_motors`.
+NESTED: dict[str, str] = {}
+
+# Every port def of every input file, by name: a conjugate role's items
+# include those its base inherits.
+PORT_DEFS: dict[str, dict] = {}
+
+DEF_KINDS = (
+    "attributeDefs",
+    "itemDefs",
+    "metadataDefs",
+    "portDefs",
+    "partDefs",
+    "actionDefs",
+)
+
 
 def index_defs(pkg: dict, prefix: str = "") -> None:
-    qname = prefix + pkg["name"]
+    qname = prefix + package_name(pkg)
+    if prefix:
+        for kind in DEF_KINDS:
+            for d in pkg.get(kind, []):
+                NESTED[d["name"]] = f"{qname}::{d['name']}"
+    for d in pkg.get("portDefs", []):
+        PORT_DEFS[d["name"]] = d
     for d in pkg.get("partDefs", []):
         DEFS[d["name"]] = {
             "package": qname,
@@ -207,7 +235,14 @@ def type_ref(u: dict) -> str:
     t = u["type"]
     if "::" not in t and t == u["name"] and t in DEFS:
         return f"{DEFS[t]['package']}::{t}"
-    return t
+    return def_ref(t)
+
+
+def def_ref(name: str) -> str:
+    """A reference to a definition: qualified if it is in a nested package."""
+    if "::" in name:
+        return name
+    return NESTED.get(name, name)
 
 
 def ref(d: dict, end: str) -> str:
@@ -283,7 +318,7 @@ def connection(d: dict, c: dict, indent: str) -> list[str]:
 
 def perform(p: dict, indent: str) -> list[str]:
     """`perform action name : Type;`, with its doc if it has one."""
-    head = f"{indent}perform action {p['name']} : {p['type']}"
+    head = f"{indent}perform action {p['name']} : {def_ref(p['type'])}"
     if "doc" not in p:
         return [head + ";"]
     return [head + " {"] + doc(p["doc"], indent + IND) + [f"{indent}}}"]
@@ -296,7 +331,9 @@ def action_def(d: dict, indent: str) -> list[str]:
         body += comment(c, i2)
     body += [line for p in d.get("parameters", []) for line in item(p, i2)]
     for a in d.get("actions", []):
-        head = f"{i2}action {a['name']}" + (f" : {a['type']}" if "type" in a else "")
+        head = f"{i2}action {a['name']}" + (
+            f" : {def_ref(a['type'])}" if "type" in a else ""
+        )
         inner = (doc(a["doc"], i3) if "doc" in a else []) + [
             line for p in a.get("parameters", []) for line in item(p, i3)
         ]
@@ -353,9 +390,8 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
                     "itself a conjugate"
                 )
                 continue
-            attrs, items = conjugate(base.get("attributes", [])), conjugate(
-                base.get("items", [])
-            )
+            attrs = conjugate(base.get("attributes", []))
+            pd, items = mirror_with_generals(pd, base)
         else:
             attrs, items = pd.get("attributes", []), pd.get("items", [])
         lines += [""] + definition("port def", pd, attrs, IND, items)
@@ -363,23 +399,102 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
         lines += [""] + part_def(pd, IND)
     for ad in pkg.get("actionDefs", []):
         lines += [""] + action_def(ad, IND)
+    for inner in pkg.get("packages", []):
+        inner_lines, inner_errors = nested_package(inner, IND)
+        lines += [""] + inner_lines
+        errors += inner_errors
     lines.append("}")
-    names = [
-        d["name"]
-        for k in (
-            "attributeDefs",
-            "itemDefs",
-            "metadataDefs",
-            "portDefs",
-            "partDefs",
-            "actionDefs",
-        )
-        for d in pkg.get(k, [])
-    ]
+    names = [d["name"] for d in definitions_of(pkg)]
     errors += [
         f"{n}: declared twice" for n in sorted({n for n in names if names.count(n) > 1})
     ]
     return lines, errors
+
+
+def mirror_with_generals(pd: dict, base: dict) -> tuple[dict, list[dict]]:
+    """A mirror role written out: it specializes the mirrors of what its base
+    specializes, where those have one (`ReceiverUartRX :> UartRX` for
+    `ReceiverUartTX :> UartTX`), and so inherits their signals, settings and
+    items; it declares the base's other items (its own, and a family's such
+    as MemoryMappedManager's) with in and out swapped."""
+    generals = [short(g) for g in base.get("specializes", [])]
+    mirrored = {g: mirror_of(g) for g in generals}
+    mirrors = [m for m in mirrored.values() if m]
+    inherited = {
+        item["name"]
+        for general, mirror in mirrored.items()
+        if mirror
+        for item in interface_items(PORT_DEFS.get, general)
+    }
+    items = [
+        item
+        for item in conjugate(interface_items(PORT_DEFS.get, base["name"]))
+        if item["name"] not in inherited
+    ]
+    if mirrors:
+        pd = {**pd, "specializes": mirrors}
+    return pd, items
+
+
+def short(name: str | None) -> str:
+    """`Pkg::Name` -> `Name`."""
+    return (name or "").split("::")[-1]
+
+
+def mirror_of(name: str) -> str | None:
+    """The port def that is `name`'s other role (conjugateOf it), if any."""
+    for other in PORT_DEFS.values():
+        if short(other.get("conjugateOf")) == name:
+            return other["name"]
+    return None
+
+
+def package_name(pkg: dict) -> str:
+    """A nested package's name: quoted when it is readable text, not an
+    identifier (`package 'Status and control'`)."""
+    if NAME_RE.match(pkg["name"]):
+        return pkg["name"]
+    return f"'{pkg['name']}'"
+
+
+def nested_package(pkg: dict, indent: str) -> tuple[list[str], list[str]]:
+    """`package StatusAndControl { ... }` inside the file's package."""
+    errors = []
+    inner = indent + IND
+    lines = [f"{indent}package {package_name(pkg)} {{"]
+    if "doc" in pkg:
+        lines += doc(pkg["doc"], inner)
+    for c in pkg.get("comments", []):
+        lines += comment(c, inner)
+    lines += nested_definitions(pkg, inner)
+    for sub in pkg.get("packages", []):
+        sub_lines, sub_errors = nested_package(sub, inner)
+        lines += [""] + sub_lines
+        errors += sub_errors
+    return lines + [f"{indent}}}"], errors
+
+
+def nested_definitions(pkg: dict, indent: str) -> list[str]:
+    lines = []
+    for ad in pkg.get("attributeDefs", []):
+        lines += [""] + definition(
+            "attribute def", ad, ad.get("attributes", []), indent
+        )
+    for it in pkg.get("itemDefs", []):
+        lines += [""] + definition("item def", it, it.get("attributes", []), indent)
+    for pd in pkg.get("partDefs", []):
+        lines += [""] + part_def(pd, indent)
+    for ad in pkg.get("actionDefs", []):
+        lines += [""] + action_def(ad, indent)
+    return lines[1:] if lines and lines[0] == "" else lines
+
+
+def definitions_of(pkg: dict) -> list[dict]:
+    """Every definition of a package and of the packages inside it."""
+    found = [d for kind in DEF_KINDS for d in pkg.get(kind, [])]
+    for inner in pkg.get("packages", []):
+        found += definitions_of(inner)
+    return found
 
 
 def main(argv=None) -> int:
@@ -409,6 +524,8 @@ def main(argv=None) -> int:
         ap.error("no model files: give JSON files or --path")
     failed = False
     DEFS.clear()
+    NESTED.clear()
+    PORT_DEFS.clear()
     for f in files:  # first pass: named ports, for references
         model = json.loads(Path(f).read_text(encoding="utf-8"))
         if isinstance(model, dict) and isinstance(model.get("package"), dict):

@@ -10,6 +10,9 @@ new interfaces (port defs) a design defines for itself.
                          its mirror (conjugateOf), in the design's own
                          <Top>Interfaces package, in a family (an abstract port
                          def the driving role specializes)
+    set_interface_items  the items an interface carries, from the driving
+                         role's side (2026-11-29): what its ports carry, so a
+                         part's actions can say which item travels by a port
 
 An interface's signals are its directed attributes, seen from the driving
 role; its settings are the undirected ones (Boolean, Integer, Real, String).
@@ -25,6 +28,7 @@ from hdl_architect.core.ops import (
     Model,
     OpError,
     Result,
+    _def_names,
     _port,
     add_global_port,
     add_port,
@@ -116,9 +120,31 @@ def setting_types(model: Model, usage: dict) -> dict[str, str]:
     base = driving_role(model, short(usage["type"]))
     return {
         a["name"]: short(a["type"])
-        for a in base.get("attributes", [])
+        for a in all_attributes(model, base)
         if "direction" not in a and short(a["type"]) in SETTING_TYPES
     }
+
+
+def all_attributes(model: Model, definition: dict, seen=None) -> list[dict]:
+    """A driving role's signals and settings: those of the port defs it
+    specializes (`ReceiverUartTX :> UartTX`: baud, parity, data, ...), then
+    its own; its own win over an inherited one of the same name."""
+    seen = seen if seen is not None else set()
+    if definition["name"] in seen:
+        return []
+    seen.add(definition["name"])
+    own = definition.get("attributes", [])
+    names = {a["name"] for a in own}
+    inherited = []
+    for general in definition.get("specializes", []):
+        entry = model.port_defs.get(short(general))
+        if entry is None:
+            continue
+        for attribute in all_attributes(model, entry[2], seen):
+            if attribute["name"] not in names:
+                names.add(attribute["name"])
+                inherited.append(attribute)
+    return inherited + own
 
 
 def driving_role(model: Model, name: str) -> dict:
@@ -355,6 +381,300 @@ def new_interfaces_document(name: str, top: str) -> dict:
 
 # ---------------------------------------------------------------- the table
 
+# ---------------------------------------------------------------- an interface's items
+
+
+def set_interface_items(model: Model, port_def: str, items: list) -> Result:
+    """The items interface `port_def` declares, from the driving role's side:
+    [{"name", "direction", "type"?}]. Given the mirror (conjugateOf), they
+    are set on the driving role, in and out swapped. A new item def is made
+    next to the interface. An item a part's flow uses cannot go."""
+    definition = interface_def(model, port_def)
+    swap = bool(definition.get("conjugateOf"))
+    if swap:
+        definition = interface_def(model, definition["conjugateOf"])
+    wanted = [checked_item(item, swap) for item in items]
+    check_item_defs_free(model, wanted)
+    check_items_kept(model, definition, {item["name"] for item in wanted})
+    file, package, _ = model.port_defs[definition["name"]]
+    for item in wanted:
+        make_item_def(model, (file, package), item)
+    if wanted:
+        definition["items"] = wanted
+    else:
+        definition.pop("items", None)
+    return Result({file})
+
+
+def interface_def(model: Model, name: str) -> dict:
+    entry = model.port_defs.get(short(name))
+    if entry is None:
+        raise OpError("not_found", f"no interface {name}")
+    return entry[2]
+
+
+def checked_item(item: dict, swap: bool) -> dict:
+    name, direction = item.get("name"), item.get("direction")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f'"{name}" is not a legal item name.')
+    if direction not in ("in", "out"):
+        raise OpError("bad_request", 'an item\'s direction is "in" or "out"')
+    if swap:
+        direction = {"in": "out", "out": "in"}[direction]
+    checked = {"name": name, "direction": direction}
+    if item.get("type"):
+        checked["type"] = short(item["type"])
+    return checked
+
+
+def check_item_defs_free(model: Model, items: list) -> None:
+    """A new item def's name must not be another definition's (names are
+    global): the family `Time` and an item def `Time` would clash."""
+    taken = _def_names(model) - set(model.item_defs)
+    for item in items:
+        if item.get("type") in taken:
+            raise OpError(
+                "exists",
+                f"{item['type']} is already the name of another definition: "
+                "choose another item def name",
+            )
+
+
+def check_items_kept(model: Model, definition: dict, kept: set) -> None:
+    """Refuse to drop an item some part def's flow uses (`csr.write`)."""
+    for name in {item["name"] for item in definition.get("items", [])} - kept:
+        user = flow_user(model, definition["name"], name)
+        if user:
+            raise OpError(
+                "in_use",
+                f"{definition['name']}.{name} is used by {user}: remove that first",
+            )
+
+
+def flow_user(model: Model, interface: str, item: str) -> str | None:
+    """A part def with a flow to `port.item` on a port of that interface
+    (either role)."""
+    roles = {interface, model.counterpart(interface)}
+    for _, _, owner in model.part_defs.values():
+        ports = {
+            ident(port)
+            for port in owner.get("ports", [])
+            if short(port.get("type")) in roles
+        }
+        for flow in owner.get("flows", []):
+            for end in (flow["from"], flow["to"]):
+                port, _, name = end.partition(".")
+                if port in ports and name == item:
+                    return owner["name"]
+    return None
+
+
+def make_item_def(model: Model, where: tuple, item: dict) -> None:
+    """The item def, next to the interface, if there is none by that name."""
+    if not item.get("type") or item["type"] in model.item_defs:
+        return
+    file, package = where
+    package.setdefault("itemDefs", []).append({"name": item["type"]})
+    model.item_defs[item["type"]] = (file, package, package["itemDefs"][-1])
+
+
+def add_item_def(model: Model, top: str, spec: dict) -> Result:
+    """A new item def in `top`'s design's interfaces package (next to the
+    interfaces that carry it): spec = {name, doc?}. Its name, like every
+    definition's, must be free."""
+    name = spec.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f'"{name}" is not a legal item def name.')
+    if name in _def_names(model):
+        raise OpError("exists", f"{name} is already the name of a definition")
+    file, package = interfaces_package(model, top)
+    item_def = {"name": name}
+    if spec.get("doc"):
+        item_def["doc"] = spec["doc"]
+    package.setdefault("itemDefs", []).append(item_def)
+    model.item_defs[name] = (file, package, item_def)
+    return Result({file}, data={"name": name})
+
+
+def delete_item_def(model: Model, name: str) -> Result:
+    """Delete the design's item def `name`. Refused for the library's, and
+    while anything is typed by it (an interface's item, a port's, an action
+    def's): those are named, to change first."""
+    entry = model.item_defs.get(short(name))
+    if entry is None:
+        raise OpError("not_found", f"no item def {name}")
+    file, package, item_def = entry
+    if "library" in PurePath(file).parts:
+        raise OpError("library", f"{name} is the library's: it is not deleted here")
+    users = item_def_users(model, item_def["name"])
+    if users:
+        raise OpError(
+            "in_use", f"{name} types {', '.join(users)}: change or remove those first"
+        )
+    package["itemDefs"].remove(item_def)
+    if not package["itemDefs"]:
+        del package["itemDefs"]
+    del model.item_defs[item_def["name"]]
+    return Result({file})
+
+
+def item_def_users(model: Model, name: str) -> list[str]:
+    """What is typed by it: "TimeStampSource.timeStamp", "Send.timeStamp"."""
+    users = []
+    for index, key in (
+        (model.port_defs, "items"),
+        (model.action_defs, "parameters"),
+    ):
+        for def_name, (_, _, definition) in index.items():
+            users += typed_by(definition.get(key, []), name, def_name)
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            users += typed_by(port.get("items", []), name, f"{def_name}.{ident(port)}")
+    return users
+
+
+def typed_by(items: list, name: str, owner: str) -> list[str]:
+    return [
+        f"{owner}.{item['name']}" for item in items if short(item.get("type")) == name
+    ]
+
+
+def delete_interface(model: Model, name: str) -> Result:
+    """Delete the design's interface `name` (either role) and its other role.
+    Refused for the library's, and while a port is typed by either role or
+    another port def is built on one (those are named). The family stays."""
+    roles = interface_roles(model, name)
+    for role in roles:
+        if "library" in PurePath(model.port_defs[role][0]).parts:
+            raise OpError("library", f"{role} is the library's: not deleted here")
+    users = role_users(model, set(roles))
+    if users:
+        raise OpError(
+            "in_use",
+            f"{', '.join(roles)} used by {', '.join(users)}: change those first",
+        )
+    changed = set()
+    for role in roles:
+        file, package, definition = model.port_defs.pop(role)
+        package["portDefs"].remove(definition)
+        changed.add(file)
+    return Result(changed, data={"deleted": roles})
+
+
+def interface_roles(model: Model, name: str) -> list[str]:
+    """The role named, then its other role if it has a named one."""
+    if short(name) not in model.port_defs:
+        raise OpError("not_found", f"no interface {name}")
+    other = model.counterpart(name)
+    return [short(name)] + ([other] if other != short(name) else [])
+
+
+def role_users(model: Model, roles: set) -> list[str]:
+    """ "TIMESTAMP.timestamp0", "port def X": what uses one of the roles."""
+    users = []
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            if short(port.get("type")) in roles:
+                users.append(f"{def_name}.{ident(port)}")
+    for def_name, (_, _, definition) in model.port_defs.items():
+        built_on = {short(general) for general in definition.get("specializes", [])}
+        built_on.add(short(definition.get("conjugateOf")))
+        if def_name not in roles and built_on & roles:
+            users.append(f"port def {def_name}")
+    return users
+
+
+def set_interface_attributes(model: Model, port_def: str, spec: dict) -> Result:
+    """The signals and settings of the design's interface `port_def`, as HA
+    2's Port defs tab edits them: spec = {signals: [{name, direction,
+    width?}], settings: [{name, type, default?}]}. Given the mirror
+    (conjugateOf), the signals are from its side and are set on the driving
+    role, in and out swapped. Refused for the library's; a setting cannot go,
+    or change type, while a port gives it a value it would not take."""
+    definition = interface_def(model, port_def)
+    swap = bool(definition.get("conjugateOf"))
+    if swap:
+        definition = interface_def(model, definition["conjugateOf"])
+    file = model.port_defs[definition["name"]][0]
+    if "library" in PurePath(file).parts:
+        raise OpError("library", f"{definition['name']} is the library's: not here")
+    signals = [swapped_signal(signal, swap) for signal in spec.get("signals") or []]
+    settings = spec.get("settings") or []
+    check_members(signals, settings)
+    check_settings_kept(model, definition, settings)
+    docs = {
+        a["name"]: a["doc"] for a in definition.get("attributes", []) if a.get("doc")
+    }
+    attributes = [setting_attribute(s) for s in settings]
+    attributes += [signal_attribute(s) for s in signals]
+    for attribute in attributes:
+        if attribute["name"] in docs:
+            attribute["doc"] = docs[attribute["name"]]
+    if attributes:
+        definition["attributes"] = attributes
+    else:
+        definition.pop("attributes", None)
+    return Result({file})
+
+
+def swapped_signal(signal: dict, swap: bool) -> dict:
+    if not swap:
+        return signal
+    other = {"in": "out", "out": "in"}.get(
+        signal.get("direction"), signal.get("direction")
+    )
+    return {**signal, "direction": other}
+
+
+def check_settings_kept(model: Model, definition: dict, settings: list) -> None:
+    """Every value a port gives a setting still has its setting, of a type
+    that takes it."""
+    types = {s["name"]: s["type"] for s in settings}
+    for attribute in all_attributes(model, definition):  # inherited ones stay
+        if "direction" not in attribute and attribute["name"] not in types:
+            if not any(a is attribute for a in definition.get("attributes", [])):
+                types[attribute["name"]] = short(attribute["type"])
+    roles = {definition["name"], model.counterpart(definition["name"])}
+    for def_name, (_, _, owner) in model.part_defs.items():
+        for port in owner.get("ports", []):
+            if short(port.get("type")) in roles:
+                check_port_values(port, types, f"{def_name}.{ident(port)}")
+
+
+def check_port_values(port: dict, types: dict, where: str) -> None:
+    for name, value in port.get("redefines", {}).items():
+        if name not in types:
+            raise OpError(
+                "in_use", f"{where} sets {name} = {value}: remove that value first"
+            )
+        checked_value(value, types[name], f"{where}.{name}")
+
+
+def specialize_interface(model: Model, top: str, spec: dict) -> Result:
+    """A new interface that specializes another (`ReceiverUartTX :> UartTX`,
+    its mirror `ReceiverUartRX`): it has everything the general one has
+    (signals, settings, items) and adds its own. spec = {def (either role
+    of the general one), driver, mirror}. Made in `top`'s design's
+    interfaces package."""
+    general = driving_role(model, short(spec["def"]))
+    for key in ("driver", "mirror"):
+        check_new_name(model, spec.get(key), key, allow_family=False)
+    if spec["driver"] == spec["mirror"]:
+        raise OpError("bad_name", "the two sides need different names")
+    file, package = interfaces_package(model, top)
+    if model.port_defs[general["name"]][1] is not package:
+        model.ensure_import(package, general["name"])
+    driver = {"name": spec["driver"], "specializes": [general["name"]]}
+    mirror = {
+        "name": spec["mirror"],
+        "doc": f"The other end of a {spec['driver']}.",
+        "conjugateOf": spec["driver"],
+    }
+    package.setdefault("portDefs", []).extend([driver, mirror])
+    model.reindex()
+    return Result({file}, data={"driver": spec["driver"]})
+
+
 INTERFACE_OPERATIONS = {
     "new_port": (
         lambda m, a: new_port(m, a["def"], a["name"], a),
@@ -377,5 +697,37 @@ INTERFACE_OPERATIONS = {
         lambda m, a: add_interface(m, a["top"], a),
         ["top", "family", "driver", "mirror", "signals"],
         ["familyDoc", "doc", "settings"],
+    ),
+    "specialize_interface": (
+        lambda m, a: specialize_interface(m, a["top"], a),
+        ["top", "def", "driver", "mirror"],
+        [],
+    ),
+    "set_interface_items": (
+        lambda m, a: set_interface_items(m, a["def"], a["items"]),
+        ["def", "items"],
+        [],
+    ),
+    "add_item_def": (
+        lambda m, a: add_item_def(m, a["top"], a),
+        ["top", "name"],
+        ["doc"],
+    ),
+    "delete_item_def": (
+        lambda m, a: delete_item_def(m, a["name"]),
+        ["name"],
+        [],
+    ),
+    "set_interface_attributes": (
+        lambda m, a: set_interface_attributes(
+            m, a["def"], {"signals": a.get("signals"), "settings": a.get("settings")}
+        ),
+        ["def"],
+        ["signals", "settings"],
+    ),
+    "delete_interface": (
+        lambda m, a: delete_interface(m, a["name"]),
+        ["name"],
+        [],
     ),
 }

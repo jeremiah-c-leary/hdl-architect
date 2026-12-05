@@ -1,25 +1,29 @@
 // HA 2: the Actions tab of the sequence view: the table that edits a
 // performed action (HANDOFF decision 13, like timing arcs). Each action of
-// its action def is a row: the part usage that performs it, its action def,
-// and the ports its items come in by (ingress) and go out by (egress).
+// its action def is a row: the part usage that performs it, which of the
+// part's perform actions it is (forwardWrite_M2: the user, 2026-11-29, "I
+// get three forwardWrite options and I can't tell them apart"; its action
+// def follows), and the ports its items come in by (ingress) and go out by
+// (egress).
 // Between the rows are the hops (actionhops.js): the item that goes from one
 // action to the next over a wire, chosen once for both ends. The actions are
 // added by walking the sheet (actionwalk.js); [+ Action] adds one by hand.
 import * as actionHops from "./actionhops.js";
 import * as actions from "./actions.js";
-import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
+import * as partActionsWindow from "./partactionswindow.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
+import * as walkNext from "./walknext.js";
 
 const INGRESS = "in";
 const EGRESS = "out";
-const NEW_ACTION_DEF = "(new action def)";
+const DEFINE_ACTIONS = "(define actions)";
 const NOT_PERFORMED = "not performed";
 /** Part kinds that bring their own actions (core/action_ops.py, IP_KINDS). */
 const IP_KINDS = new Set(["VendorIp", "HardMacro"]);
@@ -28,7 +32,6 @@ const COLUMNS = [
   "#",
   "Part usage",
   "Action",
-  "Action def",
   "Ingress port",
   "Egress port",
   "Status",
@@ -87,11 +90,11 @@ function rowsOf(place) {
 
 function actionRow(place) {
   const row = dom.element("tr", "at-line");
+  row.dataset.step = place.step.name;
   row.append(
     numberCell(place),
     partCell(place),
-    dom.element("td", "at-name", place.step.name),
-    actionDefCell(place),
+    performCell(place),
     portsCell(place, INGRESS),
     portsCell(place, EGRESS),
     statusCell(place),
@@ -123,43 +126,53 @@ function partCell(place) {
   return cell;
 }
 
-/** The action defs the performer performs, then the others (not for IP). */
-function actionDefCell(place) {
-  const cell = dom.element("td");
+/** Which of its part's perform actions the step is (forwardWrite_M2); its action def follows. */
+function performCell(place) {
+  const cell = dom.element("td", "at-name");
   const select = dom.groupedPicker(
-    actionDefGroups(place.step),
-    place.step.actionDef,
+    performGroups(place.step),
+    currentPerform(place.step),
   );
-  select.dataset.role = `${place.step.name}|actionDef`;
-  select.onchange = () => setActionDef(place, select.value);
+  select.dataset.role = `${place.step.name}|perform`;
+  select.title = `step ${place.step.name} : ${place.step.actionDef}`;
+  select.onchange = () => setPerform(place, select.value);
   cell.append(select);
   return cell;
 }
 
-function actionDefGroups(step) {
-  const performed = performedActionDefs(step.partDef);
-  const groups = [
-    { label: `Performed by ${step.part || "no part"}`, names: performed },
+/** What the part performs (define first: no other action, nor a new one, here). */
+function performGroups(step) {
+  return [
+    {
+      label: `Performed by ${step.part || "no part"}`,
+      names: performNames(step.partDef),
+      extra: [[DEFINE_ACTIONS, `Define actions of ${step.part}…`]],
+    },
   ];
-  if (isIp(step.partDef)) return groups;
-  const others = model
-    .actionDefNames()
-    .filter((name) => !performed.includes(name) && name !== composedName());
-  groups.push({ label: "Other action defs", names: others });
-  groups.push({
-    label: "",
-    names: [],
-    extra: [[NEW_ACTION_DEF, "New action def…"]],
-  });
-  return groups;
 }
 
-function performedActionDefs(defName) {
+function performNames(defName) {
   const definition = defName && model.partDef(defName);
   if (!definition) return [];
-  return (definition.performs || []).map((perform) =>
-    model.unqualifiedName(perform.type),
+  return (definition.performs || []).map((perform) => perform.name);
+}
+
+/** The perform action it is: the one it is allocated to, else its part's first of its action def. */
+function currentPerform(step) {
+  if (step.performedAs) return step.performedAs;
+  const definition = step.partDef && model.partDef(step.partDef);
+  const first = ((definition && definition.performs) || []).find(
+    (perform) => model.unqualifiedName(perform.type) === step.actionDef,
   );
+  return first ? first.name : "";
+}
+
+/** The action def of a perform action of the part. */
+function actionDefOf(defName, performName) {
+  const perform = (model.partDef(defName).performs || []).find(
+    (each) => each.name === performName,
+  );
+  return model.unqualifiedName(perform.type);
 }
 
 function composedName() {
@@ -223,7 +236,7 @@ function addActionLine() {
   const holder = dom.element("div", "at-add");
   const add = dom.button(
     "+ Action",
-    "Add a row: its part usage, then its action def",
+    "Add a row: its part usage, then which of its perform actions",
     addDraft,
   );
   add.id = "atAddAction";
@@ -234,31 +247,59 @@ function addActionLine() {
   return holder;
 }
 
-/** A row of [+ Action], not saved yet: the part usage first; its action def then makes it. */
+/**
+ * A row of [+ Action], not saved yet. It follows the walk (the user,
+ * 2026-11-29: "filter the part usage to match what is possible"): after the
+ * last action's open exit, the part is the one its wire leads to, filled
+ * in, and the Action list offers what that part does with what comes in
+ * there; before the first action, any part, and its actions to start with.
+ * Picking one is a walk step: linked to the action before. Once the walk is
+ * done (no open exit), any part and any of its perform actions.
+ */
 function draftRow(draft) {
+  const place = draftPlace();
+  if (place.kind === "next") draft.part = place.here.at.part;
   const row = dom.element("tr", "at-line at-draft");
   const index = drafts.indexOf(draft);
   const number = dom.element("td", "at-number", `${draftNumber(index)}`);
   number.append(dom.button("✕", "Discard this row", () => discardDraft(draft)));
-  const hint = dom.element("td", "at-muted", draftHint(draft));
+  const hint = dom.element("td", "at-muted", draftHint(draft, place));
   hint.colSpan = 3;
-  row.append(number, draftPartCell(draft), dom.element("td", "", "—"));
-  row.append(draftActionDefCell(draft), hint);
+  row.append(number, draftPartCell(draft, place));
+  row.append(draftPerformCell(draft, place), hint);
   return row;
+}
+
+/** {kind: "next", here} after an open exit; "start" before any action; "free" after the walk. */
+function draftPlace() {
+  const action = actions.sheetAction(shownAction);
+  const next = walkNext.nextAfter(action, null);
+  if (next) return { kind: "next", here: next };
+  if (!action.steps.length) return { kind: "start" };
+  return { kind: "free" };
 }
 
 function draftNumber(index) {
   return actions.sheetAction(shownAction).steps.length + index + 1;
 }
 
-function draftHint(draft) {
+function draftHint(draft, place) {
+  if (place.kind === "next") {
+    const defName = draftPerformer(draft).partDef;
+    const port = actionHops.portLabel(defName, place.here.at.port);
+    return `Next: ${draft.part}, in by ${port}. Choose what it does.`;
+  }
   if (!draft.part) return "Choose the part usage that performs it.";
-  return `Choose an action def: what ${draft.part} performs, or another.`;
+  return `Choose which of ${draft.part}'s perform actions it is.`;
 }
 
-function draftPartCell(draft) {
+/** The part: the one the walk leads to (the only choice), else any part of the sheet. */
+function draftPartCell(draft, place) {
   const cell = dom.element("td");
-  const options = [["", "choose…"], ...partOptions()];
+  const options =
+    place.kind === "next"
+      ? [[draft.part, partText(draft.part)]]
+      : [["", "choose…"], ...partOptions()];
   const select = dom.picker(options, draft.part);
   select.dataset.role = `draft${drafts.indexOf(draft)}|part`;
   select.onchange = () => {
@@ -269,18 +310,75 @@ function draftPartCell(draft) {
   return cell;
 }
 
-function draftActionDefCell(draft) {
+function draftPerformCell(draft, place) {
   const cell = dom.element("td");
   if (!draft.part) return cell;
-  const performer = {
-    part: draft.part,
-    partDef: model.partType(state.editor.sheet, draft.part),
-  };
-  const select = dom.groupedPicker(actionDefGroups(performer), "");
-  select.dataset.role = `draft${drafts.indexOf(draft)}|actionDef`;
-  select.onchange = () => chooseDraftActionDef(draft, select.value);
+  const select =
+    place.kind === "free"
+      ? freePerformPicker(draft)
+      : walkPerformPicker(draft, place);
+  select.dataset.role = `draft${drafts.indexOf(draft)}|perform`;
   cell.append(select);
   return cell;
+}
+
+/** After the walk: any of the part's perform actions (add_step, not linked). */
+function freePerformPicker(draft) {
+  const select = dom.groupedPicker(performGroups(draftPerformer(draft)), "");
+  select.onchange = () => chooseDraftPerform(draft, select.value);
+  return select;
+}
+
+/** On the walk: what the part does with what comes in ("forwardWrite_M2 → M2"). */
+function walkPerformPicker(draft, place) {
+  const defName = draftPerformer(draft).partDef;
+  const choices =
+    place.kind === "next"
+      ? walkNext.choicesAt(defName, place.here.at.port, place.here.arriving)
+      : walkNext.allChoices(defName);
+  const options = choices.map((choice, index) => [
+    String(index),
+    walkNext.choiceLabel(defName, choice),
+  ]);
+  const select = dom.groupedPicker(
+    [{ label: `Performed by ${draft.part}`, names: [], extra: options }],
+    "",
+  );
+  select.append(new Option(`Define actions of ${draft.part}…`, DEFINE_ACTIONS));
+  select.onchange = () => walkDraft(draft, place, choices[select.value]);
+  return select;
+}
+
+/** The pick as a walk step: fed by the action before (or starting at the part). */
+function walkDraft(draft, place, choice) {
+  if (!choice) {
+    askedPerform(DEFINE_ACTIONS, draftPerformer(draft));
+    redraw();
+    return;
+  }
+  const here =
+    place.kind === "next"
+      ? place.here
+      : {
+          from: { step: null, port: null },
+          at: { part: draft.part, port: null },
+        };
+  store.applyOp("walk_step", walkArgs(here, choice), () =>
+    drafts.splice(drafts.indexOf(draft), 1),
+  );
+}
+
+function walkArgs(here, choice) {
+  const args = {
+    sheet: state.editor.sheet,
+    perform: shownAction,
+    from: here.from,
+    at: here.at,
+    action: choice.actionDef,
+    performedAs: choice.performedAs,
+  };
+  if (choice.exit) args.exit = choice.exit;
+  return args;
 }
 
 function partOptions() {
@@ -418,19 +516,24 @@ function setPart(place, part) {
   store.applyOp("set_step_part", { ...where(place), part });
 }
 
-function setActionDef(place, value) {
-  const actionDef = askedActionDef(value);
-  if (!actionDef) {
+function setPerform(place, value) {
+  const performedAs = askedPerform(value, place.step);
+  if (!performedAs) {
     redraw();
     return;
   }
-  store.applyOp("set_step_action", { ...where(place), action: actionDef });
+  store.applyOp("set_step_perform", { ...where(place), performedAs });
 }
 
-/** The action def chosen, or the name of a new one asked for. */
-function askedActionDef(value) {
-  if (value === NEW_ACTION_DEF) return dialogs.askName("New action def:", "");
-  return value;
+/** The perform action chosen; "Define actions of …" opens the part's window instead. */
+function askedPerform(value, performer) {
+  if (value !== DEFINE_ACTIONS) return value;
+  partActionsWindow.openPartActions(
+    performer.part,
+    performer.partDef,
+    "actionDefs",
+  );
+  return null;
 }
 
 /** No port: the line's item no longer says which port it uses, and loses its links. */
@@ -470,27 +573,32 @@ function discardDraft(draft) {
   redraw();
 }
 
-/** The draft's action def makes the action, named after it (ReadFrame: readFrame). */
-function chooseDraftActionDef(draft, value) {
-  const actionDef = askedActionDef(value);
-  if (!actionDef) {
+function draftPerformer(draft) {
+  return {
+    part: draft.part,
+    partDef: model.partType(state.editor.sheet, draft.part),
+  };
+}
+
+/** The draft's perform action makes the step, named after it (forwardWrite_M2). */
+function chooseDraftPerform(draft, value) {
+  const performer = draftPerformer(draft);
+  const performedAs = askedPerform(value, performer);
+  if (!performedAs) {
     redraw();
     return;
   }
   const args = {
     sheet: state.editor.sheet,
     perform: shownAction,
-    name: uniqueActionName(lowerFirst(actionDef)),
+    name: uniqueActionName(performedAs),
     part: draft.part,
-    action: actionDef,
+    action: actionDefOf(performer.partDef, performedAs),
+    performedAs,
   };
   store.applyOp("add_step", args, () =>
     drafts.splice(drafts.indexOf(draft), 1),
   );
-}
-
-function lowerFirst(name) {
-  return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
 /** `base`, or base_2, base_3, ... if an action of that name exists. */

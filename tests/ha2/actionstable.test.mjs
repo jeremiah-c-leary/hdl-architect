@@ -39,7 +39,14 @@ const texts = (selector) =>
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((n) => n.textContent.trim())`,
   );
 
-/** Choose `value` in the table's picker `role` ("hop0|item", "draft1|actionDef", ...). */
+/** The steps of the table, by name, in order. */
+const stepNames = () =>
+  E(
+    page,
+    "[...document.querySelectorAll('#actionsTable tr.at-line[data-step]')].map((row) => row.dataset.step)",
+  );
+
+/** Choose `value` in the table's picker `role` ("hop0|item", "draft1|perform", ...). */
 async function choose(role, value) {
   await E(
     page,
@@ -101,7 +108,7 @@ test("the Actions tab lists today's actions, and the hops between them", async (
     "none",
     "the diagram is hidden on the Actions tab",
   );
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
+  assert.deepEqual(await stepNames(), [
     "receiveFrame",
     "decodeCommand",
     "readSensor",
@@ -123,6 +130,9 @@ async function threeActionDefs() {
     { sheet: TOP, perform: "readTemperature", source, target, item },
   ];
   const setup = [
+    // Define first: the parts perform the action defs the hops use.
+    ["add_perform", { def: "Control", action: "ReadFrame" }],
+    ["add_perform", { def: "Ethernet", action: "RxFrameReq" }],
     ["add_port", { def: "Ethernet", name: "Interrupt", type: "BitOut" }],
     ["add_port", { def: "Control", name: "eth_int", type: "BitIn" }],
     ["connect", { sheet: TOP, a: "ethernet.Interrupt", b: "Control.eth_int" }],
@@ -225,7 +235,7 @@ test("the walk: the sheet port, then each part it reaches", async () => {
   assert.equal((await texts("#menu .hd"))[0], "ethernet: in by eth_rgmii");
   assert.deepEqual(await texts("#menu .mi"), [
     "ReceiveFrame → Interrupt",
-    "New action…",
+    "Define actions of ethernet…",
   ]);
   await pick("ReceiveFrame → Interrupt");
   await settled();
@@ -325,21 +335,31 @@ test("right-click a port offers to remove its items nothing uses", async () => {
   );
 });
 
-test("+ Action adds a row by hand: the part usage, then the action def", async () => {
+test("+ Action follows the walk: the next part filled in, its actions, linked to the step before", async () => {
+  const before = await stepNames();
   await E(page, "document.getElementById('atAddAction').click()");
-  assert.ok(
-    (await texts("#actionsTable .at-draft .at-muted")).includes(
-      "Choose the part usage that performs it.",
+  const hintText = (await texts("#actionsTable .at-draft .at-muted")).at(-1);
+  const next = /^Next: (\w+), in by/.exec(hintText);
+  assert.ok(next, hintText);
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelector('[data-role=\"draft0|part\"]').options].map((o) => o.value)",
     ),
+    [next[1]],
+    "the part the walk leads to, the only choice",
   );
-  await choose("draft0|part", "temp_if");
-  await choose("draft0|actionDef", "ReadSensor");
+  await choose("draft0|perform", "0");
   await settled();
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
-    "receiveFrame",
-    "readFrame",
-    "readSensor",
-  ]);
+  const after = await stepNames();
+  assert.equal(after.length, before.length + 1);
+  const into = `──▶ ${after.length} ${next[1]}.`;
+  assert.ok(
+    (await texts("#actionsTable .at-hop-ends")).some((hop) =>
+      hop.includes(into),
+    ),
+    "linked to the step before",
+  );
 });
 
 test("ReadTemperature's own items nothing uses can be removed", async () => {
@@ -363,10 +383,7 @@ test("✕ deletes an action", async () => {
       .filter((b) => b.textContent === "✕")[2].click()`,
   );
   await settled();
-  assert.deepEqual(await texts("#actionsTable .at-name"), [
-    "receiveFrame",
-    "readFrame",
-  ]);
+  assert.deepEqual(await stepNames(), ["receiveFrame", "readFrame"]);
 });
 
 test("the Sequence tab shows the same actions", async () => {
@@ -395,15 +412,15 @@ test("the view docks under the sheet, which stays in sight", async () => {
     "the dock does not cover it",
   );
 
-  // The footprint is on with the dock; its button turns it off and on.
+  // The footprint is on with the dock; the banner's button turns it off and on.
   assert.ok((await texts("#canvas .fp-badge")).length > 0, "the footprint");
-  await E(page, "document.getElementById('seqFootprint').click()");
+  await E(page, "document.querySelector('.ab-footprint').click()");
   assert.equal((await texts("#canvas .fp-badge")).length, 0, "off");
   assert.equal(
     await E(page, "document.getElementById('sequenceView').hidden"),
     false,
   );
-  await E(page, "document.getElementById('seqFootprint').click()");
+  await E(page, "document.querySelector('.ab-footprint').click()");
   assert.ok((await texts("#canvas .fp-badge")).length > 0, "on again");
 
   // Another sheet does not perform this action: the dock closes.
@@ -424,7 +441,7 @@ test("with the dock closed, a click on a port wires as before", async () => {
   await E(page, "editor.armed = null");
 });
 
-test("New action… at a part: a new action def, its items with no item def yet", async () => {
+test("Define actions of … opens the part's Action defs; what is defined and performed there is offered", async () => {
   await E(page, "openSequence('readTemperature')");
   await waitFor(
     async () => /^▶ ethernet: click it .* cmd/.test(await hint()),
@@ -432,29 +449,76 @@ test("New action… at a part: a new action def, its items with no item def yet"
   );
   await clickPart("ethernet");
   await menuShowing("ethernet: in by cmd");
-  await E(page, "window.prompt = () => 'GetTemp'");
-  await pick("New action…");
-  await menuShowing("GetTemp: leaves by");
-  await pick("cmd");
+  await pick("Define actions of ethernet…");
+  await waitFor(
+    async () =>
+      !(await E(page, "document.getElementById('partActionsView').hidden")),
+    "the part's Actions window",
+  );
+  assert.match(
+    await E(page, "document.getElementById('paTitle').textContent"),
+    /^ethernet : Ethernet/,
+  );
+  // Action defs (the tab it opens on): + Action def, then its items, each
+  // a direction and an item def (named after it).
+  assert.equal(
+    await E(page, "document.querySelector('#paTabs .pk-open').dataset.tab"),
+    "actionDefs",
+  );
+  await E(page, "document.getElementById('paAddActionDef').click()");
+  await page.keyboard.type("GetTemp");
+  await page.keyboard.press("Enter");
+  await settled();
+  for (const [direction, itemDef] of [
+    ["in", "Axi4LiteRead"],
+    ["out", "Irq"],
+  ]) {
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-action-def=GetTemp] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
+    );
+    await page.selectOption('[data-role="GetTemp|newDirection"]', direction);
+    await page.selectOption('[data-role="GetTemp|newItemDef"]', itemDef);
+    await settled();
+  }
+  assert.deepEqual(actionDef("GetTemp").parameters, [
+    { name: "axi4LiteRead", direction: "in", type: "Axi4LiteRead" },
+    { name: "irq", direction: "out", type: "Irq" },
+  ]);
+  // Perform actions: + Perform action (getTemp suggested); each item's only
+  // fitting port is set with it.
+  await E(page, "document.querySelector('#paTabs [data-tab=actions]').click()");
+  await E(
+    page,
+    "document.querySelector('[data-role=\"GetTemp|addPerform\"]').click()",
+  );
+  await waitFor(
+    () => E(page, "document.querySelector('dialog.pa-dialog input') !== null"),
+    "the perform action's name",
+  );
+  assert.equal(
+    await E(page, "document.querySelector('dialog.pa-dialog input').value"),
+    "getTemp",
+  );
+  await page.keyboard.press("Enter");
+  await settled();
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-perform=getTemp] tbody tr')].map((row) => row.querySelector('select').value)",
+    ),
+    ["cmd", "Interrupt"],
+  );
+  await E(page, "closePartActions()");
+  await clickPart("ethernet");
+  await menuShowing("ethernet: in by cmd");
+  await pick("GetTemp → Interrupt");
   await settled();
   assert.deepEqual(await texts("#seqSvg .seq-step-name"), [
     "1 receiveFrame",
     "2 readFrame",
     "3 getTemp",
   ]);
-  assert.ok(
-    await E(
-      page,
-      `(() => { const body = document.getElementById("seqSvg").parentElement;
-        return body.scrollTop + body.clientHeight >= body.scrollHeight - 1; })()`,
-    ),
-    "the dock shows the end of the diagram: the new step",
-  );
-  assert.deepEqual(actionDef("GetTemp").parameters, [
-    { name: "cmd", direction: "in" },
-    { name: "cmd_2", direction: "out" },
-  ]);
-  assert.match(await hint(), /^▶ Control: click it/);
   await E(page, "closeSequence()");
 });
 
@@ -468,31 +532,39 @@ async function menuShowing(head) {
   );
 }
 
-test("+ Perform action… makes the sheet perform a new action def", async () => {
+test("+ Action in the Actions window makes the sheet perform a new action def", async () => {
   await E(page, "openSheet('Control')");
-  await E(page, "window.prompt = () => 'ReportStatus'");
-  await E(page, "document.getElementById('addPerform').click()");
+  await E(page, "openActionsWindow()");
+  await E(page, "window.prompt = () => 'Report status'");
+  await E(page, "document.getElementById('avAddAction').click()");
   await settled();
   await waitFor(
     async () =>
-      /reportStatus : ReportStatus/.test(
-        await E(page, "document.getElementById('performs').innerText"),
+      /Report status/.test(
+        await E(page, "document.getElementById('avTree').innerText"),
       ),
-    "the new perform listed",
+    "the new action listed",
   );
-  // The dock opens on it, footprint on, ready to walk.
+  assert.ok(actionDef("Report_status"), "its action def");
+  // Ctrl+Enter opens it: the window closes, the dock opens on its steps,
+  // footprint on, ready to walk.
+  await page.keyboard.press("Control+Enter");
   await waitFor(
     async () =>
       !(await E(page, "document.getElementById('sequenceView').hidden")),
     "the dock open",
   );
-  assert.match(
-    await E(page, "document.getElementById('seqTitle').textContent"),
-    /^reportStatus : ReportStatus/,
+  assert.equal(
+    await E(page, "document.getElementById('actionsView').hidden"),
+    true,
   );
   assert.equal(
-    await E(page, "document.getElementById('footprintBar').hidden"),
-    false,
+    await E(page, "document.querySelector('.ab-name').textContent"),
+    "Report status",
+  );
+  assert.equal(
+    await E(page, "document.querySelector('.ab-footprint.cur') !== null"),
+    true,
     "footprint on",
   );
 });

@@ -8,7 +8,9 @@
 // its steps becomes its sub-steps (1 becomes 1.1, 1.2). An item that entered
 // the part now goes on to the sub-step that takes it. ▼ folds it back.
 //
-// The Actions tab shows the same action as a table to edit (actionstable.js).
+// The Steps tab shows the same action as a table to edit (actionstable.js).
+// The actions banner (actionsbanner.js) opens and closes the dock and picks
+// its tab; the action stays open in the banner while the dock is closed.
 import * as actions from "./actions.js";
 import * as actionsTable from "./actionstable.js";
 import * as footprint from "./footprint.js";
@@ -16,13 +18,13 @@ import * as model from "./model.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
-/** The action shown (its perform's name on the open sheet), or null. */
+/** The action open (its perform's name on the open sheet), or null. */
 let shownAction = null;
 /** Expanded lifelines, by lane key: "ethernet", "ethernet.mac". */
 const expandedLanes = new Set();
-/** The tab shown: the sequence diagram or the actions table. */
-const SEQUENCE_TAB = "sequence";
-const ACTIONS_TAB = "actions";
+/** The tab shown: the sequence diagram or the steps table. */
+export const SEQUENCE_TAB = "sequence";
+export const ACTIONS_TAB = "actions";
 let shownTab = SEQUENCE_TAB;
 
 /** The boundary: the sheet's own ports, the leftmost lifeline. */
@@ -53,18 +55,33 @@ export function openActions(actionName) {
 
 /** Who wants to know when the dock opens (the walk, for its hint). */
 const dockListeners = [];
+/** Who wants to know when the dock opens, closes or changes tab (the banner). */
+const changeListeners = [];
 
 export function onDockOpen(listener) {
   dockListeners.push(listener);
 }
 
+export function onDockChange(listener) {
+  changeListeners.push(listener);
+}
+
+function tellChange() {
+  for (const listener of changeListeners) listener();
+}
+
 /** Open the dock on a tab; the action's footprint lights the sheet above. */
 function openDock(actionName, tab) {
+  const another = actionName !== shownAction;
   shownAction = actionName;
   svg.$("sequenceView").hidden = false;
-  footprint.showFootprint(actionName);
+  if (another || !isFootprintOn()) footprint.showFootprint(actionName);
   showTab(tab);
   for (const listener of dockListeners) listener();
+}
+
+function isFootprintOn() {
+  return footprint.isShowing(shownAction);
 }
 
 /** The action the open dock shows; null while it is closed. */
@@ -73,20 +90,32 @@ export function dockedAction() {
   return shownAction;
 }
 
+/** The action open in the banner (the dock may be closed); null if none. */
+export function openedAction() {
+  return shownAction;
+}
+
+/** The tab the dock shows (or showed last). */
+export function shownDockTab() {
+  return shownTab;
+}
+
+export function isDockOpen() {
+  return isOpen();
+}
+
 export function showTab(tab) {
   shownTab = tab;
   const onActions = tab === ACTIONS_TAB;
   svg.$("seqSvg").classList.toggle("seq-hidden", onActions); // no `hidden` on SVG
   svg.$("actionsTable").hidden = !onActions;
-  svg.$("seqTabSequence").classList.toggle("cur", !onActions);
-  svg.$("seqTabActions").classList.toggle("cur", onActions);
   svg.$("seqExpandAll").hidden = onActions;
   svg.$("seqCollapseAll").hidden = onActions;
   drawShownTab();
+  tellChange();
 }
 
 function drawShownTab() {
-  svg.$("seqTitle").textContent = titleText(actions.sheetAction(shownAction));
   if (shownTab === ACTIONS_TAB) {
     actionsTable.renderActionsTable(shownAction);
     return;
@@ -94,9 +123,18 @@ function drawShownTab() {
   drawSequence();
 }
 
+/** Close the dock; the action stays open in the banner, its footprint as it was. */
 export function closeSequence() {
   svg.$("sequenceView").hidden = true;
-  if (footprint.isShowing(shownAction)) footprint.hideFootprint();
+  tellChange();
+}
+
+/** No action open: the dock closes and the footprint goes. */
+export function closeAction() {
+  svg.$("sequenceView").hidden = true;
+  if (isFootprintOn()) footprint.hideFootprint();
+  shownAction = null;
+  tellChange();
 }
 
 function isOpen() {
@@ -123,25 +161,26 @@ export function toggleLane(lane) {
   showTab(SEQUENCE_TAB);
 }
 
-/** The footprint on the sheet above, on or off; the dock stays open. */
-function toggleFootprint() {
-  if (footprint.isShowing(shownAction)) footprint.hideFootprint();
+/** The footprint of the open action on the sheet, on or off; the dock stays as it is. */
+export function toggleFootprint() {
+  if (!shownAction) return;
+  if (isFootprintOn()) footprint.hideFootprint();
   else footprint.showFootprint(shownAction);
+  tellChange();
 }
 
-svg.$("seqClose").onclick = closeSequence;
 svg.$("seqExpandAll").onclick = expandAll;
 svg.$("seqCollapseAll").onclick = collapseAll;
-svg.$("seqFootprint").onclick = toggleFootprint;
-svg.$("seqTabSequence").onclick = () => showTab(SEQUENCE_TAB);
-svg.$("seqTabActions").onclick = () => showTab(ACTIONS_TAB);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && isOpen()) closeSequence();
 });
 actions.onActions(() => {
-  if (!isOpen()) return;
-  if (actions.sheetAction(shownAction)) drawShownTab();
-  else closeSequence(); // another sheet opened: it does not perform this action
+  if (!shownAction) return;
+  if (!actions.sheetAction(shownAction)) {
+    closeAction(); // another sheet opened: it does not perform this action
+    return;
+  }
+  if (isOpen()) drawShownTab();
 });
 
 // ------------------------------------------------------------------ the scene
@@ -406,11 +445,6 @@ function drawSequence() {
   scene.lanes.forEach((lane, index) => drawLifeline(canvas, lane, index));
   drawRows(canvas);
   if (!action.steps.length) drawNoSteps(canvas);
-}
-
-function titleText(action) {
-  if (!action) return "Sequence";
-  return `${action.name} : ${action.actionDef}, performed by ${state.editor.sheet}`;
 }
 
 /** Where things go: the lifelines' x, the top of the rows, the size. */

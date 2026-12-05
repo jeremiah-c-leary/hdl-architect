@@ -56,6 +56,76 @@
         ]
       }
     ],
+    "itemDefs": [
+      {
+        "name": "RegisterWrite",
+        "doc": "One register write: an address and its data."
+      },
+      {
+        "name": "RegisterWriteResponse",
+        "doc": "The answer to a register write: done, or an error."
+      },
+      {
+        "name": "RegisterReadRequest",
+        "doc": "One register read: the address to read."
+      },
+      {
+        "name": "RegisterReadData",
+        "doc": "The answer to a register read: the data, or an error."
+      },
+      {
+        "name": "StreamPacket",
+        "doc": "A packet on a stream: its data beats, up to the last."
+      },
+      {
+        "name": "SpiTransfer",
+        "doc": "One SPI transfer from the controller: a command and its data."
+      },
+      {
+        "name": "SpiReadData",
+        "doc": "The data a SPI target returns during a transfer."
+      },
+      {
+        "name": "I2cTransfer",
+        "doc": "One I2C transfer from the controller: an address, a command and its data."
+      },
+      {
+        "name": "I2cReadData",
+        "doc": "The data an I2C target returns."
+      },
+      {
+        "name": "UartData",
+        "doc": "Characters on a UART, one direction."
+      },
+      {
+        "name": "MdioWrite",
+        "doc": "One MDIO write: a PHY register and its value."
+      },
+      {
+        "name": "MdioReadRequest",
+        "doc": "One MDIO read: the PHY register to read."
+      },
+      {
+        "name": "MdioReadData",
+        "doc": "The value an MDIO read returns."
+      },
+      {
+        "name": "EthFrame",
+        "doc": "An Ethernet frame."
+      },
+      {
+        "name": "Samples",
+        "doc": "Converter samples on a JESD204 link."
+      },
+      {
+        "name": "Level",
+        "doc": "A discrete level, or its change: an enable, a status, an interrupt."
+      },
+      {
+        "name": "AnalogValue",
+        "doc": "An analog value."
+      }
+    ],
     "portDefs": [
       {
         "name": "ClocksAndResets",
@@ -65,42 +135,128 @@
       {
         "name": "Discrete",
         "doc": "One signal, such as an interrupt, an alert or an enable.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "level",
+            "direction": "out",
+            "type": "Level"
+          }
+        ]
       },
       {
         "name": "AnalogSignal",
         "doc": "An analog signal (not part of the HDL).",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "value",
+            "direction": "out",
+            "type": "AnalogValue"
+          }
+        ]
       },
       {
         "name": "SPI",
         "doc": "Serial Peripheral Interface.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "transfer",
+            "direction": "out",
+            "type": "SpiTransfer"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "SpiReadData"
+          }
+        ]
       },
       {
         "name": "I2C",
         "doc": "I²C: a two-wire bus.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "transfer",
+            "direction": "out",
+            "type": "I2cTransfer"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "I2cReadData"
+          }
+        ]
       },
       {
         "name": "UART",
         "doc": "Asynchronous serial.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "tx",
+            "direction": "out",
+            "type": "UartData"
+          },
+          {
+            "name": "rx",
+            "direction": "in",
+            "type": "UartData"
+          }
+        ]
       },
       {
         "name": "MDIO",
         "doc": "Ethernet PHY management.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "write",
+            "direction": "out",
+            "type": "MdioWrite"
+          },
+          {
+            "name": "readRequest",
+            "direction": "out",
+            "type": "MdioReadRequest"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "MdioReadData"
+          }
+        ]
       },
       {
         "name": "RGMII",
         "doc": "Ethernet MAC to PHY, reduced gigabit media-independent interface.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "txFrame",
+            "direction": "out",
+            "type": "EthFrame"
+          },
+          {
+            "name": "rxFrame",
+            "direction": "in",
+            "type": "EthFrame"
+          }
+        ]
       },
       {
         "name": "JESD204",
         "doc": "High-speed serial links to data converters.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "samples",
+            "direction": "out",
+            "type": "Samples"
+          }
+        ]
       },
       {
         "name": "AXI4Lite",
@@ -110,7 +266,14 @@
       {
         "name": "AXI4Stream",
         "doc": "AMBA AXI4-Stream: a stream of data.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "packet",
+            "direction": "out",
+            "type": "StreamPacket"
+          }
+        ]
       },
       {
         "name": "ClockOut",
@@ -556,7 +719,29 @@
       {
         "name": "MemoryMappedManager",
         "doc": "The manager role of a memory-mapped bus (AXI4, AXI4-Lite, Avalon-MM, ...): a port def that specializes it carries addresses. Its manager ports can be a memory map's root, or a crossbar's windows; its subordinate ports (conjugated) are what a window reaches.",
-        "isAbstract": true
+        "isAbstract": true,
+        "items": [
+          {
+            "name": "write",
+            "direction": "out",
+            "type": "RegisterWrite"
+          },
+          {
+            "name": "writeResponse",
+            "direction": "in",
+            "type": "RegisterWriteResponse"
+          },
+          {
+            "name": "readRequest",
+            "direction": "out",
+            "type": "RegisterReadRequest"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "RegisterReadData"
+          }
+        ]
       },
       {
         "name": "Axi4LiteManager",

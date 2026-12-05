@@ -7,10 +7,12 @@ import * as addresses from "./addresses.js";
 import * as descriptions from "./descriptions.js";
 import * as dialogs from "./dialogs.js";
 import * as edits from "./edits.js";
+import * as interfaceItems from "./interfaceitems.js";
 import * as interfaces from "./interfaces.js";
 import * as menus from "./menus.js";
 import * as nets from "./nets.js";
 import * as portDialogs from "./portdialogs.js";
+import * as portItems from "./portitems.js";
 import * as render from "./render.js";
 import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
@@ -58,6 +60,19 @@ function interfaceAndPropertyEntries(port, found) {
     {
       label: "Properties…",
       act: () => portDialogs.portProperties(port.def, port.name),
+    },
+    ...itemsEntries(found),
+  ];
+}
+
+/** Items of its interface… (not for clocks and resets: nets, not data). */
+function itemsEntries(found) {
+  if (!found.type || interfaces.isGlobalNet(found.type)) return [];
+  const driver = portItems.drivingRole(found.type);
+  return [
+    {
+      label: `Items of ${driver}…`,
+      act: () => interfaceItems.editInterfaceItems(found.type),
     },
   ];
 }
