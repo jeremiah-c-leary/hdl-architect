@@ -230,7 +230,7 @@ class HierarchyWalk:
     def is_roll_up(self, definition: dict) -> bool:
         if concrete_parts(definition):
             return True
-        return bool(ROLL_UP_KINDS & part_generals(self.model, definition["name"]))
+        return bool(ROLL_UP_KINDS & part_generals(self.model, definition))
 
     def roll_up(self, definition: dict, path: str) -> BlockUse:
         self.refuse_own_estimate(definition, path)
@@ -297,21 +297,23 @@ def with_zeros(values: dict, names: list[str]) -> dict[str, int]:
 
 
 def part_def(model: _JsonModel, name: str) -> dict:
-    definition, _ = model.get(unqualified(name), "partDefs", name)
+    definition, _ = model.get(name, "partDefs", name)
     return definition
 
 
-def part_generals(model: _JsonModel, name: str) -> set[str]:
-    """A part def and every part def it specializes, directly or not."""
-    found: set[str] = set()
-    pending = [unqualified(name)]
+def part_generals(model: _JsonModel, definition: dict) -> set[str]:
+    """The names of a part def and of every part def it specializes,
+    directly or not (kinds such as Subsystem are found by name)."""
+    found = {definition["name"]}
+    seen: set[str] = set()
+    pending = list(definition.get("specializes", []))
     while pending:
-        current = pending.pop()
-        entry = model.defs.get(current)
-        if current in found or entry is None or entry[0] != "partDefs":
+        entry = model.defs.entry(pending.pop(), kinds=("partDefs",))
+        if entry is None or entry.qualified in seen:
             continue
-        found.add(current)
-        pending += [unqualified(n) for n in entry[1].get("specializes", [])]
+        seen.add(entry.qualified)
+        found.add(entry.name)
+        pending += entry.definition.get("specializes", [])
     return found
 
 
@@ -494,7 +496,7 @@ def only_family(model: _JsonModel) -> str:
 def all_devices(model: _JsonModel) -> list[str]:
     """Every device (non-abstract FpgaDevice specialization) in the library."""
     return [
-        name
+        entry[1]["name"]  # the library's devices: one name each, written bare
         for name, entry in model.defs.items()
         if entry[0] == "attributeDefs"
         and not entry[1].get("isAbstract")

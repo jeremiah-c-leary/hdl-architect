@@ -342,3 +342,46 @@ both of Axi4LiteManager's included, and `DshotOut :> MotorControl` resolves
 into `DroneControlFPGAInterfaces`; the four ports are typed from the right
 packages; `ddr`'s metadata usage resolves to `PartMetadata::ExcludeFromHdl`,
 and its `active` redefines `BitOut::active`.
+
+## Version 0.13: names scoped by package; action defs a part def owns (2026-12-05)
+
+Until 0.12 every definition's name was unique in the whole model. The user
+(2026-12-05): "I would want to be able to select between them without have
+to uniquify the names across libraries", e.g. a `uart` in a vendor library,
+a user library and the project. SysML scopes names by namespace, so this
+needs no new construct; the reader (`core/names.py`) now does the same.
+
+| JSON | SysML |
+|---|---|
+| a type written `user_lib::uart` | a qualified name, as SysML writes it |
+| part def `actionDefs[]` (0.13) | `part def Xbar { action def ForwardRead; perform action fwd : ForwardRead; }`: the part def is the action def's namespace |
+
+How the reader resolves a reference (`core/names.py`), stricter than SysML
+so that no reader guesses: a bare name inside a part def means that part
+def's own definition first; otherwise the one package-level definition with
+that name in the model; a qualified name (`Xbar::ForwardRead`,
+`user_lib::uart`) the one whose qualified name ends so. A bare name two
+packages define is an error listing them ("write one of ..."). Imports
+still decide what a package may use; a reference that starts with a
+package's name needs no import.
+
+One more check, on the elaborated design: two part defs that become one
+VHDL entity in one library (both `uart`, neither with a `vhdl_library`)
+clash; give one a library of its own.
+
+SysON check (2026-12-05, project `scoped-names-check`, SysON v2026.11),
+inserted as text and read back with AQL:
+- Two packages each with a part def owning `action def ForwardReadRequest`
+  and performing it: each perform's type is its own part def's
+  (`XbarM2Ip::XbarM2::ForwardReadRequest`, `XbarM3Ip::XbarM3::...`); a
+  design's `perform xbarA.fwdRead` and `perform xbarB.fwdRead` reach the
+  right ones; `action step : XbarM3::ForwardReadRequest` from the design
+  resolves to XbarM3's.
+- `vendor_lib`, `user_lib` and `project_lib`, each with `part def uart`:
+  `import user_lib::*` then `part u0 : uart` is user_lib's; `part u0 :
+  vendor_lib::uart; part u1 : project_lib::uart;` in one part def, each its
+  own. But `import vendor_lib::*; import user_lib::*;` then `uart` gives
+  **vendor_lib's, silently** (no message: the first import wins), and so
+  does `import vendor_lib::*; import project_lib::uart;` (the member import
+  does not win either). Hence the reader's rule above: the model never
+  depends on how a reader settles an ambiguous name.

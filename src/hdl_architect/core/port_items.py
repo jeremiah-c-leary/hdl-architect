@@ -33,10 +33,10 @@ def interface_items(port_def_of, name: str | None) -> list[dict]:
 
 
 def interface_items_seen(port_def_of, name, seen: set) -> list[dict]:
-    definition = port_def_of(unqualified(name)) if name else None
-    if definition is None or definition["name"] in seen:
+    definition = port_def_of(name) if name else None
+    if definition is None or id(definition) in seen:
         return []
-    seen.add(definition["name"])
+    seen.add(id(definition))
     if definition.get("conjugateOf"):
         base = interface_items_seen(port_def_of, definition["conjugateOf"], seen)
         return [swapped(item) for item in base]
@@ -82,15 +82,11 @@ def without_repeats(items: list[dict]) -> list[dict]:
     return kept
 
 
-def unqualified(name: str) -> str:
-    return name.split("::")[-1]
-
-
 def ops_port_defs(model):
     """port_def_of for core.ops.Model."""
 
     def port_def_of(name: str):
-        entry = model.port_defs.get(name)
+        entry = model.port_defs.get(name.split("::")[-1])
         return entry[2] if entry else None
 
     return port_def_of

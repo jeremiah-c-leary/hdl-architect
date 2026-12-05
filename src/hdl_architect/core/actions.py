@@ -140,7 +140,7 @@ class ActionWalk:
     # ------------------------------------------------------------ one action
 
     def performed(self, owner: dict, perform: dict) -> PerformedAction:
-        action = self.action_def(perform["type"])
+        action = self.action_def(perform["type"], owner)
         items = self.items_of(owner, perform["name"], action)
         steps = self.steps_of(owner, perform["name"], action)
         flows = self.flows_of(owner, perform["name"], action, steps)
@@ -148,9 +148,10 @@ class ActionWalk:
             owner["name"], perform["name"], action["name"], items, steps, flows
         )
 
-    def action_def(self, name: str) -> dict:
-        definition, _ = self.model.get(name, "actionDefs", name)
-        return definition
+    def action_def(self, name: str, context: dict) -> dict:
+        """The action def a reference means, read where it is written (a part
+        def sees the action defs it owns first, 0.13)."""
+        return self.model.resolve(name, "actionDefs", context).definition
 
     def items_of(self, owner: dict, perform_name: str, action: dict) -> list[ItemPort]:
         """The action's items, each with the port of `owner` it uses."""
@@ -175,10 +176,11 @@ class ActionWalk:
 
     def steps_of(self, owner: dict, perform_name: str, action: dict) -> list[Step]:
         return [
-            self.step(owner, perform_name, step) for step in action.get("actions", [])
+            self.step(owner, perform_name, step, action)
+            for step in action.get("actions", [])
         ]
 
-    def step(self, owner: dict, perform_name: str, step: dict) -> Step:
+    def step(self, owner: dict, perform_name: str, step: dict, action: dict) -> Step:
         where = f"{owner['name']}: {perform_name}.{step['name']}"
         step_ref = f"{perform_name}.{step['name']}"
         part = allocated_part(owner, step_ref)
@@ -188,7 +190,7 @@ class ActionWalk:
         part_def_name = unqualified(part["type"])
         performed_as = allocated_perform_name(owner, step_ref)
         performance = self.performance_of(
-            part_def_name, AllocatedStep(step.get("type"), performed_as)
+            part["type"], AllocatedStep(step.get("type"), performed_as), action
         )
         if performance is None:
             self.problem(not_performed_text(where, part_def_name, step, performed_as))
@@ -201,14 +203,24 @@ class ActionWalk:
             )
         return self.performed_step(step, part, performance)
 
-    def performance_of(self, part_def_name: str, step: AllocatedStep) -> dict | None:
-        """The part def's perform usage the step is allocated to, or None."""
-        definition, _ = self.model.get(part_def_name, "partDefs", part_def_name)
-        return perform_for_step(definition, step)
+    def performance_of(
+        self, part_type: str, step: AllocatedStep, action: dict
+    ) -> dict | None:
+        """The part def's perform usage the step is allocated to, or None.
+        The step's action def is read in the action that has the step, a
+        perform's in its part def: owned action defs share names (0.13)."""
+        definition, _ = self.model.get(part_type, "partDefs", part_type)
+
+        def same(perform_type: str, step_type: str) -> bool:
+            performed = self.model.resolve(perform_type, "actionDefs", definition)
+            wanted = self.model.resolve(step_type, "actionDefs", action)
+            return performed.qualified == wanted.qualified
+
+        return perform_for_step(definition, step, same)
 
     def performed_step(self, step: dict, part: dict, perform: dict) -> Step:
         part_def, _ = self.model.get(part["type"], "partDefs", part["type"])
-        action = self.action_def(perform["type"])
+        action = self.action_def(perform["type"], part_def)
         made = Step(
             step["name"], action["name"], part["name"], part_def["name"], PERFORMED
         )
@@ -225,7 +237,7 @@ class ActionWalk:
     def is_roll_up(self, definition: dict) -> bool:
         if definition.get("parts"):
             return True
-        return bool(ROLL_UP_KINDS & part_generals(self.model, definition["name"]))
+        return bool(ROLL_UP_KINDS & part_generals(self.model, definition))
 
     # ------------------------------------------------------------ flows and wires
 
@@ -411,21 +423,28 @@ def allocated_perform_name(owner: dict, step_ref: str) -> str | None:
     return target[1]
 
 
-def perform_for_step(part_def: dict, step: AllocatedStep) -> dict | None:
+def same_by_name(perform_type: str, step_type: str) -> bool:
+    """Two references to one action def, by name (for callers that cannot
+    resolve: right while names are unique in the model)."""
+    return unqualified(perform_type) == unqualified(step_type)
+
+
+def perform_for_step(part_def: dict, step: AllocatedStep, same=same_by_name):
     """The part def's perform usage that does the step: the one its
-    allocation names, else the first of the step's action def."""
+    allocation names, else the first of the step's action def. `same(a, b)`
+    says whether two references mean one action def."""
     if not step.action_def:
         return None
     for perform in part_def.get("performs", []):
-        if is_performance(perform, step):
+        if is_performance(perform, step, same):
             return perform
     return None
 
 
-def is_performance(perform: dict, step: AllocatedStep) -> bool:
+def is_performance(perform: dict, step: AllocatedStep, same=same_by_name) -> bool:
     """Whether a perform usage is of the step's action def (and is the one
     its allocation names, if it names one)."""
-    if unqualified(perform["type"]) != unqualified(step.action_def):
+    if not same(perform["type"], step.action_def):
         return False
     if step.performed_as is None:
         return True

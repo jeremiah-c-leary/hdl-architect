@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterator
 
+from hdl_architect.core.names import Ambiguous, Clash, Entry, NameIndex, last_part
+
 RESOURCE_ATTRS = {"lut", "ff", "dsp", "bram", "uram"}  # FpgaOne's older, flat form
 # SysML's scalar value types: an attribute of one of these on a part def is a
 # VHDL generic. Others (a device, a resource estimate) are model data only.
@@ -76,6 +78,9 @@ class Instance:
     children: list["Instance"] = field(default_factory=list)
     path: str = ""  # hierarchical path, e.g. "fpga_one/serial/tx_core"
     source_file: Path | None = None  # .sysml file that defines this definition
+    # the definition's qualified name (0.13: names are scoped by package), e.g.
+    # "user_lib::Uart"; `definition` stays the bare name (the HDL entity's)
+    qualified: str = ""
 
     def walk(self) -> Iterator["Instance"]:
         """Pre-order: parent before children."""
@@ -183,17 +188,101 @@ def _json_files(search_path) -> list[Path]:
     return files
 
 
-def package_definitions(pkg: dict):
-    """(kind, definition) for every definition of a package and of the
-    packages inside it (0.12: HA 2 files action defs in a tree of packages).
-    A definition in a nested package belongs to its file's package for
-    visibility: names are unique in the model, and the SysML text qualifies
-    a reference to one."""
+def definition_entries(pkg: dict, file, prefix: str = "", root: str = ""):
+    """An Entry (core/names.py) for every definition of a file's package:
+    those of the packages inside it, and the action defs a part def owns
+    (0.13), each with its qualified name."""
+    qualified = prefix + pkg["name"]
+    root = root or pkg["name"]
     for kind in _DEF_KINDS:
         for definition in pkg.get(kind, []):
-            yield kind, definition
+            name = f"{qualified}::{definition['name']}"
+            yield Entry(name, kind, definition, root, file)
+            if kind == "partDefs":
+                yield from _owned_entries(definition, name, root, file)
     for inner in pkg.get("packages", []):
-        yield from package_definitions(inner)
+        yield from definition_entries(inner, file, qualified + "::", root)
+
+
+def _owned_entries(part_def: dict, owner: str, root: str, file):
+    for definition in part_def.get("actionDefs", []):
+        name = f"{owner}::{definition['name']}"
+        yield Entry(name, "actionDefs", definition, root, file, owner=owner)
+
+
+def _is_stdlib(ref: str) -> bool:
+    """A name from SysML's standard library (Integer, ScalarValues::Real)."""
+    if "::" in ref:
+        return ref.split("::")[0] in _STDLIB_PKGS
+    return ref in _STDLIB
+
+
+def _references(d: dict):
+    """(reference, where) for every type a definition names."""
+    for s in d.get("specializes", []):
+        yield s, f"{d['name']} :> {s}"
+    if "conjugateOf" in d:
+        yield d["conjugateOf"], f"{d['name']} conjugateOf"
+    for a in d.get("attributes", []):
+        yield a["type"], f"{d['name']}.{a['name']}"
+    for i in d.get("items", []) + d.get("parameters", []):
+        if "type" in i:  # an item with no item def yet is allowed
+            yield i["type"], f"{d['name']}.{i['name']}"
+    for u in d.get("parts", []) + d.get("ports", []) + d.get("performs", []):
+        yield from _usage_references(d, u)
+    for c in d.get("connections", []):  # a window (0.10)
+        for a in c.get("attributes", []):
+            yield a["type"], f"{d['name']}: connect {' to '.join(c['ends'])}"
+    for m in d.get("metadata", []):
+        yield m["type"], f"{d['name']} @{m['type']}"
+    for a in d.get("actions", []):
+        yield from _usage_references(d, a)
+
+
+def _usage_references(d: dict, u: dict):
+    if "type" in u:  # an untyped port or step is allowed
+        yield u["type"], f"{d['name']}.{u['name']}"
+    for a in u.get("attributes", []):  # a port's own (0.10)
+        yield a["type"], f"{d['name']}.{u['name']}.{a['name']}"
+    for m in u.get("metadata", []):  # a port's (0.11)
+        yield m["type"], f"{d['name']}.{u['name']} @{m['type']}"
+    for i in u.get("parameters", []):  # a step's items
+        if "type" in i:
+            yield i["type"], f"{d['name']}.{u['name']}.{i['name']}"
+
+
+class _Defs:
+    """The model's definitions, read as the reader always has: `get(name)`
+    gives (kind, definition, package, file). A name may be bare or
+    qualified (core/names.py); an ambiguous one is an error."""
+
+    def __init__(self, index: NameIndex):
+        self.index = index
+
+    def get(self, name: str, owner: str | None = None):
+        entry = self.entry(name, owner=owner)
+        if entry is None:
+            return None
+        return entry.kind, entry.definition, entry.package, entry.file
+
+    def entry(self, name: str, kinds=None, owner: str | None = None):
+        try:
+            return self.index.find(name, kinds=kinds, owner=owner)
+        except Ambiguous as error:
+            raise ModelError(str(error)) from error
+
+    def items(self):
+        """(qualified name, (kind, definition, package, file))."""
+        for entry in self.index.entries():
+            yield entry.qualified, (
+                entry.kind,
+                entry.definition,
+                entry.package,
+                entry.file,
+            )
+
+    def __contains__(self, name: str) -> bool:
+        return self.get(name) is not None
 
 
 class _JsonModel:
@@ -208,9 +297,8 @@ class _JsonModel:
         validator = jsonschema.Draft202012Validator(
             json.loads(JSON_SCHEMA.read_text(encoding="utf-8"))
         )
-        self.defs: dict[str, tuple[str, dict, str, Path]] = (
-            {}
-        )  # name -> (kind, def, package, file)
+        self.index = NameIndex()
+        self.defs = _Defs(self.index)  # name -> (kind, def, package, file)
         self.packages: dict[str, tuple[dict, Path]] = {}
         for f in _json_files(search_path):
             doc = json.loads(f.read_text(encoding="utf-8"))
@@ -236,13 +324,11 @@ class _JsonModel:
                     f"{self.packages[pkg['name']][1]} and {f}"
                 )
             self.packages[pkg["name"]] = (pkg, f)
-            for kind, d in package_definitions(pkg):
-                if d["name"] in self.defs:
-                    raise ModelError(
-                        f"{d['name']} declared in both {self.defs[d['name']][3]} "
-                        f"and {f}"
-                    )
-                self.defs[d["name"]] = (kind, d, pkg["name"], f)
+            for entry in definition_entries(pkg, f):
+                try:
+                    self.index.add(entry)
+                except Clash as error:
+                    raise ModelError(str(error)) from error
         if not self.packages:
             raise ModelError(
                 f"no model files in {_folders_text(search_path)} yet: "
@@ -250,67 +336,62 @@ class _JsonModel:
             )
         self._check_symbols()
 
-    def visible(self, package: str) -> set[str]:
-        """Names usable in a package: its own definitions and those of the
-        packages it imports (X::*), plus the standard library."""
-        pkg = self.packages[package][0]
-        names = {n for n, d in self.defs.items() if d[2] == package} | _STDLIB
-        for imp in pkg.get("imports", []):
+    def imports_of(self, package: str) -> tuple[set[str], set[str]]:
+        """What a package may use besides its own definitions: the packages
+        it imports whole (X::*), and the definitions it imports one by one
+        (X::Name, qualified)."""
+        whole, single = set(), set()
+        for imp in self.packages[package][0].get("imports", []):
             target = imp["name"].removesuffix("::*")
             if target in self.packages:
-                names |= {n for n, d in self.defs.items() if d[2] == target}
-            elif target.split("::")[0] not in _STDLIB_PKGS:
+                whole.add(target)
+            elif target.split("::")[0] in _STDLIB_PKGS:
+                continue
+            elif imp["name"].endswith("::*") or self.index.find(target) is None:
                 raise ModelError(
                     f"package {package}: import {imp['name']}: no such package on "
                     "the search path"
                 )
-        return names
+            else:
+                single.add(self.index.find(target).qualified)
+        return whole, single
 
     def _check_symbols(self) -> None:
-        """Fail on unresolved references, e.g. a subsystem missing an IP import."""
+        """Fail on unresolved references, e.g. a subsystem missing an IP import,
+        and on bare names two packages define (write them qualified)."""
         errors = []
         for pname, (pkg, f) in self.packages.items():
-            vis = self.visible(pname)
+            whole, single = self.imports_of(pname)
+            whole.add(pname)
 
-            def need(ref, where):
-                if ref.split("::")[-1] not in vis:
+            def can_see(entry: Entry, ref: str) -> bool:
+                first = ref.split("::")[0]
+                named_in_full = "::" in ref and first in self.packages
+                return (
+                    entry.package in whole or entry.qualified in single or named_in_full
+                )
+
+            def need(ref, where, owner=None):
+                if _is_stdlib(ref):
+                    return
+                try:
+                    entry = self.index.find(ref, owner=owner)
+                except Ambiguous as error:
+                    errors.append(f"{f.name}: {where}: {error}")
+                    return
+                if entry is None or not can_see(entry, ref):
                     errors.append(
                         f"{f.name}: {where}: '{ref}' is not defined or not imported"
                     )
 
-            for _, d in package_definitions(pkg):
-                for s in d.get("specializes", []):
-                    need(s, f"{d['name']} :> {s}")
-                if "conjugateOf" in d:
-                    need(d["conjugateOf"], f"{d['name']} conjugateOf")
-                for a in d.get("attributes", []):
-                    need(a["type"], f"{d['name']}.{a['name']}")
-                for i in d.get("items", []) + d.get("parameters", []):
-                    if "type" in i:  # an item with no item def yet is allowed
-                        need(i["type"], f"{d['name']}.{i['name']}")
-                for u in (
-                    d.get("parts", []) + d.get("ports", []) + d.get("performs", [])
-                ):
-                    if "type" in u:  # an untyped port is allowed
-                        need(u["type"], f"{d['name']}.{u['name']}")
-                    for a in u.get("attributes", []):  # a port's own (0.10)
-                        need(a["type"], f"{d['name']}.{u['name']}.{a['name']}")
-                    for m in u.get("metadata", []):  # a port's (0.11)
-                        need(m["type"], f"{d['name']}.{u['name']} @{m['type']}")
+            for entry in definition_entries(pkg, f):
+                d = entry.definition
+                owner = entry.qualified if entry.kind == "partDefs" else entry.owner
+
+                for ref, where in _references(d):
+                    need(ref, where, owner)
                 for u in d.get("ports", []):
                     errors += self._unknown_settings(f, d, u)
-                for c in d.get("connections", []):  # a window (0.10)
-                    for a in c.get("attributes", []):
-                        ends = " to ".join(c["ends"])
-                        need(a["type"], f"{d['name']}: connect {ends}")
-                for m in d.get("metadata", []):
-                    need(m["type"], f"{d['name']} @{m['type']}")
-                for a in d.get("actions", []):
-                    if "type" in a:
-                        need(a["type"], f"{d['name']}.{a['name']}")
-                    for i in a.get("parameters", []):
-                        if "type" in i:
-                            need(i["type"], f"{d['name']}.{a['name']}.{i['name']}")
         if errors:
             raise ModelError(
                 "unresolved references (missing import?):\n  " + "\n  ".join(errors)
@@ -321,7 +402,7 @@ class _JsonModel:
         typo such as `buad` for `baud` would otherwise pass silently)."""
         if "type" not in usage or not usage.get("redefines"):
             return []
-        known = self._port_attribute_names(usage["type"].split("::")[-1])
+        known = self._port_attribute_names(usage["type"])
         if known is None:
             return []  # the port def itself is missing: reported elsewhere
         return [
@@ -347,16 +428,50 @@ class _JsonModel:
         if "conjugateOf" in definition:
             related.append(definition["conjugateOf"])
         for other in related:
-            names |= self._port_attribute_names(other.split("::")[-1], seen) or set()
+            names |= self._port_attribute_names(other, seen) or set()
         return names
 
     def get(self, name: str, kind: str, where: str) -> tuple[dict, Path]:
-        entry = self.defs.get(name.split("::")[-1])
-        if entry is None or entry[0] != kind:
+        entry = self.find(name, kind, where)
+        return entry.definition, entry.file
+
+    def entry_of(self, definition: dict) -> Entry | None:
+        """The index entry of a definition (the very dict), or None."""
+        if not hasattr(self, "_by_id"):
+            self._by_id = {id(e.definition): e for e in self.index.entries()}
+        return self._by_id.get(id(definition))
+
+    def scope_of(self, context: dict | None) -> str | None:
+        """The part def whose own definitions a reference written in
+        `context` sees first: the part def itself, or an owned action def's
+        owner. None for anything else."""
+        entry = self.entry_of(context) if context is not None else None
+        if entry is None:
+            return None
+        return entry.qualified if entry.kind == "partDefs" else entry.owner
+
+    def resolve(self, name: str, kind: str, context: dict | None = None) -> Entry:
+        """The definition a reference written in `context` (a definition)
+        means; ModelError if there is none or it is ambiguous."""
+        try:
+            entry = self.index.find(name, kinds=(kind,), owner=self.scope_of(context))
+        except Ambiguous as error:
+            raise ModelError(str(error)) from error
+        if entry is None:
+            raise ModelError(f"{kind[:-1].replace('Def', ' def')} '{name}' not found")
+        return entry
+
+    def find(self, name: str, kind: str, where: str) -> Entry:
+        """The definition of this kind a reference means (core/names.py)."""
+        try:
+            entry = self.index.find(name, kinds=(kind,))
+        except Ambiguous as error:
+            raise ModelError(f"{where}: {error}") from error
+        if entry is None:
             raise ModelError(
                 f"{where}: {kind[:-1].replace('Def', ' def')} '{name}' not found"
             )
-        return entry[1], entry[3]
+        return entry
 
 
 def _all_port_attributes(model: _JsonModel, pdef: dict, seen: set) -> list[dict]:
@@ -369,9 +484,7 @@ def _all_port_attributes(model: _JsonModel, pdef: dict, seen: set) -> list[dict]
     names = {a["name"] for a in own}
     inherited = []
     for general in pdef.get("specializes", []):
-        gdef, _ = model.get(
-            general.split("::")[-1], "portDefs", f"port def {pdef['name']}"
-        )
+        gdef, _ = model.get(general, "portDefs", f"port def {pdef['name']}")
         for a in _all_port_attributes(model, gdef, seen):
             if a["name"] not in names:
                 names.add(a["name"])
@@ -385,9 +498,9 @@ def _bus_name(model: _JsonModel, pdef: dict) -> str:
     marks, such as MemoryMapRoot: `AxiLiteRoot :> AxiLite, MemoryMapRoot`)
     is that one, so it connects to that one's other end."""
     while not pdef.get("attributes") and not pdef.get("items"):
-        names = [g.split("::")[-1] for g in pdef.get("specializes", [])]
         generals = [
-            model.get(n, "portDefs", f"port def {pdef['name']}")[0] for n in names
+            model.get(n, "portDefs", f"port def {pdef['name']}")[0]
+            for n in pdef.get("specializes", [])
         ]
         concrete = [g for g in generals if not g.get("isAbstract")]
         if len(concrete) != 1:
@@ -405,13 +518,13 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
             f"{owner_path}.{usage['name']}: the port has no port def yet "
             f"(fine while exploring; HDL needs one)"
         )
-    pname = usage["type"].split("::")[-1]
-    pdef, _ = model.get(pname, "portDefs", f"{owner_path}.{usage['name']}")
+    pname = last_part(usage["type"])
+    pdef, _ = model.get(usage["type"], "portDefs", f"{owner_path}.{usage['name']}")
     flip = bool(usage.get("conjugated"))
     base = _bus_name(model, pdef)
     if "conjugateOf" in pdef:  # SysML conjugation, written out: a role is ~base
-        base = pdef["conjugateOf"].split("::")[-1]
-        pdef, _ = model.get(base, "portDefs", f"port def {pname}")
+        pdef, _ = model.get(pdef["conjugateOf"], "portDefs", f"port def {pname}")
+        base = pdef["name"]
         flip = not flip
     params: dict[str, object] = {}
     raw: list[tuple[str, str, object]] = []
@@ -527,9 +640,8 @@ def _attach_hdl_map(inst: Instance) -> None:
     inst.metadata["HdlMap"]["file"] = str(path)
 
 
-def _jelaborate(
-    model: _JsonModel, defn: dict, source_file: Path, name: str, path: str
-) -> Instance:
+def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instance:
+    defn, source_file = entry.definition, entry.file
     gen_attrs = [a for a in defn.get("attributes", []) if _is_generic(a)]
     spec = defn.get("specializes", [])
     inst = Instance(
@@ -550,14 +662,13 @@ def _jelaborate(
         bindings=[tuple(b["ends"]) for b in defn.get("bindings", [])],
         path=path,
         source_file=source_file,
+        qualified=entry.qualified,
     )
     _resolve_sources(inst.metadata, inst.source_file)
     _attach_hdl_map(inst)
     for part in defn.get("parts", []):
-        sub, sub_file = model.get(part["type"], "partDefs", f"{path}/{part['name']}")
-        child = _jelaborate(
-            model, sub, sub_file, part["name"], f"{path}/{part['name']}"
-        )
+        sub = model.find(part["type"], "partDefs", f"{path}/{part['name']}")
+        child = _jelaborate(model, sub, part["name"], f"{path}/{part['name']}")
         for k, v in part.get("redefines", {}).items():  # instance overrides
             child.generics[k] = _jvalue(v)
         m = part.get("multiplicity")
@@ -568,11 +679,32 @@ def _jelaborate(
 
 def _load_ir_json(search_path, top: str, instance_name: str | None = None) -> Instance:
     model = _JsonModel(search_path)
-    entry = model.defs.get(top)
-    if entry is None or entry[0] != "partDefs":
+    entry = model.defs.entry(top, kinds=("partDefs",))
+    if entry is None:
         raise ModelError(f"top-level definition '{top}' not found on the search path")
-    name = instance_name or snake_name(top)
-    return _jelaborate(model, entry[1], entry[3], name, name)
+    name = instance_name or snake_name(last_part(top))
+    top_instance = _jelaborate(model, entry, name, name)
+    _check_entity_names(top_instance)
+    return top_instance
+
+
+def _check_entity_names(top: Instance) -> None:
+    """Two part defs may share a name in different packages (0.13), but not
+    an HDL entity: in one VHDL library each entity name is one design unit.
+    Each library's entities, from @HdlSource (work when it names none)."""
+    seen: dict[tuple[str, str], str] = {}
+    problems = []
+    for inst in top.walk():
+        library = (inst.metadata.get("HdlSource") or {}).get("vhdl_library")
+        key = (library or "work", snake_name(inst.definition))
+        first = seen.setdefault(key, inst.qualified)
+        if first != inst.qualified:
+            problems.append(
+                f"{first} and {inst.qualified} are both entity "
+                f"{key[0]}.{key[1]}: give one a VHDL library of its own"
+            )
+    if problems:
+        raise ModelError("\n  ".join(["entity names clash:"] + sorted(set(problems))))
 
 
 # ----------------------------------------------------------------------
@@ -583,6 +715,7 @@ def to_dict(inst: Instance) -> dict:
         "instance": inst.name,
         "path": inst.path,
         "definition": inst.definition,
+        "qualified": inst.qualified,
         "kind": inst.kind,
         "source_file": str(inst.source_file) if inst.source_file else None,
         "metadata": inst.metadata,

@@ -200,6 +200,17 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     taken: an HDL map with record paths, a PeakRDL kind with record ports,
     flattening, matching names, nested ports (kept for bundles that cross
     the hierarchy, if a design needs them).
+17. **Names scoped by package** (2026-12-05, the user: "I would want to be
+    able to select between them without have to uniquify the names across
+    libraries"): a definition's name is unique only in its namespace (a
+    package; a part def for the action defs it owns, schema 0.13), so a
+    vendor library, a user library and the project may each have a `uart`,
+    and two crossbar versions may each own a `ForwardRead`. A design picks
+    one by its qualified name (`user_lib::uart`). A bare name two packages
+    define is an error naming them, never a guess: SysON silently takes the
+    first import (checked; `docs/history/schema-notes.md`, version 0.13).
+    Two part defs that would be one VHDL entity in one library clash.
+    Reader: `core/names.py`.
 
 ## Waiting on the user
 
@@ -225,9 +236,8 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
    built (`tests/test_action_links.py` has the same rows, on a scratch copy).
 
 10. **IP, open** (2026-12-04; decision 15):
-    - **Names are global**, so a copied IP renames its own action defs
-      (Copy IP does), and two versions of one IP need different part def
-      names. Package-scoped names are the SysML way; a large change.
+    - **Names are global**: decided 2026-12-05, decision 17 (names scoped
+      by package; action defs a part def owns).
     - **A shared library of port defs** that IP depends on (candidate 94),
       and **IP across designs**: the list of IP locations (git and svn),
       FuseSoC, who pins an IP's version.

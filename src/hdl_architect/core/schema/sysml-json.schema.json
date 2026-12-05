@@ -20,7 +20,8 @@
         "0.9",
         "0.10",
         "0.11",
-        "0.12"
+        "0.12",
+        "0.13"
       ]
     },
     "package": {
@@ -749,6 +750,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Perform"
+          }
+        },
+        "actionDefs": {
+          "description": "Action defs the part def owns (0.13): a part def is a namespace, so `part def Xbar { action def ForwardRead; perform action fwd : ForwardRead; }`. Their names need be unique only in the part def: two crossbar versions may each own a ForwardRead. Outside it, write `Xbar::ForwardRead`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActionDef"
           }
         },
         "allocations": {
