@@ -592,9 +592,9 @@ def main(argv=None) -> int:
 
     seen, problems, written, skipped = set(), [], [], []
     for inst in top.walk_post():
-        if inst.definition in seen:
+        if inst.identity in seen:
             continue
-        seen.add(inst.definition)
+        seen.add(inst.identity)
         files = [
             Path(f) for f in (inst.metadata.get("HdlSource") or {}).get("files", [])
         ]

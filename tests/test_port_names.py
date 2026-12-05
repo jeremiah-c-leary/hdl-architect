@@ -109,7 +109,7 @@ def test_server_saves_the_sysml_form(tmp_path):
 def test_sysml_references_use_the_readable_name_and_types_are_not_shadowed():
     """SysON resolves `Control.processing` (short name) and `part Control : Control`
     (the part itself) to the wrong element; the generated text avoids both."""
-    sysml.DEFS.clear()
+    sysml.reset()
     sysml.index_defs(
         {
             "name": "Pkg",
@@ -133,7 +133,8 @@ def test_sysml_references_use_the_readable_name_and_types_are_not_shadowed():
                     ],
                 },
             ],
-        }
+        },
+        "test",
     )
     top = {"name": "Top"}
     assert sysml.ref(top, "Control.processing") == "Control.'Processing CSR'"
@@ -142,4 +143,4 @@ def test_sysml_references_use_the_readable_name_and_types_are_not_shadowed():
     assert sysml.usage("part", {"name": "Control", "type": "Control"}, "") == [
         "part Control : Pkg::Control;"
     ]
-    sysml.DEFS.clear()
+    sysml.reset()

@@ -56,9 +56,9 @@ def compile_plan(top: Instance):
     missing)."""
     plan, seen_defs, file_lib, libraries, missing = [], set(), {}, [], []
     for inst in top.walk_post():
-        if inst.definition in seen_defs:
+        if inst.identity in seen_defs:
             continue
-        seen_defs.add(inst.definition)
+        seen_defs.add(inst.identity)
         src = inst.metadata.get("HdlSource")
         if not src:
             if inst.kind not in ("Subsystem", "Fpga"):

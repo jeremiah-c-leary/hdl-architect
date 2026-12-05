@@ -176,9 +176,9 @@ def main(argv=None) -> int:
     ip_cores: dict[str, tuple[Path, dict]] = {}  # UserIp definition -> its core
     status, problems, seen = [], [], set()
     for inst in top.walk_post():  # children first: their libraries are known
-        if inst.definition in seen:
+        if inst.identity in seen:
             continue
-        seen.add(inst.definition)
+        seen.add(inst.identity)
         ent = entity_name(inst.definition)
         key = f"{vendor}:{library}:{ent}"
         lib = f"{ent}_lib"
@@ -189,7 +189,7 @@ def main(argv=None) -> int:
                 status.append((inst.definition, inst.kind, None, "MISSING: core"))
                 problems.append(f"{inst.definition}: no single .core in {where}")
                 continue
-            ip_cores[inst.definition] = found
+            ip_cores[inst.identity] = found
             add_fusesoc_library(ws, ent, found[0].parent)
             status.append(
                 (inst.definition, inst.kind, found[0].parent, "ok (user IP's core)")
@@ -211,7 +211,7 @@ def main(argv=None) -> int:
             # its children's libraries come from their cores, not from the model
             for c in inst.children:
                 ckey = f"{vendor}:{library}:{entity_name(c.definition)}"
-                child_core = ip_cores.get(c.definition) or cores.get(ckey)
+                child_core = ip_cores.get(c.identity) or cores.get(ckey)
                 if child_core:
                     c.metadata["HdlSource"] = {
                         "vhdl_library": logical_name(child_core[1])
@@ -224,8 +224,8 @@ def main(argv=None) -> int:
             deps = sorted(
                 {
                     (
-                        core_key(ip_cores[c.definition][1])
-                        if c.definition in ip_cores
+                        core_key(ip_cores[c.identity][1])
+                        if c.identity in ip_cores
                         else f"{vendor}:{library}:{entity_name(c.definition)}"
                     )
                     for c in inst.children
