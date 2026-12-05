@@ -304,7 +304,7 @@ class MapWalk:
         definition = place.definition["name"]
         hops = self.manager_hops(place, way_in)
         sheet = place.parent.definition["name"]
-        if CROSSBAR_DEF not in part_generals(self.model, definition):
+        if CROSSBAR_DEF not in part_generals(self.model, place.definition):
             self.refuse_windows(place, hops)
             return Block(
                 place.path, definition, base, size, REGISTERS, [], sheet, place.part
@@ -445,11 +445,11 @@ def port_role(model: _JsonModel, port: dict) -> str | None:
     port is not on one."""
     if "type" not in port:
         return None
-    name = unqualified(port["type"])
+    name = port["type"]
     conjugated = bool(port.get("conjugated"))
     definition = port_def(model, name)
     if definition is not None and "conjugateOf" in definition:
-        name = unqualified(definition["conjugateOf"])
+        name = definition["conjugateOf"]
         conjugated = not conjugated
     if MANAGER not in port_generals(model, name):
         return None
@@ -457,23 +457,23 @@ def port_role(model: _JsonModel, port: dict) -> str | None:
 
 
 def port_def(model: _JsonModel, name: str) -> dict | None:
-    entry = model.defs.get(name)
-    if entry is None or entry[0] != "portDefs":
-        return None
-    return entry[1]
+    entry = model.defs.entry(name, kinds=("portDefs",))
+    return entry.definition if entry is not None else None
 
 
 def port_generals(model: _JsonModel, name: str) -> set[str]:
-    """A port def and every port def it specializes, directly or not."""
+    """The names of a port def and of every port def it specializes,
+    directly or not (the library's marks, such as MemoryMapRoot, by name)."""
     found: set[str] = set()
+    seen: set[str] = set()
     pending = [name]
     while pending:
-        current = pending.pop()
-        definition = port_def(model, current)
-        if current in found or definition is None:
+        entry = model.defs.entry(pending.pop(), kinds=("portDefs",))
+        if entry is None or entry.qualified in seen:
             continue
-        found.add(current)
-        pending += [unqualified(n) for n in definition.get("specializes", [])]
+        seen.add(entry.qualified)
+        found.add(entry.name)
+        pending += entry.definition.get("specializes", [])
     return found
 
 
@@ -481,7 +481,7 @@ def is_root_port(model: _JsonModel, port: dict) -> bool:
     """Is the port typed by a root's port def (one :> MemoryMapRoot)?"""
     if "type" not in port:
         return False
-    return ROOT in port_generals(model, unqualified(port["type"]))
+    return ROOT in port_generals(model, port["type"])
 
 
 def default_map_name(ref: str) -> str:
