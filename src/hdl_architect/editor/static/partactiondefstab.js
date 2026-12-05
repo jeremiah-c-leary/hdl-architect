@@ -148,7 +148,8 @@ function groupBlock(defName, name) {
 
 function groupHeading(defName, name) {
   const heading = dom.element("div", "pa-heading pa-group-heading");
-  heading.append(dom.element("b", "", name));
+  const shownName = model.nameFrom(name, defName);
+  heading.append(dom.element("b", "", shownName));
   heading.append(dom.element("span", "pa-kinds", headingText(defName, name)));
   const problems = problemsOf(name);
   if (problems.length)
@@ -157,8 +158,8 @@ function groupHeading(defName, name) {
     );
   heading.append(dom.element("span", "pa-used", ""));
   heading.append(
-    dom.button("Rename…", `Rename ${name}`, () => renameActionDef(name)),
-    dom.button("✕", `Delete ${name} from ${defName}`, () =>
+    dom.button("Rename…", `Rename ${shownName}`, () => renameActionDef(name)),
+    dom.button("✕", `Delete ${shownName} from ${defName}`, () =>
       deleteActionDef(defName, name),
     ),
   );
@@ -395,9 +396,15 @@ function existingChoices(defName) {
   );
   const notPerformed = candidates.filter((name) => !performersOf(name).length);
   return [
-    { label: "Performed by other parts", names: performedElsewhere },
-    { label: "Not performed by any part", names: notPerformed },
+    choiceGroup("Performed by other parts", performedElsewhere, defName),
+    choiceGroup("Not performed by any part", notPerformed, defName),
   ];
+}
+
+/** A picker group: each action def sent by its key, shown as written from this part def. */
+function choiceGroup(label, names, defName) {
+  const extra = names.map((name) => [name, model.nameFrom(name, defName)]);
+  return { label, names: [], extra };
 }
 
 /**

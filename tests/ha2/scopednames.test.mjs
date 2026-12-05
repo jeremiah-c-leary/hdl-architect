@@ -91,13 +91,21 @@ test("a name written in a part def means its own action def first", async () => 
   assert.deepEqual(keys, ["XbarM2::ForwardRead", "XbarM3::ForwardRead"]);
 });
 
-test("each IP's Action defs tab shows its own ForwardRead", async () => {
+/** The action def headings of the shown part def's Action defs tab. */
+const tabHeadings = () =>
+  E(
+    page,
+    "[...document.querySelectorAll('#partActionsView .pa-group-heading b')].map((b) => b.textContent)",
+  );
+
+test("each IP's Action defs tab shows its own ForwardRead, by its bare name", async () => {
   await E(page, "openPartActions('XbarM3', 'XbarM3', 'actionDefs')");
+  // then the design's unused ones: Design's ForwardWrite, bare while XbarM3 has none
+  assert.deepEqual(await tabHeadings(), ["ForwardRead", "ForwardWrite"]);
   const shown = await E(
     page,
     "document.getElementById('partActionsView').innerText",
   );
-  assert.match(shown, /XbarM3::ForwardRead/);
   assert.doesNotMatch(shown, /XbarM2::ForwardRead/);
   await E(page, "closePartActions()");
 });
@@ -114,5 +122,17 @@ test("an IP makes its own ForwardWrite though a package has one", async () => {
     owned.map((each) => each.name),
     ["ForwardRead", "ForwardWrite"],
   );
+  await E(page, "closePartActions()");
+});
+
+test("in its own window an IP's action defs are all bare, clashing or not", async () => {
+  // ForwardWrite: the design's package has one too; ForwardRead: XbarM2 has one
+  await E(page, "openPartActions('XbarM3', 'XbarM3', 'actionDefs')");
+  // ...and the design's unused ForwardWrite qualified: here the bare name is XbarM3's
+  assert.deepEqual(await tabHeadings(), [
+    "ForwardRead",
+    "ForwardWrite",
+    "Design::ForwardWrite",
+  ]);
   await E(page, "closePartActions()");
 });

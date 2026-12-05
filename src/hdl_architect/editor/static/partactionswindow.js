@@ -304,12 +304,14 @@ function groupBlock(group) {
 
 function groupHeading(group) {
   const heading = dom.element("div", "pa-heading pa-group-heading");
-  heading.append(dom.element("b", "", group.actionDef));
+  heading.append(dom.element("b", "", shownName(group.actionDef)));
   heading.append(dom.element("span", "pa-kinds", "action def"));
   heading.append(dom.element("span", "pa-used", ""));
   heading.append(
-    dom.button("✕", `Delete ${group.actionDef} from ${shown.def}`, () =>
-      deleteGroup(group),
+    dom.button(
+      "✕",
+      `Delete ${shownName(group.actionDef)} from ${shown.def}`,
+      () => deleteGroup(group),
     ),
   );
   return heading;
@@ -319,7 +321,7 @@ function addPerformButton(group) {
   const holder = dom.element("div", "pa-add pa-add-perform");
   const button = dom.button(
     "+ Perform action",
-    `${shown.def} performs ${group.actionDef} (once more), by ports of its own`,
+    `${shown.def} performs ${shownName(group.actionDef)} (once more), by ports of its own`,
     () => addPerformAction(group),
   );
   button.dataset.role = `${group.actionDef}|addPerform`;
@@ -546,7 +548,7 @@ function sharedNote(perform) {
   return dom.element(
     "div",
     "hint-s pa-shared",
-    `${actionDef} is also performed by ${others.join(", ")}: its items change there too.`,
+    `${shownName(actionDef)} is also performed by ${others.join(", ")}: its items change there too.`,
   );
 }
 
@@ -616,7 +618,7 @@ function usageName(actionDef) {
 async function addPerformAction(group) {
   const field = dom.input("e.g. forwardWrite_M1", suggestedName(group));
   const pressed = await formDialog.askInDialog({
-    title: `${shown.def} performs ${group.actionDef}`,
+    title: `${shown.def} performs ${shownName(group.actionDef)}`,
     hint: "The perform action's name. Its items are the action def's; choose their ports in the table.",
     body: [formDialog.labelled("Perform action", field)],
     canSave: () => canSaveName(field.value.trim()),
@@ -665,7 +667,7 @@ async function addPerform(actionDef, name) {
 function deleteGroup(group) {
   if (!group.performs.length) return;
   const count = group.performs.length;
-  const question = `Delete ${group.actionDef} from ${shown.def}: its ${count} perform action(s), their ports, and the action def unless something else uses it?`;
+  const question = `Delete ${shownName(group.actionDef)} from ${shown.def}: its ${count} perform action(s), their ports, and the action def unless something else uses it?`;
   if (!confirm(question)) return;
   change("delete_part_action_def", { def: shown.def, action: group.actionDef });
 }
@@ -703,4 +705,9 @@ function focusNewAction(name) {
   if (!block) return;
   const first = block.querySelector("tbody select, .pa-add button");
   if (first) first.focus();
+}
+
+/** An action def's name as written from inside the shown part def: its own bare. */
+function shownName(actionDef) {
+  return model.nameFrom(actionDef, shown.def);
 }
