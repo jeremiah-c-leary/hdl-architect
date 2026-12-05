@@ -266,3 +266,58 @@ def test_sysml_text_puts_owned_action_defs_in_their_part_def(crossbars, tmp_path
         "    part def XbarM3 :> FpgaLib::Rtl {\n        action def ForwardRead;" in text
     )
     assert "perform action fwd : ForwardRead;" in text
+
+
+# ------------------------------------------------ the operations (PR 3)
+
+
+def crossbar_ops(crossbars):
+    from hdl_architect.core import ops
+    from hdl_architect.core.files import read_model_files
+
+    docs = read_model_files([crossbars])
+    return ops, ops.Model(docs)
+
+
+def test_operations_read_qualified_names_and_refuse_ambiguous_ones(crossbars):
+    ops, model = crossbar_ops(crossbars)
+    m3_forward = model.action_defs.get("XbarM3::ForwardRead")
+    assert m3_forward[2] is model.part_def("XbarM3")[2]["actionDefs"][0]
+    with pytest.raises(ops.OpError, match="ambiguous"):
+        model.action_defs.get("ForwardRead")
+
+
+def test_a_new_action_def_is_owned_by_the_part_def_that_performs_it(crossbars):
+    ops, model = crossbar_ops(crossbars)
+    result = ops.run(model, "add_perform", {"def": "XbarM2", "action": "Forward"})
+    assert result.notes == ["New action def Forward, owned by XbarM2."]
+    xbar = model.part_def("XbarM2")[2]
+    assert [a["name"] for a in xbar["actionDefs"]] == ["ForwardRead", "Forward"]
+    # the other crossbar may own one by the same name
+    ops.run(model, "add_perform", {"def": "XbarM3", "action": "Forward"})
+    assert model.action_defs.get("XbarM3::Forward") is not None
+
+
+def test_one_crossbars_action_def_is_not_used_by_the_other(crossbars):
+    """Deleting M2's ForwardRead: M3 performs a ForwardRead too, but its own."""
+    ops, model = crossbar_ops(crossbars)
+    args = {"def": "XbarM2", "action": "ForwardRead"}
+    result = ops.run(model, "delete_part_action_def", args)
+    assert result.notes[-1] == "Deleted action def ForwardRead."
+    assert "actionDefs" not in model.part_def("XbarM2")[2]
+    assert model.part_def("XbarM3")[2]["actionDefs"] == [{"name": "ForwardRead"}]
+
+
+def test_a_part_of_one_of_two_uarts_is_written_qualified(libraries):
+    from hdl_architect.core import ops
+    from hdl_architect.core.files import read_model_files
+
+    write_package(libraries, top("Design", [], ["user_lib::*", "vendor_lib::*"]))
+    model = ops.Model(read_model_files([libraries]))
+    args = {"sheet": "Top", "name": "u0", "def": "vendor_lib::uart"}
+    assert ops.run(model, "add_part", args).data == {"type": "vendor_lib::uart"}
+    args = {"sheet": "Top", "part": "u0", "def": "user_lib::uart"}
+    ops.run(model, "set_part_def", args)
+    assert model.part_def("Top")[2]["parts"] == [
+        {"name": "u0", "type": "user_lib::uart"}
+    ]

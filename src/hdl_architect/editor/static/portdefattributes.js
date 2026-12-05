@@ -218,7 +218,7 @@ function valuesOnPorts(group, settingName) {
     .flatMap((defName) =>
       model
         .portsOfDef(defName)
-        .filter((port) => roles.has(model.unqualifiedName(port.type)))
+        .filter((port) => roles.has(model.typeKey(port)))
         .flatMap((port) => portValue(defName, port, settingName)),
     )
     .join(", ");

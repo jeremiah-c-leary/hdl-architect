@@ -75,14 +75,14 @@ export function isCrossbar(defName) {
 
 function partGenerals(defName) {
   const found = new Set();
-  const pending = [model.unqualifiedName(defName)];
+  const pending = [model.keyFor(defName)];
   while (pending.length) {
     const name = pending.pop();
     const definition = model.partDef(name);
     if (found.has(name) || !definition) continue;
     found.add(name);
     for (const general of definition.specializes || [])
-      pending.push(model.unqualifiedName(general));
+      pending.push(model.keyFor(general));
   }
   return found;
 }
@@ -92,11 +92,11 @@ function partGenerals(defName) {
 /** A port on the manager side of a memory-mapped bus (as core.addresses.port_role says). */
 export function isManagerPort(port) {
   if (!port || !port.type) return false;
-  let name = model.unqualifiedName(port.type);
+  let name = model.typeKey(port);
   let conjugated = Boolean(port.conjugated);
   const definition = model.portDef(name);
   if (definition && definition.conjugateOf) {
-    name = model.unqualifiedName(definition.conjugateOf);
+    name = model.keyFor(definition.conjugateOf);
     conjugated = !conjugated;
   }
   return !conjugated && portGenerals(name).has(MANAGER);
@@ -111,7 +111,7 @@ function portGenerals(defName) {
     if (found.has(name) || !definition) continue;
     found.add(name);
     for (const general of definition.specializes || [])
-      pending.push(model.unqualifiedName(general));
+      pending.push(model.keyFor(general));
   }
   return found;
 }
@@ -119,7 +119,7 @@ function portGenerals(defName) {
 /** Is the port a root's: a manager port whose port def is :> MemoryMapRoot? */
 export function isRootPort(port) {
   if (!isManagerPort(port)) return false;
-  return portGenerals(model.unqualifiedName(port.type)).has(ROOT);
+  return portGenerals(model.typeKey(port)).has(ROOT);
 }
 
 /** A root port's values ({map_name, base}, either may be missing), or null if it is not a root. */
@@ -146,9 +146,7 @@ export function windowOf(connection) {
 
 function typedAttribute(element, typeName) {
   const attributes = (element && element.attributes) || [];
-  return attributes.find(
-    (attribute) => model.unqualifiedName(attribute.type) === typeName,
-  );
+  return attributes.find((attribute) => model.typeKey(attribute) === typeName);
 }
 
 /** The manager ports of a crossbar's part def, but not its roots. */

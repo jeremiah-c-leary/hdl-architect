@@ -18,8 +18,8 @@ SCENARIOS = ["Software_arms_motors", "Software_enables_buzzer", "PPS_asserts"]
 
 def with_scenarios(wifi) -> Session:
     session = Session(wifi)
-    for action in SCENARIOS:
-        session.run("add_perform", **{"def": TOP, "action": action})
+    for action in SCENARIOS:  # scenarios: package-level, so they can be filed
+        session.run("add_action", sheet=TOP, name=action.replace("_", " "))
     return session
 
 

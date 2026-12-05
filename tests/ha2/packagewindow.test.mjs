@@ -382,6 +382,7 @@ test("Action defs: + Existing action def… performs another part's action def h
     page,
     `(partDef(${JSON.stringify(other)}).performs || []).map((p) => p.type)`,
   );
-  assert.ok(performs.includes("ShareMe"), performs.join(","));
+  // Tmp117 owns ShareMe (0.13): from another part def it is written qualified
+  assert.ok(performs.includes("Tmp117::ShareMe"), performs.join(","));
   await E(page, "closePartActions()");
 });

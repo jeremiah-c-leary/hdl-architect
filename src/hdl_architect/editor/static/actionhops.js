@@ -165,7 +165,7 @@ function endItems(end, side) {
     .filter((item) => item.direction === direction && item.type) // typed ones
     .map((item) => ({
       name: item.name,
-      type: model.unqualifiedName(item.type),
+      type: model.typeKey(item),
     }));
   return { items, fixed: end.part !== null && isIp(defName) };
 }

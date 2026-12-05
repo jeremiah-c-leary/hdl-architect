@@ -79,7 +79,7 @@ function itemRow(group, item, index) {
     changeItem(group, index, { direction: direction.value });
   const name = dom.input("e.g. timeStamp", item.name);
   name.onchange = () => changeItem(group, index, { name: name.value.trim() });
-  const itemDef = itemDefPicker(model.unqualifiedName(item.type || ""));
+  const itemDef = itemDefPicker(model.typeKey(item));
   itemDef.onchange = () => changeItem(group, index, { type: itemDef.value });
   row.append(cell(direction), cell(name), cell(itemDef));
   row.append(cell(removeButton(group, item)));
@@ -89,10 +89,12 @@ function itemRow(group, item, index) {
 
 function familyRow(item, group) {
   const row = dom.element("tr", "pa-row pa-library");
-  const family = (group.driver.specializes || []).map(model.unqualifiedName);
+  const family = (group.driver.specializes || []).map((general) =>
+    model.keyFor(general),
+  );
   row.append(dom.element("td", "", item.direction));
   row.append(dom.element("td", "", item.name));
-  row.append(dom.element("td", "", model.unqualifiedName(item.type || "")));
+  row.append(dom.element("td", "", model.typeKey(item)));
   row.append(dom.element("td", "pa-type", `(from ${family.join(", ")})`));
   return row;
 }
@@ -193,7 +195,7 @@ function newItem(group, itemDef, direction) {
 function save(group, items) {
   const cleaned = items.map((item) => {
     const kept = { name: item.name, direction: item.direction };
-    if (item.type) kept.type = model.unqualifiedName(item.type);
+    if (item.type) kept.type = model.typeKey(item);
     return kept;
   });
   store.applyOp("set_interface_items", { def: group.name, items: cleaned });

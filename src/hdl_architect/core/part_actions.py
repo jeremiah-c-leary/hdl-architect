@@ -164,6 +164,7 @@ def delete_part_action_def(model: Model, def_name: str, action: str) -> Result:
     from hdl_architect.core.action_groups import is_used
 
     owner = model.part_def(def_name)[2]
+    definition = action_ops.action_def(model, action, owner)[2]
     performs = [
         perform["name"]
         for perform in owner.get("performs", [])
@@ -174,32 +175,29 @@ def delete_part_action_def(model: Model, def_name: str, action: str) -> Result:
     notes = []
     for perform in performs:
         notes += action_ops.delete_perform(model, def_name, perform).notes
-    if is_used(model, short(action)):
+    if is_used(model, definition):
         return Result([], notes + [f"{action} is used elsewhere: kept."])
-    home = model.action_defs[short(action)][1]
-    home["actionDefs"].remove(model.action_defs[short(action)][2])
+    home = model.action_defs[model.qualified_of(definition)][1]
+    home["actionDefs"].remove(definition)
     action_ops.drop_if_empty(home, "actionDefs")
     model.reindex()
     return Result([], notes + [f"Deleted action def {action}."])
 
 
 def add_action_def(model: Model, def_name: str, spec: dict) -> Result:
-    """A new action def for part def `def_name` (in its package), performed
-    by nothing yet: HA 2's Action defs tab, before + Perform action. spec =
-    {name, doc?}."""
-    from hdl_architect.core.ops import _def_names
-
+    """A new action def owned by part def `def_name` (0.13), performed by
+    nothing yet: HA 2's Action defs tab, before + Perform action. spec =
+    {name, doc?}. Its name need be new only in the part def."""
     name = spec.get("name")
     action_ops.check_name(name, "action def")
-    if name in _def_names(model):
-        raise OpError("exists", f"{name} is already the name of a definition")
-    file, package, _ = model.part_def(def_name)
+    file, _, owner = model.part_def(def_name)
     definition = {"name": name}
     if spec.get("doc"):
         definition["doc"] = spec["doc"]
-    package.setdefault("actionDefs", []).append(definition)
-    model.reindex()
-    return Result({file}, data={"name": name})
+    action_ops.add_owned_action_def(model, owner, definition)
+    return Result(
+        {file}, data={"name": name, "qualified": model.qualified_of(definition)}
+    )
 
 
 def delete_action_def(model: Model, name: str) -> Result:
@@ -207,7 +205,7 @@ def delete_action_def(model: Model, name: str) -> Result:
     from hdl_architect.core.action_groups import is_used
 
     file, home, definition = action_ops.action_def(model, name)
-    if is_used(model, short(name)):
+    if is_used(model, definition):
         raise OpError(
             "in_use", f"{name} is performed or used as a step: remove that first"
         )

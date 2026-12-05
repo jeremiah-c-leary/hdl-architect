@@ -91,16 +91,23 @@ class NameIndex:
         self.by_qualified[entry.qualified] = entry
         self.by_name.setdefault(entry.name, []).append(entry)
 
-    def find(self, name: str, kinds=None, owner: str | None = None) -> Entry | None:
+    def find(
+        self, name: str, kinds=None, owner: str | None = None, lenient=False
+    ) -> Entry | None:
         """The definition a reference means, or None if there is none.
         `kinds`: only these collections (e.g. ("partDefs",)). `owner`: the
-        qualified name of the part def the reference is written in."""
+        qualified name of the part def the reference is written in.
+        `lenient`: a bare name nothing outside a part def has may mean the
+        one action def a part def owns by that name (for a name typed into
+        an operation; never for a reference in the model)."""
         if not name:
             return None
         own = self._owned(name, owner, kinds)
         if own is not None:
             return own
         found = self.candidates(name, kinds)
+        if not found and lenient and not is_qualified(name):
+            found = self._all_owned(name, kinds)
         if len(found) > 1:
             raise Ambiguous(name, [entry.qualified for entry in found])
         return found[0] if found else None
@@ -113,6 +120,14 @@ class NameIndex:
         if is_qualified(name):
             return [entry for entry in entries if _ends_with(entry.qualified, name)]
         return [entry for entry in entries if entry.owner is None]
+
+    def _all_owned(self, name: str, kinds) -> list[Entry]:
+        entries = self.by_name.get(name, [])
+        return [
+            entry
+            for entry in entries
+            if entry.owner is not None and (kinds is None or entry.kind in kinds)
+        ]
 
     def _owned(self, name: str, owner: str | None, kinds) -> Entry | None:
         if owner is None or is_qualified(name):

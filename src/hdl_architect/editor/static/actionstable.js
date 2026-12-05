@@ -162,7 +162,7 @@ function currentPerform(step) {
   if (step.performedAs) return step.performedAs;
   const definition = step.partDef && model.partDef(step.partDef);
   const first = ((definition && definition.performs) || []).find(
-    (perform) => model.unqualifiedName(perform.type) === step.actionDef,
+    (perform) => model.typeKey(perform) === step.actionDef,
   );
   return first ? first.name : "";
 }
@@ -172,7 +172,7 @@ function actionDefOf(defName, performName) {
   const perform = (model.partDef(defName).performs || []).find(
     (each) => each.name === performName,
   );
-  return model.unqualifiedName(perform.type);
+  return model.typeKey(perform);
 }
 
 function composedName() {
@@ -389,7 +389,7 @@ function partOptions() {
 
 function partText(partName) {
   const type = model.partType(state.editor.sheet, partName);
-  return `${partName} : ${model.unqualifiedName(type || "")}`;
+  return `${partName} : ${model.keyFor(type || "")}`;
 }
 
 // ------------------------------------------------------------------ the action's own items

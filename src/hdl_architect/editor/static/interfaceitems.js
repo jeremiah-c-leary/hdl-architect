@@ -52,8 +52,7 @@ function hintText(driver) {
 function mirrorOf(driver) {
   for (const name of model.portDefNames()) {
     const definition = model.portDef(name);
-    if (model.unqualifiedName(definition.conjugateOf || "") === driver)
-      return name;
+    if (model.keyFor(definition.conjugateOf || "") === driver) return name;
   }
   return null;
 }

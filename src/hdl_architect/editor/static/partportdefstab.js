@@ -53,7 +53,7 @@ export function problemCount(defName) {
 function usedRoles(defName) {
   const names = model
     .portsOfDef(defName)
-    .map((port) => model.unqualifiedName(port.type))
+    .map((port) => model.typeKey(port))
     .filter((name) => name && isOwn(name));
   return [...new Set(names)];
 }
@@ -85,8 +85,7 @@ function mirrorOf(driver) {
   return model
     .portDefNames()
     .find(
-      (name) =>
-        model.unqualifiedName(model.portDef(name).conjugateOf || "") === driver,
+      (name) => model.keyFor(model.portDef(name).conjugateOf || "") === driver,
     );
 }
 
@@ -94,9 +93,7 @@ function portsTypedBy(name) {
   return model
     .partDefNames()
     .flatMap((defName) =>
-      model
-        .portsOfDef(defName)
-        .filter((port) => model.unqualifiedName(port.type) === name),
+      model.portsOfDef(defName).filter((port) => model.typeKey(port) === name),
     );
 }
 
@@ -193,13 +190,13 @@ function headingButtons(group) {
 /** "port def · family Time · specializes UartTX · used by 5 ports here". */
 function headingText(defName, group) {
   const generals = ((group.driver && group.driver.specializes) || []).map(
-    model.unqualifiedName,
+    (general) => model.keyFor(general),
   );
   const family = generals.filter(isFamily).join(", ");
   const specialized = generals.filter((name) => !isFamily(name)).join(", ");
   const here = model
     .portsOfDef(defName)
-    .filter((port) => model.unqualifiedName(port.type) === group.name).length;
+    .filter((port) => model.typeKey(port) === group.name).length;
   const familyText = family ? ` · family ${family}` : "";
   const generalText = specialized ? ` · specializes ${specialized}` : "";
   const ports = here === 1 ? "1 port" : `${here} ports`;

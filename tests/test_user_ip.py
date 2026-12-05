@@ -218,11 +218,15 @@ def test_create_ip_with_existing_hdl_is_a_user_ip(design):
     assert definition["specializes"] == ["UserIp"]
 
 
-def test_create_ip_refuses_a_taken_or_bad_name(design):
+def test_create_ip_refuses_a_taken_package_or_bad_name(design):
+    """A name another package uses is fine (decision 17); the IP's own
+    package must be new."""
     docs = read_model_files([design])
+    folder = str(design / "ip")
+    ops.run(ops.Model(docs), "create_ip", {"name": TOP, "folder": folder})
     for name in (TOP, "2fast", ""):
         with pytest.raises(OpError):
-            ops.run(ops.Model(docs), "create_ip", {"name": name, "folder": str(design)})
+            ops.run(ops.Model(docs), "create_ip", {"name": name, "folder": folder})
 
 
 def test_ip_paths_join_the_model_paths(tmp_path):
@@ -277,29 +281,44 @@ def xbar_ip(design: Path) -> dict:
     return docs
 
 
-def test_copy_ip_renames_its_own_action_defs(design):
+def test_copy_ip_keeps_its_action_def_names_owned_by_the_copy(design):
+    """Decision 17: each IP's action defs are its own, so a copy keeps their
+    names; the package's ones it performs move inside the copy."""
     docs = xbar_ip(design)
     folder = str(design / "ip" / "xbar")
-    args = {
-        "def": "XBAR_S1_M2",
-        "name": "XBAR_S1_M3",
-        "folder": folder,
-        "renames": {"Forward": "XBAR_S1_M3_Forward"},
-    }
-    result = ops.run(ops.Model(docs), "copy_ip", args)
+    args = {"def": "XBAR_S1_M2", "name": "XBAR_S1_M3", "folder": folder}
+    model = ops.Model(docs)
+    result = ops.run(model, "copy_ip", args)
     package = docs[result.data["file"]]["package"]
     copied = package["partDefs"][0]
     assert copied["name"] == "XBAR_S1_M3"
-    assert {p["type"] for p in copied["performs"]} == {"XBAR_S1_M3_Forward"}
-    assert [a["name"] for a in package["actionDefs"]] == ["XBAR_S1_M3_Forward"]
+    assert {p["type"] for p in copied["performs"]} == {"Forward"}
+    assert copied["actionDefs"] == [{"name": "Forward"}]
+    assert "actionDefs" not in package
     assert [p["name"] for p in copied["ports"]] == ["clk", "rst"]
     original = docs[f"{folder}/xbar_s1_m2/xbar_s1_m2.json"]["package"]
     assert original["partDefs"][0]["performs"][0]["type"] == "Forward"
+    model.reindex()
+    owned = model.action_defs.get("XBAR_S1_M3::Forward")
+    assert owned[2] is copied["actionDefs"][0]
 
 
-def test_copy_ip_refuses_a_missing_or_taken_new_name(design):
+def test_copy_ip_may_still_rename_an_action_def(design):
+    docs = xbar_ip(design)
+    folder = str(design / "ip" / "xbar")
+    args = {"def": "XBAR_S1_M2", "name": "XBAR_S1_M3", "folder": folder}
+    args["renames"] = {"Forward": "ForwardM3"}
+    result = ops.run(ops.Model(docs), "copy_ip", args)
+    copied = docs[result.data["file"]]["package"]["partDefs"][0]
+    assert copied["actionDefs"] == [{"name": "ForwardM3"}]
+    assert {p["type"] for p in copied["performs"]} == {"ForwardM3"}
+
+
+def test_copy_ip_refuses_a_bad_rename_or_a_taken_package(design):
     docs = xbar_ip(design)
     base = {"def": "XBAR_S1_M2", "name": "XBAR_S1_M3", "folder": str(design / "ip")}
-    for renames in ({}, {"Forward": "Forward"}, {"Forward": TOP}):
+    for renames in ({"Nope": "X"}, {"Forward": "1bad"}):
         with pytest.raises(OpError):
             ops.run(ops.Model(docs), "copy_ip", {**base, "renames": renames})
+    with pytest.raises(OpError, match="exists already"):
+        ops.run(ops.Model(docs), "copy_ip", {**base, "name": "XBAR_S1_M2"})

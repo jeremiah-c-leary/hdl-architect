@@ -277,7 +277,7 @@ function actionGroups() {
   return actionDefsTab.actionDefNamesOf(shown.def).map((actionDef) => ({
     actionDef,
     performs: performs.filter(
-      (perform) => model.unqualifiedName(perform.type) === actionDef,
+      (perform) => model.typeKey(perform) === actionDef,
     ),
   }));
 }
@@ -349,7 +349,7 @@ function actionHeading(perform) {
 }
 
 function actionItems(perform) {
-  const definition = model.definition(model.unqualifiedName(perform.type));
+  const definition = model.definition(model.typeKey(perform));
   return (definition && definition.parameters) || [];
 }
 
@@ -417,7 +417,7 @@ function itemDefText(item) {
 
 function typeText(item) {
   if (!item.type) return "";
-  return model.unqualifiedName(item.type);
+  return model.typeKey(item);
 }
 
 /** A new port for a saved row: its item picked if only one fits, else asked for. */
@@ -466,9 +466,7 @@ function itemsCarried(portName, want) {
 function fits(carried, want) {
   if (carried.direction !== want.direction) return false;
   if (!want.type) return true;
-  return (
-    model.unqualifiedName(carried.type) === model.unqualifiedName(want.type)
-  );
+  return model.typeKey(carried) === model.typeKey(want);
 }
 
 /** The part def's ports that carry something that way. */
@@ -526,7 +524,7 @@ function stepsUsing(perform) {
   for (const sheet of model.partDefNames()) {
     const definition = model.partDef(sheet);
     const parts = (definition.parts || []).filter(
-      (part) => model.unqualifiedName(part.type) === shown.def,
+      (part) => model.typeKey(part) === shown.def,
     );
     const targets = new Set(
       parts.map((part) => `${part.name}.${perform.name}`),
@@ -540,7 +538,7 @@ function stepsUsing(perform) {
 
 /** "SendTimestamp is also performed by Watchdog: its items change there too." */
 function sharedNote(perform) {
-  const actionDef = model.unqualifiedName(perform.type);
+  const actionDef = model.typeKey(perform);
   const others = model
     .partDefNames()
     .filter((name) => name !== shown.def && performsDef(name, actionDef));
@@ -554,9 +552,7 @@ function sharedNote(perform) {
 
 function performsDef(defName, actionDef) {
   const performs = model.partDef(defName).performs || [];
-  return performs.some(
-    (perform) => model.unqualifiedName(perform.type) === actionDef,
-  );
+  return performs.some((perform) => model.typeKey(perform) === actionDef);
 }
 
 // ------------------------------------------------------------------ operations
@@ -654,7 +650,9 @@ function canSaveName(name) {
 }
 
 async function addPerform(actionDef, name) {
-  const args = { def: shown.def, action: actionDef, name };
+  // qualified: another part's own action def is shared, not made anew here
+  const action = model.qualifiedNameOf(actionDef);
+  const args = { def: shown.def, action, name };
   const ports = onlyPorts(actionDef);
   if (Object.keys(ports).length) args.ports = ports;
   const result = await change("add_part_action", args);

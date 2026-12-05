@@ -401,7 +401,7 @@ function edgePortTypeText(drawing) {
 function edgeInterfaceText(drawing) {
   const { port, net } = drawing;
   if (drawing.global && net && net.freq)
-    return `${model.unqualifiedName(port.type)} · ${nets.fmtHz(net.freq)}`;
+    return `${model.typeKey(port)} · ${nets.fmtHz(net.freq)}`;
   return port.type || "";
 }
 
@@ -424,7 +424,7 @@ function drawComponents(sheet) {
 /** A part as drawn: where it is, its column, its def and the def's kind. */
 function componentOf(sheet, part) {
   const place = sheet.places.parts[part.name];
-  const defName = model.unqualifiedName(part.type);
+  const defName = model.typeKey(part);
   return {
     part,
     place,
@@ -781,7 +781,7 @@ function portLabel(drawing) {
   const port = drawing.port;
   const clock = nets.pairedClock(port);
   if (port.type && !drawing.crowded && !drawing.global)
-    return `${model.shown(port)} · ${model.unqualifiedName(port.type)}`;
+    return `${model.shown(port)} · ${model.typeKey(port)}`;
   if (clock) return `${model.shown(port)} @${clock}`;
   return model.shown(port);
 }

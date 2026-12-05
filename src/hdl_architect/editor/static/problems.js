@@ -13,7 +13,7 @@ import {
   partType,
   partsOf,
   portsOfDef,
-  unqualifiedName,
+  typeKey,
   wiresOf,
 } from "./model.js";
 import {
@@ -55,7 +55,7 @@ export function renderProblems() {
     const freePorts = [],
       untyped = [];
     for (const part of partsOf(D))
-      for (const port of portsOfDef(unqualifiedName(part.type))) {
+      for (const port of portsOfDef(typeKey(part))) {
         const e = { kind: "part", part: part.name, port: port.name };
         if (!used.has(endStr(e)) && !isG(e)) freePorts.push(endStr(e));
         if (!port.type) untyped.push(endStr(e));
@@ -215,8 +215,8 @@ export function renderProblems() {
       const a = portUsage(D, w.a),
         b = portUsage(D, w.b);
       if (!a || !b || !a.type || !b.type) continue;
-      const ta = unqualifiedName(a.type) + (a.conjugated ? "~" : ""),
-        tb = unqualifiedName(b.type) + (b.conjugated ? "~" : "");
+      const ta = typeKey(a) + (a.conjugated ? "~" : ""),
+        tb = typeKey(b) + (b.conjugated ? "~" : "");
       // each end as its bus: a root's port (Axi4LiteManagerRoot) is its bus's
       const busA = busOf(a.type),
         busB = busOf(b.type);

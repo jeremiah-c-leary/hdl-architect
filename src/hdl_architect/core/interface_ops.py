@@ -137,7 +137,7 @@ def all_attributes(model: Model, definition: dict, seen=None) -> list[dict]:
     names = {a["name"] for a in own}
     inherited = []
     for general in definition.get("specializes", []):
-        entry = model.port_defs.get(short(general))
+        entry = model.port_defs.get(general)
         if entry is None:
             continue
         for attribute in all_attributes(model, entry[2], seen):
@@ -154,7 +154,7 @@ def driving_role(model: Model, name: str) -> dict:
     if entry is None:
         raise OpError("not_found", f"no port def {name}")
     mirrored = entry[2].get("conjugateOf")
-    return model.port_defs[short(mirrored)][2] if mirrored else entry[2]
+    return model.port_defs[mirrored][2] if mirrored else entry[2]
 
 
 def checked_value(value, type_name: str, where: str):
@@ -407,7 +407,7 @@ def set_interface_items(model: Model, port_def: str, items: list) -> Result:
 
 
 def interface_def(model: Model, name: str) -> dict:
-    entry = model.port_defs.get(short(name))
+    entry = model.port_defs.get(name)
     if entry is None:
         raise OpError("not_found", f"no interface {name}")
     return entry[2]
@@ -475,7 +475,7 @@ def make_item_def(model: Model, where: tuple, item: dict) -> None:
         return
     file, package = where
     package.setdefault("itemDefs", []).append({"name": item["type"]})
-    model.item_defs[item["type"]] = (file, package, package["itemDefs"][-1])
+    model.reindex()
 
 
 def add_item_def(model: Model, top: str, spec: dict) -> Result:
@@ -492,7 +492,7 @@ def add_item_def(model: Model, top: str, spec: dict) -> Result:
     if spec.get("doc"):
         item_def["doc"] = spec["doc"]
     package.setdefault("itemDefs", []).append(item_def)
-    model.item_defs[name] = (file, package, item_def)
+    model.reindex()
     return Result({file}, data={"name": name})
 
 
@@ -500,7 +500,7 @@ def delete_item_def(model: Model, name: str) -> Result:
     """Delete the design's item def `name`. Refused for the library's, and
     while anything is typed by it (an interface's item, a port's, an action
     def's): those are named, to change first."""
-    entry = model.item_defs.get(short(name))
+    entry = model.item_defs.get(name)
     if entry is None:
         raise OpError("not_found", f"no item def {name}")
     file, package, item_def = entry
@@ -514,7 +514,7 @@ def delete_item_def(model: Model, name: str) -> Result:
     package["itemDefs"].remove(item_def)
     if not package["itemDefs"]:
         del package["itemDefs"]
-    del model.item_defs[item_def["name"]]
+    model.reindex()
     return Result({file})
 
 
@@ -554,16 +554,16 @@ def delete_interface(model: Model, name: str) -> Result:
             f"{', '.join(roles)} used by {', '.join(users)}: change those first",
         )
     changed = set()
-    for role in roles:
-        file, package, definition = model.port_defs.pop(role)
+    for file, package, definition in [model.port_defs[role] for role in roles]:
         package["portDefs"].remove(definition)
         changed.add(file)
+    model.reindex()
     return Result(changed, data={"deleted": roles})
 
 
 def interface_roles(model: Model, name: str) -> list[str]:
     """The role named, then its other role if it has a named one."""
-    if short(name) not in model.port_defs:
+    if name not in model.port_defs:
         raise OpError("not_found", f"no interface {name}")
     other = model.counterpart(name)
     return [short(name)] + ([other] if other != short(name) else [])

@@ -33,7 +33,7 @@ function nodeOf(sysmlPackage, place) {
 function performsByDef(definition) {
   const byDef = new Map();
   for (const perform of definition.performs || []) {
-    const actionDef = model.unqualifiedName(perform.type);
+    const actionDef = model.typeKey(perform);
     if (!byDef.has(actionDef)) byDef.set(actionDef, []);
     byDef.get(actionDef).push(perform.name);
   }

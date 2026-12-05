@@ -7,7 +7,7 @@ import {
   partType,
   partsOf,
   portsOfDef,
-  unqualifiedName,
+  typeKey,
   wiresOf,
 } from "./model.js";
 import { drawnWires } from "./nets.js";
@@ -98,7 +98,7 @@ export function ensureLayout(D) {
   }
   // ports of each component's def: face their peer
   for (const p of parts) {
-    const P = unqualifiedName(p.type);
+    const P = typeKey(p);
     if (!partDef(P)) continue;
     for (const port of portsOfDef(P)) {
       if (hasPortLayout(P, port.name)) continue;
@@ -144,7 +144,7 @@ export function fitHeights(D) {
       .map(endStr),
   );
   for (const p of partsOf(D)) {
-    const P = unqualifiedName(p.type),
+    const P = typeKey(p),
       q = sl.parts[p.name];
     if (!q) continue;
     let need = G.MINH;
