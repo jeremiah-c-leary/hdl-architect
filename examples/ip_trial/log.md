@@ -188,3 +188,34 @@
   imported only PartKinds and PortDefs, so an IP made this way does not
   depend on the design's package, unlike the moved SPI_MASTER.
   A copy of the user's drone is in drone/ here to try it (not committed).
+- (time not noted) The user: "there are two use cases for IP: 1) Bringing an existing
+  IP into HA 2) Creating a new one from HA". Proposed IP mode in HA 2 (a
+  banner with Load IP and Create IP; a window with the part def's tabs).
+  Decided: every edit saves, in the IP's folder (no Save IP button); the
+  IP list is `[ip] paths` in ha.toml; folders organise IP (groups); some
+  port defs come from a shared library, and an IP may bring its own. Built
+  on branch ip-mode: Create IP, the IP's drawing (left ports, block, right
+  ports; right-click a side to add a port), Load IP.
+- Later: "We need to make action defs local to the part def still." With
+  global names, a copied IP cannot keep its action defs' names (the user's
+  first crossbar already has ForwardWriteResponseX). Kept for now; to fix
+  with package-scoped names. "we would have to copy within the IP library
+  as that is where I would want to create another version of the xbar":
+  built Copy IP (its own action defs renamed). Also: port Properties… in
+  the IP window ("I can't seem to change the state of the reset"), and the
+  IP window under the banner.
+- The user made three IPs in IP mode (axi4lite_xbar_s1_m2, a copy
+  axi4lite_xbar_s1_m3 with a third manager, SPI_MASTER_NEW) and placed all
+  three in the drone. "If I had the three crossbars in the IP library the
+  architecture would have gone quicker."
+- 18:56 The user: "I'm thinking we have proven the IP methodology. there
+  are some things to fix, but the IP method itself seems to be viable."
+  Shown: an IP is a part def in its own package and folder, made top down
+  (ports, actions) in HA 2 or from an existing part def (`ha new-ip`);
+  existing HDL joins through an HDL map, and the container instantiates
+  its entity directly (GHDL analysed it, 12:35); copies make versions; a
+  design uses IP like any part def. Not shown yet: scaffolding a new-HDL
+  IP into its own folder, and a design with IP-mode IPs compiled end to end.
+  To fix: Description and Settings tabs, Resources tab, [Scaffold] for IP,
+  check-map reading the entity, global names (action defs, versions),
+  shared port def library, IP across designs (list, git/svn, versions).
