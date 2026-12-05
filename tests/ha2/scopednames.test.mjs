@@ -6,7 +6,14 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, HERE, openPage, startServer } from "./harness.mjs";
+import {
+  E,
+  HERE,
+  openPage,
+  readModel,
+  saved,
+  startServer,
+} from "./harness.mjs";
 
 const FIXTURE = join(HERE, "fixtures", "ip_mode");
 const TOP = "DroneFpga";
@@ -51,6 +58,10 @@ before(async () => {
   writePackage(server.dir, uartLibrary("user_lib"));
   writePackage(server.dir, crossbar("XbarM2"));
   writePackage(server.dir, crossbar("XbarM3"));
+  writePackage(server.dir, {
+    name: "Design",
+    actionDefs: [{ name: "ForwardWrite" }],
+  });
   page = await openPage(server.url, TOP);
 });
 after(async () => {
@@ -88,5 +99,20 @@ test("each IP's Action defs tab shows its own ForwardRead", async () => {
   );
   assert.match(shown, /XbarM3::ForwardRead/);
   assert.doesNotMatch(shown, /XbarM2::ForwardRead/);
+  await E(page, "closePartActions()");
+});
+
+test("an IP makes its own ForwardWrite though a package has one", async () => {
+  await E(page, "openPartActions('XbarM3', 'XbarM3', 'actionDefs')");
+  await E(page, "document.getElementById('paAddActionDef').click()");
+  await page.keyboard.type("ForwardWrite");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const owned = readModel(server.dir, "XbarM3Ip.json").package.partDefs[0]
+    .actionDefs;
+  assert.deepEqual(
+    owned.map((each) => each.name),
+    ["ForwardRead", "ForwardWrite"],
+  );
   await E(page, "closePartActions()");
 });

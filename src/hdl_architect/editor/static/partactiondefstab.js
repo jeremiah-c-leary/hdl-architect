@@ -444,13 +444,23 @@ async function newActionDef(defName) {
     title: `New action def of ${defName}`,
     hint: "A name of its own: an action def has one breakdown wherever it is performed. Its items next (+ Item), then Perform actions.",
     body: [formDialog.labelled("Action def", field)],
-    canSave: () => isFreeName(field.value.trim()),
+    canSave: () => isNewInPartDef(defName, field.value.trim()),
     focus: field,
     okText: "OK",
     className: "pa-dialog",
   });
   if (pressed !== "ok") return;
   store.applyOp("add_action_def", { def: defName, name: field.value.trim() });
+}
+
+/**
+ * A new action def is owned by the part def (schema 0.13), so its name need
+ * be new only there (decision 17): another package's ForwardWrite is fine.
+ */
+function isNewInPartDef(defName, name) {
+  if (!state.NAME_RE.test(name)) return false;
+  const owned = model.partDef(defName).actionDefs || [];
+  return !owned.some((each) => each.name === name);
 }
 
 function isFreeName(name) {
