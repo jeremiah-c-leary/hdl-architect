@@ -35,13 +35,20 @@ Phases (from `HANDOFF.md`): **0** consolidate, **1** HA 2 for architecture, **2*
 | Diagram export (SVG/PNG) | done | - | ● |  | ● |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Wiring and interface checks | done | - | ● | ● | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
 | Clock and reset nets, clock/reset trees | done | - | ● |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
-| CDC and reset-use checks | done | - | ● | ○ | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | Move blocks between levels | planned | 1 | ● |  | ● |  | ○ |  |  |  |  |  |  |  |  |  |  |  |  | one command instead of ~10 edits |
 | Address map view and checks | done | 1 | ● |  | ● |  |  |  |  |  |  |  | ● | ○ |  |  |  |  |  | overlaps, span vs window, reachability |
 | Resource roll-up, plan vs actual | partly | 3 | ● |  |  |  |  |  |  |  | ● |  |  |  |  |  |  |  | ○ | `ha report resources` rolls estimates up against the target device (Wi-Fi: XCZU9EG); HA 2 entry and display next; plan vs actual needs synthesis results |
 | Feature Mapping (sequence view) | done | 2 | ● | ○ | ● |  |  |  |  |  |  | ● |  |  |  |  |  |  |  | HA 1 had it |
 | Feature footprint (highlighted path) | done | 2 |  |  | ● |  |  |  |  |  |  | ● |  |  | ○ |  |  |  |  | computed from the scenarios |
 | Updating actions (edit a built sequence) | planned | 2 |  |  | ● |  |  |  |  |  |  | ● |  |  |  |  |  |  |  | after the user has used the walk for a while |
+| **Clock domain crossings** | | |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | |
+| CDC and reset-use checks | done | - | ● | ○ | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
+| Synchronous clock groups | planned | 1 | ● |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  |  | related clocks: a crossing between them is a timed path, not a CDC (drone item 90); how to say it in SysML is open |
+| Clock domains on the sheet | planned | 1 | ● |  | ● |  | ○ | ● |  |  |  |  |  |  |  |  |  |  |  | each part usage banded in its clock's colour, crossings marked on the wire (item 92); stacks per domain in the clock tree (item 93) |
+| Refuse or mark connections across domains | planned | 1 | ● |  | ● |  |  | ● |  |  |  |  |  |  |  |  |  |  |  | in the core; across clock groups only (item 88, after 90) |
+| Synchronizer at each crossing | planned | 3 | ● |  | ● | ● |  | ● |  |  |  |  |  |  |  |  |  |  |  | a crossing must go through a synchronizer part (e.g. a `CdcSync` kind); not designed yet |
+| CDC constraints (XDC) | planned | 3 |  |  | ○ |  |  | ● |  |  |  |  |  |  |  |  |  |  |  | `create_clock`, `set_clock_groups` from the groups, synchronizer paths; no tool owns internal clock constraints yet (stacv owns the external ones): needs your decision |
+| Structural CDC check on the RTL | planned | later |  |  |  |  |  | ● |  | ● |  |  |  |  |  |  |  |  |  | checks the designer's RTL, not the model; tool not chosen (search open-source first; Vivado's is out) |
 | **HDL and build** | | |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | |
 | Container VHDL | done | - | ● | ● | ● | ● |  |  |  | ○ |  |  |  |  |  |  |  |  |  |  |
 | Leaf skeletons | done | - | ● | ● |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |  |  |
@@ -51,7 +58,6 @@ Phases (from `HANDOFF.md`): **0** consolidate, **1** HA 2 for architecture, **2*
 | Leaf drift check (RTL vs model ports) | planned | 0 | ● | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | Register file wrapper (PeakRDL) | waits on a decision | 3 |  | ● |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  | PeakRDL join undecided |
 | Top-level `.rdl` and crossbar config | next | 3 | ● |  | ● |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  | decided: generated from the windows (decision 14) |
-| Clock constraints (create_clock, CDC) | planned | 3 |  |  | ○ |  |  | ● |  |  |  |  |  |  |  |  |  |  |  |  |
 | Interface timing constraints (stacv) | planned | 3 |  | ● | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
 | Pin constraints | planned | later |  | ○ |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
 | Build ID register | planned | later |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  | ● |  |
@@ -91,7 +97,7 @@ Counting only capabilities not yet done: how many need this data (●), and how 
 | **R** Registers | 6 | 1 | Register file wrapper (PeakRDL); Top-level `.rdl` and crossbar config; Build ID register; C headers and register docs; Sequences to C and Tcl; CSR hello-world test |
 | **RES** Results | 4 | 2 | Build ID register; SVD (version description); Test description and report (STD/STR); Status on the hierarchy (evidence) |
 | **VC** VC registry | 3 | 3 | Testbench structure from the model; Protocol checkers on every interface; Scenarios to tests (Gherkin) |
-| **CO** Cores | 3 | 2 | Leaf drift check (RTL vs model ports); SBOM (CycloneDX); SVD (version description) |
+| **CO** Cores | 4 | 3 | Leaf drift check (RTL vs model ports); Structural CDC check on the RTL; SBOM (CycloneDX); SVD (version description) |
 | **D** Descriptions | 2 | 2 | SDD (Word, via Pandoc); Review decks |
 | **B** Board | 2 | 2 | Interface timing constraints (stacv); Pin constraints |
 | **RQ** Requirements | 2 | 1 | Test description and report (STD/STR); Traceability matrix |
@@ -104,4 +110,5 @@ Counting only capabilities not yet done: how many need this data (●), and how 
 - **Features (F)** are needed by 6 capabilities still to come (the sequence view, footprint and walk are built): updating actions, the per-feature SDD sections, the traceability matrix and, with a verification framework (VC), tests from scenarios. That is phase 2.
 - **Address map (A) and registers (R)** are needed by 6 each and 8 together: the address map view, the top-level `.rdl` and crossbar configuration, the register file wrapper, the CSR hello-world test, C headers, the interrupt map and device tree, sequences and the build ID. They wait on one decision: who owns addresses (A6).
 - **Descriptions (D)** are cheap to add while drawing and improve every document; the SDD needs them.
+- **Clock domain crossings** need no new kind of data beyond clock groups (part of CR): the phase 1 rows make crossings visible and refuse unplanned ones; the synchronizer, constraints and RTL check follow in phase 3 and later. The constraints wait on one decision: which tool owns internal clock constraints.
 - **Results (RES)** come from CI, so CI comes before anything that reports status.
