@@ -180,6 +180,26 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     IP's drawing); `ha new-ip` makes an IP of a part def drawn in a design.
     Not shown yet: `ha scaffold` for an IP made in IP mode, and a design
     with them compiled end to end.
+16. **Registers** (2026-12-05, the user; closes the 11-13 question):
+    registers live either **inside the block they control** (the block's
+    own `.rdl`; the model shows only its bus port) or in **a part usage of
+    kind RegisterFile, anywhere** in the hierarchy. A RegisterFile's ports
+    are design signals, one per signal, named in design terms and wired
+    like any other ports; they are added as the design reveals them (at bid
+    time a placeholder port is enough). Its HDL is owned like Rtl: a
+    skeleton written once, then the designer's; how the designer makes the
+    registers inside it (PeakRDL or otherwise) and joins them to its ports
+    is theirs. So: no field-to-signal map in HA, no generated wrapper
+    (option E dropped). What the kind adds over Rtl: HA knows the part has
+    registers (a memory map window, the scaffolder's test `.rdl`, its
+    `.rdl` found through its core, decision 14). Evidence (scratch check,
+    PeakRDL 1.5.0, peakrdl-regblock-vhdl 1.3.1.1, GHDL): PeakRDL's fields
+    are two records (`hwif_in`, `hwif_out`); `open` on one record field is
+    illegal VHDL, whole-record signals with per-field assignments work;
+    `--hwif-report` lists every field path and width. Looked at and not
+    taken: an HDL map with record paths, a PeakRDL kind with record ports,
+    flattening, matching names, nested ports (kept for bundles that cross
+    the hierarchy, if a design needs them).
 17. **Names scoped by package** (2026-12-05, the user: "I would want to be
     able to select between them without have to uniquify the names across
     libraries"): a definition's name is unique only in its namespace (a
@@ -200,8 +220,7 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
    it where the generated top level places the leaf.
 3. **The sequence file** [S B19] as a new hand-written design input.
 4. **The model-package layer rule** broken by moving blocks up a level.
-5. **Register field <-> signal mapping** and the PeakRDL join (open since
-   11-13; option E favoured).
+5. **Register field <-> signal mapping**: decided 2026-12-05 (decision 16).
 6. **Multiple architectures per entity**; explicit `entity lib.name(arch)`.
 7. **Verification framework**: Questa Starter runs directed UVM only.
    UVMF (free download, licence unconfirmed) likely needs `randomize()`
