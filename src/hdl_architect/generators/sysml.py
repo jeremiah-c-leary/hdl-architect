@@ -158,6 +158,7 @@ def usage(keyword: str, u: dict, indent: str) -> list[str]:
     ]
     body += [line for i in u.get("items", []) for line in item(i, indent + IND)]
     body += redefinitions(u.get("redefines", {}), indent + IND)
+    body += [line for m in u.get("metadata", []) for line in metadata(m, indent + IND)]
     return [head + ";"] if not body else [head + " {"] + body + [f"{indent}}}"]
 
 
@@ -222,6 +223,19 @@ def ref(d: dict, end: str) -> str:
     return end
 
 
+def metadata(m: dict, indent: str) -> list[str]:
+    """`@Type;` or `@Type { field = value; ... }` (one value per line if long)."""
+    vals = [f"{k} = {value(v)};" for k, v in m.get("values", {}).items()]
+    one = f"{indent}@{m['type']}" + (f" {{ {' '.join(vals)} }}" if vals else ";")
+    if len(one) <= 79:
+        return [one]
+    return (
+        [f"{indent}@{m['type']} {{"]
+        + [f"{indent}{IND}{v}" for v in vals]
+        + [f"{indent}}}"]
+    )
+
+
 def part_def(d: dict, indent: str) -> list[str]:
     i2 = indent + IND
     head = f"{indent}{'abstract ' if d.get('isAbstract') else ''}part def {d['name']}"
@@ -231,14 +245,7 @@ def part_def(d: dict, indent: str) -> list[str]:
     for c in d.get("comments", []):
         body += comment(c, i2)
     for m in d.get("metadata", []):
-        vals = [f"{k} = {value(v)};" for k, v in m.get("values", {}).items()]
-        one = f"{i2}@{m['type']}" + (f" {{ {' '.join(vals)} }}" if vals else ";")
-        if len(one) <= 79:
-            body.append(one)
-        else:  # one value per line
-            body += (
-                [f"{i2}@{m['type']} {{"] + [f"{i2}{IND}{v}" for v in vals] + [f"{i2}}}"]
-            )
+        body += metadata(m, i2)
     groups = [
         [line for a in d.get("attributes", []) for line in attribute(a, i2)]
         + redefinitions(d.get("redefines", {}), i2),

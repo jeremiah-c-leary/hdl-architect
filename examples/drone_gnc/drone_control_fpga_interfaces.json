@@ -1,0 +1,112 @@
+{
+  "schemaVersion": "0.11",
+  "package": {
+    "name": "DroneControlFPGAInterfaces",
+    "doc": "The interfaces (port defs) DroneControlFPGA's design defines for itself.",
+    "imports": [
+      {
+        "name": "ScalarValues::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "portDefs": [
+      {
+        "name": "myUart",
+        "doc": "Modeling serial communications",
+        "isAbstract": true
+      },
+      {
+        "name": "UartTX",
+        "doc": "RS232 communication links",
+        "specializes": [
+          "myUart"
+        ],
+        "attributes": [
+          {
+            "name": "baud",
+            "type": "Integer",
+            "default": 9600
+          },
+          {
+            "name": "parity",
+            "type": "String",
+            "default": "even"
+          },
+          {
+            "name": "stop_bits",
+            "type": "Integer",
+            "default": 1
+          },
+          {
+            "name": "inverted",
+            "type": "Boolean",
+            "default": false
+          },
+          {
+            "name": "data",
+            "direction": "out",
+            "type": "Logic"
+          }
+        ]
+      },
+      {
+        "name": "UartRX",
+        "doc": "The other end of a UartTX.",
+        "conjugateOf": "UartTX"
+      },
+      {
+        "name": "DShot600",
+        "doc": "Interface to ESC parts",
+        "isAbstract": true
+      },
+      {
+        "name": "DShot600Out",
+        "doc": "Communication link to/from an Electronic Speed Controller (ESC) device",
+        "specializes": [
+          "DShot600"
+        ],
+        "attributes": [
+          {
+            "name": "SIG",
+            "direction": "out",
+            "type": "Logic"
+          }
+        ]
+      },
+      {
+        "name": "DShot600In",
+        "doc": "The other end of a DShot600Out.",
+        "conjugateOf": "DShot600Out"
+      },
+      {
+        "name": "Time",
+        "doc": "Managing Time",
+        "isAbstract": true
+      },
+      {
+        "name": "TimeStampSource",
+        "doc": "48 bit timestamp",
+        "specializes": [
+          "Time"
+        ],
+        "attributes": [
+          {
+            "name": "time",
+            "direction": "out",
+            "type": "LogicVector",
+            "redefines": {
+              "width": 64
+            }
+          }
+        ]
+      },
+      {
+        "name": "TimeStampSink",
+        "doc": "The other end of a TimeStampSource.",
+        "conjugateOf": "TimeStampSource"
+      }
+    ]
+  }
+}

@@ -57,7 +57,7 @@ open_browser() {
   else echo "Open $URL in your browser."; fi
 }
 if [ -n "$RESTARTED" ]; then
-  echo "HA 2 restarted on $URL: reload your HA 2 tab.  (Ctrl+C to stop)"
+  echo "HA 2 restarted on $URL: reload your HA 2 tab, or open that address if you have none.  (Ctrl+C to stop)"
 else
   open_browser >/dev/null 2>&1 &
   echo "HA 2 on $URL  (Ctrl+C to stop)"

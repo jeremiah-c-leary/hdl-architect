@@ -1,0 +1,381 @@
+"""Model operations on interfaces: a port's settings and @ExcludeFromHdl, and
+new interfaces (port defs) a design defines for itself.
+
+    new_port             a port with its interface, settings, description
+                         and @ExcludeFromHdl, in one step (HA 2's New port)
+    set_port_properties  a port's settings (values of its interface's
+                         undirected attributes) and whether the generated HDL
+                         leaves it out (@ExcludeFromHdl)
+    add_interface        a new interface: two port defs, the driving role and
+                         its mirror (conjugateOf), in the design's own
+                         <Top>Interfaces package, in a family (an abstract port
+                         def the driving role specializes)
+
+An interface's signals are its directed attributes, seen from the driving
+role; its settings are the undirected ones (Boolean, Integer, Real, String).
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import PurePath
+
+from hdl_architect.core.ops import (
+    GLOBAL,
+    Model,
+    OpError,
+    Result,
+    _port,
+    add_global_port,
+    add_port,
+    ident,
+    set_doc,
+    short,
+)
+
+EXCLUDE_FROM_HDL = "ExcludeFromHdl"
+SETTING_TYPES = {"Boolean": bool, "Integer": int, "Real": float, "String": str}
+DIRECTIONS = ("out", "in", "inout")
+NAME_RE = re.compile(r"^[A-Za-z](_?[A-Za-z0-9])*$")  # the schema's Name
+INTERFACES_SUFFIX = "Interfaces"
+SCHEMA_VERSION = "0.11"
+
+
+# ---------------------------------------------------------------- a port's properties
+
+
+def new_port(model: Model, def_name: str, name: str, props: dict) -> Result:
+    """Add a port with its interface (props["type"], or none), and set its
+    settings, description and @ExcludeFromHdl. A clock, reset or SYSREF port
+    is added as add_global_port adds it (pairing, notes)."""
+    type_ = props.get("type")
+    if type_ in GLOBAL:
+        added = add_global_port(model, def_name, *GLOBAL[type_], name)
+    else:
+        added = add_port(model, def_name, name, type_)
+    port = added.data["name"]
+    changed = set(added.changed)
+    changed |= set(
+        set_port_properties(
+            model,
+            def_name,
+            port,
+            props.get("settings"),
+            props.get("excludeFromHdl"),
+            props.get("doc") or None,
+        ).changed
+    )
+    return Result(changed, added.notes, added.data)
+
+
+def set_port_properties(
+    model: Model,
+    def_name: str,
+    port: str,
+    settings: dict | None = None,
+    exclude_from_hdl: bool | None = None,
+    doc: str | None = None,
+) -> Result:
+    """Set a port's settings ({name: value}; None removes a value, so the
+    interface's default applies) and, if given, @ExcludeFromHdl and its
+    description ("" removes it)."""
+    file, pkg, _, usage = _port(model, def_name, port)
+    if settings:
+        apply_settings(model, usage, settings, f"{def_name}.{port}")
+    if exclude_from_hdl is not None:
+        set_excluded(model, pkg, usage, bool(exclude_from_hdl))
+    if doc is not None:
+        set_doc(model, def_name, port, doc)
+    return Result({file})
+
+
+def apply_settings(model: Model, usage: dict, settings: dict, where: str) -> None:
+    known = setting_types(model, usage)
+    values = dict(usage.get("redefines", {}))
+    for name, value in settings.items():
+        if name not in known:
+            raise OpError(
+                "unknown_setting",
+                f"{where}: its interface has no setting {name} "
+                f"(settings: {', '.join(sorted(known)) or 'none'})",
+            )
+        if value is None:
+            values.pop(name, None)
+        else:
+            values[name] = checked_value(value, known[name], f"{where}.{name}")
+    if values:
+        usage["redefines"] = values
+    else:
+        usage.pop("redefines", None)
+
+
+def setting_types(model: Model, usage: dict) -> dict[str, str]:
+    """{setting: type} of a port's interface: its undirected scalar attributes."""
+    if "type" not in usage:
+        raise OpError("no_interface", f"{ident(usage)} has no interface yet")
+    base = driving_role(model, short(usage["type"]))
+    return {
+        a["name"]: short(a["type"])
+        for a in base.get("attributes", [])
+        if "direction" not in a and short(a["type"]) in SETTING_TYPES
+    }
+
+
+def driving_role(model: Model, name: str) -> dict:
+    """The port def that declares an interface's attributes: a role's
+    conjugateOf, else the def itself."""
+    entry = model.port_defs.get(name)
+    if entry is None:
+        raise OpError("not_found", f"no port def {name}")
+    mirrored = entry[2].get("conjugateOf")
+    return model.port_defs[short(mirrored)][2] if mirrored else entry[2]
+
+
+def checked_value(value, type_name: str, where: str):
+    """`value` as a value of `type_name`; Integer accepts 4.0, Real accepts 4."""
+    if type_name == "Boolean" and isinstance(value, bool):
+        return value
+    if type_name == "Integer" and is_whole(value):
+        return int(value)
+    if type_name == "Real" and is_number(value):
+        return float(value)
+    if type_name == "String" and isinstance(value, str) and value.strip():
+        return value.strip()
+    raise OpError("bad_value", f"{where}: {value!r} is not a {type_name}")
+
+
+def is_number(value) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_whole(value) -> bool:
+    return is_number(value) and float(value).is_integer()
+
+
+def set_excluded(model: Model, pkg: dict, usage: dict, excluded: bool) -> None:
+    others = [
+        m for m in usage.get("metadata", []) if short(m["type"]) != EXCLUDE_FROM_HDL
+    ]
+    if excluded:
+        others.append({"type": EXCLUDE_FROM_HDL})
+        ensure_metadata_import(model, pkg, EXCLUDE_FROM_HDL)
+    if others:
+        usage["metadata"] = others
+    else:
+        usage.pop("metadata", None)
+
+
+def ensure_metadata_import(model: Model, pkg: dict, def_name: str) -> None:
+    """Make metadata def `def_name` visible in package `pkg` (add `Pkg::*`)."""
+    owner = metadata_package(model, def_name)
+    if owner is None:
+        raise OpError("not_found", f"no metadata def {def_name} in the model")
+    if owner is pkg:
+        return
+    qualified = model.package_name[id(owner)]
+    names = {i["name"] for i in pkg.get("imports", [])}
+    if f"{qualified}::*" not in names and f"{qualified}::{def_name}" not in names:
+        pkg.setdefault("imports", []).append({"name": f"{qualified}::*"})
+
+
+def metadata_package(model: Model, def_name: str) -> dict | None:
+    for doc in model.docs.values():
+        pkg = doc.get("package") or {}
+        if any(m["name"] == def_name for m in pkg.get("metadataDefs", [])):
+            return pkg
+    return None
+
+
+# ---------------------------------------------------------------- a new interface
+
+
+def add_interface(model: Model, top: str, spec: dict) -> Result:
+    """A new interface in `top`'s design: spec = {family, familyDoc?, driver,
+    mirror, doc?, signals: [{name, direction, width?}], settings?: [{name,
+    type, default?}]}. A family that does not exist yet is created."""
+    check_interface(model, spec)
+    file, pkg = interfaces_package(model, top)
+    family_def(model, pkg, spec)
+    pkg.setdefault("portDefs", []).extend(role_defs(spec))
+    model.reindex()
+    return Result({file}, data={"package": pkg["name"], "driver": spec["driver"]})
+
+
+def check_interface(model: Model, spec: dict) -> None:
+    for key in ("family", "driver", "mirror"):
+        check_new_name(model, spec.get(key), key, allow_family=key == "family")
+    if spec["driver"] == spec["mirror"]:
+        raise OpError("bad_name", "the two sides need different names")
+    signals = spec.get("signals") or []
+    if not signals:
+        raise OpError("bad_request", "an interface needs at least one signal")
+    check_members(signals, spec.get("settings") or [])
+
+
+def check_new_name(model: Model, name, what: str, allow_family: bool) -> None:
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f"the {what}: '{name}' is not a name")
+    if allow_family and is_family(model, name):
+        return
+    if name_taken(model, name):
+        raise OpError("taken", f"the {what}: {name} is already defined")
+
+
+def is_family(model: Model, name: str) -> bool:
+    entry = model.port_defs.get(name)
+    return bool(entry and entry[2].get("isAbstract"))
+
+
+def name_taken(model: Model, name: str) -> bool:
+    indexes = (
+        model.port_defs,
+        model.part_defs,
+        model.attribute_defs,
+        model.action_defs,
+        model.item_defs,
+    )
+    return any(name in index for index in indexes)
+
+
+def check_members(signals: list, settings: list) -> None:
+    names = [s.get("name") for s in signals] + [s.get("name") for s in settings]
+    for name in names:
+        if not isinstance(name, str) or not NAME_RE.match(name):
+            raise OpError("bad_name", f"'{name}' is not a signal or setting name")
+    if len(set(names)) != len(names):
+        raise OpError("bad_name", "two signals or settings have the same name")
+    for signal in signals:
+        check_signal(signal)
+    for setting in settings:
+        check_setting(setting)
+
+
+def check_signal(signal: dict) -> None:
+    if signal.get("direction") not in DIRECTIONS:
+        raise OpError(
+            "bad_value",
+            f"signal {signal['name']}: the direction is one of {', '.join(DIRECTIONS)}",
+        )
+    width = signal.get("width", 1)
+    if not is_whole(width) or width < 1:
+        raise OpError("bad_value", f"signal {signal['name']}: the width is 1 or more")
+
+
+def check_setting(setting: dict) -> None:
+    if setting.get("type") not in SETTING_TYPES:
+        raise OpError(
+            "bad_value",
+            f"setting {setting['name']}: the type is one of "
+            f"{', '.join(SETTING_TYPES)}",
+        )
+    if setting.get("default") is not None:
+        checked_value(setting["default"], setting["type"], f"setting {setting['name']}")
+
+
+def family_def(model: Model, pkg: dict, spec: dict) -> None:
+    """Create the family (an abstract port def) if it does not exist yet."""
+    if is_family(model, spec["family"]):
+        owner = model.port_defs[spec["family"]][1]
+        if owner is not pkg:
+            model.ensure_import(pkg, spec["family"])
+        return
+    family = {"name": spec["family"], "isAbstract": True}
+    if spec.get("familyDoc"):
+        family["doc"] = spec["familyDoc"].strip()
+    pkg.setdefault("portDefs", []).append(family)
+
+
+def role_defs(spec: dict) -> list[dict]:
+    driver = {"name": spec["driver"], "specializes": [spec["family"]]}
+    if spec.get("doc"):
+        driver["doc"] = spec["doc"].strip()
+    driver["attributes"] = [setting_attribute(s) for s in spec.get("settings") or []]
+    driver["attributes"] += [signal_attribute(s) for s in spec["signals"]]
+    mirror = {
+        "name": spec["mirror"],
+        "doc": f"The other end of a {spec['driver']}.",
+        "conjugateOf": spec["driver"],
+    }
+    return [driver, mirror]
+
+
+def signal_attribute(signal: dict) -> dict:
+    width = int(signal.get("width", 1))
+    attribute = {"name": signal["name"], "direction": signal["direction"]}
+    if width == 1:
+        return {**attribute, "type": "Logic"}
+    return {**attribute, "type": "LogicVector", "redefines": {"width": width}}
+
+
+def setting_attribute(setting: dict) -> dict:
+    attribute = {"name": setting["name"], "type": setting["type"]}
+    if setting.get("default") is not None:
+        attribute["default"] = checked_value(
+            setting["default"], setting["type"], setting["name"]
+        )
+    return attribute
+
+
+# ---------------------------------------------------------------- where they go
+
+
+def interfaces_package(model: Model, top: str) -> tuple[str, dict]:
+    """The design's own interfaces package, <Top>Interfaces: found, or created
+    in a new file next to the top's (<top>_interfaces.json)."""
+    name = top + INTERFACES_SUFFIX
+    for fid, doc in model.docs.items():
+        if doc.get("package", {}).get("name") == name:
+            return fid, doc["package"]
+    top_file, _, _ = model.part_def(top)
+    fid = str(PurePath(top_file).parent / interfaces_file_name(top))
+    if fid in model.docs:
+        raise OpError("taken", f"{fid} exists but is not package {name}")
+    model.docs[fid] = new_interfaces_document(name, top)
+    model.reindex()
+    return fid, model.docs[fid]["package"]
+
+
+def interfaces_file_name(top: str) -> str:
+    """DroneControlFPGA -> drone_control_fpga_interfaces.json"""
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", top)
+    return f"{words.lower()}_interfaces.json"
+
+
+def new_interfaces_document(name: str, top: str) -> dict:
+    return {
+        "schemaVersion": SCHEMA_VERSION,
+        "package": {
+            "name": name,
+            "doc": f"The interfaces (port defs) {top}'s design defines for itself.",
+            "imports": [{"name": "ScalarValues::*"}, {"name": "PortDefs::*"}],
+            "portDefs": [],
+        },
+    }
+
+
+# ---------------------------------------------------------------- the table
+
+INTERFACE_OPERATIONS = {
+    "new_port": (
+        lambda m, a: new_port(m, a["def"], a["name"], a),
+        ["def", "name"],
+        ["type", "settings", "excludeFromHdl", "doc"],
+    ),
+    "set_port_properties": (
+        lambda m, a: set_port_properties(
+            m,
+            a["def"],
+            a["port"],
+            a.get("settings"),
+            a.get("excludeFromHdl"),
+            a.get("doc"),
+        ),
+        ["def", "port"],
+        ["settings", "excludeFromHdl", "doc"],
+    ),
+    "add_interface": (
+        lambda m, a: add_interface(m, a["top"], a),
+        ["top", "family", "driver", "mirror", "signals"],
+        ["familyDoc", "doc", "settings"],
+    ),
+}

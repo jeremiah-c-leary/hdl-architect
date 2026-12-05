@@ -29,10 +29,16 @@ async function choose(label) {
   await page.click(`#menu .mi:text-matches("^${label}")`);
 }
 
+/** The text of the newest submenu (menus.js opens it beside its row). */
+async function submenuText() {
+  await page.waitForSelector(".menu-box");
+  return E(page, "[...document.querySelectorAll('.menu-box')].pop().innerText");
+}
+
 test("a part's menu, and its Kind and Change definition menus", async () => {
   await E(page, `partMenu(${CLICK}, '${TOP}', 'temp_if')`);
   const text = await menuText();
-  for (const entry of ["temp_if : ", "Open its sheet", "Add a port…", "Delete"])
+  for (const entry of ["temp_if : ", "Open its sheet", "Add a port", "Delete"])
     assert.ok(text.includes(entry), `${entry} in the menu`);
   await choose("Kind:");
   assert.match(await menuText(), /is a…/);
@@ -50,7 +56,7 @@ test("a port's menu, and its Set interface menu", async () => {
   for (const entry of [`${def}.${port}`, "Set interface", "Rename (VHDL name)"])
     assert.ok(text.includes(entry), `${entry} in the menu`);
   await choose("Set interface");
-  assert.match(await menuText(), new RegExp(`Interface of ${port}`));
+  assert.match(await submenuText(), new RegExp(`Interface of ${port}`));
   await E(page, "hideMenu()");
 });
 
@@ -67,13 +73,13 @@ test("several picked ports have their own menu", async () => {
   );
   assert.match(await menuText(), /2 ports picked/);
   await choose("Set their interface");
-  assert.match(await menuText(), /Interface of 2 ports/);
+  assert.match(await submenuText(), /Interface of 2 ports/);
   await E(page, "(editor.picked = [], hideMenu())");
 });
 
 test("the sheet's edge and column menus, and the library menu", async () => {
   await E(page, `edgeMenu(${CLICK}, 'left')`);
-  assert.match(await menuText(), /Add a port to .* \(left edge\)/);
+  assert.match(await menuText(), /^Add a port/);
   await E(page, `columnMenu(${CLICK}, 0)`);
   const text = await menuText();
   assert.match(text, /Column 1/);

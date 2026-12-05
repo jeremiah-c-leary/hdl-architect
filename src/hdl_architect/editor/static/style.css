@@ -214,6 +214,47 @@ footer .p.info {
   color: var(--muted);
   font-size: 11px;
 }
+/* submenus (menus.js): beside the row that opened them, styled as the menu */
+.menu-box {
+  position: fixed;
+  z-index: 11;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  padding: 4px 0;
+  min-width: 190px;
+}
+.menu-box .mi {
+  padding: 4px 14px;
+  cursor: pointer;
+}
+.menu-box .mi:hover,
+#menu .mi.sub:hover {
+  background: var(--bg);
+}
+.menu-box .sep {
+  border-top: 1px solid var(--line);
+  margin: 4px 0;
+}
+.menu-box .hd {
+  padding: 2px 14px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.mi.sub {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.sub-arrow {
+  color: var(--muted);
+}
+.mi-note {
+  color: var(--muted);
+  font-size: 11px;
+  max-width: 320px;
+}
 
 /* canvas */
 svg text {
@@ -307,6 +348,12 @@ svg text {
 .edge-port.untyped {
   fill: var(--panel);
   stroke: #5d6d7e;
+}
+.port.excluded,
+.edge-port.excluded {
+  stroke: #5d6d7e;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
 }
 .edge-port.armed {
   fill: var(--armed);
@@ -1087,4 +1134,129 @@ svg text {
 .mm-danger {
   color: var(--err);
   margin-right: auto;
+}
+
+/* the Start box (newdesign.js): a new design in a folder with no model */
+#startBox {
+  padding: 24px;
+}
+.nd-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+}
+.nd-title {
+  font-size: 15px;
+}
+.nd-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nd-field span {
+  width: 7em;
+}
+.nd-field input,
+.nd-field select {
+  width: 16em;
+  padding: 4px 6px;
+  line-height: 1.5;
+}
+.nd-creates {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.nd-row {
+  display: flex;
+  gap: 12px;
+}
+.nd-row code {
+  width: 13em;
+}
+.nd-problem {
+  color: var(--err);
+  min-height: 1.2em;
+}
+.nd-create {
+  align-self: flex-end;
+  padding: 4px 16px;
+}
+
+/* the port and interface windows (portdialogs.js): label, then the field */
+.pd-dialog {
+  width: min(620px, 94vw);
+}
+.pd-dialog .est-field {
+  display: grid;
+  grid-template-columns: 10em 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.pd-dialog .est-field input:not([type="checkbox"]),
+.pd-dialog .est-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  font: inherit;
+}
+.pd-dialog .est-field input[type="checkbox"] {
+  justify-self: start;
+  width: auto;
+}
+.pd-check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.pd-indent {
+  margin-left: 2em;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pd-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+.pd-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+}
+.pd-row {
+  display: grid;
+  grid-template-columns: minmax(8em, 1fr) 7em 12em 2em;
+  gap: 6px;
+}
+.pd-head {
+  color: var(--muted);
+  font-size: 11px;
+  align-self: stretch;
+}
+.pd-indent[hidden] {
+  display: none;
+}
+.pd-row input,
+.pd-row select {
+  padding: 3px 5px;
+  font: inherit;
+  min-width: 0;
+}
+
+/* the OK button of HA 2's windows (formdialog.js): the main one */
+.dlg-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+  font-weight: 600;
 }

@@ -290,3 +290,39 @@ SysON check of `:> VendorIp, Crossbar` (project
 `crossbar-specialization-check`): FpgaOne's regenerated text loads with no
 messages, and `AxiCrossbar1to2` has two specializations, resolving to
 FpgaLib's `VendorIp` and `Crossbar`.
+
+
+## Version 0.11: interface families and @ExcludeFromHdl (2026-11-28)
+
+Found by the drone trial (step 2): choosing an interface from one flat list
+of 29 was slow and unguided, HA 2 could not define a new one (DShot600,
+SBUS), and some ports (a Zynq's DDR and boot flash pins) belong on the
+drawing but not in the generated entity.
+
+| JSON | SysML |
+|---|---|
+| port def `isAbstract` (no attributes), and `specializes` on a driving role | `abstract port def SPI;`, `port def Spi4WireController :> SPI { ... }`: an interface's family. A mirror role (`conjugateOf`) is in its base's family. No schema change: port defs could already specialize (0.10). |
+| port usage `metadata[]` | `port ddr : DdrPins { @ExcludeFromHdl; }`: the generated HDL leaves the port out (no VHDL entity port; a bind to it inside becomes an internal signal). `metadata def ExcludeFromHdl` is in the standard library's `PartMetadata`. |
+
+The family of a port def is the first abstract port def in its
+`specializes` (so `Axi4LiteManager :> AXI4Lite, MemoryMappedManager` is in
+AXI4Lite, and still a memory-mapped manager). The name was the user's call
+(2026-11-28): "entity" is VHDL's word and a Verilog generator would say
+"module", so the name says HDL.
+
+A design's own interfaces go in its `<Top>Interfaces` package
+(`<top>_interfaces.json`), created by the first `add_interface`; the copy of
+the standard library in `library/` is not changed.
+
+SysON check (2026-11-28, project `schema-0-11-check`, SysON v2026.11): a
+scratch copy of the drone design with a new family (`MotorControl`), a new
+interface (`DshotOut`/`DshotIn`, made with `add_interface`) and an excluded
+port (`ddr : BitOut`, `active = "high"`, `@ExcludeFromHdl`), generated with
+`ha gen sysml` and inserted as one text (FpgaDevices as an empty package: it
+did not change, and the top only imports it): no messages. Read back with
+AQL: 13 abstract port defs (the 11 library families, MemoryMappedManager,
+MotorControl); all 16 port def specializations resolve to their families,
+both of Axi4LiteManager's included, and `DshotOut :> MotorControl` resolves
+into `DroneControlFPGAInterfaces`; the four ports are typed from the right
+packages; `ddr`'s metadata usage resolves to `PartMetadata::ExcludeFromHdl`,
+and its `active` redefines `BitOut::active`.

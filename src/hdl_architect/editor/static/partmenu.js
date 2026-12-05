@@ -11,7 +11,7 @@ import * as estimates from "./estimates.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
-import * as nets from "./nets.js";
+import * as portDialogs from "./portdialogs.js";
 import * as state from "./state.js";
 
 /** Kinds that are not offered: a part def is never just one of these. */
@@ -62,20 +62,17 @@ function arrangeEntries(component) {
   ];
 }
 
-/** Add a clock, reset or SYSREF port, or any port, to its part def. */
+/** Add a port to its part def: by family ▸ interface, as on the sheet's edge. */
 function addPortEntries(component) {
   const def = component.def;
-  const netPort = (label, net) => ({
-    label,
-    act: () => nets.addGlobalPort(def, ...net),
-  });
   return [
-    netPort("Add a clock input…", ["clock", "in", "clk"]),
-    netPort("Add a reset input…", ["reset", "in", "rst"]),
-    netPort("Add a clock output…", ["clock", "out", "clk_out"]),
-    netPort("Add a reset output…", ["reset", "out", "rst_out"]),
-    netPort("Add a SYSREF input…", ["sysref", "in", "sysref"]),
-    { label: "Add a port…", act: () => askAndAddPort(def) },
+    {
+      label: "Add a port",
+      submenu: () =>
+        portDialogs.addPortEntries((type) =>
+          portDialogs.newComponentPort(def, type),
+        ),
+    },
   ];
 }
 
@@ -147,19 +144,6 @@ function deleteEntry(component) {
 }
 
 // ------------------------------------------------------------------ what they ask
-
-function askAndAddPort(def) {
-  const name = dialogs.askName(
-    `New port of ${def}`,
-    edits.uniquePortName(def, "port"),
-  );
-  if (!name) return;
-  if (descriptions.portOf(def, name)) {
-    alert(`${def} already has a port ${name}.`);
-    return;
-  }
-  edits.newPort(def, name, "left");
-}
 
 function askAndRenamePart(sheet, part) {
   const name = dialogs.askName("Instance name", part);

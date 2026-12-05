@@ -1,0 +1,1119 @@
+# Drone flight controller: trial log
+
+A trial of HDL Architect on a new design, from the systems engineer's
+design package (`design-package.md`) to a model and its generated files.
+The aims are to:
+
+- find the friction points;
+- record how long each task takes;
+- if it goes well, become the worked example's walkthrough.
+
+How the log is kept:
+
+- Claude keeps it during the sessions. Entries are timestamped and give
+  the user's own words in quotes.
+- Fixes are noted as *candidate fixes* and are not made during the trial,
+  unless something blocks it. The log should show the tool as it was.
+- The rule is HA 2 and the generators only, with no hand-editing of the
+  model JSON. Being tempted to hand-edit is itself a finding.
+- Locations use `[Sheet]<Element>`.
+
+## Starting state (2026-11-27)
+
+- **HDL Architect:** `main` at 43ffd0e (PR #46 merged, the memory map
+  view). The user guide is `docs/ha2.md`.
+- **Input:** `design-package.md` and `system-diagram.svg`, revision A. The
+  user has read them and has not used SBUS or DShot600 before.
+- **Model:** nothing yet. The design's files will go in this folder.
+- **Not available:** Vivado. Anything that needs it stops there.
+
+## Tasks
+
+Rough order, so that times can be compared between tasks. The user may
+take them in any order; each task gets a heading below when it starts.
+
+1. Read the design package and decide the FPGA's subsystems.
+2. Set up the project (`ha.toml`, library, an empty top).
+3. The parts around the FPGA (IMU, GNSS, ESCs, ...) and the FPGA's ports.
+4. The subsystems and their blocks.
+5. Connections.
+6. Clocks and resets.
+7. The memory map: the root, crossbars and windows.
+8. Actions (the IMU-to-motor sequence).
+9. Checks, reports and generated files.
+
+## Template
+
+    ## HH:MM <Task>
+    - Time: start, end, minutes
+    - Did: what was made, and where
+    - "The user's words"
+    - Stuck on / looked up:
+    - Candidate fix:
+
+## Log
+
+## The user's plan (2026-11-27, before starting)
+
+The user's own order, which differs from the rough task list above:
+
+1. Set up the project.
+2. Add the FPGA ports for the interfaces to the external devices.
+3. Add the PS ("assuming this is a Zynq").
+4. Create Gherkin scenario titles and map them to the requirements:
+   "This helps me get feedback from the system engineer to know if I
+   understand the overall behavior."
+5. Create the subsystems and connections.
+6. Actions to match the Gherkin scenario titles: "This helps me
+   communicate to the system engineer that I have covered every Gherkin
+   Scenario."
+7. Clocks and resets.
+8. Memory map.
+9. And so on: "we will see if the plan holds."
+
+Notes before starting:
+
+- The user plans scenarios *before* the subsystems, as a way to check
+  their reading of the package with systems engineering. The rough task
+  list had no such step.
+- **HA has no scenarios yet.** The roadmap lists "scenarios (Gherkin)"
+  under Features (F), in `.feature` files, as not started, and
+  requirement IDs and tags under RQ, also not started. Step 4 will
+  happen outside HA, and how it is done is a finding in itself.
+- The package names no FPGA vendor. "Assuming Zynq" is the user's
+  choice.
+
+## 22:03 Step 1: set up the project
+
+- Start 22:03.
+- 22:04 Opened a new terminal; going to the hdl-architect directory.
+- 22:04 Sees `README.md` and `docs/`; checking which one says how to start HA 2.
+- 22:06 README: "had some interesting commands around line 25, but
+  nothing concrete on how to start a new project." (Getting started covers
+  `scripts/ha2` on the Wi-Fi example and commands on existing examples;
+  there is no "new design" path.) Checking `docs/` next.
+  - Candidate fix: a "Start a new design" section in the README (folder,
+    `ha.toml`, library, empty top, `ha serve`).
+- 22:06 `docs/`: ignores `ha1/` and `history/`.
+- 22:06 Skips `roadmap.md` ("I don't care about"); that leaves `ha2.md`.
+- 22:07 Opens `docs/ha2.md`.
+- 22:10 `ha2.md` line 13 (`scripts/ha2 --path DIR`) "looks promising...
+  nothing in the text tells me it will work with an empty directory, but
+  that is all I have to go by". Runs `scripts/ha2 --path examples/drone_gnc`.
+- 22:12 Output:
+
+      Restarting HA 2: stopping the server already on port 8765 (pid 32229).
+      HA 2 restarted on http://127.0.0.1:8765: reload your HA 2 tab.  (Ctrl+C to stop)
+      HA 2: http://127.0.0.1:8765  (0 model files)
+
+  Ctrl-Z, then `bg`. No Chrome window opened: "like I would expect
+  because I have used it before". Opening 127.0.0.1:8765 by hand "even
+  though the script did not tell me to".
+  - Why: an earlier HA 2 server was still running, so the launcher took its
+    restart path, which assumes a tab is already open and only says
+    "reload your HA 2 tab". A browser opens only on a fresh start.
+  - "0 model files" passes without comment: nothing says the folder is
+    empty or what to do next.
+  - Candidate fixes: on a restart, open the browser too, or say "open (or
+    reload)"; when the paths hold no model files, say how to start one.
+- 22:16 The page shows the sidebar, the utilization banner ("No FPGA
+  sheet: nothing to roll up"), the top banner, "No sheet: pick one on the
+  left" where the drawing goes, and at the bottom "no SysML-shaped JSON
+  files found on (path)". "I am looking for anything that tells me what to
+  do next... nothing to tell me how to get past this issue."
+  - **Blocker.** HA 2 cannot start a design from nothing. Every way to add
+    something works on an open sheet, and a sheet needs a model file. The
+    library the kinds come from (FpgaLib) isn't in the folder either. The
+    earlier designs were all started by hand-writing JSON (spike8) or by
+    copying an example.
+  - Candidate fix: a "Start a new design" path. Either HA 2's empty page
+    offers it, or an `ha new` command does, or both. It would write
+    `ha.toml`, bring in the standard library, and create an empty top
+    (the FPGA part def) to open.
+- 22:17 **Paused** to build a "Start a new design" path (user chose to fix the blocker first). Step 1 will be redone from the empty folder once it is built.
+- 22:18 Reviewing the "Start a new design" mockup, the user asks
+  for a quick-start file in `docs/`: "I think I would have gravitated
+  towards it." (Finding: the user looked in `docs/` for a starting point
+  and found only the full guide, the roadmap, and old material.)
+- 22:23 Decided: the Start box creates the files (a `POST /api/new-design` route calling the same core function as `ha new`); the design gets a copy of the standard library.
+- 22:30 Built and merged into this branch: the Start box, `ha new`, the shipped standard library, `docs/quick-start.md` (branch `new-design`, aa1b554; 198 pytest, 101 HA 2 tests pass). Ready to redo step 1.
+
+## 22:35 Step 1 (redo): set up the project
+
+- Start 22:35. Closed the HA 2 tab; starting over in a new shell.
+- 22:35 In the hdl-architect folder; sees `README.md` and `docs/`; opens the README.
+- 22:36 Sees the quick-start link in the README; follows it. (Before the fix: no starting point found here.)
+- 22:37 Quick start: skips 1. Install (already installed).
+- 22:37 Quick start: reading 2. Start a new design.
+- 22:38 Runs `scripts/ha2 --path examples/drone_gnc` (the design package's folder, instead of the quick start's `mkdir designs/...`).
+- 22:40 A Chrome window opened this time (a fresh start, not a
+  restart). "I guess if chrome is not open then I would have to open it and
+  then go to the server address." The page shows the **Start a new
+  design** box; entering the name and so on.
+- 22:41 Device: "I don't know the device", so leaves it at "set it later". (The package names no device; the Zynq is the user's assumption.)
+- 22:41 Named it `DroneControlFPGA`, pressed Create: "I now have an FPGA sheet." Created `ha.toml`, `library/` (4 files), `drone_control_fpga.json`; `ha check` says model ok.
+- End of step 1: 22:35 to 22:41, about 6 minutes (from opening the README).
+
+## 22:55 End of session 1 (2026-11-27)
+
+Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
+
+## 07:47 Session 2 (2026-11-28)
+
+- 07:47 Back. Starting a new shell, and opening the browser to bring up the documentation.
+- 07:52 Reviewing `design-package.md` again, the user raises a question
+  for systems engineering about sections 3.2 and 3.3 against the timestamp
+  requirement: "It would be a better design to have two individual I2C
+  interfaces to the magnetometer and barometer [so they] could be sampled
+  at the same time. That would provide better accuracy. Maybe that accuracy
+  is not required, but wanted to provide that feedback."
+  - Finding (package): FC-02 defines a timestamp only for edges (data-ready,
+    PPS). It never says what an I²C reading's timestamp marks, or how far
+    apart two readings may be.
+- 07:52 Opened a new terminal.
+- 07:54 The user decides to carry on with revision A: the shared I²C bus stays, and the timestamp gap stays an open question (FC-02 says nothing on I²C readings; a possible revision B is noted).
+- 07:56 Restarting: "after sleeping...I need to remember the commands. I remember there is a quick start guide." Opens `docs/quick-start.md`. (The quick start is now how the user gets back in, as well as how they started.)
+- 07:58 Quick start: "section 1, but that doesn't apply... section 2,
+  but that doesn't apply. I do see the command in section 2 I can use"
+  (`scripts/ha2 --path`, with the design's folder).
+  - Finding: the quick start has no "open an existing design again"
+    section. The user finds the command by adapting the new-design step.
+  - Candidate fix: a short "Open your design again" section (the same
+    command; the page opens the top sheet).
+- 08:00 Chrome was already open; HA 2 loaded in it. The FPGA sheet is empty. A warning says no device is chosen yet: "which is fine".
+- 08:00 "We can get rid of the help 'Filled port: ...' at the bottom of
+  the block diagram window." (The default hint under the sheet.)
+  - Candidate fix: drop the default text. Keep the hint area for the
+    context hints it shows during a gesture (e.g. "Wiring ...: click
+    another port ... Esc cancels").
+- 08:02 On keeping the hint area for gesture hints: "it seems it should
+  be its own dock and always be at the bottom. Even when the other docks
+  are opened."
+  - Candidate fix (refined): a status strip, always the bottom row of the
+    window under every dock (sequence view, memory map, ...). It shows
+    the gesture hints only, with no default text.
+
+## 08:03 Step 2: the FPGA ports for the external devices
+
+- Start 08:03. Adding the FPGA part def's ports ("interfaces"), working from `system-diagram.svg`, starting with the interfaces the user is familiar with.
+- 08:05 Plan: start at the IMU and go counter-clockwise round the diagram, skipping interfaces that need more information.
+- 08:07 IMU: "has a SPI and a discrete interface. Section 3.1 doesn't
+  say whether it is a 3 or 4 wire interface. If I had a datasheet I would
+  reference it."
+  - Finding (package): section 3.1 gives the SPI mode and clock but not 3- or
+    4-wire. The package names no real parts and has no datasheets, so the
+    designer cannot look it up. (The library has `Spi3WireController` and
+    `Spi4WireController`.)
+- 08:07 Systems engineering answer: the IMU SPI is 4-wire (SCLK, MOSI, MISO, CS) → `Spi4WireController`; data-ready → `BitIn`. Then the user pauses.
+- 08:09 Paused: the user asks for dummy datasheets for each part, with just the interface definitions, "that would simulate looking for the datasheet and extracting information from it." (Finding: a real package comes with a parts list and datasheets; this one had neither.)
+- 08:10 Added `datasheets/` (12 made-up datasheets plus an index, interface information only) and a parts list in section 3 of the design package. The IMU sheet answers the 3- or 4-wire question (4-wire: SCLK, SDI, SDO, CS_N). Resuming step 2.
+- 08:12 Resumed step 2 (paused 08:09 to now for the datasheets).
+- 08:12 Opens `datasheets/ex-imu6.md` for the SPI details.
+- 08:13 From the datasheet: "the SPI is a four wire."
+- 08:14 Adding the IMU SPI port on the FPGA sheet's left edge ("arbitrarily").
+- 08:14 Right-click on the left edge: four items (Add a port to DroneControlFPGA (left edge); Add a clock input…; Add a reset input…; Add a SYSREF input…). "The first is the only one that applies", so picks it.
+- 08:15 Names the port `IMU_SPI`.
+- 08:17 "So now I need to make it a SPI somehow. It isn't obvious what I
+  need to do next. I know because of previous experience, but it should be
+  obvious. Or maybe I don't care at this point... but I think at bid time I
+  do care and it should be simple to assign if only I knew how."
+  - Finding: the new port is drawn hollow (no interface yet), but nothing
+    says how to give it one. The ways (right-click → Set interface…, or
+    drag from the Interfaces panel) are only in the guide and the quick
+    start.
+  - Candidate fixes: the "New port" dialog asks for the interface as well
+    as the name (a picker, with "none yet" as its default); or the hint
+    after adding a port says how to set one.
+- 08:21 Three points from the user:
+  - "When adding a port can we bring up a window that gives the option to
+    set the interface type." (The same as the candidate fix above: one
+    New-port window with the name and the interface.)
+  - "From an aesthetic point of view, it is jarring to have the name be in
+    a different style than the rest of the app." The name is asked with the
+    browser's own `prompt()` (`dialogs.askName`), and a bad name gets an
+    `alert()`. The newer dialogs (memory map, Start box) are HA 2's own.
+    Candidate fix: replace `prompt`/`alert` everywhere with one HA 2
+    dialog style (name, live check, Enter = OK).
+  - "I think we can remove the dragging feature. The right clicking is the
+    better option." Candidate fix: drop drag-an-interface-onto-a-port; keep
+    right-click → Set interface….
+- 08:21 Pretending not to know about right-clicking: looking for the
+  answer in the documentation.
+- 08:21 Looks in `docs/quick-start.md`.
+- 08:21 Finds quick start section 3, "A first drawing" (step 2 there: give a port an interface).
+- 08:22 Quick start section 3, step 2 "tells me how to set the interface". Found in under a minute.
+- 08:22 Reads quick start section 3, steps 3 to 5, "while I am here".
+- 08:22 Paused.
+- 09:01 (During the pause) "Why don't we have a menu bar at the top? I was
+  thinking we could put the help up there instead of in an md file in the
+  install directory."
+  - Finding: help lives only in Markdown files in the repo; nothing in
+    HA 2 points to it. The top bar has buttons but no menus.
+  - Candidate fix: a menu bar, including Help (Quick start, Guide,
+    Shortcuts) that shows the docs inside HA 2.
+- 09:02 Resumed step 2 (paused 08:22 to now).
+- 09:03 Right-click on `IMU_SPI` to set its interface (SPI).
+- 09:05 In the Set interface… menu: "I wonder if it would be useful to
+  group the interfaces based on type. For example: SPI 3 wire and SPI 4
+  wire would be a group under SPI. Then I don't need to search through an
+  entire list that will end up growing over time."
+  - Why it is long: the menu groups port defs by package, and the whole
+    standard library is one package (`PortDefs`), so the result is one flat
+    list of 29.
+  - Candidate fix: families as nested packages in the library
+    (`PortDefs::Spi`, `PortDefs::I2c`, `PortDefs::Uart`, clocks and
+    resets, discrete, AXI, ...), each shown as a submenu. Nested packages
+    are SysML's own grouping; the menu already groups by package.
+- 09:05 `IMU_SPI` typed `Spi4WireController` (first port done: 08:14 to 09:05, minus the 08:22 to 09:02 pause, about 11 minutes, most of it on discovering how to set an interface).
+- 09:05 Next: the IMU's data-ready, "a discrete coming back" (into the FPGA).
+- 09:06 Creating the IMU data-ready port.
+- 09:09 "Is there anything that guides me to use BitIn? I don't know if
+  there is something not defined or if I should use something already in
+  the list. I know I need to use BitIn... maybe the grouping would help
+  with the BitIn (mirror of BitOut) so we wouldn't need the (mirror of
+  BitOut). At the moment I'm not sure what to do as it is not obvious."
+  - Finding: the menu shows only names, plus "(mirror of X)" for a
+    conjugate role. Nothing says what an interface is for, which way the
+    data goes from this block's side, or whether the right one is missing.
+  - Candidate fixes: group each pair under its family, with the direction
+    in words ("Discrete: BitIn, a bit into this block / BitOut, a bit out
+    of it") in place of "(mirror of ...)"; show each port def's doc in the
+    menu or as a tooltip; and an "it's not here" hint (how to add a port
+    def).
+  - Note: the port defs do have docs ("BitIn: Receives one signal.", "BitOut: Drives one signal (interrupts, alerts).") but the menu does not show them.
+- 09:10 `IMU_DRDY` added and typed `BitIn` (09:06 to 09:10).
+- 09:10 Next: the magnetometer and barometer I²C (one shared bus in the package).
+- 09:10 "They share an I2C bus, so I will create an I2C port" (one port for both devices).
+- 09:11 Paused.
+- 09:20 (Paused) The user proposes, as prose, interface-first port creation: right-click the edge → "Add a port ▸" → family ▸ (SPI, Discrete, I2C, ...) → role (I2C Controller / I2C Target) → a window for the new port's properties (the name; for some interfaces more, e.g. a discrete's active level). Also: drop "to DroneControlFPGA (left edge)" from the label, since the user already knows the context. "This feels more natural instead of create and then assign."
+- 09:25 (Paused) The user predicts a blocker: DDR, QSPI, DShot600 and SBUS have no port def in the library, and HA 2 has no way to define one (confirmed: no op or menu creates a port def). Asks whether to fix it now with the interface-first port menu, or wait until hitting it.
+- 09:34 (Paused) DDR and QSPI: "for Vivado you do not set the DDR and QSPI
+  at the top level. For several Altera parts I did have to put the DDR
+  ports on the top level entity and wire it up. Depending on the part, AMD
+  allows you to use the STARTUPE3 primitive to read and write the QSPI the
+  FPGA uses to boot from. So being able to show these exceptions is
+  important. Plus we will need a way to indicate not to include them in
+  the VHDL entity when it is built."
+  - Decision: fix the blocker now (defining port defs in HA 2), together
+    with the interface-first port menu. Mockups first.
+- 09:43 Decided: families by specialization; working name `@ExcludeFromHdl` (user unsure of the name; "Entity is a VHDL construct... would end up being @ExcludeFromModule"); a divider between library interfaces and the design's own. Building.
+- 10:07 Built and merged (branch `interface-menu`, 5367e81; 223 pytest, 109 HA 2 tests pass): interface families, Add a port ▸ family ▸ interface with the New port window, Set interface ▸, Properties…, New interface…, `@ExcludeFromHdl`, drag-to-set-interface removed. The design's `library/` copy updated to the new standard library (port_defs.json, part_metadata.json) as part of the fix. Ready to resume step 2.
+- 10:23 SysON check of schema 0.11 (user started SysON): the new families, a new interface and an excluded port load and resolve. Recorded in the schema notes.
+- 10:27 Restarted HA 2 on the new code. "Is there a reason to keep the
+  Interfaces list in the side bar?" (With dragging gone, the list only
+  shows names, with a tooltip of each one's signals. The menus now do the
+  choosing, with descriptions.)
+  - Candidate fix: remove the Interfaces list after the trial, unless
+    editing or deleting the design's own interfaces needs a home (then a
+    "This design's interfaces" list with Edit… and Delete…).
+- 10:28 Resumed step 2 (paused 09:11 to now: the interface menu, the
+  New port window, New interface…, @ExcludeFromHdl, and the SysON check).
+  Next: the magnetometer and barometer I²C port.
+- 10:28 Adding the I²C port for the magnetometer and barometer (first port with the new menu).
+- 10:30 I²C port added (10:28 to 10:30). "That felt good. The
+  selection through the expanding submenus. The attributes of the port in
+  the window. That was excellent actually. I can't think of something with
+  less friction, at least for the I2C bus."
+  - Compare: the first port (IMU_SPI) took about 11 minutes, most of it
+    finding out how to set an interface.
+- 10:31 Next: the GNSS receiver. Opens `datasheets/ex-gnss10.md` first.
+- 10:33 From the datasheet: TXD and RXD, the PPS output, and "a reset
+  port that was not in the design-package diagram. I will add them all."
+  - Finding (package): the GNSS module's RESET_N is on its datasheet
+    ("may be left open") but not in the package or its diagram. The
+    designer decides to connect it; in a real project that is a question
+    back to systems engineering.
+- 10:35 "Would I use UartDte? I'm not sure what DTE means. UartDce says
+  the DCE side of a USB-UART bridge, but I don't know what that is. I
+  almost want a simple UART interface... although we could have a UART TX
+  only or a UART RX only interface, so I think having them individual
+  would be good."
+  - Finding (library): UartDte/UartDce use RS-232 jargon (DTE: data
+    terminal equipment, the computer; DCE: data circuit-terminating
+    equipment, the modem); the descriptions do not explain it. An FPGA
+    designer thinks in transmit and receive lines.
+  - Candidate fix (library): replace UartDte/UartDce with a UartTx/UartRx
+    pair (one line each way), with settings for baud, parity, stop bits
+    and inversion, so SBUS is a UartRx with settings.
+- 10:37 Decides to define UartTx/UartRx with New interface… (first real
+  use of it).
+- 10:41 New interface…, setting `inverted` (Boolean): "when I try to set
+  the inverted boolean default value I get a warning. I can't read the
+  default value in the field. I just see 'default (' so I don't know what
+  is allowed in the field."
+  - Bug (new feature): the default box is too narrow for its placeholder
+    ("default (optional)"), and a Boolean default is free text that must be
+    exactly `true` or `false` (lowercase); nothing says so.
+  - Candidate fix: the default field follows the type: a true/false/none
+    picker for a Boolean, a number box for Integer/Real, text for String;
+    wider columns, and column headings over the rows.
+- 10:44 "I created the interface, but I do not see it in the Add a port
+  list." No interfaces file was written: the request failed. The same
+  request works from `ha op`, through a server, and in a headless browser
+  on a copy of the design, so the cause is something in this session.
+  Asking the user for the hint line's message and what was typed.
+- 10:47 Keyboard use in New interface…: "I was using the keyboard to add
+  the settings, using the tab key to move between them. When I needed to
+  add a new setting I hit return when the [+ Add] button was highlighted.
+  After the new attribute row was added I would like the new field setting
+  name to be highlighted. That would let me keep moving without taking my
+  fingers off the keyboard."
+  - Candidate fix: + Add moves the focus to the new row's name field
+    (the usual practice for added rows; it breaks no guideline).
+- 10:48 Tried again: "now after I hit create I get a new port window...
+  maybe I hit cancel instead of create?" The first attempt was most likely
+  cancelled. (Finding: Cancel and Create sit side by side with the same
+  look; nothing marks Create as the main button.)
+- 10:50 Typo in the new interface: the setting `buad` (for `baud`). HA 2
+  cannot edit an interface after New interface… (no operation renames a
+  port def's attribute). At the user's request Claude renamed it with a
+  scripted edit of `drone_control_fpga_interfaces.json` (written in
+  canonical form; `ha check`: model ok). First edit outside HA 2 in the
+  trial.
+  - Candidate fix: Edit interface… (rename, add or remove signals and
+    settings, change defaults) and Delete interface, with the operations
+    behind them; a home for them could be the sidebar's Interfaces list.
+  - The port `GNSS_UART_TX` (already added) redefined `buad` = 115200;
+    renamed there too. `ha check` had not flagged the mismatch.
+  - Finding: `ha check` does not check that a port's redefined setting
+    exists on its interface (`buad` would have stayed a silent typo).
+- 10:52 GNSS UART TX and RX ports in. Next: PPS.
+  - Finding: parity is free text, so GNSS_UART_TX has `none` and
+    GNSS_UART_RX `None`. Candidate fix: settings with a fixed set of
+    values (parity, active) as enumerations (SysML `enum def`), shown as
+    a picker.
+- 10:55 Added PPS and GNSS_RESET_N. Renaming PPS to GNSS_PPS, and making
+  the parity consistent (Properties…).
+- 10:56 "It seems we could remove the rename menu option and allow me to
+  rename it in the properties." (The Properties… window shows the name
+  but greys it out; renaming is a separate menu item.)
+  - Candidate fix: the name is editable in Properties… (Save renames the
+    port with its wires and clock pairings, as rename_port does), and the
+    port menu's rename items go.
+    The port menu also has "Name…" (the readable name) and "Description…",
+    which Properties… already shows or could: all three fold into it.
+- 10:57 Paused.
+- 10:58 (Paused) "Why do I feel the need to group the GNSS signals together
+  into a single interface? That seems wrong though because PPS and reset
+  are different functions than UART TX and RX. But I still feel the need
+  to group them somehow."
+- 11:01 (Paused) "Maybe I didn't understand the 'parts around the FPGA'
+  step. I can't create those parts... or can I? ... and I can't add them to
+  a sheet. Did I misunderstand that step?"
+  - No: the step is not possible in HA 2. A column's menu can add a part of
+    kind HwPart, but only inside the open sheet, and the only sheet is the
+    FPGA; there is no way to make a sheet above the FPGA (a SystemPart
+    holding the FPGA and the parts on the board). The Wi-Fi example's
+    hardware parts were written by hand (spike8). The rough task list in
+    this log assumed HA 2 could do it: Claude's mistake.
+  - Candidate fix: a system level. Either the Start box makes a system
+    (SystemPart) with the FPGA in it, or a "Put this FPGA in a system…"
+    action adds the sheet above; then hardware parts (HwPart) are added on
+    it, each with ports from its datasheet, and connected to the FPGA.
+- 11:03 (Paused) "When the entity is created I want to group the GNSS ports
+  together as a single 'Interface'. So almost like a 'part' grouping. Not
+  sure how that would work yet, but we can log it and move on."
+  - Candidate (generated HDL): group the FPGA entity's ports by the board
+    part they connect to, e.g. a comment block "-- GNSS receiver
+    (EX-GNSS10)" over its four ports. It needs the system level above
+    (which part each FPGA port connects to). A VHDL-2019 record with a
+    mode view could bundle them as one port, but tool support varies.
+- 11:03 Resumed step 2 (paused 10:57 to now). Renaming PPS to GNSS_PPS and fixing the parity.
+- 11:03 GNSS_PPS renamed, parity made consistent. GNSS ports done.
+  - More free-text settings: GNSS_PPS `active` = "rising edge",
+    GNSS_RESET_N `active` = "Low" (the library's doc says "low" or
+    "high"). Edge vs level is a real distinction the interface has no
+    setting for. Adds to the enumeration candidate fix.
+- 11:05 Next: the DDR. "I don't care about the individual signals because in this case they only go to the PS and I do not need to have them added to the VHDL entity, but I do want to include it."
+  - Checked on a scratch copy: a port with no interface and Exclude from
+    the HDL passes `ha check`, but `ha gen vhdl` stops: "DDR: the port
+    has no port def yet (fine while exploring; HDL needs one)". Bug: an
+    excluded port should not need an interface, since the HDL leaves it out.
+  - Also seen: the instance name is `drone_control_f_p_g_a` (the name rule
+    splits every capital of "FPGA"). Minor bug in the IR's default instance
+    name.
+- 11:06 DDR port added.
+- 11:06 Adding the QSPI boot flash port the same way (no interface, excluded from the HDL).
+- 11:07 BOOT_FLASH_QSPI added (no interface, excluded).
+- 11:07 Next: the clock (the 50 MHz oscillator).
+- 11:07 Finds the ClocksAndResets family in Add a port.
+- 11:11 Clock settings in the New port window: "For the frequency and duty
+  cycle, the window should state that these are requirements. Also, I had
+  to type 50000000 to get 50 MHz which is a pain. Any options to make this
+  easier to input."
+  - Candidate fixes: (1) say what the values mean on an input: what the
+    port requires of the clock it receives (they feed the timing
+    constraints), e.g. a "Required of the incoming clock" heading; (2)
+    numbers with units: accept 50 MHz, 50M, 50e6 (SI prefixes, the unit
+    from the setting: frequency_hz is in Hz), and 50 % for a duty cycle
+    stored as 0.5; show them back the same way (50 MHz).
+- 11:12 Clock port added (ps_ref_clk). Next: the reset.
+  - ps_ref_clk: ClockIn, 50 MHz, excluded from the HDL (the PS's dedicated
+    reference pin). Its duty_cycle is 50.0: the library means 0.5 for 50 %
+    (said only in the setting's tooltip), so the value is 100x off. Adds to
+    the units candidate fix (50 % typed, 0.5 stored).
+- 11:13 "Why does the ps_ref_clk port have a dashed line around it?" (It is excluded from the HDL. Finding: nothing on the sheet says what the dashed outline means; only the tooltip does.)
+- 11:14 "Oh yeah, that's right." Adding the reset the same way (excluded from the HDL).
+- 11:14 ps_rst_n added.
+- 11:14 Next: the status LEDs and buzzer.
+- 11:15 Reads `datasheets/ex-status.md`.
+- 11:18 "I do not see a datasheet for those parts. I know LEDs are active
+  high, not sure on the buzzer though, and 3.8 doesn't tell me." Plans to
+  drive them from the PL "so I can test the memory map, but they would
+  probably go to dedicated PS pins in a real design if the PS was the only
+  thing driving it."
+  - Finding (example): the sheet exists as `datasheets/ex-status.md`, one
+    file for four parts; its name matches none of the part numbers
+    (EX-LED-G/B/R, EX-BZ3K), so it was missed. Candidate fix: one file per
+    part number, or the index's link text naming the parts.
+- 11:21 LEDs and buzzer added.
+- 11:22 Next: the ESCs. "I see they are a DShot600. No idea what that is, so I will check the datasheet." Opens `datasheets/ex-esc30.md`.
+- 11:26 New interface created for DShot600.
+  - DShot600 family (new), DShot600Out (signal SIG, out) and DShot600In.
+    About 3 minutes from opening the datasheet, with no help (the UART
+    interface, the first, took about 15 minutes with a cancelled attempt
+    and a typo).
+- 11:28 Adding the second ESC port: "I can't move the New port window and
+  it is covering up what I named the first ESC port."
+  - Finding: HA 2's windows are fixed in the middle of the page and block
+    the sheet behind them (modal), so the designer cannot check a name or
+    copy a pattern while filling one in.
+  - Candidate fixes: windows that can be dragged by their title; and,
+    for repeated ports, Properties… on the previous port showing its
+    name, or the New port window suggesting the next name in a series
+    (ESC_1 -> ESC_2).
+- 11:30 ESC ports in. "I had a copy paste error in the descriptions so I
+  went back and fixed them. I think the description menu option in the
+  right click menu is not needed anymore since we can just use the
+  properties menu option." (Agrees with the earlier candidate fix: fold
+  Name…, Description… and Rename into Properties….) Next: the telemetry
+  radio.
+- 11:31 Telemetry radio: "says it is a uart, but I want to check its datasheet." Opens `datasheets/ex-tlm57.md`.
+- 11:32 "I see the UART pins, a discrete and a reset pin. I will add them
+  all." (The sheet's extra pins are CTS_N, out of the radio, and RTS_N,
+  into it: the two flow-control lines. Neither is a reset; RTS_N was read
+  as one.)
+- 11:35 "I added the TLM RST as a reset port this time. I am going to redo
+  the GNSS_RESET_N port to be the same." (A reset port: ResetOut, in the
+  clock and reset nets, rather than BitOut.)
+- 11:37 GNSS_RESET_N rebuilt as a reset port. On TLM_RST_N vs RTS_N:
+  "possibly... it really is a discrete to an external device which would
+  be nice to see on the block diagram. It would also be nice to see in
+  the reset tree. Is there an option to allow for both?"
+  - Finding: a port is either a drawn wire (an interface like BitOut) or a
+    global net (ClockIn/ResetOut...: a coloured tag, in the clock/reset
+    trees). A reset to an external chip is both a discrete wire and a
+    reset.
+  - Candidate fix: draw a global net's ports with a wire as well when they
+    leave the sheet (or at the system level, once it exists), so a reset
+    to a chip shows on the drawing and in the reset tree.
+- 11:38 "Oh I thought that was a reset. I will correct it." (TLM_RST_N to become RTS_N, a BitOut.)
+- 11:39 TLM_RST_N deleted, TLM_RTS_N added (BitOut). Next: the RC receiver.
+- 11:40 Opens `datasheets/ex-rcv16.md`.
+- 11:41 "SBUS is a UART RX": adding it as a UartRX port with settings (no SBUS interface needed).
+- 11:43 RCVR_UART_RX added (UartRX: 100000 baud, even parity, 2 stop
+  bits, inverted). "I am done with the ports."
+- End of step 2: 08:03 to 11:42, about 93 minutes of work (219 minutes less
+  126 minutes of pauses: datasheets 3, the menu discussion 40, the
+  interface-menu build and SysON check 77, the grouping discussion 6).
+  24 ports: 20 with an interface from the library or the design's own (2
+  new interfaces: UartTX/UartRX, DShot600Out/In), 4 excluded from the HDL
+  (DDR, BOOT_FLASH_QSPI, ps_ref_clk, ps_rst_n). `ha check`: model ok.
+  - Before the new menu (3 ports): about 11, 4 and (I²C, with it) 1
+    minute each. With it, most ports took a minute or two; the time went
+    to datasheets and to defining the two interfaces.
+  - Open: the PL-side clock and reset (the oscillator and the reset
+    supervisor also feed PL pins); not added.
+- 11:45 Decision on the PL clock and reset: "I plan to use the clock and
+  reset outputs of the PS to drive the PL logic so I do not need an
+  external clock and reset for the PL on the top level of the FPGA."
+  (The PS's fabric clock and reset outputs feed the PL. The oscillator's
+  and reset supervisor's PL pins go unused: a point to tell systems
+  engineering, since the board connects them.)
+- 12:32 Retrospective 1 written (`retrospective-1.md`). User: the prose walkthrough of the submenus "communicated the intent well"; "93 minutes seems like a long time... the only way it would be quicker is if there were library part defs for the external parts... then it would have been just connecting ports to the FPGA." Fixing group A (6 bugs) before step 3.
+- 12:33 Found while fixing group A: `ha gen vhdl` on the drone design exits 0 and writes nothing, silently (the FPGA has no output location: no @HdlSource). For step 9.
+- 12:38 Group A fixed and merged (branch `trial-fixes-a`; 230 pytest, 110 HA 2 tests pass): excluded ports need no interface, instance names keep acronyms whole, `ha check` refuses unknown settings, New interface… default fields by type, + Add focus, a main OK button, the New family fields hidden when not needed (a bug found while fixing). Ready for step 3.
+- 12:44 HA 2 restarted on the group A fixes.
+
+## 12:48 Step 3: add the PS
+
+- Start 12:48. The PS (the Zynq processor) as a part inside the FPGA; its fabric clock and reset outputs will drive the PL.
+- 12:48 "The PS is a hard macro, so I use the HardMacro kind."
+- 12:49 Naming the new HardMacro: "It would be nice to use HA2's windows
+  instead of the browser's window for assigning the name of the hard
+  macro. That is true everywhere." (Retrospective C.16: prompt()/alert()
+  for names of parts and definitions; now asked for everywhere.)
+- 12:50 Adding ports to the PS: "the Add a port menus are working well" (on a block, as on the sheet edge).
+- 12:54 PS added (part PS : PS, HardMacro) with 8 ports: ref_clk
+  (ClockIn, excluded), reset_n (ResetIn, excluded), sys_clk_100mhz and
+  sys_clk_50mhz (ClockOut), FPD_CSR_1 and FPD_CSR_2 (Axi4LiteManager), DDR
+  and BOOT_SPI_QSPI (no interface, not excluded). `ha check`: model ok.
+  - Noticed: no reset output for the PL yet (the plan: the PS's clock and
+    reset outputs drive the PL); the PS's DDR and BOOT_SPI_QSPI are not
+    excluded from the HDL, so with no interface they would stop
+    `ha gen vhdl` as the edge ports did before the fix.
+- 12:56 "I need some way to assign a clock to FPD_CSR_1 and FPD_CSR_2...
+  I need two more clock inputs too." (The PS's AXI ports each run on a
+  clock the PL gives them.)
+  - Finding: HA 2 can say which clock samples a port ("Sampled by…") only
+    for SYSREF and reset ports: the port menu offers it where the
+    interface has a `clock_port` setting and the port is in the sysref or
+    reset category. The AXI4-Lite port defs have no `clock_port`, and
+    the menu would not offer it anyway. Adding the two clock inputs works
+    today (Add a port ▸ ClocksAndResets ▸ ClockIn); saying which bus each
+    one clocks does not.
+  - Candidate fix: a `clock_port` setting on every synchronous interface
+    in the library (AXI4-Lite, AXI4-Stream, ...), and "Sampled by…" on any
+    port whose interface has one. It also gives the clock-domain checks
+    what they need (which clock each bus is on).
+- 12:58 PS ports done (clock-to-bus pairing left as a gap). Next: assign clocks and resets, then connect the PS to the FPGA's edge ports.
+  - PS now has 11 ports: DDR and BOOT_SPI_QSPI excluded, sys_rst_n (ResetOut) added, FPD_CSR_1_CLK and FPD_CSR_2_CLK (ClockIn) added; ref_clk duty cycle corrected to 0.5. Noticed: sys_rst_n is set active "high" while its name says active low (_n).
+- 13:00 Renamed sys_rst_n to sys_rst (active high): "UltraScale+ likes active high resets."
+- 13:01 Assigning clocks: "I'm looking around for how to assign the clocks and it is not obvious. I feel like I am looking for a button to press. I see Clock tree... let me press it."
+- 13:01 "The clock tree doesn't let me do anything." (It is read-only by
+  design; clocks are put on nets in the sidebar's Clocks & resets panel,
+  by clicking a net and then ports. Nothing in the clock tree says so.)
+  - Finding: the natural place to look (the Clock tree button) is a
+    view only, and the way to assign clocks (the sidebar panel) is not
+    discovered.
+- 13:02 "Maybe the help will work?" Looking for help (HA 2 has no Help; the docs are the Markdown files).
+- 13:03 Finds the "Clocks, resets and SYSREF" link in the quick start's Next section; follows it into ha2.md.
+- 13:04 "The section is kind of confusing. I don't need the add
+  clock/reset ports." (ha2.md's "Clocks, resets and SYSREF" opens with how
+  nets are modelled, then "Add clock/reset ports"; the answer, "Put ports
+  on a net", is the second bullet of a dense list.)
+  - Candidate fix (docs): lead with the task ("To put a port on a clock or
+    reset: ..."), short steps; the model details and the checks after.
+- 13:04 Reading ha2.md as a plain text file; opening it in the browser instead (rendered Markdown). Another point for help inside HA 2.
+- 13:05 Installed a Markdown viewer in the browser: "it is easier to read when it is rendered."
+- 13:06 "Put ports on a net is not what I would name that section. It should be something like 'assigning clocks'." (The docs use the tool's model word, net; the designer's task is assigning a clock, or a reset, to a port.) Adds to the docs candidate fix: name sections for the task.
+- 13:07 "I do wonder if doing this in the clock tree would be better, or in
+  its own window so it has space to 'breathe'. The side panel seems a
+  little cramped."
+  - Candidate fix: assign clocks and resets where they are seen: the clock
+    and reset trees become editable (each clock input listed under its
+    clock, unassigned ones under "No clock", a picker on each), in the
+    dock like the memory map's Define tab.
+- 13:09 Assigning clocks in the side panel. "The description should use clock instead of net. The Clocks & resets panel shows clocks." (The panel's text says net; the user sees clocks.) Adds to the wording fix.
+- 13:10 Clocks and resets assigned. "Once I understood what needed to be done, it was fairly easy." (Time 13:01 to 13:10, most of it finding where to do it.)
+- 13:11 Moved DDR and BOOT_FLASH_QSPI to the other side of the sheet and connected them to the PS. "It was quick, but probably only because I knew what to do." (Click a port, then the other: from earlier HA 2 use.)
+- End of step 3: 12:48 to 13:12, about 24 minutes, no pauses. The PS (HardMacro, 11
+  ports: two clock outputs, a reset output, two AXI4-Lite managers with
+  their two clock inputs, the reference clock and reset in, DDR and QSPI),
+  its clocks assigned, and its dedicated pins bound to the FPGA's edge.
+  Most of the time went to finding where clocks are assigned (Clock tree
+  first, then the docs). `ha check`: model ok.
+- 13:20 Paused since 13:12 (the end of step 3), per the user.
+- 13:37 (Paused) "If I had the system level view I would have created the
+  actions at that level. Is there something equivalent I can do at the FPGA
+  level? Unfortunately no connections exist."
+  - Finding: the system level (retrospective F.22) is also where the
+    user would start behaviour: actions between the FPGA and the parts on
+    the board.
+- 13:40 Step 4 approach: "let me try the performs. It saves me from writing something else." Asks: "can the names have spaces in them?"
+  - Finding: action def names must be identifiers; SysML allows a readable
+    name ('Run the control loop') with a short name, and HA supports that
+    for ports but not for action defs. Candidate fix: readable names on
+    action defs, shown in the sequence view and reports.
+
+## 13:50 Step 4: scenarios as performed actions
+
+- Start 13:50 (paused 13:12 to now). Plan changed: instead of Gherkin titles
+  outside HA, the FPGA performs one action def per scenario ("it saves me
+  from writing something else"), to be broken down in step 6. Reviewing
+  the requirements (design package section 5) first.
+- 13:53 "Some of the requirements are not really requirements. Like FC-20.
+  Those are more statements than a requirement the FPGA must do
+  something."
+  - Finding (package): FC-20 ("the PPS input and the RC and GNSS UART
+    inputs are not synchronous to any FPGA clock") states a fact about the
+    board, an assumption; FC-14's second sentence assigns a job to the
+    software. As requirements they would read: "the FPGA shall synchronise
+    the PPS, RC and GNSS inputs before use" (FC-20); FC-14 keeps its first
+    sentence. In SysML terms: an assumption (`assume constraint`) vs what
+    the FPGA must do (`require constraint`).
+- 13:57 "What does arming the motors mean?" (Finding, package: FC-10 to FC-13 use "armed" without defining it; the ESC datasheet uses it too, for the ESC's own arming.)
+- 14:13 32 performed actions added (DDR and QSPI left out on purpose). `ha check`: model ok. User asks for a review; reviewed for coverage and dataflow (exploration phase), against the package and the datasheets.
+- 14:16 "Is there a way to delete an action?"
+- 14:21 Review requested after addressing review points 1 to 4.
+  - 36 performed actions now. Added: message_received_from_gnss,
+    software_writes_to_IMU, software_reads_from_IMU,
+    software_commands_scheduled_IMU/barometer/magnetometer_reads,
+    software_commands_reset_of_gnss and ..._removal_of_reset_to_gnss.
+    Deleted: Reading_IMU_Sample, the three "enables FPGA sampling", and
+    software_command_FPGA_to_monitor_IMU.
+  - Finding: the 5 deleted performs left 5 action defs nothing performs;
+    HA 2 cannot delete an action def (as with interfaces: create, but not
+    delete). Candidate fix: Delete also offers to delete the action def
+    when nothing else performs or uses it.
+- 14:23 "Can I rename an action?" No: the Performs menu has Sequence view,
+  Edit actions, Footprint and Delete. `ha rename-def` renames the action
+  def everywhere from the command line, but the perform's own name (e.g.
+  start_the_motors) has no rename operation.
+  - Candidate fix: Rename… in the Performs menu (the action def and its
+    perform together), or Properties… for an action as for a port (name,
+    readable name, description: where the FC mapping would go).
+- 14:24 "There are so many actions they do not display well." (36 rows in
+  the sidebar's Performs panel.)
+  - Candidate fix: group the performed actions, as interfaces are grouped
+    by family: e.g. by the part they concern (IMU, GNSS, ESCs, indicators),
+    collapsible, with a filter; or list them in the dock, where there is
+    room (like the memory map and the Actions tab).
+- 14:24 Paused.
+- 14:40 (Paused) "Part of the problem is the [action def] and the [action
+  usage] are displayed. We probably only need to show the [action def] or
+  [action usage]. Some of the names are long so they get cut off. I can't
+  get a good overview of the names and the coverage because I can't see
+  them all, or at least a good portion, or a way to see the groups."
+  - Candidate fixes: show one name per action (the usage's, or a
+    readable name); room for long names (the dock); groups; and a coverage
+    view: the FPGA's ports against its actions, marking which ports no
+    action uses yet (and, once mapped, which requirements no action
+    covers). That is the overview the user wants for systems engineering.
+- 14:45 Decision: the actions display and the coverage view wait for step 6
+  (the actions have no steps or ports yet, so a coverage view would be
+  empty). Resumed step 4 (paused 14:24 to now). The user asks for a
+  catalogue of what is still to cover or ambiguous.
+- 14:46 Catalogue written: `step4-coverage.md` (requirements and parts against the 36 actions: 6 gaps, 7 ambiguities, 2 housekeeping items).
+- 14:47 Paused.
+- 14:53 Resumed step 4 (paused 14:47 to now): working through `step4-coverage.md`.
+- 14:54 Resolves the sensor read ambiguity: "software_reads_<external
+  interface> is the option for software to access the external parts
+  directly... then software_commands_scheduled_monitoring_of_<external
+  interface> is meant for the FPGA to take over reading. I should have
+  added another action which is software_reads_scheduled_data_of_<external
+  interface>." (Three actions per sensor: direct access, start scheduled
+  reads, read the scheduled data.)
+- 14:59 "Does software need direct access to the IMU, magnetometer and barometer?"
+  - Answer from the sources: the IMU yes (package 3.1: the software
+    configures it at start-up over the SPI). The magnetometer: the package
+    is silent, but its datasheet starts it in standby, so someone must
+    write CTRL = 0x13 once: the software (direct access) or the FPGA (when
+    scheduled reading starts). The barometer: no configuration; the FPGA
+    sends CONVERT each time, so direct access is only for checks (ID,
+    reset). A question back to systems engineering, or the designer's
+    choice.
+- 15:01 Decisions: "I prefer software to perform any configurations,
+  otherwise I waste gates on something that happens once during
+  operation." So the magnetometer is configured by the software (direct
+  access stays). "I will leave the access for the barometer. It could help
+  during integration."
+- 15:05 Review requested: IMU actions updated, "reads scheduled data" actions added.
+  - 38 actions. IMU direct access is one pair now; the three
+    "reads scheduled data" actions are in. New duplicate:
+    software_commands_scheduled_IMU_reads and
+    software_commands_scheduled_read_of_IMU. Unperformed action defs left
+    behind: 9 (up from 5): renaming by delete-and-re-add leaves one each
+    time. More weight for Rename and for deleting action defs.
+- 15:08 Duplicate removed. Decision: FC-02 to FC-04 (the IMU data-ready
+  flow) are part of software_commands_scheduled_read_of_IMU: "I guess we
+  will see when I break it down."
+- 15:10 Decision: telemetry flow control (CTS, RTS) is part of the transmit and receive actions.
+- 15:12 Merged the four ESC actions into one (FC-06). Asks whether to remove the four individual ESC actions.
+- 15:13 "How do I set the descriptions?" (of the actions, for the FC mapping)
+  - Not possible in HA 2: no action view edits a description (the Performs
+    menu, the Actions tab and the sequence view have none). From the
+    command line, `ha op set_doc def=<ActionDef> text="..."` sets one.
+    Same candidate fix as Rename: Properties… for an action.
+- 15:15 Decision: the FC mapping stays in `step4-coverage.md` until actions have Properties… (step 6 work).
+- 15:15 Removed the four individual ESC actions (FC-06: one request for all four).
+- 15:18 Review requested after several updates.
+  - 35 actions. Removed: Start_the_motors, Watchdog_expires,
+    Startup_sequence. Added: software_arms_motors, software_disarms_motors,
+    software_lets_watchdog_expire, software_enables_timestamp_counter.
+    Unperformed action defs: 17. `ha check`: model ok.
+- 15:24 "FC-05 is ambiguous on what I need to do. It is more of a
+  statement. Can you rewrite it?" As systems engineering, Claude issued
+  revision B of the package: FC-05 now says what the FPGA shall do (store
+  an IMU sample within 15 µs of its data-ready edge); the end-to-end
+  500 µs budget is explained as the loop's, with the software's share a
+  software requirement. FC-04 tightened to "within 5 µs of storing every
+  eighth sample". Revision history added (B also records the parts list
+  and datasheets).
+- 15:25 Revision B also rewrites FC-14 (a "shall"; the software's job moved to a note) and FC-20 (the FPGA shall synchronise every input no FPGA clock times; the list now includes the IMU data-ready and the telemetry radio's RX and CTS_N, which revision A had missed).
+- 15:25 Review requested: watchdog and reset actions added.
+  - 37 actions: software_updates_watchdog (FC-12's everyday signal) and
+    system_releases_reset_to_fpga (FC-13) added. Every requirement and
+    part now has an action. `ha check`: model ok.
+- 15:27 At the user's request, Claude removed the 17 unused action defs
+  (left by deleting performs) with a scripted edit of
+  drone_control_fpga.json, after checking nothing referred to them;
+  `ha check`: model ok. Second edit outside HA 2 in the trial.
+- End of step 4: 13:50 to 15:27, about 70 minutes of work (97 less 27
+  of pauses). 37 performed actions, one or more for every requirement
+  (FC-01 to FC-20, revision B) and every part; the mapping in
+  `step4-coverage.md`. Along the way: the design package went to revision
+  B (FC-04, 05, 14, 20 rewritten as "shall"s; FC-20 found two missed
+  inputs), 17 unused action defs were removed outside HA 2, and the
+  actions display and coverage view were left for step 6.
+  - Most time went to deciding what each scenario covers (with the
+    review), not to HA 2. HA 2 friction: no rename or description for an
+    action, Delete leaving action defs, and a crowded Performs panel.
+- 15:30 Break. "That was exhausting. I want to believe they provided good
+  feedback to ensure I understood what the FPGA had to do. They are not
+  full Gherkin scenarios, but at least I have titles. 37 performed actions
+  is a lot for this example."
+
+## Step 5: subsystems and connections
+
+- 18:50 Step 5 started: "starting step 5, subsystems and connections".
+- 18:51 Adding a subsystem opens the browser's own name prompt, not an HA 2
+  window. "Maybe when calling up HA2's window we could also add clocks and
+  resets to a subsystem or rtl or vendor etc..."
+  - Finding: the same as C.16 (`prompt()` still used for part names).
+  - Candidate fix: a New part window (HA 2's own, keyboard-first) that
+    takes the name and kind, and offers the part's clock and reset ports
+    (ClockIn/ResetIn by default), so every new Subsystem, Rtl or vendor
+    part starts with them instead of needing two Add a port steps.
+- 18:52 "I can't seem to add an RTL block...is the server running?" The
+  server was running (pid from ss, answering on :8765) and the model's
+  library has Rtl. "Add Rtl…" is only in a sheet column's right-click
+  menu, next to "Add Subsystem…". No new part in the file yet.
+  - Finding: where to add a part isn't discoverable, and a missing menu
+    entry looks like a dead server (B.7, the menu bar).
+- 18:53 "I can't seem to add anything." (Adding the PS hard macro in step 3
+  worked.) Cause: Claude's scripted edit at 15:27 (removing the 17
+  action defs) changed drone_control_fpga.json on disk while HA 2 had it
+  open. The server now refuses every edit from that page as stale, as it
+  should, but the page shows this only as a small status word
+  ("changed on disk: reload"), so it looks as if nothing happens.
+  Remedy: reload the page.
+  - Claude's mistake: no "reload HA 2" after the edit outside it.
+  - Candidate fix: when an edit is refused as stale, say so in a window
+    or banner with a Reload button, not just the status word; or the
+    server notices the change and offers the reload itself.
+- 18:54 Reloaded the page: "I hit refresh in the browser and it worked."
+- 18:55 "If there was an option to add clocks and reset at the time of
+  creation...maybe even the rest of the ports..."
+  - Candidate fix (extends 18:51): the New part window lists the part's
+    ports as rows, like New interface…'s settings (name, side, interface
+    from the family menu), with clock and reset rows already filled in;
+    one window makes the part and all its ports.
+- 18:56 "If we allow adding of a bunch of ports at creation then the fast
+  connection creation by clicking existing ports would be
+  compromised...something to think about."
+  - Note for the candidate fix: ports typed into the New part window
+    would then have to be connected one by one, where clicking a port
+    and then the part makes the matching port and the connection in one
+    step. The window would hold only ports nothing on the sheet already
+    gives (clock, reset); a part's other ports come from clicking. Open.
+- 18:56 "But adding clock and resets could be helpful." The New part window's clock and reset rows stand; the rest of the ports stay with click-to-connect.
+- 18:58 "Discretes block added."
+- 18:58 Claude's look at the file: DISCRETES is an Rtl part (part def
+  DISCRETES) with BitOut BUZZER, ARMED, GNSS_FIX and FAULT, each
+  connected to the FPGA's edge port; ClockIn clk, ResetIn rst and an
+  Axi4LiteSubordinate csr, not yet connected or on a net. `ha check`:
+  model ok. Also a part def Rtl2 (kind Rtl) that no part uses: likely left
+  by a first try. Finding: a part def left behind when its part goes, as
+  with the action defs in step 4.
+- 19:00 "When assigning the clock for the reset, it should look up the
+  clocks on the [part def]." The reset's `clock_port` setting is a
+  free-text String (rst on DISCRETES: clock_port "clk", typed).
+  - Candidate fix: `clock_port` as a picker of the part def's clock
+    ports (ClockIn/ClockOut), as the Boolean picker; and `ha check`
+    refuses a clock_port that names no clock port of the part. Joins
+    D.17 (enumerations) and the step 3 "Sampled by" idea for AXI.
+- 19:03 "Is there another way to represent clk and resets than as ports on
+  a block since they are not connected? I had tried to think of something
+  but was unable to find something that was satisfactory. Any thoughts?"
+  Claude's options: keep them as ports in the model and change only the
+  drawing (a clock-domain badge on the block, or clock-domain colouring
+  showing crossings); against dropping the ports for a part attribute.
+  Open, for after the trial.
+- 19:04 "Motor CTRL part usage created." MOTOR_CTRL : MOTORCTRL (Rtl): clk,
+  rst (clock_port clk), DShot600Out ESC_1_COM to ESC_4_COM connected to
+  the edge, csr (Axi4LiteSubordinate) not yet connected. `ha check`:
+  model ok. Part defs IMUCTRL (Rtl, no ports) and IMUCTRLSUBSYSTEM
+  (Subsystem) also present: the IMU in progress.
+  - Finding: MOTOR_CTRL's rst has no `active`; DISCRETES's says high.
+    Nothing asks for it (the window's settings are all optional).
+- 19:05 "The active options of a reset should be a pick list, I'm probably
+  mixing High with high." Joins D.17 (enumerations). The values in the
+  model now: "High" 4, "high" 3, "Low" 3, "low" 2, "rising edge" 1.
+  The library's doc says "low" or "high"; nothing enforces it. Raises
+  D.17 (enumerations) to the top of group D.
+- 19:07 "Do I have a way to put something into a subsystem? I just created
+  the IMU_CTRL_SUBSYSTEM and I want to create a SENSOR_SUBSYSTEM and put
+  the IMU_CTRL_SUBSYSTEM into it. Kind of like a push down." HA 2 has no
+  such command (checked the part menu: Open its sheet, Change
+  definition…, Delete, no move). Workaround in HA 2: new subsystem, add
+  an instance of IMUCTRLSUBSYSTEM on its sheet, delete the one on the
+  top sheet, redo the two connections (IMU_SPI, IMU_DRDY) through the new
+  level.
+  - Candidate fix: "Push down into a new subsystem…" on one or more
+    selected parts: makes the subsystem, moves the parts onto its sheet,
+    and for each connection that now crosses its boundary adds a port on
+    it, a connection outside and a binding inside. And the reverse, "Pull
+    up". (Hierarchical schematic editors have both.)
+- 19:10 "On the [part usages] we just need to show the [part usage] name. We
+  do not need to show the [part def]. That could come up as part of a
+  hover. So the PS should just say \"PS\" instead of \"PS  PS * HardMacro\".
+  It will be cleaner. Some of the names do not fit into the [part usage]."
+  - Candidate fix: a part's box shows its name only (the kind still in
+    its colour); the part def and kind in a hover tooltip. Long names
+    (IMU_CTRL_SUBSYSTEM) then fit, or the box widens to its name.
+- 19:11 "Selecting a wire and hitting delete should delete the wire." A wire
+  can't be selected in HA 2: only its right-click menu has Delete wire.
+  Claude found a hazard in the code: clicking a wire leaves the selected
+  part selected, so Delete then deletes that part (interaction.js, the
+  Delete key acts on editor.sel; a wire has no click handler). All four
+  parts were still in the file when checked.
+  - Candidate fix: a click selects a wire (highlighted); Delete deletes
+    the selection, whatever it is; clicking anything that isn't the
+    selected part clears it.
+- 19:13 What went well: "I like how there is a minimum vertical distance
+  between ports on a [part def]. I can squish them together and they
+  always go to a set distance apart."
+- 19:15 What went well: "Moving an entire [part def] and having all the
+  wires and connected ports move is nice." (The box moved is the [part
+  usage]; Claude noted the term.)
+- 19:18 "Accidentally added TLM to the EXTERNAL_SENSOR_SUBSYSTEM." (Click to
+  connect from the edge port onto the wrong part.) When Claude looked,
+  the file had no TLM port on it: undone or not yet saved. Parts now:
+  EXTERNAL_SENSOR_SUBSYSTEM (GNSS, MB_I2C, IMU ports, clk, rst, csr) and
+  EXTERNAL_COMMUNICATION_SUBSYSTEM (no ports yet).
+- 19:19 "Adding clocks and resets is a pain because they are on every [part
+  def]." Repeats 18:51/18:56 with use: each part needs Add a port ▸
+  ClocksAndResets twice, then the reset's clock_port and active typed,
+  then both assigned in the Clocks & resets panel. Raises the New part
+  window's clock and reset rows (and the clock badge, 19:03) in the
+  triage.
+  - Claude's addition: a sheet's default clock and reset (e.g. the PS's
+    sys_clk_100mhz and sys_rst): a new part gets clk and rst already on
+    them, rst's clock_port set to clk. One choice per sheet, not four
+    steps per part.
+- 19:21 "Double clicking does not open the subsystem sheet." Only the part
+  menu's Open its sheet works. Claude found double-click is meant to
+  work: render.js sets it and the part's tooltip says "Double-click to
+  open its sheet." So a bug, not a missing feature. Likely cause (not
+  yet confirmed): the first click selects the part and redraws the
+  sheet, replacing the box, so the browser never sees a double-click on
+  one element. Candidate fix (group A kind: code that promises it).
+- 19:24 "I want to add a crossbar, how do I indicate it is a crossbar?" Not in Add ▸ kinds (Crossbar is not a kind): it is the part menu's "Crossbar (def, every instance)" tick, on a part of any kind. Finding: undiscoverable; the Add menu is where the user looked.
+- 19:31 What went well: connecting an AXI4 manager to another manager was refused with an error. "HA2 gave an error...nice"
+- 19:33 Two parts of AXI4LITEXBARS1M2 (AXI4LITE_XBAR_S1_M2 and
+  axi4_litexbar_s1_m2). "When I swapped ports on one it swapped on the
+  other. They should be independent. The appearance can change but not
+  the underlying data." Cause: the layout file keeps a port's side and
+  offset per [part def] ("ports": {def: ...}), not per [part usage]. The
+  model was not changed; both drawings share one placement.
+  - Candidate fix: port placement per part on its sheet, falling back to
+    the def's when a part has none; Flip and Move to the other side
+    change only that part.
+  - Finding: the two instance names differ only in style
+    (AXI4LITE_XBAR_S1_M2 vs axi4_litexbar_s1_m2): the series-name idea
+    (C.15) would help.
+- 19:35 "Problem with 'add a port' submenu: when it is all the way to the
+  right I can't select anything but clocks and resets." Cause (menus.js,
+  placeInWindow): a submenu that would stick out of the window's right
+  side is pushed left, on top of its own parent menu. Moving the pointer
+  into it crosses the parent's other rows, which close it and open their
+  own; only the last family (ClocksAndResets), below the submenu, can be
+  reached.
+  - Candidate fix: a submenu that doesn't fit on the right opens on the
+    parent's left instead (as desktop menus do).
+  - Workaround: right-click further left (scroll the sheet, or Ctrl+-).
+- 19:36 "Well...I can, but I have to play around with the pixels I am on." Workable, not a blocker: left for after the trial.
+- 19:36 "Hmmm...maybe it is always that way." A second cause, anywhere on
+  the sheet: a submenu opens and closes on hover with no delay, so a
+  pointer moving diagonally from a family's row towards an interface
+  further down the submenu crosses the next family's row, which swaps
+  the submenu. Only a straight move right, then down, works; the last
+  family has no row below it, so it always works.
+  - Candidate fix: keep the open submenu while the pointer is heading
+    into it (a short delay, or the "menu aim" triangle desktop menus
+    use), as well as the open-on-the-left fix.
+- 19:38 "Okay...I just have to stay to the right side of the submenu and it works better." Confirms the hover cause.
+- 19:39 "Unless the subsubmenu is large enough to cover the right side of the submenu, because the subsubmenu does not go beyond the right side of the window." Both causes together: a wide third-level menu is pushed back over the second level's right side, where the user steers. The open-on-the-left fix is needed for deep menus anywhere near the right.
+- 19:44 "When opening the subsystem sheet, the ports on the subsystem should
+  match the sides on the subsystem." Seen: EXTERNAL_SENSOR_SUBSYSTEM's
+  box has csr on the right; its own sheet put every edge port, csr too,
+  on the left. Cause (layout.js): a new sheet places each edge port on
+  the side of the child part it binds to, else left; it never looks at
+  the def's box (layout "ports"), which is a separate record.
+  - Candidate fix: an edge port with no place yet takes its side and
+    order from the part's box; then (to decide) moving it on one moves
+    it on the other, so the two never drift apart.
+- 19:49 What went well: "Making a connection to a port on the wrong side moves the port to the correct side."
+- 19:57 "A lot of the context menu items for [part usages] could go into a
+  properties window." Extends C.13 (Properties… for a port) to parts.
+  Claude's split: the window holds facts (name, definition, kind,
+  Crossbar, description, the def's name); the menu keeps actions (Open
+  its sheet, Add a port, Flip, Move a column, Memory map windows…,
+  Delete).
+- 20:06 "Okay, I believe I have it all broken down." `ha check`: model ok.
+  Top: PS, DISCRETES, MOTOR_CTRL, watchdog, two crossbars
+  (AXI4LITE_XBAR_S1_M2 on FPD_CSR_1: sensors and communication;
+  Control_XBAR on FPD_CSR_2: discretes, motors, watchdog);
+  EXTERNAL_SENSOR_SUBSYSTEM (IMU_CONTROL_SUBSYSTEM [SPI_MASTER, REG_FILE,
+  IMU_SEQUENCER], MB_CTRL, GNSS_CTRL, TIME_STAMP, SENSOR_XBAR);
+  EXTERNAL_COMMUNICATION_SUBSYSTEM (RCVR_CTRL, TLM_CTRL, comm_xbar). 3
+  levels, 22 part defs. Claude's dataflow review follows in the reply.
+- 20:06 Claude's review: missing (1) interrupts (none in the design, no
+  interrupt port def in the library), (2) watchdog to MOTOR_CTRL and its
+  clk/rst, (3) the RC receiver's timestamp across subsystems, (4) a
+  driver for GNSS_RESET_N. Questions: IMU_SEQUENCER without clk/rst; six
+  untyped internal ports. Housekeeping: Rtl2 and IMUCTRL unused;
+  comm_xbar and SENSOR_XBAR not ticked Crossbar.
+- 20:08 Pause.
+- 20:22 (During the pause.) "The timestamp and interrupts are like global
+  signals because they go everywhere and my planar diagram gets messed
+  up." Today only six port defs are global nets (ops.py GLOBAL_DEFS:
+  clock, reset, SYSREF in and out), hard-coded; a new interface can't be
+  one. Claude: the timestamp is a fan-out like a clock (one source, many
+  readers): a global net. Interrupts are a fan-in (many sources, one
+  reader): a global net whose drivers are collected into a vector at
+  the PS, or one interrupt wire per subsystem. Candidate fix: global
+  nets by family (a GlobalNets family any interface can join), plus a
+  collecting kind for interrupts.
+- 20:41 (Pause.) "It almost seems I should have some exceptions, but that is
+  going against my hypothesis that I need a better architecture."
+  Claude: a test for an exception: a signal every block takes the same
+  way (a service: clock, reset, time base) is a net; a signal that is
+  part of one action's dataflow is a wire, and its mess is architecture
+  feedback. The timestamp passes as a service; interrupts could follow
+  the csr crossbar tree (one per subsystem), which keeps the hypothesis.
+- 20:43 Resumed (pause 20:08 to 20:43, with discussion). "I think the
+  interrupts are wired up. The watchdog is fixed and the timestamps are
+  almost all done."
+- 20:44 Claude's look: `ha check`: model ok. timestamp (TIMESTAMP, Rtl) on
+  the top sheet with a TimeStampSource for each subsystem (new interface
+  TimeStampSource/Sink); watchdog has clk, rst and disable to MOTOR_CTRL;
+  five interrupt wires to the PS (IMU, GNSS message, PPS, RC, telemetry),
+  each its own wire.
+  - Finding: click-to-connect named the PS's new ports after the other
+    part (EXTERNAL_SENSOR_SUBSYSTEM, ..._2, ..._3); the user then used
+    Name… (Interrupt_0 to 4), which changes the readable name, not the
+    VHDL name (shortName). The same on the crossbar (M2, VHDL timestamp)
+    and TLM_CTRL (Interrupt, VHDL TLM_INT). The C.13 confusion, now
+    with consequences for the generated entity.
+  - Candidate fix: a click-made port is named after the port it
+    connects to (Interrupt, Interrupt_2), not the part.
+  - Open: the edge port is now GNS_RESET_N (BitOut, was GNSS_RESET_N,
+    ResetOut) and driven by MOTOR_CTRL.
+- 20:45 "It feels like the left side of my diagram should be its own
+  subsystem." Left side now: EXTERNAL_COMMUNICATION_SUBSYSTEM,
+  EXTERNAL_SENSOR_SUBSYSTEM, timestamp, AXI4LITE_XBAR_S1_M2 (all on
+  FPD_CSR_1); right: Control_XBAR, DISCRETES, MOTOR_CTRL, watchdog (FPD_CSR_2).
+  Without push down, moving them is by hand: every edge binding,
+  interrupt and timestamp connection redone. Push down candidate fix
+  (19:07) wanted again.
+- 20:49 "I can fix the timestamps by allowing multiple instances of the
+  timestamp input port. This is something I was allowing in HA1."
+  Claude checked: a port usage has no multiplicity in schema 0.11 (part
+  usages do: part mon : X[4]); SysML allows one (port ts :
+  TimeStampSink[3]), so it would be a schema change. But connect (ops.py)
+  does not limit a port to one wire: one sheet port can already bind to
+  several parts (a fan-out), as a sink here needs.
+- 20:49 Pause.
+- 20:56 Resumed: "start logging again".
+- 20:57 "So I can do a fanout of greater than one? And the lines will draw vertical?" Claude, from the code (not yet tried): yes; each wire is drawn on its own as across, down or up, across, turning just in front of the port it ends at, so wires to parts in one column share one vertical run.
+- 20:58 "Look at the external communication subsystem, I just tied timestamp to RCVR_CTRL and TLM_CTRL." Fan-out worked: two bindings from the one timestamp edge port (TLM_CTRL.timestamp, RCVR_CTRL.timestamp), both parts in column 1. `ha check`: model ok.
+- 21:00 "It does" (two wires share one vertical run). Timestamp fanned out in EXTERNAL_SENSOR_SUBSYSTEM too.
+  Claude's check: timestamp now reaches every reader: GNSS_CTRL, MB_CTRL, IMU_CONTROL_SUBSYSTEM (and inside it IMU_SEQUENCER), RCVR_CTRL, TLM_CTRL, from the one counter (FC-01). `ha check`: model ok.
+- 21:00 "I fixed #2, that was an error. Could you delete the Rtl2 and
+  IMUCTRL. Could you fix #1."
+- 21:02 At the user's request, Claude, outside HA 2 (third such edit):
+  the seven VHDL names set to the names the user gave (PS Interrupt_0 to
+  4, the crossbar's M2, TLM_CTRL's Interrupt) with HA 2's own operations
+  through `ha op` (set_port_name to drop the readable name, then
+  rename_port, which updates every wire); the unused part defs Rtl2 and
+  IMUCTRL removed by a script, and the renamed ports' layout entries
+  moved. Tried first on a scratch copy; the real result is identical.
+  `ha check`: model ok. User told to reload HA 2.
+- 21:02 "Of course a problem with multiple fanouts could be timing
+  issues."
+- 21:05 "Another option for the timestamps is to have the timestamp block
+  send multiple timestamps. Then the decision on routing could be made
+  at the source in one place instead of in the sinks. If one sink
+  decides to register the timestamp, but the others do not, then the
+  time stamps could be off." Claude: agreed; one source port per reader
+  (5) gives every reader its own wire with the same, source-owned
+  delay. Costs wires on the drawing (each subsystem gets one port per
+  reader inside it); a port multiplicity (TimeStampSource[5]) would
+  draw it as one. A delay setting on TimeStampSource (cycles) would
+  state the delay in the model either way.
+- 21:07 "I will change it to one source per reader now."
+- 21:10 "I wonder if that enforces my assertion about improving the
+  architecture by not allowing vertical lines: it showed a possible
+  fanout issue and we decided to make the owner of the fanout timing
+  issue the block that sources the timestamp." Claude: evidence for it;
+  the rule it suggests is "every fan-out has an owner" (a clock's is its
+  clock buffer, the interrupts' fan-in is the PS's, the timestamp's is
+  TIMESTAMP). Candidate check: HA 2 / `ha check` lists ports with more
+  than one wire (fan-outs) as review items, not errors.
+- 21:13 "Timestamps have been updated." Claude's check: five source ports on
+  timestamp, one path each, no fan-out left anywhere in the model:
+  timestamp0 to GNSS_CTRL, timestamp1 to TLM_CTRL, timestamp_2 to
+  RCVR_CTRL, timestamp_3 to MB_CTRL, timestamp_4 to IMU_SEQUENCER (through
+  IMU_CONTROL_SUBSYSTEM). `ha check`: model ok. The names mix two series
+  (timestamp0/1 typed, _2 to _4 from HA 2's taken-name suffix): C.15.
+- 21:18 "I think I am done. I do not want to go through the effort of
+  putting the hierarchy on the left into a subsystem on my own. I think
+  the number of columns could be an architecture smell also. I also
+  moved watchdog to reduce the height of Control_XBAR. I just traded a
+  column for height though. The right side could become a subsystem
+  also. The crossbars entangle the design like a clock or reset."
+  - Finding: without push down (19:07), the user chose not to restructure
+    a design they thought should be restructured. The missing command
+    shaped the architecture.
+  - Top sheet now 7 columns; subsystem sheets 2, 2 and 3.
+- End of step 5: 18:50 to 21:18, 148 minutes, about 106 of work (42 of
+  pauses: 20:08 to 20:43 and 20:49 to 20:56). 3 levels; 19 part defs
+  besides the top and its interfaces: PS, 2 subsystems on the top with
+  DISCRETES, MOTOR_CTRL, watchdog, timestamp and 2 crossbars; 2 more
+  crossbars and an IMU subsystem inside. New interface
+  TimeStampSource/Sink; 5 interrupts; 5 timestamp paths, one per reader.
+  `ha check`: model ok. Clocks and resets not yet assigned (step 7).
+  - HA 2 friction, by weight: no push down; clocks and resets on every
+    part; the stale page after an outside edit; submenus near the right
+    edge and on hover; Name… vs Rename (VHDL name)…; port sides shared
+    between instances and between a box and its sheet; double-click not
+    opening a sheet; no wire selection (and Delete deleting the part).
+  - Design found by the drawing: interrupts follow the csr tree;
+    the time base moved to the top; one timestamp source per reader
+    ("every fan-out has an owner").
+- 21:23 (After step 5, not step time.) "In previous block diagrams in Visio
+  I have removed the CSR routing because it is not the interesting part
+  of the design. I don't know how you set crossbars if they are not
+  [part usages] in the design. Clocks and reset are ubiquitous and they
+  transcend hierarchy. That is different than a xbar." Claude agrees:
+  crossbars stay parts. Candidate fix: a view choice, "Show register
+  wires" off, hiding csr wires (and optionally the crossbar parts) on the
+  sheet, with each csr port tagged by the crossbar port it hangs off; the
+  model unchanged; the tree in the Memory map panel.
+- 21:26 "I think we need to add an estimation step before step 6, or would
+  it be after step 8?" Claude: before step 6 (estimates are per leaf
+  block, and the leaves are known now; the result picks the device,
+  which the clocks step and generation need); refresh in generation. Plan
+  change pending the user's decision.
+- 21:29 The user: "Yes, record it." The plan, from here:
+  6. Estimates and the device (new)
+  7. Actions matching the scenarios (was 6)
+  8. Clocks and resets (was 7)
+  9. Memory map (was 8)
+  10. Generation (was 9)
+- 21:29 Retrospective on step 5 requested; written as
+  `retrospective-2.md` (candidate fixes 27 to 48).
+- 21:33 The user's view of retrospective 2: went well overall, "a lot better than my Visio diagramming"; clocks and resets "very monotonous"; with one clock on a part, HA 2 could assign it to every port of the part. Added to retrospective-2.md.
+
+## Step 6: estimates and the device
+
+- 21:36 "We might be at a blocking state. I do not see a way to set the
+  target device and I can't apply any estimates without a target device.
+  Is there a way in HA2 to set the target device?" Confirmed blocker:
+  with no device the resource banner shows only the error ("has no
+  target device: add `attribute device : <device>`") and no Devices…
+  button; Devices… compares devices of the target's own family, so it
+  needs a target to start from. The device can be set only in the Start
+  box (the user left it empty in step 1) or by `ha op set_device`.
+  Estimate… on a block says "no target device".
+- 21:38 The user chose option 1: a small fix in HA 2 (blocker).
+- 21:42 Fix built on branch `choose-device` (from `trial-fixes-a`, in a
+  separate worktree) and merged into the trial branch: with no device,
+  the banner says "No target device." with **Choose a device…**, which
+  opens the device view on every device of the library's family, the
+  first Use focused; Use sets the device, undo takes it back. The core's
+  device comparison works without a target. Tests: 232 Python, 114
+  browser (a new one drives it from the keyboard), all pass. The user
+  to restart the server (Python changed) and reload.

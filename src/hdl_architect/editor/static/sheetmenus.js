@@ -4,13 +4,12 @@
 // `place` is where on the sheet the click was: {sheet, side} on an edge,
 // {sheet, column, y} in a column (y in the drawing's coordinates).
 import * as descriptions from "./descriptions.js";
-import * as dialogs from "./dialogs.js";
 import * as edits from "./edits.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
-import * as nets from "./nets.js";
 import * as partMenu from "./partmenu.js";
+import * as portDialogs from "./portdialogs.js";
 import * as state from "./state.js";
 
 // ------------------------------------------------------------------ the edge
@@ -20,33 +19,15 @@ export function edgeMenu(event, side) {
   event.preventDefault();
   const sheet = state.editor.sheet;
   const place = { sheet, side, y: interaction.svgPoint(event).y };
-  const netPort = (label, net) => ({
-    label,
-    act: () => nets.addGlobalPort(sheet, ...net, side),
-  });
   menus.menu(event.clientX, event.clientY, [
     {
-      label: `Add a port to ${sheet} (${side} edge)`,
-      act: () => askAndAddSheetPort(place),
+      label: "Add a port",
+      submenu: () =>
+        portDialogs.addPortEntries((type) =>
+          portDialogs.newEdgePort(place, type),
+        ),
     },
-    netPort(`Add a clock input to ${sheet}…`, ["clock", "in", "clk"]),
-    netPort(`Add a reset input to ${sheet}…`, ["reset", "in", "rst"]),
-    netPort(`Add a SYSREF input to ${sheet}…`, ["sysref", "in", "sysref"]),
   ]);
-}
-
-function askAndAddSheetPort(place) {
-  const { sheet, side, y } = place;
-  const name = dialogs.askName(
-    `New port of ${sheet}`,
-    edits.uniquePortName(sheet, "port"),
-  );
-  if (!name) return;
-  if (descriptions.portOf(sheet, name)) {
-    alert(`${sheet} already has a port ${name}.`);
-    return;
-  }
-  edits.newSheetPort(sheet, name, side, y);
 }
 
 // ------------------------------------------------------------------ a column

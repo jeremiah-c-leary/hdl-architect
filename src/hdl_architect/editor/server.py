@@ -16,8 +16,11 @@ this server is an editor for them, like SysON is for its model. It:
   - shows every memory map of the FPGA (core.addresses, GET /api/addresses).
   - says what a part def performs, step by step (core.actions, GET
     /api/actions?def=...).
+  - starts a new design in an empty folder (core.new_design, GET and POST
+    /api/new-design): HA 2's Start box.
 It listens on 127.0.0.1 only and writes only the files it loaded (and their
-sidecars).
+sidecars), except that a new design writes its first files into a folder
+that has no model yet.
 """
 
 from __future__ import annotations
@@ -33,6 +36,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from hdl_architect.core import model as core_model
+from hdl_architect.core import new_design
 from hdl_architect.core import ops as core_ops
 from hdl_architect.core.files import dump_model, write_model_file
 
@@ -209,8 +213,13 @@ class Store:
             code = 404 if e.code == "unknown_op" else 422
             return code, {"error": {"code": e.code, "message": e.message}}
         changed = result.changed
+        created = [fid for fid in changed if fid not in self.files]
+        refusal = self.register_new_files(created)
+        if refusal:
+            return 422, {"error": {"code": "bad_file", "message": refusal}}
         bases = body.get("bases") or {}
-        if any(stale(self.files[fid], bases.get(fid)) for fid in changed):
+        edited = [fid for fid in changed if fid not in created]
+        if any(stale(self.files[fid], bases.get(fid)) for fid in edited):
             return 409, {"error": {"code": "stale", "message": STALE}, "stale": True}
         for fid in changed:
             errs = self.errors(docs[fid])
@@ -228,12 +237,52 @@ class Store:
             )
         return 200, {"changed": out, "notes": result.notes, "data": result.data}
 
+    def register_new_files(self, created: list[str]) -> str | None:
+        """An operation may create a model file (add_interface: the design's
+        interfaces package). Accept it if it is new and inside a --path
+        folder; returns why not, or None."""
+        for fid in created:
+            path = Path(fid) if Path(fid).is_absolute() else ROOT / fid
+            if path.exists() or not self.inside_paths(path):
+                return f"{fid}: not a new file inside the model's folders"
+            self.files[fid] = path
+        return None
+
+    def inside_paths(self, path: Path) -> bool:
+        resolved = path.resolve()
+        return any(resolved.is_relative_to(d.resolve()) for d in self.paths)
+
+    def new_design_offer(self) -> dict:
+        """What the Start box shows: the folder, the devices, and whether the
+        folder can take a new design (it has no model files yet)."""
+        folder = self.paths[0]
+        return {
+            "folder": shown_path(folder),
+            "possible": not self.scan(),
+            "devices": new_design.devices(),
+            "library": [source.name for source in new_design.library_files()],
+        }
+
+    def create_design(self, body: dict) -> tuple[int, dict]:
+        """Write a new design into the first --path folder (core.new_design)."""
+        if self.scan():
+            return 422, {"error": {"code": "not_new", "message": NOT_NEW}}
+        try:
+            written = new_design.create_design(
+                self.paths[0], body.get("top", ""), body.get("device") or None
+            )
+        except new_design.NewDesignError as error:
+            return 422, {"error": {"code": error.code, "message": error.message}}
+        return 200, {"written": written}
+
     def resources(self, top: str) -> dict:
         """The resource roll-up of `top` (core.resources), or {"error": ...}."""
         from hdl_architect.core import resources
 
         try:
             report = resources.resource_report(self.paths, top)
+        except resources.NoTargetDevice as e:
+            return {"error": str(e), "noDevice": True}
         except core_model.ModelError as e:
             return {"error": str(e)}
         return resources.report_as_dict(report)
@@ -298,6 +347,19 @@ def stale(f: Path, base) -> bool:
     return not isinstance(base, str) or base != version(f)
 
 
+NOT_NEW = (
+    "this folder already has a model: HA 2 starts a new design only in an empty one"
+)
+
+
+def shown_path(folder: Path) -> str:
+    """A folder as the user knows it: relative to where the server started."""
+    resolved = folder.resolve()
+    if resolved.is_relative_to(ROOT):
+        return str(resolved.relative_to(ROOT)) or "."
+    return str(resolved)
+
+
 def layout_file(f: Path) -> Path:
     return f.with_name(f.stem + ".layout.json")
 
@@ -325,6 +387,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/model":
             with LOCK:
                 return self._json({"packages": self.store.scan()})
+        if path == "/api/new-design":
+            with LOCK:
+                return self._json(self.store.new_design_offer())
         if path == "/api/check":
             with LOCK:
                 return self._json({"errors": self.store.check()})
@@ -390,13 +455,24 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 400,
             )
-        if self.path != "/api/op":
+        handlers = {
+            "/api/op": self.store.apply_op,
+            "/api/new-design": self.store.create_design,
+        }
+        if self.path not in handlers:
             return self._json(
                 {"error": {"code": "unknown", "message": "unknown endpoint"}}, 404
             )
         with LOCK:
-            code, res = self.store.apply_op(body)
+            code, res = handlers[self.path](body)
         self._json(res, code)
+
+
+def startup_line(port: int, file_count: int) -> str:
+    address = f"HA 2: http://127.0.0.1:{port}"
+    if file_count == 0:
+        return f"{address}  (no model yet: the page offers to start a new design)"
+    return f"{address}  ({file_count} model files)"
 
 
 def main(argv=None) -> int:
@@ -435,7 +511,7 @@ def main(argv=None) -> int:
         return 0
     Handler.store = store
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"HA 2: http://127.0.0.1:{args.port}  ({len(store.scan())} model files)")
+    print(startup_line(args.port, len(store.scan())))
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

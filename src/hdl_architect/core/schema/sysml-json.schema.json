@@ -18,7 +18,8 @@
         "0.7",
         "0.8",
         "0.9",
-        "0.10"
+        "0.10",
+        "0.11"
       ]
     },
     "package": {
@@ -466,6 +467,13 @@
         },
         "redefines": {
           "$ref": "#/$defs/Values"
+        },
+        "metadata": {
+          "description": "Metadata applied to this port (0.11), e.g. `@ExcludeFromHdl`: drawn and documented, but left out of the generated HDL.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MetadataUsage"
+          }
         }
       },
       "if": {

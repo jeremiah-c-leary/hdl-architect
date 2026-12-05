@@ -1,0 +1,138 @@
+"""core.new_design and `ha new`: a new design's first files."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from hdl_architect.core import new_design
+from hdl_architect.core.addresses import address_report
+from hdl_architect.core.config import load
+from hdl_architect.core.model import ModelError, check_model, load_ir
+from hdl_architect.core.new_design import NewDesignError, create_design
+
+
+def test_creates_settings_library_and_an_empty_fpga(tmp_path):
+    folder = tmp_path / "drone"
+    written = create_design(folder, "DroneGncFpga", "XCZU3EG")
+    assert written == [
+        "ha.toml",
+        "library/fpga_devices.json",
+        "library/part_kinds.json",
+        "library/part_metadata.json",
+        "library/port_defs.json",
+        "drone_gnc_fpga.json",
+    ]
+    for name in written:
+        assert (folder / name).is_file()
+    top = json.loads((folder / "drone_gnc_fpga.json").read_text())
+    fpga = top["package"]["partDefs"][0]
+    assert fpga["specializes"] == ["FpgaPart"]
+    assert fpga["attributes"][0] == {
+        "name": "device",
+        "type": "XCZU3EG",
+        "doc": "The target device.",
+    }
+
+
+def test_the_new_design_is_a_valid_model(tmp_path):
+    create_design(tmp_path, "DroneGncFpga", "XCZU3EG")
+    check_model([tmp_path])
+    assert load_ir([tmp_path], "DroneGncFpga").children == []
+    assert address_report([tmp_path], "DroneGncFpga").maps == []
+
+
+def test_ha_toml_names_the_top(tmp_path):
+    create_design(tmp_path, "DroneGncFpga")
+    settings, _ = load(tmp_path / "ha.toml")
+    assert settings["model"]["top"] == "DroneGncFpga"
+    assert settings["model"]["paths"] == [str(tmp_path.resolve())]
+
+
+def test_device_can_be_set_later(tmp_path):
+    create_design(tmp_path, "DroneGncFpga")
+    top = json.loads((tmp_path / "drone_gnc_fpga.json").read_text())
+    assert "attributes" not in top["package"]["partDefs"][0]
+    check_model([tmp_path])
+
+
+@pytest.mark.parametrize(
+    "name, file",
+    [
+        ("DroneGncFpga", "drone_gnc_fpga.json"),
+        ("Fpga", "fpga.json"),
+        ("DroneGNCFpga", "drone_gnc_fpga.json"),
+        ("drone_fpga", "drone_fpga.json"),
+    ],
+)
+def test_top_file_name(name, file):
+    assert new_design.top_file_name(name) == file
+
+
+@pytest.mark.parametrize("name", ["", "2fast", "has space", "double__under", "x_"])
+def test_refuses_a_bad_name(tmp_path, name):
+    with pytest.raises(NewDesignError) as caught:
+        create_design(tmp_path, name)
+    assert caught.value.code == "bad_name"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_refuses_an_unknown_device(tmp_path):
+    with pytest.raises(NewDesignError) as caught:
+        create_design(tmp_path, "DroneGncFpga", "XC7Z020")
+    assert caught.value.code == "unknown_device"
+
+
+def test_refuses_a_folder_with_a_model(tmp_path):
+    create_design(tmp_path, "DroneGncFpga")
+    (tmp_path / "ha.toml").unlink()  # the model files alone are enough
+    with pytest.raises(NewDesignError) as caught:
+        create_design(tmp_path, "Other")
+    assert caught.value.code == "not_new"
+
+
+def test_refuses_a_folder_with_settings(tmp_path):
+    (tmp_path / "ha.toml").write_text("[model]\n")
+    with pytest.raises(NewDesignError) as caught:
+        create_design(tmp_path, "DroneGncFpga")
+    assert caught.value.code == "not_new"
+
+
+def test_devices_are_the_concrete_ones():
+    devices = new_design.devices()
+    assert "XCZU3EG" in devices
+    assert "ZynqUltraScalePlusDevice" not in devices  # a family, abstract
+    assert "FpgaDevice" not in devices
+    assert devices == sorted(devices)
+
+
+def test_the_standard_library_is_a_valid_model():
+    check_model([new_design.STANDARD_LIBRARY])
+
+
+def test_no_model_says_how_to_start_one(tmp_path):
+    with pytest.raises(ModelError, match="start a design with `ha new`"):
+        check_model([tmp_path])
+
+
+# ---------------------------------------------------------------- ha new
+
+
+def test_ha_new(tmp_path, capsys):
+    folder = tmp_path / "drone"
+    assert new_design.main([str(folder), "--top", "DroneGncFpga"]) == 0
+    out = capsys.readouterr().out
+    assert "created" in out and "drone_gnc_fpga.json" in out
+    assert f"next: scripts/ha2 --path {folder}" in out
+
+
+def test_ha_new_twice_is_an_error(tmp_path, capsys):
+    new_design.main([str(tmp_path), "--top", "DroneGncFpga"])
+    assert new_design.main([str(tmp_path), "--top", "DroneGncFpga"]) == 1
+    assert "already has an ha.toml" in capsys.readouterr().err
+
+
+def test_ha_new_lists_devices(capsys):
+    assert new_design.main(["--list-devices"]) == 0
+    assert "XCZU3EG" in capsys.readouterr().out.split()

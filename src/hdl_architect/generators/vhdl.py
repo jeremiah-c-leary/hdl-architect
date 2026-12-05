@@ -154,6 +154,19 @@ def join_groups(
     return out
 
 
+def hdl_ports(inst: Instance) -> list:
+    """The ports the HDL declares: all but those marked @ExcludeFromHdl."""
+    return [p for p in inst.ports if not p.exclude_from_hdl]
+
+
+def excluded_note(inst: Instance) -> list[str]:
+    """A comment naming the ports left out (@ExcludeFromHdl), if any."""
+    names = [p.name for p in inst.ports if p.exclude_from_hdl]
+    if not names:
+        return []
+    return [f"  -- not in this entity (@ExcludeFromHdl): {', '.join(names)}"]
+
+
 def entity_block(inst: Instance, keyword: str = "entity") -> list[str]:
     """`entity x is ... end entity;` or the matching component declaration."""
     name = entity_name(inst.definition)
@@ -171,7 +184,8 @@ def entity_block(inst: Instance, keyword: str = "entity") -> list[str]:
         out += (
             ["  generic ("] + [line + ";" for line in lines[:-1]] + [lines[-1], "  );"]
         )
-    plist = [(n, s) for p in inst.ports for n, s in p.hdl_names()]
+    ports = hdl_ports(inst)
+    plist = [(n, s) for p in ports for n, s in p.hdl_names()]
     if plist:
         w = max(len(n) for n, _ in plist)
         groups = [
@@ -180,9 +194,10 @@ def entity_block(inst: Instance, keyword: str = "entity") -> list[str]:
                 ("code", f"    {n:<{w}} : {s.direction:<5} {vhdl_type(s)}")
                 for n, s in p.hdl_names()
             ]
-            for p in inst.ports
+            for p in ports
         ]
         out += ["  port ("] + join_groups(groups, ";", blank=True) + ["  );"]
+    out += excluded_note(inst)
     out.append(f"end {keyword};" if keyword == "component" else "end entity;")
     return out
 
@@ -230,6 +245,8 @@ class Netlist:
         bport = self._boundary_port(outer)
         child, cport = self._child_port(inner)
         where = f"{self.inst.definition}: bind {outer} = {inner}"
+        if bport.exclude_from_hdl:
+            return self.bind_excluded(bport, child, cport, where)
         if bport.type != cport.type:
             self.problems.append(f"{where}: type {bport.type} vs {cport.type}")
             return
@@ -246,6 +263,18 @@ class Netlist:
             self._assign(child.name, cport.name, sig.name, bnames[sig.name], where)
             if sig.direction == "out":
                 self.driven.add(bnames[sig.name])
+
+    def bind_excluded(self, bport, child, cport, where: str) -> None:
+        """A bind to a port the entity leaves out (@ExcludeFromHdl): the child's
+        signals meet internal signals named after the boundary port's."""
+        for hname, sig in bport.hdl_names():
+            self.nets[hname] = sig
+        label = f"{bport.name}: @ExcludeFromHdl, not an entity port"
+        self.groups.append((label, [hname for hname, _ in bport.hdl_names()]))
+        bnames = dict((s.name, n) for n, s in bport.hdl_names())
+        for sig in cport.signals:
+            if sig.name in bnames:
+                self._assign(child.name, cport.name, sig.name, bnames[sig.name], where)
 
     def connect(self, a: str, b: str) -> None:
         if "." not in a or "." not in b:
@@ -369,7 +398,7 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
                 + [lines[-1], "    )"]
             )
         maps, groups = [], []
-        for p in c.ports:
+        for p in hdl_ports(c):
             group = []
             groups.append((p, group))
             for hname, sig in p.hdl_names():
@@ -401,7 +430,7 @@ def structural(inst: Instance) -> tuple[list[str], list[str]]:
                 ["    port map ("] + join_groups(lines, ",", blank=False) + ["    );"]
             )
 
-    for p in inst.ports:
+    for p in hdl_ports(inst):
         undriven = [
             h for h, s in p.hdl_names() if s.direction == "out" and h not in nl.driven
         ]

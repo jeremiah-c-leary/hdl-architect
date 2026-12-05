@@ -1,0 +1,95 @@
+# Quick start
+
+From nothing to a first drawing in HA 2, the drawing editor. The full guide
+is [ha2.md](ha2.md).
+
+## 1. Install
+
+You need Python 3.11 or newer and a browser.
+
+    git clone https://github.com/jeremiah-c-leary/hdl-architect
+    cd hdl-architect
+    scripts/ha2
+
+The first run creates `.venv` and installs everything, then opens HA 2 on
+the Wi-Fi example. Press Ctrl+C to stop it.
+
+## 2. Start a new design
+
+Make a folder for the design and open HA 2 on it, from the hdl-architect
+folder (the launcher reads `--path` from there):
+
+    mkdir -p designs/my_design
+    scripts/ha2 --path designs/my_design
+
+HA 2 opens in your browser at http://127.0.0.1:8765. If a browser does not
+open, open that address yourself. The folder has no model yet, so HA 2
+shows **Start a new design**:
+
+1. Type the **FPGA name**, such as `MyDesignFpga`. It becomes the top-level
+   part def.
+2. Pick the **Device**, or leave it at "set it later". The resource bar
+   uses it.
+3. Press **Create**.
+
+Create writes three things into the folder:
+
+| File | What it is |
+|---|---|
+| `ha.toml` | The settings the `ha` commands read: where the model is, and its top |
+| `library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices |
+| `my_design_fpga.json` | Your FPGA, empty |
+
+Then the FPGA's sheet opens. From a terminal, the same step is (with the
+venv active: `source .venv/bin/activate`):
+
+    ha new designs/my_design --top MyDesignFpga --device XCZU3EG
+    ha new --list-devices                  # the devices to choose from
+
+## 3. A first drawing
+
+Everything is a right-click or a click away. Each step names the
+SysML element it makes.
+
+1. **Add a port to the FPGA:** right-click the grey band on the left or
+   right edge, then **Add a port ▸**, the interface's family (such as
+   **SPI ▸**), then the interface (such as **Spi4WireController**). Each
+   interface shows what it is for. The **New port** window asks for the
+   name and the interface's settings; press **Add port**. This makes a
+   port on the FPGA's part def, typed by a port def.
+2. **Not in the list?** **Add a port ▸ New interface…** defines one: its
+   family, the two sides (such as `DshotOut` and `DshotIn`), and its
+   signals. It goes in your design's own `<top>_interfaces.json`. **No
+   interface yet…** adds a port without one (drawn hollow); right-click
+   it later, **Set interface ▸**.
+3. **Add a block inside:** right-click a white column, then pick a kind,
+   such as **Add Subsystem…**. This makes a part usage, with its own new
+   part def.
+4. **Wire them:** click the edge port (it turns orange), then click the
+   block. The block gets a new port, bound to the edge port.
+5. **Open the block:** double-click it. Its own sheet opens, with that
+   port on its edge. ◀ goes back.
+
+## 4. Where your work goes
+
+- Every change saves within half a second; the status at the top right
+  says when. Undo is Ctrl+Z.
+- The model is the `.json` files: SysML-shaped JSON, the design's source
+  of truth. Box positions go in a `.layout.json` file next to each one,
+  never in the model.
+- From the design's folder, with the venv active, `ha check --path .`
+  checks the model, and `ha report addresses`, `ha report resources` and
+  `ha report actions` print the reports (they read `ha.toml`).
+
+## 5. Next
+
+In the full guide ([ha2.md](ha2.md)):
+
+- [Doing things](ha2.md#doing-things): every edit, click by click.
+- [Clocks, resets and SYSREF](ha2.md#clocks-resets-and-sysref-global-nets),
+  and the [clock and reset trees](ha2.md#clock-tree-and-reset-tree).
+- [Memory map](ha2.md#memory-map): roots, crossbars and their windows.
+- [Performed actions](ha2.md#performed-actions): what the design does, step
+  by step.
+- [Resource estimates](ha2.md#resource-estimates) and
+  [Checks](ha2.md#checks).
