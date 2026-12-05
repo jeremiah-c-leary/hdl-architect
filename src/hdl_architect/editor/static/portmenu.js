@@ -108,13 +108,13 @@ function busEntries(event, port, found) {
   return [clockEntry(event, port, found), rootEntry(port, found)];
 }
 
-/** "Memory map root…", on the manager port of a memory-mapped bus. */
+/** "Memory map root…", on a root's port (its port def is :> MemoryMapRoot). */
 function rootEntry(port, found) {
-  if (!addresses.isManagerPort(found)) return null;
   const root = addresses.rootOf(found);
-  const tick = root ? ` ✓ (${root.map_name})` : "";
+  if (!root) return null;
+  const name = root.map_name || "named after its part and port";
   return {
-    label: `Memory map root${tick}…  (on ${port.def}, every instance)`,
+    label: `Memory map root (${name})…  (on ${port.def}, every instance)`,
     act: () => addressDialogs.editRoot(port.def, port.name),
   };
 }

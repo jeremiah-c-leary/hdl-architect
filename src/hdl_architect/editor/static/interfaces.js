@@ -61,14 +61,21 @@ function newFamily(name) {
   };
 }
 
-/** The family of a port def: an abstract port def it specializes, else Other. */
+/**
+ * The family of a port def: an abstract port def it specializes, else Other.
+ * One built on a concrete port def is in that one's family
+ * (`Axi4LiteManagerRoot :> Axi4LiteManager, MemoryMapRoot` is AXI4Lite's,
+ * not MemoryMapRoot's).
+ */
 export function familyOf(name) {
   const definition = model.portDef(name);
   if (!definition) return OTHER;
   if (definition.conjugateOf)
     return familyOf(shortName(definition.conjugateOf));
-  const family = (definition.specializes || []).map(shortName).find(isAbstract);
-  return family || OTHER;
+  const generals = (definition.specializes || []).map(shortName);
+  const builtOn = generals.find((general) => !isAbstract(general));
+  if (builtOn) return familyOf(builtOn);
+  return generals.find(isAbstract) || OTHER;
 }
 
 function isAbstract(name) {

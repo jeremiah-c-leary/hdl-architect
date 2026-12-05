@@ -6,6 +6,7 @@ import { editor } from "./state.js";
 import { $ } from "./svg.js";
 import {
   brokenEnds,
+  busOf,
   counterpart,
   endStr,
   partDef,
@@ -216,14 +217,14 @@ export function renderProblems() {
       if (!a || !b || !a.type || !b.type) continue;
       const ta = unqualifiedName(a.type) + (a.conjugated ? "~" : ""),
         tb = unqualifiedName(b.type) + (b.conjugated ? "~" : "");
+      // each end as its bus: a root's port (Axi4LiteManagerRoot) is its bus's
+      const busA = busOf(a.type),
+        busB = busOf(b.type);
       const ok =
         w.kind === "bind"
-          ? ta === tb
-          : (counterpart(unqualifiedName(a.type)) === unqualifiedName(b.type) &&
-              !a.conjugated &&
-              !b.conjugated) ||
-            (unqualifiedName(a.type) === unqualifiedName(b.type) &&
-              !!a.conjugated !== !!b.conjugated);
+          ? busA === busB && !!a.conjugated === !!b.conjugated
+          : (counterpart(busA) === busB && !a.conjugated && !b.conjugated) ||
+            (busA === busB && !!a.conjugated !== !!b.conjugated);
       if (!ok)
         roleErr.push(
           `${endStr(w.a)} (${ta}) ${w.kind === "bind" ? "=" : "–"} ${endStr(w.b)} (${tb})`,

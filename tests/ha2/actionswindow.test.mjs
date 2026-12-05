@@ -89,6 +89,7 @@ async function settledTo(expected, what) {
 const PACKAGE = "WifiPacketRouterFpgaSys";
 
 test("Actions… opens the window; + Action makes three scenarios, not walked", async () => {
+  await E(page, "document.getElementById('scenariosModeBtn').click()");
   await E(page, "document.querySelector('.ab-actions').click()");
   for (const name of [
     "Software arms motors",
@@ -252,7 +253,7 @@ test("Ctrl+Enter opens an action: the banner shows its group, name and views", a
     "the window closed",
   );
   const banner = () =>
-    E(page, "document.getElementById('actionsBanner').innerText");
+    E(page, "document.getElementById('modeBanner').innerText");
   assert.match(await banner(), /1\.0\s+PPS asserts\s+○ not walked/);
   assert.match(await banner(), /1 of 4 walked · ⚠ 4/);
   assert.equal(

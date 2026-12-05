@@ -139,24 +139,42 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
   port ▸ ClocksAndResets ▸** ClockIn, ClockOut, ResetIn, ... They are
   typed with the model's ClockIn/ResetIn... (or `~ClockIn` where only
   ClockIn exists, as in FpgaLib).
-- **Put ports on a net:** in the **Clocks & resets** panel, click a net,
-  then click ports (click one already on it to take it off; Esc stops). Or
-  click a clock port on the canvas and pick its net from the menu. A net
-  takes ports of its own kind; a port of another kind (a clock port on the
-  SYSREF net) is offered a type change to fit.
-- **Frequency:** double-click a net's frequency in the panel, or use the
-  menu on its source port; it is the source port's `frequency_hz`.
+- **Put ports on a net: the Clocks & resets mode** (top bar; decided with
+  the user 2026-12-02, replacing the side panel's list). Its banner:
+
+      Assign sinks of [■ PS.sys_clk_100mhz · 100 MHz ▾]  3 on it
+        Unassigned on this sheet: 6 clock · 8 reset (+ 13 inside subsystems)
+                                            [Clock tree] [Reset tree] [✕]
+
+  Pick a source (grouped Clocks, Resets, SYSREF), or right-click a source
+  port ▸ **Assign sinks**: the sheet dims, the net's ports stay lit, and
+  every port that can join it glows in the net's colour. Click one to put
+  it on the net, again to take it off; Esc stops assigning (the mode stays
+  open, also from sheet to sheet, and the net follows: inside a subsystem
+  it is the net of the subsystem's own port on it, back up the net that
+  port is on); ✕ or the top bar button closes the mode.
+  A click on a clock port outside the mode still offers its nets in a menu.
+  A net takes ports of its own kind; a port of another kind (a clock port
+  on the SYSREF net) is offered a type change to fit.
+- **Subsystems follow their only clock** (the user, 2026-12-02): when a
+  subsystem's clock input joins a net and it is the subsystem's only clock
+  input, every clock port inside it on no net yet goes on it too, and on
+  down through subsystems inside with one clock input (`core.ops
+  into_subsystem`; one undo step; the hint says how many followed where).
+  Resets and SYSREF the same. With two or more inputs nothing inside
+  changes: open its sheet and assign them there. What is already assigned
+  inside stays.
+- **Frequency:** right-click its source port ▸ Frequency…; it is the source
+  port's `frequency_hz`.
 - **SYSREF and resets are paired with a clock** (`clock_port`, as spike8's
   ResetIn already had): a SYSREF is a signal sampled by its device clock, a
   synchronous reset is synchronous to one. A new SYSREF input on a block with
   one clock is paired with it; a reset is never paired by default (whether it
   is synchronous is a design decision). Otherwise click the port (or
-  right-click it), "Sampled by…", or use the "pair" link on its net in the
-  panel (the way to pair a sheet's own SYSREF, e.g. jesd_sysref with
-  jesd_refclk). The pair is drawn as a bracket on the
+  right-click it), "Sampled by…" (also on a sheet's own edge port, e.g.
+  jesd_sysref with jesd_refclk). The pair is drawn as a bracket on the
   block's edge and written `port sysref : SysrefIn { attribute :>> clock_port
-  = "ref_clk"; }`; the panel shows a SYSREF net with the clock net that
-  samples it (`jesd_sysref @jesd_refclk`).
+  = "ref_clk"; }`.
 - **Checks:** clock/reset ports on no net; a SYSREF (or synchronous reset)
   with no sampling clock; a pairing that names a missing or non-clock port;
   a SYSREF net sampled by clocks from different nets (JESD204B subclass 1
@@ -170,14 +188,21 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
 
 ## Clock tree and reset tree
 
-**Clock tree** (top bar) draws the open sheet's clocks as HA 1's Chain
+**Clock tree** (in the Clocks & resets banner) draws the open sheet's clocks as HA 1's Chain
 diagram did: input clocks on the left; generators (any block with a clock
 output, e.g. a PLL fed by sys_clock) ranked by depth in the middle; the blocks
 they drive on the right, all consumers in the last column. One colour per
-clock source; hover a line for its net and frequency. Toggles: SYSREF
-(dotted), and **flatten hierarchy**, which looks inside subsystems so a clock
-generated three levels down shows where it comes from (nested blocks are
-named `Control/core`).
+clock source; hover a line for its net and frequency. Toggle: SYSREF
+(dotted).
+
+**A subsystem opens in place** (the user, 2026-12-02, in place of "flatten
+hierarchy"): click a subsystem (▶ before its name) and it becomes a frame
+holding its own clock tree: the line coming in carries on from the frame's
+edge to the parts inside, in the same colour, the edge port's name above
+it and its frequency under (the user, 2026-12-03: no box); a clock made
+inside leaves the same way on the frame's right. Subsystems inside open the same way, as deep as you go.
+Click the frame's title (▼) to close it, and those inside it. What is open is
+kept per sheet while HA 2 runs.
 
 **Reset tree** is the same view for resets alone (dashed lines): the reset
 inputs, the blocks that synchronise or generate resets (e.g. CLK_RST_CTRL),
@@ -187,8 +212,8 @@ share a column.
 
 Both are read-only: clocks and resets are assigned on the sheets. A
 generated clock: give the PLL block a clock output (right-click, Add a port
-▸ ClocksAndResets ▸ ClockOut), set its frequency in the panel, pick its net, click the ports it
-drives.
+▸ ClocksAndResets ▸ ClockOut), set its frequency (right-click ▸
+Frequency…), then right-click ▸ Assign sinks and click the ports it drives.
 
 ## Resource estimates
 
@@ -237,22 +262,40 @@ design (a processor, a PCIe bridge). A design may have several. A **crossbar**
 divides its address space into one **window** (base and size) per manager
 port. A window's base is an offset from the crossbar's own base, so a
 crossbar inside a subsystem is placed by the window above it. The rest of the
-model (`MemoryMappedManager`, `Crossbar`, `AddressWindow`, `MemoryMapRoot`)
+model (`MemoryMappedManager`, `MemoryMapRoot`, `Crossbar`, `AddressWindow`)
 is described in `core/addresses.py` and in decision 14 in `../HANDOFF.md`.
 
 Setting up a map, click by click:
 
-1. Right-click the root's port on its part (e.g. `ps`'s `csr`) and choose
-   **Memory map root…**. It is offered only on the manager port of a
-   memory-mapped bus (a port def that specializes `MemoryMappedManager`,
-   such as AxiLite).
-2. Type the map's name (it becomes the SystemRDL addrmap name) and the base
-   address the manager sees the map at, then **Save**. This sets the port on
-   the part def, so every instance of the part def is a root.
-   **Remove root** takes the mark off.
-3. Open the view: **Memory map** in the top bar. On the **Define** tab, the
-   tree runs from the root, through each crossbar, to each block. Each line
-   carries its window's absolute address and size.
+1. Give the root's port a root's port def: one that specializes the
+   abstract port def `MemoryMapRoot` as well as its bus (`port def
+   Axi4LiteManagerRoot :> Axi4LiteManager, MemoryMapRoot`; the library has
+   it, and an IP such as a processor comes with it). Being a root is the
+   port def's to say, not marked on the port (decision 14, changed
+   2026-12-03). It still connects to the bus's other end.
+2. Right-click the root's port on its part and choose **Memory map
+   root…** (offered only on a root's port). Type the base address the
+   manager sees the map at and, if you like, the map's name (it becomes
+   the SystemRDL addrmap name; empty, the map is named after the part and
+   port: `PS_FPD_CSR_1`), then **Save**. The values are on the part def's
+   port, so every instance of the part def has them.
+3. Click **Memory map** in the top bar. It is a mode, like Scenarios and
+   Clocks & resets (opening it closes them), and it opens the memory map
+   view under the sheet. Its banner:
+
+       [Roots ▾] ● PS_FPD_CSR_1 @ 0xA000_0000   11 windows missing · 0 overlaps
+                 · 0 blocks no map reaches                  [Map] [Define] [✕]
+
+   **Roots ▾** lists every root under the parts it is on (type to narrow,
+   ↑↓, Enter shows that map), with ⚠ for a root with no base or that goes
+   nowhere, and at its foot the root port defs and the memory-mapped buses
+   of the model. The counts are over every map; click one to go to its
+   first case (a missing window opens its crossbar's windows; a block no
+   map reaches opens its sheet). **Map** and **Define** open the view on
+   that tab, and close it when pressed again; **✕** (or Memory map again)
+   leaves the mode. On the **Define** tab, the tree runs from the root,
+   through each crossbar, to each block. Each line carries its window's
+   absolute address and size.
 4. Click a line's label (or right-click a crossbar box and choose
    **Memory map windows…**) to open the crossbar's windows. There is one row
    per manager port: what it reaches, the base (an offset from the
@@ -265,11 +308,16 @@ Setting up a map, click by click:
 
 The **Map** tab shows the same map as it is read: every block in address
 order, the blocks behind a crossbar indented under it, and the space between
-them marked "(unused)". Click a block to go to it on its sheet. Both tabs list
+them marked "(unused)". Click a block to go to it on its sheet. Right-click
+a block for **Window (crossbar.port: base, size)…**, its crossbar's
+windows with the cursor on its row; a crossbar also has **Memory map
+windows…** (all of its own); the heading has **Memory map root…**. So the
+windows can be set from the Map tab alone. Both tabs list
 the problems (overlapping windows, a missing window, a window outside its
-crossbar's, two maps with one name, ...) and warnings (a base that is not a
-multiple of its size). These are the same as `ha report addresses` prints.
-The picker in the bar chooses the root when there are several.
+crossbar's, two maps with one name, a root with no base, ...) and warnings (a
+base that is not a multiple of its size; a block with a subordinate port
+that no map reaches, which is often a wire missing). These are the same as `ha report addresses` prints.
+The picker in the view's bar chooses the root too.
 
 On a sheet, right-click any part for **Crossbar** (✓ when its part def
 specializes `Crossbar`; click it to change that). A crossbar's menu also has
@@ -282,7 +330,9 @@ actions, each performed by a part of the sheet; an item an action gets or
 gives travels "via a port" (HANDOFF decision 13). (The core and `ha op`
 call the actions of a composed action def "steps": `add_step`, ...)
 
-- **The scenarios banner** (under the resource banner; "Actions" until
+- **The scenarios banner** (the Scenarios mode's, from the top bar; not
+  always on since 2026-12-02; opening a scenario's dock opens the mode;
+  "Actions" until
   2026-12-01, renamed once a part def had actions of its own: a scenario is
   in SysML an action def the sheet performs) shows the open
   scenario: its group's number, its name, how far it is walked (○ not walked,

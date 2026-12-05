@@ -1,7 +1,7 @@
 // HA 2: the memory map view, docked under the sheet (decision 14). Like the
 // clock tree, it shows the whole design at once, so the crossbars need not be
-// hunted for on the sheets. One root's map at a time (the picker), on two
-// tabs:
+// hunted for on the sheets. One root's map at a time (the banner's Roots ▾),
+// on two tabs (the banner's Map and Define; the view has no bar of its own):
 //
 // - Map: the memory map as it is read, in address order. Each crossbar's
 //   blocks are indented under it, with the gaps between them shown as
@@ -12,10 +12,15 @@
 //
 // The maps are the core's (GET /api/addresses), fetched whenever the model
 // changes on disk; the problems it finds are listed under both tabs.
+//
+// The view belongs to the Memory map mode (modes.js, since 2026-12-03): the
+// mode opens it, and its banner (memorybanner.js) picks the root, counts what
+// is left to do, and opens the view on a tab or closes it.
 import * as addressDialogs from "./addressdialogs.js";
 import * as addresses from "./addresses.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
+import * as modes from "./modes.js";
 import * as render from "./render.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
@@ -51,10 +56,16 @@ export async function openMemoryMap(tab) {
 
 export function closeMemoryMap() {
   svg.$("memoryMapView").hidden = true;
+  modes.refreshModeBanner();
 }
 
 export function isMemoryMapOpen() {
   return !svg.$("memoryMapView").hidden;
+}
+
+/** The tab shown ("map" or "define"), open or not. */
+export function shownTabName() {
+  return shownTab;
 }
 
 export function showMapTab(tab) {
@@ -62,9 +73,18 @@ export function showMapTab(tab) {
   drawMemoryMap();
 }
 
-/** Fetch the maps again and redraw; the model changed, or the view opened. */
+/** Show the map named `name` (the banner's Roots list). */
+export function showMap(name) {
+  shownMapName = name;
+  drawMemoryMap();
+}
+
+/**
+ * Fetch the maps again and redraw the view and the banner: the model
+ * changed, the view opened, or the Memory map mode did.
+ */
 export async function refreshMemoryMap() {
-  if (!isMemoryMapOpen()) return;
+  if (!isMemoryMapOpen() && state.editor.mode !== "memory") return;
   await addresses.fetchMaps();
   drawMemoryMap();
 }
@@ -72,14 +92,17 @@ export async function refreshMemoryMap() {
 // ------------------------------------------------------------------ drawing
 
 export function drawMemoryMap() {
+  modes.refreshModeBanner();
+  if (isMemoryMapOpen()) drawView();
+}
+
+function drawView() {
   const report = addresses.latestMaps();
-  showTabButtons();
   clearTabs();
   if (!report || report.error) {
     showMessage(report ? report.error : "Loading…");
     return;
   }
-  fillRootPicker(report.maps);
   const memoryMap = shownMap(report.maps);
   if (!memoryMap) showMessage(NO_MAP);
   else if (shownTab === MAP_TAB) drawMapTab(memoryMap, flaggedOf(report));
@@ -88,12 +111,7 @@ export function drawMemoryMap() {
 }
 
 const NO_MAP =
-  "No memory map yet: right-click the manager port of a memory-mapped bus (a processor's, a PCIe bridge's) and choose Memory map root….";
-
-function showTabButtons() {
-  svg.$("mmTabMap").classList.toggle("cur", shownTab === MAP_TAB);
-  svg.$("mmTabDefine").classList.toggle("cur", shownTab === DEFINE_TAB);
-}
+  "No memory map yet: a map starts at a root, a port whose port def is a root's (one :> MemoryMapRoot, such as Axi4LiteManagerRoot). Give that port def to the manager port of what addresses the design (a processor's, a PCIe bridge's), then right-click it for Memory map root… to set its base.";
 
 function clearTabs() {
   svg.$("mmMap").replaceChildren();
@@ -105,7 +123,6 @@ function clearTabs() {
 function showMessage(text) {
   svg.$("mmMap").hidden = false;
   svg.$("mmMap").append(element("div", "mm-message", text));
-  svg.$("mmRoot").replaceChildren();
   svg.$("mmNotes").replaceChildren();
 }
 
@@ -113,26 +130,8 @@ function flaggedOf(report) {
   return new Set(report.flagged || []);
 }
 
-// ------------------------------------------------------------------ the root picker
-
-function fillRootPicker(maps) {
-  const picker = svg.$("mmRoot");
-  picker.replaceChildren();
-  for (const memoryMap of maps)
-    picker.append(new Option(rootOptionText(memoryMap), memoryMap.name));
-  const shown = shownMap(maps);
-  if (shown) picker.value = shown.name;
-  picker.onchange = () => {
-    shownMapName = picker.value;
-    drawMemoryMap();
-  };
-}
-
-function rootOptionText(memoryMap) {
-  return `${memoryMap.name}  (from ${memoryMap.root})`;
-}
-
-function shownMap(maps) {
+/** The map shown: the one picked, else the first. */
+export function shownMap(maps) {
   const named = maps.find((memoryMap) => memoryMap.name === shownMapName);
   return named || maps[0] || null;
 }
@@ -151,12 +150,19 @@ function drawMapTab(memoryMap, flagged) {
   const lines = [];
   mapLines(memoryMap.top, 0, lines);
   for (const line of lines) holder.append(mapRow(line, flagged));
-  holder.append(mapSummary(lines));
+  holder.append(mapSummary(lines), element("div", "mm-summary", MAP_HINT));
 }
 
+const MAP_HINT =
+  "Right-click a block for its window, a crossbar for all its windows, the heading for the root · click a block to go to it on its sheet";
+
+/** "Memory map PS_FPD_CSR_1: from …, at …": right-click it for the root's values. */
 function mapHeading(memoryMap) {
   const text = `Memory map ${memoryMap.name}: from ${memoryMap.root}, at ${addresses.addressText(memoryMap.base)}`;
-  return element("div", "mm-heading", text);
+  const heading = element("div", "mm-heading", text);
+  heading.oncontextmenu = (event) =>
+    nodeMenu(event, { kind: "root", map: memoryMap });
+  return heading;
 }
 
 /**
@@ -202,8 +208,49 @@ function mapRow(line, flagged) {
   if (line.block && flagged.has(line.block.path))
     row.classList.add("mm-flagged");
   row.append(element("span", "mm-address", rowAddress(line)), rowBox(line));
-  if (line.block) row.onclick = () => rowClicked(line);
+  if (!line.block) return row;
+  row.onclick = () => rowClicked(line);
+  row.oncontextmenu = (event) => blockMenu(event, line.block);
   return row;
+}
+
+/**
+ * A block's right-click menu on the Map tab: the window it is reached
+ * through (its crossbar's windows, the cursor on its row), a crossbar's own
+ * windows, and going to it.
+ */
+function blockMenu(event, block) {
+  event.preventDefault();
+  menus.menu(event.clientX, event.clientY, [
+    { head: shortPath(block.path) },
+    windowEntry(block),
+    block.role === "crossbar" ? windowsEntry(block) : null,
+    {
+      label: "Go to it on its sheet",
+      act: () => goTo(block.sheet, block.part),
+    },
+  ]);
+}
+
+/** "Window (crossbar.m1: 0x4000_1000, 4 KiB)…": the window the block is in. */
+function windowEntry(block) {
+  const crossbar = block.via ? crossbarAbove(block) : null;
+  if (!crossbar) return null;
+  const port = block.via.port;
+  const now = block.windowSet
+    ? `${addresses.addressText(block.base)}, ${addresses.sizeText(block.size)}`
+    : "not set";
+  return {
+    label: `Window (${shortPath(crossbar.path)}.${port}: ${now})…`,
+    act: () => addressDialogs.editWindows(crossbar.sheet, crossbar.part, port),
+  };
+}
+
+function windowsEntry(crossbar) {
+  return {
+    label: "Memory map windows… (all of this crossbar's)",
+    act: () => addressDialogs.editWindows(crossbar.sheet, crossbar.part),
+  };
 }
 
 function rowAddress(line) {
@@ -261,7 +308,8 @@ function rowClicked(line) {
   goTo(line.block.sheet, line.block.part);
 }
 
-function crossbarAbove(block) {
+/** The crossbar a block is reached through, in any map; null if none. */
+export function crossbarAbove(block) {
   const report = addresses.latestMaps();
   for (const memoryMap of report.maps) {
     const found = parentOf(memoryMap.top, block);
@@ -502,7 +550,7 @@ function showNotes(report) {
 // ------------------------------------------------------------------ helpers
 
 /** Open the sheet a part is on, with the part selected. */
-function goTo(sheet, part) {
+export function goTo(sheet, part) {
   if (!sheet) return;
   interaction.openSheet(sheet);
   if (state.editor.sheet !== sheet) return;
@@ -511,7 +559,7 @@ function goTo(sheet, part) {
 }
 
 /** A path without the top's name: FpgaOne.serial.regs -> serial.regs. */
-function shortPath(path) {
+export function shortPath(path) {
   const dot = path.indexOf(".");
   return dot < 0 ? path : path.slice(dot + 1);
 }
@@ -525,10 +573,6 @@ function element(tag, className, text) {
 
 // ------------------------------------------------------------------ wiring
 
-svg.$("memoryMapBtn").onclick = () => openMemoryMap();
-svg.$("mmClose").onclick = closeMemoryMap;
-svg.$("mmTabMap").onclick = () => showMapTab(MAP_TAB);
-svg.$("mmTabDefine").onclick = () => showMapTab(DEFINE_TAB);
 window.addEventListener(state.MODEL_SAVED_EVENT, refreshMemoryMap);
 sequenceView.onDockOpen(closeMemoryMap); // one dock under the sheet at a time
 document.addEventListener("keydown", (event) => {

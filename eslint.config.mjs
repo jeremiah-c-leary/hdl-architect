@@ -11,12 +11,10 @@ import globals from "globals";
 // its file off this list; when it is empty, delete it.
 const STATIC = "src/hdl_architect/editor/static/";
 const NOT_YET_CLEAN = [
-  "clocktree.js",
   "edits.js",
   "export.js",
   "interaction.js",
   "layout.js",
-  "netpanel.js",
   "nets.js",
   "problems.js",
   "statusbar.js",

@@ -8,10 +8,14 @@ The model (examples/fpga_one shows the shape):
   manager ports carry addresses; its subordinate ports (conjugated, or a
   `conjugateOf` port def) are what is addressed.
 - A memory map starts at a root: the manager port of what addresses the
-  design (a processor, a PCIe bridge), marked with its map's name and the
-  address it sees the map at:
-  `port csr : AxiLite { attribute root : MemoryMapRoot { ... } }`.
-  A design may have several roots.
+  design (a processor, a PCIe bridge). Its port def says so: it
+  specializes the abstract port def MemoryMapRoot as well as its bus
+  (`port def AxiLiteRoot :> AxiLite, MemoryMapRoot`; decided 2026-12-03,
+  so an IP such as a processor comes with its roots). The port gives its
+  map's name and the address its manager sees the map at, as values of
+  MemoryMapRoot's attributes: `port csr : AxiLiteRoot { :>> map_name =
+  "ps"; :>> base = 1073741824; }`. With no map_name, the map is named
+  after the part and port (ps_csr). A design may have several roots.
 - A crossbar says so: its part def specializes the abstract part def
   Crossbar as well as its kind (`part def AxiCrossbar1to2 :> VendorIp,
   Crossbar`; the kind says who owns its HDL, Crossbar what it does). Each
@@ -93,6 +97,7 @@ class MemoryMap:
     port: str = ""  # that port: csr
     sheet: str = ""  # the part def the root's part is in: FpgaOne
     part: str | None = None  # that part: ps (None: the sheet's own port)
+    has_base: bool = True  # False: its port gives no base (0 is used)
 
 
 @dataclass
@@ -101,6 +106,9 @@ class AddressReport:
     problems: list[str]  # the map is wrong: the report fails
     warnings: list[str]  # worth a look, e.g. a window not aligned to its size
     flagged: list[str] = field(default_factory=list)  # blocks a problem is about
+    unreached: list[str] = field(default_factory=list)  # blocks no map reaches
+    unreached_places: list[tuple] = field(default_factory=list)  # (sheet, part)
+    overlaps: list[tuple] = field(default_factory=list)  # (path, path)
 
 
 @dataclass
@@ -123,6 +131,7 @@ def address_report(search_path, top: str) -> AddressReport:
     for root in walk.roots(top_place):
         report.maps.append(walk.memory_map(root))
     check_map_names(report)
+    check_reached(walk, top_place, report)
     return report
 
 
@@ -130,6 +139,32 @@ def check_map_names(report: AddressReport) -> None:
     names = [memory_map.name for memory_map in report.maps]
     for name in sorted({name for name in names if names.count(name) > 1}):
         report.problems.append(f"two memory maps are named {name}")
+
+
+def check_reached(walk: MapWalk, top: Place, report: AddressReport) -> None:
+    """A block with a subordinate port that no map reaches: likely a wire
+    missing. With no map at all, that is said once (no root), not per block."""
+    if not report.maps:
+        return
+    reached = set()
+    for memory_map in report.maps:
+        reached |= block_paths(memory_map.top)
+    places = walk.unreached(top, reached)
+    report.unreached = [place.path for place in places]
+    report.unreached_places = [
+        (place.parent.definition["name"], place.part) for place in places
+    ]
+    for path in report.unreached:
+        report.warnings.append(f"{path}: no memory map reaches it")
+
+
+def block_paths(block: Block | None) -> set[str]:
+    if block is None:
+        return set()
+    found = {block.path}
+    for child in block.children:
+        found |= block_paths(child)
+    return found
 
 
 # ---------------------------------------------------------------- the walk
@@ -144,6 +179,7 @@ class Root:
     name: str
     base: int
     port_def: str = ""  # the part def the port is on
+    has_base: bool = True
 
 
 @dataclass
@@ -171,7 +207,7 @@ class MapWalk:
         found = [
             self.root(top, port_id(port), port, top.definition["name"])
             for port in top.definition.get("ports", [])
-            if root_attribute(port)
+            if is_root_port(self.model, port)
         ]
         return found + self.part_roots(top)
 
@@ -180,26 +216,34 @@ class MapWalk:
         for part in place.definition.get("parts", []):
             definition = part_def(self.model, part["type"])
             for port in definition.get("ports", []):
-                if root_attribute(port):
+                if is_root_port(self.model, port):
                     ref = f"{part['name']}.{port_id(port)}"
                     found.append(self.root(place, ref, port, definition["name"]))
             found += self.part_roots(self.inside(place, part))
         return found
 
     def root(self, place: Place, ref: str, port: dict, port_def: str) -> Root:
-        values = root_attribute(port).get("redefines", {})
-        name = values.get("map_name") or end_path(place, ref)
+        values = port.get("redefines", {})
+        name = values.get("map_name") or default_map_name(ref)
         if port_role(self.model, port) != MANAGER_ROLE:
             self.report.problems.append(
                 f"{end_path(place, ref)}: a memory map root must be the manager "
                 f"port of a memory-mapped bus (a port def :> {MANAGER})"
             )
-        return Root(place, ref, name, values.get("base", 0), port_def)
+        if "base" not in values:
+            self.report.problems.append(
+                f"memory map {name}: {end_path(place, ref)} has no base (the "
+                "address its manager sees the map at)"
+            )
+        root = Root(place, ref, name, values.get("base", 0), port_def)
+        root.has_base = "base" in values
+        return root
 
     def memory_map(self, root: Root) -> MemoryMap:
         path = end_path(root.place, root.ref)
         port = root.ref.split(".")[-1]
         found = MemoryMap(root.name, path, root.base, None, root.port_def, port)
+        found.has_base = root.has_base
         found.sheet = root.place.definition["name"]
         found.part = root.ref.split(".")[0] if "." in root.ref else None
         hop = self.hop(root.place, root.ref)
@@ -290,7 +334,7 @@ class MapWalk:
         found = []
         for port in place.definition.get("ports", []):
             name = port_id(port)
-            if name == way_in or root_attribute(port):
+            if name == way_in or is_root_port(self.model, port):
                 continue
             if port_role(self.model, port) == MANAGER_ROLE:
                 found.append(name)
@@ -327,6 +371,25 @@ class MapWalk:
             )
         return found
 
+    def unreached(self, place: Place, reached: set) -> list[Place]:
+        """The blocks under `place` with a subordinate port, not in `reached`;
+        a subsystem is looked inside, not counted itself."""
+        found = []
+        for part in place.definition.get("parts", []):
+            if not part.get("type"):
+                continue
+            inner = self.inside(place, part)
+            if inner.definition.get("parts"):
+                found += self.unreached(inner, reached)
+            elif self.is_addressed(inner) and inner.path not in reached:
+                found.append(inner)
+        return found
+
+    def is_addressed(self, place: Place) -> bool:
+        """Has the part def a subordinate port on a memory-mapped bus?"""
+        ports = place.definition.get("ports", [])
+        return any(port_role(self.model, p) == SUBORDINATE_ROLE for p in ports)
+
     def inside(self, place: Place, part: dict) -> Place:
         definition = part_def(self.model, part["type"])
         path = f"{place.path}.{part['name']}"
@@ -350,6 +413,7 @@ def check_windows(crossbar: Block, report: AddressReport) -> None:
                 f"overlap ({span_text(first)} and {span_text(second)})"
             )
             report.flagged += [first.path, second.path]
+            report.overlaps.append((first.path, second.path))
 
 
 def check_inside(crossbar: Block, child: Block, report: AddressReport) -> None:
@@ -413,8 +477,16 @@ def port_generals(model: _JsonModel, name: str) -> set[str]:
     return found
 
 
-def root_attribute(port: dict) -> dict | None:
-    return typed_attribute(port, ROOT)
+def is_root_port(model: _JsonModel, port: dict) -> bool:
+    """Is the port typed by a root's port def (one :> MemoryMapRoot)?"""
+    if "type" not in port:
+        return False
+    return ROOT in port_generals(model, unqualified(port["type"]))
+
+
+def default_map_name(ref: str) -> str:
+    """A root's map name when its port gives none: its part and port, ps_csr."""
+    return ref.replace(".", "_")
 
 
 def window_attribute(connection: dict) -> dict | None:
@@ -501,6 +573,11 @@ def report_as_dict(report: AddressReport) -> dict:
         "problems": report.problems,
         "warnings": report.warnings,
         "flagged": sorted(set(report.flagged)),
+        "unreached": [
+            {"path": path, "sheet": sheet, "part": part}
+            for path, (sheet, part) in zip(report.unreached, report.unreached_places)
+        ],
+        "overlaps": [list(pair) for pair in report.overlaps],
     }
 
 
@@ -514,6 +591,7 @@ def map_as_dict(memory_map: MemoryMap) -> dict:
         "port": memory_map.port,
         "sheet": memory_map.sheet,
         "part": memory_map.part,
+        "hasBase": memory_map.has_base,
         "top": block_as_dict(top) if top is not None else None,
     }
 

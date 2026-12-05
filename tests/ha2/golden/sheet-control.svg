@@ -74,13 +74,6 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .gport { stroke: rgb(255, 255, 255); stroke-width: 1; }
 .gport.reset { stroke-dasharray: 2, 1; }
 .net-tag { font-size: 10px; font-weight: 600; }
-.net { display: flex; align-items: center; gap: 6px; padding: 2px 4px; border-radius: 3px; cursor: pointer; }
-.net:hover { background: #f6f7f9; }
-.net.armed { outline: 2px solid #e67e22; }
-.net .swatch { width: 10px; height: 10px; border-radius: 2px; flex: 0 0 auto; }
-.net .freq { margin-left: auto; color: #6b7686; font-size: 11px; }
-.net-m { padding-left: 22px; color: #6b7686; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.net-m.loose { padding-left: 8px; }
 .hint-s { color: #6b7686; font-size: 11px; }
 .pair { fill: none; stroke-width: 1.5; }
 .pairlink { color: #2f6fde; cursor: pointer; font-size: 11px; text-decoration: underline; white-space: nowrap; }
@@ -89,6 +82,11 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .ct-bar { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-bottom: 1px solid #d8dde5; }
 .ct-body { flex: 1 1 0%; overflow: auto; background: #f6f7f9; }
 .ct-node { stroke: rgb(135, 149, 168); }
+.ct-frame { stroke-width: 2; }
+.ct-head { fill: transparent; cursor: pointer; }
+.ct-edge-label { font-size: 11px; font-weight: 600; fill: #1d2430; }
+.ct-edge-label.ct-frequency { font-weight: 400; fill: #6b7686; }
+.ct-toggle { cursor: pointer; }
 .ct-edge { fill: none; stroke-width: 2; }
 .ct-edge.reset { stroke-dasharray: 6, 3; }
 .ct-edge.sysref { stroke-dasharray: 2, 3; }
@@ -257,8 +255,24 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pd-indent[hidden] { display: none; }
 .pd-row input, .pd-row select { padding: 3px 5px; font: inherit; min-width: 0px; }
 .dlg-primary { background: #2f6fde; border-color: #2f6fde; color: rgb(255, 255, 255); font-weight: 600; }
-#actionsBanner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 12px; background: #ffffff; border-bottom: 1px solid #d8dde5; font-size: 12px; }
-#actionsBanner:empty { display: none; }
+#top button.cur, #modeBanner button.mb-tab.cur { background: #2f6fde; color: rgb(255, 255, 255); border-color: #2f6fde; }
+.cb-swatch { width: 12px; height: 12px; border-radius: 2px; border: 1px solid #d8dde5; }
+.cb-count, .cb-unassigned { color: #6b7686; }
+.cb-done { color: rgb(21, 128, 61); }
+.mb-root { font-weight: 600; }
+.mb-problem { color: rgb(185, 28, 28); }
+.mb-counts { display: inline-flex; gap: 4px; align-items: center; color: #6b7686; }
+.mb-counts button.mb-count { border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; padding: 0px 2px; color: #2f6fde; text-decoration: underline; cursor: pointer; }
+.mb-counts .mb-count + .mb-count::before { content: "· "; color: #6b7686; }
+.mb-done { color: rgb(21, 128, 61); }
+#canvas.assigning .wire, #canvas.assigning .comp, #canvas.assigning .port-type, #canvas.assigning .pair, #canvas.assigning .port-label:not(.lit), #canvas.assigning .net-tag:not(.lit), #canvas.assigning .port:not(.halo, .on-armed), #canvas.assigning .edge-port:not(.halo, .on-armed) { opacity: 0.2; }
+#canvas.assigning .comp-name { fill: #1d2430; font-weight: 600; }
+#canvas.assigning .comp-type { opacity: 0.6; }
+#canvas.assigning .halo { stroke-width: 2; cursor: pointer; }
+#canvas.assigning .on-armed { cursor: pointer; }
+#canvas.assigning .port-label.lit { fill: #1d2430; font-weight: 600; }
+#modeBanner { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 5px 12px; background: #ffffff; border-bottom: 1px solid #d8dde5; font-size: 12px; }
+#modeBanner:empty { display: none; }
 .ab-none, .ab-number, .ab-summary { color: #6b7686; }
 .ab-view.cur { background: #2f6fde; color: rgb(255, 255, 255); border-color: #2f6fde; }
 #actionsView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }

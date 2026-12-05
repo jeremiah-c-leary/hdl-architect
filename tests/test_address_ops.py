@@ -60,14 +60,22 @@ def test_set_root_renames_and_moves_the_map(fpga_one):
     assert blocks(memory_map.top)["FpgaOne.serial.regs"].base == 0x8000_1000
 
 
-def test_set_root_with_no_name_removes_it(fpga_one):
+def test_set_root_with_no_values_names_it_after_its_part_and_port(fpga_one):
+    """A root port stays a root (its port def says so); with no name the map
+    is named ps_csr, and with no base that is a problem."""
     run(fpga_one, "set_root", {"def": "ZynqPs", "port": "csr"})
-    assert report(fpga_one).maps == []
+    found = report(fpga_one)
+    assert [memory_map.name for memory_map in found.maps] == ["ps_csr"]
+    assert found.problems == [
+        "memory map ps_csr: FpgaOne.ps.csr has no base (the address its "
+        "manager sees the map at)"
+    ]
 
 
 def test_set_root_refusals(fpga_one):
     cases = [
         ({"def": "DeviceCsr", "port": "csr", "name": "x", "base": 0}, "not_manager"),
+        ({"def": "AxiCrossbar1to2", "port": "m0", "name": "x", "base": 0}, "not_root"),
         ({"def": "ZynqPs", "port": "csr", "name": "2bad", "base": 0}, "bad_name"),
         ({"def": "ZynqPs", "port": "csr", "name": "ps", "base": -1}, "bad_value"),
         ({"def": "ZynqPs", "port": "nope", "name": "ps", "base": 0}, "not_found"),
@@ -166,3 +174,19 @@ def test_the_server_answers_and_writes_valid_files(fpga_one):
     data = store.addresses(TOP)
     assert data["maps"][0]["top"]["children"][0]["base"] == 0x4000_2000
     assert "error" in store.addresses("Nope")
+
+
+# ---------------------------------------------------------------- a root's wires
+
+
+def test_a_root_port_wires_like_its_bus(fpga_one):
+    """AxiLiteRoot adds nothing to AxiLite: it fits ~AxiLite across a
+    connect, and an untyped far end gets ~AxiLite, not ~AxiLiteRoot."""
+    docs = read_model_files([fpga_one / layer for layer in LAYERS])
+    model = ops.Model(docs)
+    assert model.bus("AxiLiteRoot") == "AxiLite"
+    assert model.bus("AxiLite") == "AxiLite"
+    root = {"type": "AxiLiteRoot"}
+    subordinate = {"type": "AxiLite", "conjugated": True}
+    assert ops.interfaces_fit(model, root, subordinate, False)
+    assert ops.matching(model, root, False) == ("AxiLite", True)

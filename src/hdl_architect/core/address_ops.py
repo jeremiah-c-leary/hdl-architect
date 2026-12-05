@@ -1,9 +1,10 @@
 """The address map's operations (decision 14), for HA 2's Memory map root…
 and Memory map windows… dialogs, and its "Crossbar" switch on a part def.
 
-- set_root: mark a manager port as a memory map's root (its name, and the
-  address its manager sees the map at), or unmark it. It is on the part
-  def's port, so every instance of the part def is a root.
+- set_root: a root's values: its map's name, and the address its manager
+  sees the map at. The port is a root because its port def is one (:>
+  MemoryMapRoot); these are values on the part def's port, so every
+  instance of the part def is a root with them.
 - set_windows: set (or clear) the address windows on a sheet's connections
   from a crossbar's manager ports; several at once, as the dialog saves.
 - set_crossbar: say a part def is a crossbar (it specializes Crossbar as
@@ -27,7 +28,6 @@ from hdl_architect.core.ops import (
     short,
 )
 
-ROOT_ATTRIBUTE = "root"
 WINDOW_ATTRIBUTE = "window"
 
 # A map's name becomes a SystemRDL addrmap name: an identifier.
@@ -38,24 +38,43 @@ MAP_NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
 
 
 def set_root(model: Model, def_name: str, port: str, name: str | None, base) -> Result:
-    """Mark port `def_name.port` as the root of memory map `name`, seen at
-    `base`; no name removes the mark."""
-    file, pkg, _, usage = _port(model, def_name, port)
-    if not name:
-        remove_attribute(usage, ROOT)
-        return Result({file})
-    check_map_name(name)
-    check_address("base", base)
+    """Root port `def_name.port`'s map name and base. No name: the map is
+    named after the part and port; no base: the base is taken off."""
+    file, _, _, usage = _port(model, def_name, port)
+    check_root_port(model, usage, f"{def_name}.{port}")
+    values = dict(usage.get("redefines", {}))
+    put_value(values, "map_name", name, check_map_name)
+    put_value(values, "base", base, lambda value: check_address("base", value))
+    if values:
+        usage["redefines"] = values
+    else:
+        usage.pop("redefines", None)
+    return Result({file})
+
+
+def check_root_port(model: Model, usage: dict, where: str) -> None:
     if not is_manager_port(model, usage):
         raise OpError(
             "not_manager",
-            f"{def_name}.{port} is not the manager port of a memory-mapped bus "
+            f"{where} is not the manager port of a memory-mapped bus "
             f"(its port def does not specialize {MANAGER})",
         )
-    values = {"map_name": name, "base": base}
-    put_attribute(usage, ROOT_ATTRIBUTE, ROOT, values)
-    model.ensure_attribute_import(pkg, ROOT)
-    return Result({file})
+    if ROOT not in port_generals(model, short(usage["type"])):
+        raise OpError(
+            "not_root",
+            f"{where} is not a root: its port def does not specialize {ROOT} "
+            f"(give it a root's port def, such as one :> {short(usage['type'])}, "
+            f"{ROOT})",
+        )
+
+
+def put_value(values: dict, name: str, value, check) -> None:
+    """Set values[name] (checked), or take it off if `value` is empty."""
+    if value is None or value == "":
+        values.pop(name, None)
+        return
+    check(value)
+    values[name] = value
 
 
 def check_map_name(name) -> None:

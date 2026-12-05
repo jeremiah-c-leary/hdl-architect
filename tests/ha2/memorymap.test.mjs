@@ -130,14 +130,28 @@ test("the root dialog renames the map and moves it", async () => {
   await mapShows("Memory map cpu");
   const root = readModel(server.dir, PS_FILE).package.partDefs[0].ports.find(
     (port) => port.name === "csr",
-  ).attributes[0];
+  );
   assert.deepEqual(root.redefines, { map_name: "cpu", base: 0x8000_0000 });
   assert.match(await text("mmMap"), /0x8000_2000\s+serial\.regs/);
 });
 
-test("the menus: a manager port's root, a crossbar's windows", async () => {
+test("a root's port def is filed in its bus's family, not MemoryMapRoot's", async () => {
+  assert.equal(await E(page, "familyOf('AxiLiteRoot')"), "MemoryMappedManager");
+  assert.equal(
+    await E(page, "familyOf('AxiLiteRoot')"),
+    await E(page, "familyOf('AxiLite')"),
+  );
+});
+
+test("the menus: a root port's values, a crossbar's windows", async () => {
   await E(page, `partPortMenu(${CLICK}, 'ZynqPs', 'csr')`);
-  assert.match(await menuText(), /Memory map root ✓ \(cpu\)…/);
+  assert.match(await menuText(), /Memory map root \(cpu\)…/);
+  await E(page, `partPortMenu(${CLICK}, 'AxiCrossbar1to2', 'm0')`);
+  assert.doesNotMatch(
+    await menuText(),
+    /Memory map root/,
+    "not on a manager port that is not a root's",
+  );
   await E(page, `partPortMenu(${CLICK}, 'DeviceCsr', 'csr')`);
   assert.doesNotMatch(
     await menuText(),
@@ -180,4 +194,109 @@ test("a block in the Map tab goes to it on its sheet", async () => {
   await page.click("#mmMap .mm-row:has-text('serial.regs')");
   assert.equal(await E(page, "editor.sheet"), "SerialSubsystem");
   assert.deepEqual(await E(page, "editor.sel"), { kind: "part", name: "regs" });
+});
+
+// ------------------------------------------------------------------ the mode and its banner
+
+const BANNER = "#modeBanner";
+
+async function bannerShows(fragment) {
+  await waitFor(
+    async () => (await text("modeBanner")).includes(fragment),
+    `the banner to show ${fragment}`,
+  );
+}
+
+const isLit = (id) =>
+  E(page, `document.getElementById('${id}').classList.contains('cur')`);
+
+test("Memory map is a mode: it closes Clocks & resets and shows its banner", async () => {
+  await E(page, "openMode('clocks')");
+  await page.click("#memoryMapBtn");
+  assert.equal(await E(page, "editor.mode"), "memory");
+  assert.equal(await isLit("memoryMapBtn"), true);
+  assert.equal(await isLit("clocksModeBtn"), false);
+  assert.equal(await E(page, "isMemoryMapOpen()"), true, "the view opens");
+  await bannerShows("● cpu @ 0x8000_0000");
+  await bannerShows("Every window set, no problems ✓");
+});
+
+test("a window missing is counted; the count opens its crossbar's windows", async () => {
+  const m1 = ["crossbar.m1", "serial.csr"];
+  await E(
+    page,
+    `applyOp('set_windows', {sheet: '${TOP}', windows: [{ends: ${JSON.stringify(m1)}}]})`,
+  );
+  await bannerShows("1 window missing");
+  await page.click(`${BANNER} button.mb-count`);
+  await page.waitForSelector(DIALOG);
+  assert.equal(await E(page, "document.activeElement.value"), "", "m1's base");
+  await page.fill(`${DIALOG} tr:nth-child(3) input >> nth=0`, "0x2000");
+  await page.fill(`${DIALOG} tr:nth-child(3) input >> nth=1`, "4K");
+  await page.click(`${DIALOG} button[value=ok]`);
+  await bannerShows("Every window set, no problems ✓");
+  assert.equal(await E(page, "shownTabName()"), "define");
+});
+
+test("Roots ▾ lists each root under its part, and the root port defs", async () => {
+  await page.click(`${BANNER} .mb-roots`);
+  await page.waitForSelector("dialog.mb-roots-dialog");
+  const listed = await E(
+    page,
+    "document.querySelector('dialog.mb-roots-dialog').innerText",
+  );
+  assert.match(listed, /^ps$/m, "the part, as a heading");
+  assert.match(listed, /csr\s+cpu\s+@ 0x8000_0000/);
+  assert.match(listed, /Root port defs: AxiLiteRoot/);
+  assert.match(listed, /Memory-mapped buses: AxiLite$/m);
+  await page.keyboard.press("Enter");
+  await waitFor(
+    async () =>
+      !(await E(
+        page,
+        "Boolean(document.querySelector('dialog.mb-roots-dialog'))",
+      )),
+    "the list to close",
+  );
+  await bannerShows("● cpu");
+});
+
+test("Map and Define open the view; pressed again they close it; ✕ leaves the mode", async () => {
+  await page.click(`${BANNER} .mb-tab:has-text('Map')`);
+  assert.equal(await E(page, "shownTabName()"), "map");
+  assert.equal(await E(page, "isMemoryMapOpen()"), true);
+  await page.click(`${BANNER} .mb-tab.cur`);
+  assert.equal(await E(page, "isMemoryMapOpen()"), false);
+  await page.click(`${BANNER} .ab-close`);
+  assert.equal(await E(page, "editor.mode"), null);
+  assert.equal(await isLit("memoryMapBtn"), false);
+  assert.equal(await text("modeBanner"), "");
+});
+
+test("on the Map tab, right-click a block for its window, a crossbar for all", async () => {
+  await E(page, "openMemoryMap('map')");
+  await mapShows("serial.regs");
+  await page.click("#mmMap .mm-row:has-text('serial.regs')", {
+    button: "right",
+  });
+  assert.match(
+    await menuText(),
+    /Window \(crossbar\.m1: 0x8000_2000, 4 KiB\)…/,
+  );
+  await page.click("#menu >> text=/^Window \\(/");
+  await page.waitForSelector(DIALOG);
+  assert.equal(
+    await E(page, "document.activeElement.value"),
+    "0x0000_2000",
+    "m1's base has the cursor",
+  );
+  await page.click(`${DIALOG} button[value=cancel]`);
+  await page.click("#mmMap .mm-row:has-text('crossbar')", { button: "right" });
+  assert.match(
+    await menuText(),
+    /Memory map windows… \(all of this crossbar's\)/,
+  );
+  await page.click("#mmMap .mm-heading", { button: "right" });
+  assert.match(await menuText(), /Memory map root…/);
+  await E(page, "hideMenu()");
 });

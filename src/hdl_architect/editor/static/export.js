@@ -3,7 +3,7 @@
 // ports, resize grips), as a standalone file: styles are inlined, CSS variables resolved.
 import { editor } from "./state.js";
 import { menu } from "./menus.js";
-import { CT } from "./clocktree.js";
+import * as clockTree from "./clocktree.js";
 
 export function exportCss() {
   let light = {},
@@ -126,6 +126,6 @@ for (const fmt of ["svg", "png"])
   document.getElementById("ctExport" + fmt.toUpperCase()).onclick = () =>
     exportAs(
       document.getElementById("ctSvg"),
-      fileBase(`${editor.sheet}-${CT.mode}-tree`),
+      fileBase(`${editor.sheet}-${clockTree.TREE.mode}-tree`),
       fmt,
     );

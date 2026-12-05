@@ -54,5 +54,8 @@ export const editor = {
   drag: null,
   picked: [], // ports picked with Shift+click: [{P, port}]
   band: null, // a Shift+drag along a sheet edge: {side, y0}
-  armedNet: null, // a net picked in the Clocks panel: clicking ports puts them on it
+  armedNet: null, // the net whose sinks are being assigned: clicking ports puts them on it
+  armedCat: null, // its kind: "clock", "reset" or "sysref"
+  armedColor: null, // its colour on the open sheet (render.js)
+  mode: null, // the open mode (modes.js): "scenarios", "clocks" or null
 };

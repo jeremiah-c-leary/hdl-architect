@@ -106,6 +106,29 @@ class Model:
                 return name
         return t
 
+    def bus(self, t: str) -> str:
+        """The port def whose signals a port carries: one that adds nothing of
+        its own and specializes one concrete port def (and abstract marks,
+        such as MemoryMapRoot: `AxiLiteRoot :> AxiLite, MemoryMapRoot`) is
+        that one (as core.model reads it for the generators)."""
+        current = short(t)
+        while True:
+            entry = self.port_defs.get(current)
+            if entry is None or adds_own(entry[2]):
+                return current
+            concrete = [
+                short(general)
+                for general in entry[2].get("specializes", [])
+                if not self.is_abstract_port_def(short(general))
+            ]
+            if len(concrete) != 1:
+                return current
+            current = concrete[0]
+
+    def is_abstract_port_def(self, name: str) -> bool:
+        entry = self.port_defs.get(name)
+        return entry is None or bool(entry[2].get("isAbstract"))
+
     def ensure_part_import(self, pkg: dict, def_name: str) -> None:
         """Make part def `def_name` visible in package `pkg` (add `Pkg::*`)."""
         entry = self.part_defs.get(short(def_name))
@@ -186,14 +209,21 @@ class End:
         return short(self.usage["type"]) + ("~" if self.usage.get("conjugated") else "")
 
 
+def adds_own(definition: dict) -> bool:
+    """Does the port def declare signals, settings or items of its own?"""
+    return bool(definition.get("attributes") or definition.get("items"))
+
+
 def matching(model: Model, usage: dict, is_bind: bool) -> tuple[str, bool]:
     """The interface (type, conjugated) the other end of a wire from `usage`
     needs: the same across a bind; across a connect the other role (named
     roles via conjugateOf), or the same def conjugated when it has no named
-    roles (Bus goes with ~Bus)."""
+    roles (Bus goes with ~Bus). A root's port def is its bus's here: the
+    other end of an Axi4LiteManagerRoot is an Axi4LiteSubordinate."""
     t, conj = usage["type"], bool(usage.get("conjugated"))
     if is_bind:
         return t, conj
+    t = model.bus(t)
     other = model.counterpart(t)
     return other, (not conj) if short(other) == short(t) else conj
 
@@ -209,8 +239,9 @@ def give_type(model: Model, end: "End", type_: str, conjugated: bool) -> None:
 
 def interfaces_fit(model: Model, ua: dict, ub: dict, is_bind: bool) -> bool:
     """A bind joins the same interface; a connect joins the two roles of one
-    (named roles via conjugateOf, or the same def with one end conjugated)."""
-    ta, tb = short(ua["type"]), short(ub["type"])
+    (named roles via conjugateOf, or the same def with one end conjugated).
+    Each end is taken as its bus (Model.bus): a root's port is its bus's."""
+    ta, tb = model.bus(ua["type"]), model.bus(ub["type"])
     ca, cb = bool(ua.get("conjugated")), bool(ub.get("conjugated"))
     if is_bind:
         return ta == tb and ca == cb
@@ -926,7 +957,61 @@ def assign_net(
             sheet.setdefault("bindings", []).append({"ends": [edge.ref, other.ref]})
         else:
             sheet.setdefault("connections", []).append({"ends": [src.ref, end.ref]})
-    return Result(changed)
+    notes = []
+    if src is not None and not end.is_edge and end.owner.get("parts"):
+        cascade = into_subsystem(model, end.owner, (ident(end.usage), ei[0]))
+        changed |= set(cascade.changed)
+        notes += cascade.notes
+    return Result(changed, notes)
+
+
+def into_subsystem(model: Model, subsystem: dict, joined: tuple) -> Result:
+    """A subsystem's clock (or reset) input just joined a net: if it is the
+    subsystem's only input of that kind, every port of that kind inside it
+    on no net yet goes on it too, and on down through subsystems inside
+    with one such input (the user, 2026-12-02). With two or more, nothing
+    inside changes: its own sheet says which."""
+    port, cat = joined
+    inputs = [
+        ident(u)
+        for u in subsystem.get("ports", [])
+        if (info := global_info(End(model, subsystem, ident(u))))
+        and info == (cat, True)
+    ]
+    if len(inputs) != 1:
+        return Result(
+            [],
+            [
+                f"{subsystem['name']} has {len(inputs)} {cat} inputs: "
+                "open its sheet to assign them."
+            ],
+        )
+    changed, count, notes = set(), 0, []
+    for ref in unassigned_sinks(model, subsystem, cat):
+        result = assign_net(model, subsystem["name"], ref, port)
+        changed |= set(result.changed)
+        notes += result.notes
+        count += 1
+    if count:
+        notes.insert(0, f"{count} {cat} port(s) inside {subsystem['name']} followed.")
+    return Result(changed, notes)
+
+
+def unassigned_sinks(model: Model, sheet: dict, cat: str) -> list[str]:
+    """The parts' ports of that kind on a sheet that are on no net."""
+    wired = set()
+    for key in ("connections", "bindings"):
+        for wire in sheet.get(key, []):
+            wired |= set(wire["ends"])
+    found = []
+    for part in sheet.get("parts", []):
+        owner = model.part_def(part.get("type", ""))[2]
+        for usage in owner.get("ports", []):
+            ref = f"{part['name']}.{ident(usage)}"
+            info = global_info(End(model, sheet, ref))
+            if info == (cat, False) and ref not in wired:
+                found.append(ref)
+    return found
 
 
 def set_frequency(model: Model, sheet_name: str, source_ref: str, hz: float) -> Result:

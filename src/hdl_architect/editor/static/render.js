@@ -7,7 +7,6 @@
 // Every drawing function takes `sheet` (see sheetDrawing): the canvas and the
 // open sheet's facts. A component's drawing functions also take `component`
 // (see componentOf), and a port's, `drawing` (see portDrawing).
-import * as actionsBanner from "./actionsbanner.js";
 import * as clockTree from "./clocktree.js";
 import * as edits from "./edits.js";
 import * as footprint from "./footprint.js";
@@ -18,6 +17,7 @@ import * as partMenu from "./partmenu.js";
 import * as portMenu from "./portmenu.js";
 import * as sheetMenus from "./sheetmenus.js";
 import * as model from "./model.js";
+import * as modes from "./modes.js";
 import * as nets from "./nets.js";
 import * as problems from "./problems.js";
 import * as sidePanel from "./sidepanel.js";
@@ -42,10 +42,11 @@ const NO_KIND_FILL = "#888";
 /** Redraw the side panel, the actions banner, the trail, the open sheet and the problem list. */
 export function render() {
   sidePanel.renderSide();
-  actionsBanner.refreshBanner();
+  modes.refreshModeBanner();
   renderCrumbs();
   const canvas = svg.$("canvas");
   canvas.innerHTML = "";
+  showAssigning(canvas);
   if (!hasOpenSheet()) {
     drawNoSheet(canvas);
     problems.renderProblems();
@@ -54,6 +55,20 @@ export function render() {
   drawSheet(sheetDrawing(canvas));
   problems.renderProblems();
   keepClockTreeInStep();
+}
+
+/** While a net's sinks are assigned, the sheet dims but for the ports that can join. */
+function showAssigning(canvas) {
+  const net = hasOpenSheet() && nets.armedNetOf(state.editor.sheet);
+  canvas.classList.toggle("assigning", Boolean(net));
+  state.editor.armedColor = net ? net.color : null;
+}
+
+/** A port that can join the net being assigned: a glow in the net's colour. */
+function paintHalo(box, drawing) {
+  if (assigningClass(drawing) !== "halo") return;
+  box.style.stroke = state.editor.armedColor;
+  box.style.filter = `drop-shadow(0 0 4px ${state.editor.armedColor})`;
 }
 
 function hasOpenSheet() {
@@ -106,7 +121,7 @@ function canvasHeight(places) {
 
 /** The clock tree view, if open, follows every change. */
 function keepClockTreeInStep() {
-  if (clockTree.CT.open) clockTree.renderClockTree();
+  if (clockTree.TREE.open) clockTree.renderClockTree();
 }
 
 // ------------------------------------------------------------------ bands
@@ -305,6 +320,7 @@ function edgePortDrawing(sheet, port, place) {
 function drawEdgePort(sheet, drawing) {
   const box = svg.el("rect", edgePortBox(sheet, drawing), sheet.canvas);
   if (drawing.global) box.style.fill = netFill(drawing.net);
+  paintHalo(box, drawing);
   svg.tip(box, edgePortText(drawing));
   drawEdgePortLabels(sheet, drawing);
   const portName = drawing.port.name;
@@ -359,12 +375,9 @@ function drawEdgePortLabels(sheet, drawing) {
   const labelX = edgeLabelX(sheet, drawing.side);
   const anchor = outwardAnchor(drawing.side);
   const nameText = svg.trunc(model.shown(drawing.port), 17);
-  svg.el(
-    "text",
-    { x: labelX, y: drawing.y - 1, "text-anchor": anchor, class: "port-label" },
-    sheet.canvas,
-    nameText,
-  );
+  const nameClass = "port-label" + litClass(drawing);
+  const nameAt = { x: labelX, y: drawing.y - 1, "text-anchor": anchor };
+  svg.el("text", { ...nameAt, class: nameClass }, sheet.canvas, nameText);
   const typeText = edgePortTypeText(drawing);
   if (!typeText) return;
   svg.el(
@@ -642,6 +655,7 @@ function componentPortBox(component, drawing) {
   };
   const box = svg.el("rect", attributes, component.group);
   if (drawing.global) box.style.fill = netFill(drawing.net);
+  paintHalo(box, drawing);
   return box;
 }
 
@@ -656,7 +670,7 @@ function drawNetTag(component, drawing) {
     x: netTagX(component, drawing.side),
     y: drawing.y + 4,
     "text-anchor": outwardAnchor(drawing.side),
-    class: "net-tag",
+    class: "net-tag" + litClass(drawing),
     style: `fill:${netTextColor(drawing.net)}`,
     "pointer-events": "none",
   };
@@ -750,7 +764,7 @@ function drawPortLabel(component, drawing) {
     x: portLabelX(component, drawing.side),
     y: drawing.y + 4,
     "text-anchor": inwardAnchor(drawing.side),
-    class: "port-label on-kind",
+    class: "port-label on-kind" + litClass(drawing),
     "pointer-events": "none",
   };
   const label = svg.trunc(portLabel(drawing), portLabelLength(drawing));
@@ -787,7 +801,30 @@ function portClass(baseClass, drawing) {
   if (drawing.picked) classes.push("picked");
   if (drawing.global) classes.push("gport", drawing.global.cat);
   if (model.isExcludedFromHdl(drawing.port)) classes.push("excluded");
-  return classes.join(" ");
+  classes.push(assigningClass(drawing));
+  return classes.filter(Boolean).join(" ");
+}
+
+/** While assigning a net's sinks: "on-armed" on it, "halo" can join it. */
+function assigningClass({ global, net }) {
+  if (!state.editor.armedNet || !global) return "";
+  if (isOnArmedNet(net)) return "on-armed";
+  if (canJoinArmedNet(global)) return "halo";
+  return "";
+}
+
+function isOnArmedNet(net) {
+  return Boolean(net) && net.name === state.editor.armedNet;
+}
+
+function canJoinArmedNet(global) {
+  return global.cat === state.editor.armedCat && !global.source;
+}
+
+/** A label or tag of a port that stands out while assigning. */
+function litClass(drawing) {
+  if (assigningClass(drawing)) return " lit";
+  return "";
 }
 
 /** Is this the port being wired from (clicked, waiting for the other end)? */

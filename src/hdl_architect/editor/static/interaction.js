@@ -5,7 +5,9 @@ import { showDefaultHint, showHint } from "./statusbar.js";
 import { endStr, isSheet, partDef, portsOfDef } from "./model.js";
 import {
   assignNet,
+  assigningHint,
   drawnWires,
+  followArmedNet,
   globalInfo,
   netMenu,
   netsOf,
@@ -46,17 +48,20 @@ export function openSheet(n) {
   )
     return;
   if (editor.sheet && editor.sheet !== n) editor.back.push(editor.sheet);
+  followArmedNet(editor.sheet, n);
   editor.sheet = n;
   editor.sel = null;
   editor.armed = null;
   history.replaceState(null, "", "#" + n);
   layOutSheet(n);
   render();
-  showDefaultHint();
+  if (assigningHint()) showHint(assigningHint());
+  else showDefaultHint();
 }
 export function goBack() {
   const b = editor.back.pop();
   if (b && partDef(b)) {
+    followArmedNet(editor.sheet, b);
     editor.sheet = b;
     editor.sel = null;
     editor.armed = null;
@@ -366,6 +371,7 @@ document.addEventListener("keydown", (e) => {
     editor.sel = null;
     editor.picked = [];
     editor.armedNet = null;
+    editor.armedCat = null;
     hideMenu();
     render();
     showDefaultHint();

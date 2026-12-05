@@ -1,8 +1,10 @@
 // HA 2: the address map's dialogs (decision 14).
 //
-// - Memory map root…: a manager port's map name and the address its
-//   manager sees the map at (set_root). It is set on the part def's port,
-//   so every instance is a root.
+// - Memory map root…: a root port's map name and the address its manager
+//   sees the map at (set_root). The port is a root because its port def is
+//   one (:> MemoryMapRoot); the values are on the part def's port, so every
+//   instance has them. An empty name: the map is named after the part and
+//   port.
 // - Memory map windows…: one row per manager port of a crossbar part, each
 //   with its window's base (an offset from the crossbar's own base) and size
 //   (set_windows, all rows at once). Problems are shown as you type, and Save
@@ -21,12 +23,11 @@ const MAP_NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
 
 // ------------------------------------------------------------------ the root
 
-/** Ask for a root's name and base, and set it (or remove it). */
+/** Ask for a root's name and base, and set them. */
 export async function editRoot(defName, portName) {
   const root = { defName, portName, current: currentRoot(defName, portName) };
   root.fields = rootFields(root);
   const answer = await formDialog.askInDialog(rootDialog(root));
-  if (answer === "remove") return removeRoot(root);
   if (answer !== "ok") return null;
   return store.applyOp("set_root", {
     def: defName,
@@ -43,16 +44,15 @@ function currentRoot(defName, portName) {
   return addresses.rootOf(port);
 }
 
-function removeRoot(root) {
-  return store.applyOp("set_root", { def: root.defName, port: root.portName });
-}
-
 function rootFields(root) {
-  const current = root.current;
-  const name = current ? current.map_name : root.portName;
-  const base = addresses.addressText(current ? current.base || 0 : 0);
+  const current = root.current || {};
+  const base =
+    current.base === undefined ? "" : addresses.addressText(current.base);
   return {
-    name: dom.input("map name", name),
+    name: dom.input(
+      "empty: named after its part and port",
+      current.map_name || "",
+    ),
     base: dom.input("0x4000_0000", base),
   };
 }
@@ -65,13 +65,12 @@ function rootDialog(root) {
   fields.base.oninput = check;
   return {
     title: `Memory map root: ${defName}.${portName}`,
-    hint: `Sets ${defName}.${portName}, so every instance of ${defName} is this map's root. The base is the address the manager sees the map at.`,
+    hint: `Sets ${defName}.${portName}, so every instance of ${defName} has these. The base is the address the manager sees the map at. An empty name: the map is named after the part and port.`,
     body: [
       formDialog.labelled("Name", fields.name),
       formDialog.labelled("Base", fields.base),
       problem,
     ],
-    extraButtons: root.current ? [["remove", "Remove root"]] : [],
     canSave: () => rootProblems(fields).length === 0,
     focus: fields.name,
   };
@@ -79,7 +78,8 @@ function rootDialog(root) {
 
 function rootProblems(fields) {
   const problems = [];
-  if (!MAP_NAME_RE.test(fields.name.value.trim()))
+  const name = fields.name.value.trim();
+  if (name && !MAP_NAME_RE.test(name))
     problems.push("The name: a letter, then letters, digits and underscores.");
   if (addresses.parseNumber(fields.base.value) === null)
     problems.push("The base: a number, such as 0x4000_0000.");

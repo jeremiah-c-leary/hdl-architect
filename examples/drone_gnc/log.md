@@ -1950,3 +1950,121 @@ Stopped after step 1. Next: step 2, the FPGA ports for the external devices.
   sequence shows all three levels (PS → xbar → ESS[SENSOR_XBAR →
   ICS[REG_FILE]]).
 - 21:34 The user: "we can stop logging." End of this scenario's log.
+
+- 23:29 Step 7 (actions) called done by the user: "I think I good to call
+  step 7 done." Open in the model: AXI4LITE_XBAR_S1_M2's actions deleted
+  (to be rebuilt), and the scenario links that went with ForwardWrite's
+  write_2. Candidates 49 to 84 in retrospective-3.md.
+
+## Step 8: clocks and resets (2026-12-02)
+
+- 07:24 Step 8 started: "it seems we talked about changing how clocks and
+  resets are assigned." Talked it through before the trial work: click a
+  source, then the clocks it feeds ("That doesn't introduce any new
+  mechanics"). The user's design: modes chosen in the top bar (Scenarios,
+  Clocks & resets; Memory map lit while open), each with its banner under
+  the always-on resource banner; Assign sinks on a source's right-click;
+  the sheet dimmed like the footprint, a halo on the ports that can join,
+  unassigned counts in the banner; a subsystem with one clock input takes
+  its inside along. Candidates 85 to 87 (part defs born clocked) logged,
+  not built. Built as branch `clocks-mode` (merged).
+- The user: "A little too much dimming. I can't read the names of the part
+  usages ... the halo is based on the clock color. very nice." Names made
+  dark and bold.
+- The user: "the halo says I can override it." A click moves a port to
+  this net; kept as it is (the user's choice).
+- The user: "When I go to a subsystem, the shading is not applied." Fixed:
+  the net follows into a subsystem's sheet and back up. "Since I was on the
+  clock net at the top, it is kept as I traverse the hierarchy."
+- The user added a reset synchronizer part while in the mode (editing is
+  not blocked by a mode).
+- The user put a reset in sys_clk_100mhz's domain on a reset port sampled
+  by a clock on sys_clk_50mhz, and HA 2 took it: candidate 88 (refuse
+  across clock domains; implementation to think through).
+- The user: "the statistics helped, because I thought I was done assigning
+  my resets, but the statistic said there was 1 left. So I looked around
+  and found it."
+- 09:11 Step 8 done: all clocks and resets assigned. Retrospective (the
+  user): "It was easy and very natural. Being able to just point and click
+  is nice. The dimming and haloing is nice. It just guides you to what you
+  need to do without going to a completely new page and something new to
+  learn."
+- 2026-12-03 21:20 Clock and reset trees reworked (subsystems open in place,
+  lines from the frame edge). Step 8 closed: "Every clock and reset has
+  been assigned. I can view the topology. I might want to change some
+  things, but for now I think it is good." Clock-domain groups and
+  clock-domain crossings left for later (candidates 90, 92).
+
+## Step 9: memory map (2026-12-03)
+
+- 21:24 Step 9 started. Found: no root marked yet; four crossbars, all
+  already Crossbar (AXI4LITE_XBAR_S1_M2 and Control_XBAR at the top,
+  SENSOR_XBAR in EXTERNAL_SENSOR_SUBSYSTEM, comm_xbar in
+  EXTERNAL_COMMUNICATION_SUBSYSTEM); two PS managers (FPD_CSR_1 to
+  AXI4LITE_XBAR_S1_M2, FPD_CSR_2 to Control_XBAR), so two maps; 11 blocks
+  with a csr port; SENSOR_XBAR.M3 reaches nothing.
+- 22:30 Roots by port def (decided by the user): a root's port def
+  specializes MemoryMapRoot as well as its bus (Axi4LiteManagerRoot :>
+  Axi4LiteManager, MemoryMapRoot), so an IP comes with its roots; the
+  port gives the base and map name. Built in the core; FpgaOne migrated.
+  How the drone gets the new port def: the user chose to copy HA 2's
+  new library over the design's ("We are still building this thing");
+  libraries and IP to be worked out after the drone (candidate 94).
+- 22:47 The user made FPD_CSR_1 and FPD_CSR_2 Axi4LiteManagerRoots (Set
+  interface, in place) and set their bases (one slipped digit,
+  0x0B00_0000, caught by reading the report and fixed). Memory map built
+  as a mode with its banner (roots list, counts that go to the first
+  case, Map/Define). Found on the way: HA 2's wire check called the
+  root port against Axi4LiteSubordinate a mismatch; fixed (a root's
+  port def wires as its bus).
+- 23:11 Step 9 done: every window set, from the Map tab's right-click
+  menus. `ha report addresses`: two maps, no problems, no warnings.
+  PS_FPD_CSR_1 at 0xA000_0000 (comm_xbar, SENSOR_XBAR 64 KiB each, 4 KiB
+  per block inside; timestamp 64 KiB), PS_FPD_CSR_2 at 0xB000_0000
+  (DISCRETES, MOTOR_CTRL, watchdog, 64 KiB each). The user wondered if
+  the Define tab is needed, then: "I think we will keep the define tab
+  for now."
+- 23:15 Retrospective on step 9 (the user):
+  1. Roots by port def: "Having a defined root is the way to go. The
+     architect should know where they are. Forcing him/her to
+     positively identify them is a reasonable ask."
+  2. Banner counts: "I like the banner counts. Anything to communicate
+     completeness. Not sure I noticed the links that jump to the first
+     missing window though." (The links are underlined text in the
+     banner; not seen, so not yet a way in.)
+  3. Windows on the Map tab: "I liked setting the windows on the Map
+     tab. The map is what I am used to. The define tab is something
+     new. It is nice to look at, but I'm not sure if we should keep it
+     yet. I think it might grow on me." Define stays for now.
+  Candidate 95 logged (wire check, buses with no named roles; older
+  than this step).
+
+## Step 10: generation (2026-12-03)
+
+- 23:20 Generation is not HA 2's: `ha scaffold` (the user's choice over
+  `ha gen vhdl`, which needs @HdlSource in the model: "I would prefer a
+  configuration file that gets consumed. Then the configuration file can
+  be kept under configuration control."). The user added `[scaffold]` to
+  ha.toml (workspace ../../ws/drone, git-ignored).
+- 23:25 Dry run on a copy: stopped at four ports inside
+  IMUCTRLSUBSYSTEM with no port def. With stand-in types: 13 Rtl
+  skeletons, 5 containers, 24 skeleton files analyse with GHDL,
+  CLKRSTCTRL2 compiles; six blocks need a core from a vendor or by hand
+  (PS, REG_FILE, four crossbars), exit 1. Found: the scaffolder's
+  fpga_part is the template's default (xczu19eg-ffvc1760-2-e), not the
+  model's XCZU5EG; vendor `acme`; snake names of ALL-CAPS defs
+  (rstsync50_m, axi4_litexbars1_m2). The user: HA should say what is
+  missing for a goal, `ha check scaffold` (candidate 96).
+- 23:41 The user typed the four ports in HA 2 (IMU_SEQUENCER.SPI_MASTER
+  Axi4LiteManager to SPI_MASTER's Axi4LiteSubordinate; ControlOut /
+  ControlIn between REG_FILE and IMU_SEQUENCER) and ran `ha scaffold`:
+  the workspace was built (12 components, 4 subsystems, the FPGA; 29 VHDL
+  files, 17 cores). The new AXI-Lite link gives one warning in `ha report
+  addresses`: SPI_MASTER is reached by IMU_SEQUENCER's own manager port,
+  not by a map.
+- 23:45 The user reviewed the generated files: "everything seemed fine.
+  the fact I didn't have to write all the VHDL code is nice." Step 10
+  done as far as the model goes; not done: cores for PS, REG_FILE and
+  the four crossbars (vendor or by hand; candidate 94), the generated
+  .rdl from the memory map (decision 14, not built), the device in the
+  scaffolder's answers.

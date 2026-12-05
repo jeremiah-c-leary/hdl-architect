@@ -29,7 +29,7 @@ architecture structural of fpga_one is
       -- clk : ClockIn
       clk         : in    std_logic;
   
-      -- csr : AxiLite
+      -- csr : AxiLiteRoot
       -- Master.
       csr_awaddr  : out   std_logic_vector(31 downto 0);
       csr_awprot  : out   std_logic_vector(2 downto 0);
@@ -132,7 +132,7 @@ architecture structural of fpga_one is
     );
   end component;
 
-  -- ps.csr <-> crossbar.s0 : AxiLite
+  -- ps.csr <-> crossbar.s0 : AxiLiteRoot
   signal ps_csr_awaddr       : std_logic_vector(31 downto 0);
   signal ps_csr_awprot       : std_logic_vector(2 downto 0);
   signal ps_csr_awvalid      : std_logic;
@@ -203,7 +203,7 @@ begin
   u_ps : zynq_ps
     port map (
       clk         => clk,
-      -- csr : AxiLite
+      -- csr : AxiLiteRoot
       csr_awaddr  => ps_csr_awaddr,
       csr_awprot  => ps_csr_awprot,
       csr_awvalid => ps_csr_awvalid,

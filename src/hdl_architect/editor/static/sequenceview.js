@@ -74,6 +74,7 @@ function tellChange() {
 function openDock(actionName, tab) {
   const another = actionName !== shownAction;
   shownAction = actionName;
+  state.editor.mode = "scenarios";
   svg.$("sequenceView").hidden = false;
   if (another || !isFootprintOn()) footprint.showFootprint(actionName);
   showTab(tab);

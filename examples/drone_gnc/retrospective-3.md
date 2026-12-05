@@ -298,6 +298,168 @@ What it found (logged in log.md, numbered on from K):
     on the dock's top edge, the height remembered, and a way to shrink it
     to its tab bar while walking.
 
+81. **Copy part def…** (the user, 12-01: "I would prefer to just make a
+    copy of the whole part def", a 1-in 2-out crossbar made 1-in 3-out):
+    its whole body (ports and settings, kind, estimates, performs and
+    flows; a subsystem's parts and wires), its own action defs copied
+    under names of their own (ForwardWrite_S1M3), and optionally the part
+    switched to the copy, its scenario steps' action defs following.
+82. **An action def belongs to one part def** (the user: "If one decides to
+    change how it performs its action then it also affects the other
+    block"): item defs and port defs are contracts and are shared; action
+    defs are one block's behavior. Remove + Existing action def…
+    ("too clunky"; Copy part def covers it), and ha check warns of an
+    action def two part defs perform (today: ForwardWrite, on
+    AXI4LITEXBARS1M2 and SENSORXBAR).
+83. **Say what else an edit changes** before a ✕ on something shared or
+    used by scenarios (deleting ForwardWrite's write_2 on one crossbar
+    changed SENSOR_XBAR and three scenario links, 12-01); and ha check
+    flags allocations to perform actions that no longer exist (it said
+    "model ok" with three).
+84. **On this part, or not**: the Action defs and Perform actions tabs in
+    two sections, "On this part" and "Not on any part yet" (greyed,
+    dashed), not only the header's words.
+
+85. **A new part def is born clocked** (refines 33, the user, 12-02):
+    Rtl, RegisterFile, VendorIp and Subsystem part defs get `clk` and `rst`
+    when made, `rst` sampled by `clk`; not HwPart or HardMacro.
+86. **A new port is sampled by the only clock**: while a part def has
+    exactly one clock, every port added to it gets "Sampled by: clk"; with
+    two or more, ⚠ and the user chooses (with 39).
+87. **One-time "Sample every port by the only clock"** for the part defs
+    made before 86 (a button in the Clock tree; one undo step).
+
+88. **Refuse a connection across clock domains** (the user, 12-02, "a
+    candidate: we need to think through the implementation"): a reset in
+    sys_clk_100mhz's domain was put on a reset port sampled by a clock on
+    sys_clk_50mhz, and HA 2 took it (only the problems list warns). The
+    user thinks it applies to all ports. Proposal so far: a port's domain is
+    the net its "Sampled by" clock is on; refuse when both ends have clocks
+    on different nets; allow an end with no clock (asynchronous, as a
+    synchronizer's input) or a clock on no net yet; in the core. Open:
+    moving a clock afterwards (warn, not refuse?), ordinary wires too.
+
+89. **The source list as a hierarchy** (the user, 12-02): in the Clocks &
+    resets banner, sources grouped by kind, then by the part usage that
+    drives them (the sheet's own ports under "boundary"; "sheet edge
+    ports", HA 2's term, would also do: the user), showing the port name
+    only:
+
+        Clocks
+           PS
+              clk_100mhz
+              clk_50mhz
+           boundary
+              ps_ref_clk
+        Resets
+           PS
+              sys_rst
+           CLK_RST_CTRL
+              rst_100m
+              rst_50m
+           boundary
+              ps_rst_n
+
+    A <select> has only one level of groups, so this wants a small
+    tree picker of its own (keyboard-first).
+
+90. **Synchronous clock groups** (the user, 12-02): "a 100 MHz and 50 MHz
+    clock are different clock domains, but they could be synchronous to
+    each other." Clocks are assigned to a group; clocks in one group are
+    related (a crossing between them is a timed path, not a CDC). Changes
+    88: refuse only across groups, not across nets. Options for the model
+    (to decide; must be SysML, no ad hoc field):
+    a. an explicit group: a setting on the clock source (ClockOut, or a
+       sheet's own clock input), e.g. `clock_group = "ps_pll"`; the user
+       says which clocks are related.
+    b. derived clocks: a ClockOut names the clock it is derived from (like
+       SDC's create_generated_clock -source); a group is everything
+       derived from one root. Gives the ratio too, but the PS's PL clocks
+       come from PLLs the model cannot see, so a still needed there.
+    Output: the clock groups an XDC needs (set_clock_groups -asynchronous
+    between groups). Internal clock constraints have no owning tool yet
+    (stacv owns the external interfaces): raise before building.
+    In HA 2: the group in the Clocks & resets banner (source list grouped
+    by clock group, with 89) and in the Clock tree.
+
+91. **The clock tree's purpose** (decided by the user, 12-03): the
+    topology, for understanding it and communicating it to others: who
+    drives each clock. "Maybe that is enough for this diagram." Built:
+    subsystems open in place (▶/▼), flatten hierarchy removed. Polish for a
+    communication diagram: the PS's in and out port names overlap; a
+    frame's entry could be a tab on its edge, not a full box.
+92. **Clock domains on the sheet** (from the same talk): what the clock
+    tree cannot show, crossings. Each part usage banded in its clock's
+    colour (with 45) and wires between parts on different clocks marked,
+    so which part runs on which clock, and where data crosses, are seen on
+    the drawing itself. With 88 and 90.
+
+93. **Stack the parts of one clock domain** in the clock tree (the user,
+    12-03): the parts that only use the same clock are drawn as one stack,
+    a box with the edges of the others behind it, and one line into it:
+
+         +-------------+
+         |             |+
+    ---->|   part      ||+
+         |             |||
+         +-------------+||
+          +-------------+|
+           +-------------+
+
+    A quick way to see everything in the stack: clicking cycles through the
+    names, or hovering lists them all. Which one is not decided. Keeps the
+    tree to its purpose (91, who drives each clock) when a clock has many
+    parts. With 90 (one stack per clock group?).
+
+94. **Libraries and IP** (the user, 12-03, step 9: "Once everything is
+    settled, we can figure out how to handle libraries and IP"). Found
+    when the drone needed a root port def: the design's library is a copy
+    made when the project started, and HA 2 has no way to update it (the
+    new library was copied over by hand, the user's call: "We are still
+    building this thing"). Still to work out, after the drone example:
+    a. updating a design's library from HA 2's;
+    b. more memory-mapped buses and their roots (Avalon-MM, AXI4,
+       Wishbone, ...);
+    c. a pared-down port def (an Axi4LiteManagerRoot without the optional
+       signals) kept in a library for others;
+    d. part def libraries, and IP that can be put in a library (a
+       processor that comes with its root ports and bases);
+    e. making a port def built on a library one from HA 2 (Specialize…
+       is offered only for the design's own port defs, and makes a mirror
+       a root does not need); "Root of a memory map" and "Memory-mapped
+       bus" as switches on a port def.
+
+95. **The wire check passes two unconjugated ports of a bus with no
+    named mirror role** (found 12-03 while building step 9's root
+    wiring; older than it). A port def with no `conjugateOf` partner is
+    its own counterpart, so `connect a.csr to b.csr` with both typed
+    `AxiLite` (FpgaOne's bus, which uses `~AxiLite` for the other side)
+    fits in `core/ops.py` (interfaces_fit) and HA 2's wire check
+    (problems.js), though both ends drive the same signals. The VHDL
+    generator does catch it ("signals have the same direction on both
+    ends"). The drone is not affected: its buses have named roles
+    (Axi4LiteManager / Axi4LiteSubordinate). Fix: with no named roles,
+    a connect needs one end conjugated.
+
+96. **Readiness checks by goal** (the user, 12-03, step 10: "It seems
+    like HA (on the CLI) should be able to tell us what is missing based
+    on what we want to do ... I would like an agent would want something
+    like that too"). `ha check scaffold` lists what scaffolding needs,
+    each item done or not, with what is missing:
+
+        clocks assigned: done
+        resets assigned: done
+        memory map assigned: done
+        port defs created: Error
+           port def x is not defined
+
+    Found by the step 10 dry run: four ports inside IMUCTRLSUBSYSTEM with
+    no port def stop `ha scaffold` at the first one; the device chosen in
+    step 6 does not reach the scaffolder's answers (xczu19eg, the
+    template's default); six blocks need a core from a vendor or by hand.
+    Output for an agent and CI as well as a person (JSON; non-zero exit;
+    JUnit XML, the project's CI convention).
+
 Not a candidate: building the diagram up as paths are chosen. The user
 prefers the whole block diagram with the footprint lighting the next part.
 

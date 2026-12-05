@@ -379,6 +379,23 @@ def _all_port_attributes(model: _JsonModel, pdef: dict, seen: set) -> list[dict]
     return inherited + own
 
 
+def _bus_name(model: _JsonModel, pdef: dict) -> str:
+    """The port def whose signals a port carries: a port def that adds
+    nothing of its own and specializes one concrete port def (and abstract
+    marks, such as MemoryMapRoot: `AxiLiteRoot :> AxiLite, MemoryMapRoot`)
+    is that one, so it connects to that one's other end."""
+    while not pdef.get("attributes") and not pdef.get("items"):
+        names = [g.split("::")[-1] for g in pdef.get("specializes", [])]
+        generals = [
+            model.get(n, "portDefs", f"port def {pdef['name']}")[0] for n in names
+        ]
+        concrete = [g for g in generals if not g.get("isAbstract")]
+        if len(concrete) != 1:
+            break
+        pdef = concrete[0]
+    return pdef["name"]
+
+
 def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
     """Resolve a port usage into concrete signals (direction from this side, width)."""
     if "type" not in usage and EXCLUDE_FROM_HDL in _metadata_names(usage):
@@ -391,7 +408,7 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
     pname = usage["type"].split("::")[-1]
     pdef, _ = model.get(pname, "portDefs", f"{owner_path}.{usage['name']}")
     flip = bool(usage.get("conjugated"))
-    base = pname
+    base = _bus_name(model, pdef)
     if "conjugateOf" in pdef:  # SysML conjugation, written out: a role is ~base
         base = pdef["conjugateOf"].split("::")[-1]
         pdef, _ = model.get(base, "portDefs", f"port def {pname}")

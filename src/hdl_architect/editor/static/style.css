@@ -382,42 +382,6 @@ svg text {
   font-size: 10px;
   font-weight: 600;
 }
-.net {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
-  border-radius: 3px;
-  cursor: pointer;
-}
-.net:hover {
-  background: var(--bg);
-}
-.net.armed {
-  outline: 2px solid var(--armed);
-}
-.net .swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  flex: none;
-}
-.net .freq {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-}
-.net-m {
-  padding-left: 22px;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.net-m.loose {
-  padding-left: 8px;
-}
 .hint-s {
   color: var(--muted);
   font-size: 11px;
@@ -461,6 +425,26 @@ svg text {
 }
 .ct-node {
   stroke: #8795a8;
+}
+/* an opened subsystem in the clock tree: a frame, its title strip to click */
+.ct-frame {
+  stroke-width: 2;
+}
+.ct-head {
+  fill: transparent;
+  cursor: pointer;
+}
+.ct-edge-label {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.ct-edge-label.ct-frequency {
+  font-weight: 400;
+  fill: var(--muted);
+}
+.ct-toggle {
+  cursor: pointer;
 }
 .ct-edge {
   fill: none;
@@ -1225,8 +1209,88 @@ svg text {
   color: #ffffff;
   font-weight: 600;
 }
-/* the actions banner (actionsbanner.js) */
-#actionsBanner {
+/* the top bar's mode buttons (modes.js), lit while open; the Memory map
+   banner's Map and Define, lit while the view shows that tab */
+#top button.cur,
+#modeBanner button.mb-tab.cur {
+  background: var(--accent);
+  color: #ffffff;
+  border-color: var(--accent);
+}
+/* the Clocks & resets banner (clocksbanner.js) */
+.cb-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+}
+.cb-count,
+.cb-unassigned {
+  color: var(--muted);
+}
+.cb-done {
+  color: #15803d;
+}
+/* the Memory map banner (memorybanner.js) */
+.mb-root {
+  font-weight: 600;
+}
+.mb-problem {
+  color: #b91c1c;
+}
+.mb-counts {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--muted);
+}
+.mb-counts button.mb-count {
+  border: none;
+  background: none;
+  padding: 0 2px;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mb-counts .mb-count + .mb-count::before {
+  content: "· ";
+  color: var(--muted);
+}
+.mb-done {
+  color: #15803d;
+}
+/* assigning a net's sinks: the sheet dims but for the ports that can join */
+#canvas.assigning .wire,
+#canvas.assigning .comp,
+#canvas.assigning .port-type,
+#canvas.assigning .pair,
+#canvas.assigning .port-label:not(.lit),
+#canvas.assigning .net-tag:not(.lit),
+#canvas.assigning .port:not(.halo, .on-armed),
+#canvas.assigning .edge-port:not(.halo, .on-armed) {
+  opacity: 0.2;
+}
+/* the part usages' names stay readable (the user, 2026-12-02) */
+#canvas.assigning .comp-name {
+  fill: var(--ink);
+  font-weight: 600;
+}
+#canvas.assigning .comp-type {
+  opacity: 0.6;
+}
+#canvas.assigning .halo {
+  stroke-width: 2;
+  cursor: pointer;
+}
+#canvas.assigning .on-armed {
+  cursor: pointer;
+}
+#canvas.assigning .port-label.lit {
+  fill: var(--ink);
+  font-weight: 600;
+}
+/* the scenarios banner (actionsbanner.js) */
+#modeBanner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1236,7 +1300,7 @@ svg text {
   border-bottom: 1px solid var(--line);
   font-size: 12px;
 }
-#actionsBanner:empty {
+#modeBanner:empty {
   display: none;
 }
 .ab-none,
