@@ -39,7 +39,7 @@ function portRow(port) {
   return {
     port,
     name: model.portId(port),
-    type: model.unqualifiedName(port.type),
+    type: model.typeKey(port),
     note: portNote(port),
     problems: port.type ? [] : ["no port def yet"],
   };

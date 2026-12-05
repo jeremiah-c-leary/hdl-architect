@@ -116,7 +116,8 @@ function createProblems(form) {
   const problems = [];
   if (!NAME_RE.test(name))
     problems.push("A name is a letter, then letters, digits or _.");
-  else if (model.isDefined(name)) problems.push(`${name} exists already.`);
+  else if (packageTaken(name))
+    problems.push(`${name}: package ${packageFor(name)} exists already.`);
   if (!GROUP_RE.test(form.group.value.trim()))
     problems.push(
       "A group is folder names (letters, digits, _ or -) joined by /.",
@@ -133,6 +134,30 @@ function ipFolder(form) {
 function groupFolder(form) {
   const group = form.group.value.trim();
   return group ? `${form.root.value}/${group}` : form.root.value;
+}
+
+/**
+ * SPI_MASTER -> SpiMasterIp, AxiXbar -> AxiXbarIp: the IP's own package, as
+ * the server names it (core/ip_ops.py package_for). Names are scoped by
+ * package (decision 17), so only this package must be new, not the name.
+ */
+export function packageFor(name) {
+  const words = name.split(/[_\W]+/).filter((word) => word.length > 0);
+  return words.map(capitalized).join("") + "Ip";
+}
+
+function capitalized(word) {
+  const isCapitals = word === word.toUpperCase();
+  const rest = isCapitals ? word.slice(1).toLowerCase() : word.slice(1);
+  return word.charAt(0).toUpperCase() + rest;
+}
+
+/** Is the IP's package (packageFor) already in the model? */
+export function packageTaken(name) {
+  const wanted = packageFor(name);
+  return model
+    .allSysmlPackages()
+    .some((sysmlPackage) => model.nameOfPackage(sysmlPackage) === wanted);
 }
 
 export function folderName(name) {

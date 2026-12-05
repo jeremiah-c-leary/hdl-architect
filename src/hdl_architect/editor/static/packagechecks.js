@@ -76,7 +76,7 @@ function itemUsers(itemDef) {
 function typedItems(definition, itemDef) {
   const items = definition.items || definition.parameters || [];
   return items
-    .filter((item) => model.unqualifiedName(item.type) === itemDef)
+    .filter((item) => model.typeKey(item) === itemDef)
     .map((item) => `${definition.name}.${item.name}`);
 }
 
@@ -100,7 +100,7 @@ function interfaceRows() {
 function roleText(definition) {
   if (definition.isAbstract) return "family";
   if (definition.conjugateOf)
-    return `mirror of ${model.unqualifiedName(definition.conjugateOf)}`;
+    return `mirror of ${model.keyFor(definition.conjugateOf)}`;
   return "role";
 }
 
@@ -110,9 +110,7 @@ function portsTyped(portDefName) {
   for (const name of model.partDefNames())
     count += model
       .portsOfDef(name)
-      .filter(
-        (port) => model.unqualifiedName(port.type) === portDefName,
-      ).length;
+      .filter((port) => model.typeKey(port) === portDefName).length;
   return count;
 }
 
@@ -152,7 +150,7 @@ function actionProblems(items) {
 function performers(actionDef) {
   return partActionDefs().flatMap((name) =>
     performsOf(name)
-      .filter((perform) => model.unqualifiedName(perform.type) === actionDef)
+      .filter((perform) => model.typeKey(perform) === actionDef)
       .map((perform) => `${name} (${perform.name})`),
   );
 }
@@ -205,7 +203,7 @@ function performedItems(defName) {
 }
 
 function actionItemsOf(perform) {
-  const definition = model.definition(model.unqualifiedName(perform.type));
+  const definition = model.definition(model.typeKey(perform));
   return (definition && definition.parameters) || [];
 }
 

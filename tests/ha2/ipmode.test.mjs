@@ -119,15 +119,17 @@ test("Properties… on a port of the drawing sets the reset's active level", asy
   await page.keyboard.press("Escape");
 });
 
-test("Copy IP: a new version, its own action def renamed, sides kept", async () => {
-  // an action def of the IP's own, performed once (it goes in the IP's file)
+test("Copy IP: a new version, its own action def kept by name, sides kept", async () => {
+  // an action def of the IP's own, performed once (the IP owns it, 0.13)
   await E(
     page,
     "applyOp('add_part_action', {def: 'AxiXbar', action: 'Forward'})",
   );
   await saved(page);
   assert.deepEqual(
-    readModel(server.dir, IP_FILE).package.actionDefs.map((a) => a.name),
+    readModel(server.dir, IP_FILE).package.partDefs[0].actionDefs.map(
+      (a) => a.name,
+    ),
     ["Forward"],
   );
   await page.click('#modeBanner button:text-is("Copy IP")');
@@ -137,11 +139,10 @@ test("Copy IP: a new version, its own action def renamed, sides kept", async () 
     "dialog[open] input[placeholder^='e.g. AxiXbar_v2']",
   );
   await page.keyboard.type("AxiXbarV2");
-  const renamed = await E(
-    page,
-    "document.querySelector('dialog[open] .ipc-renames input').value",
+  assert.match(
+    await E(page, "document.querySelector('dialog[open]').innerText"),
+    /1 action defs, its own/,
   );
-  assert.equal(renamed, "AxiXbarV2_Forward");
   await page.keyboard.press("Enter");
   await waitFor(
     async () => /^IP AxiXbarV2/.test(await windowTitle()),
@@ -150,13 +151,14 @@ test("Copy IP: a new version, its own action def renamed, sides kept", async () 
   await saved(page);
   const copyFile = join("ip", "xbar", "axi_xbar_v2", "axi_xbar_v2.json");
   const copy = readModel(server.dir, copyFile).package;
+  // each IP's action defs are its own (decision 17): same name, no clash
   assert.deepEqual(
-    copy.actionDefs.map((a) => a.name),
-    ["AxiXbarV2_Forward"],
+    copy.partDefs[0].actionDefs.map((a) => a.name),
+    ["Forward"],
   );
   assert.deepEqual(
     copy.partDefs[0].performs.map((perform) => perform.type),
-    ["AxiXbarV2_Forward"],
+    ["Forward"],
   );
   const copyLayout = join(
     "ip",

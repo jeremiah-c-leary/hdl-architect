@@ -44,7 +44,7 @@ function usedItemDefs(defName) {
   const ports = model.portsOfDef(defName).flatMap(carriedItems);
   const actions = (model.partDef(defName).performs || []).flatMap(actionItems);
   const names = [...ports, ...actions]
-    .map((item) => model.unqualifiedName(item.type))
+    .map((item) => model.typeKey(item))
     .filter(Boolean);
   return [...new Set(names)];
 }
@@ -54,7 +54,7 @@ function carriedItems(port) {
 }
 
 function actionItems(perform) {
-  const definition = model.definition(model.unqualifiedName(perform.type));
+  const definition = model.definition(model.typeKey(perform));
   return (definition && definition.parameters) || [];
 }
 
@@ -91,9 +91,7 @@ function interfacesCarrying(itemDef) {
       model.definitionsOfKind(sysmlPackage, "portDefs"),
     )
     .filter((definition) =>
-      (definition.items || []).some(
-        (item) => model.unqualifiedName(item.type) === itemDef,
-      ),
+      (definition.items || []).some((item) => model.typeKey(item) === itemDef),
     )
     .map((definition) => definition.name);
 }
@@ -103,7 +101,7 @@ function isUsedByAnAction(itemDef) {
     .actionDefNames()
     .some((name) =>
       (model.definition(name).parameters || []).some(
-        (item) => model.unqualifiedName(item.type) === itemDef,
+        (item) => model.typeKey(item) === itemDef,
       ),
     );
 }

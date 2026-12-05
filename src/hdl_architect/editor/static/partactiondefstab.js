@@ -39,12 +39,16 @@ export function clearDrafts() {
 
 // ------------------------------------------------------------------ which action defs
 
-/** The action defs this part def performs (in its order), then the design's unused ones. */
+/**
+ * The action defs this part def performs (in its order), then its own unused
+ * ones (it owns them, schema 0.13), then the design's unused ones.
+ */
 export function actionDefNamesOf(defName) {
   const performed = performsOf(defName).map((perform) =>
-    model.unqualifiedName(perform.type),
+    model.typeKey(perform),
   );
-  const unused = designActionDefs().filter(
+  const candidates = [...ownedActionDefs(defName), ...designActionDefs()];
+  const unused = candidates.filter(
     (name) => !performed.includes(name) && isUnused(name),
   );
   return [...new Set([...performed, ...unused])];
@@ -61,13 +65,20 @@ function performsOf(defName) {
   return (definition && definition.performs) || [];
 }
 
+/** The action defs the part def owns, by the names lists show them under. */
+function ownedActionDefs(defName) {
+  const definition = model.partDef(defName);
+  const owned = (definition && definition.actionDefs) || [];
+  return owned.map((each) => model.keyOf(each));
+}
+
 function designActionDefs() {
   return model
     .designPackages()
     .flatMap((sysmlPackage) =>
       model.definitionsOfKind(sysmlPackage, "actionDefs"),
     )
-    .map((definition) => definition.name);
+    .map((definition) => model.keyOf(definition));
 }
 
 /** Nothing performs it and no action has a step of it. */
@@ -79,7 +90,7 @@ function isUnused(name) {
 function performersOf(actionDef) {
   return model.partDefNames().flatMap((defName) =>
     performsOf(defName)
-      .filter((perform) => model.unqualifiedName(perform.type) === actionDef)
+      .filter((perform) => model.typeKey(perform) === actionDef)
       .map((perform) => ({ defName, perform: perform.name })),
   );
 }
@@ -90,7 +101,7 @@ function stepUsers(actionDef) {
     .actionDefNames()
     .filter((name) =>
       (model.definition(name).actions || []).some(
-        (step) => model.unqualifiedName(step.type) === actionDef,
+        (step) => model.typeKey(step) === actionDef,
       ),
     );
 }
@@ -205,9 +216,7 @@ function itemRow(name, item) {
   row.dataset.item = item.name;
   row.append(dom.element("td", "", item.direction));
   row.append(dom.element("td", "", item.name));
-  row.append(
-    dom.element("td", "", model.unqualifiedName(item.type || "") || "⚠ none"),
-  );
+  row.append(dom.element("td", "", model.typeKey(item) || "⚠ none"));
   const action = dom.element("td");
   action.append(
     dom.button("✕", `Remove ${item.name} from ${name}`, () =>
@@ -378,7 +387,7 @@ function existingDialog(defName, fields) {
 /** [{label, names}]: the design's part action defs not on this part: other parts', then unused. */
 function existingChoices(defName) {
   const onPart = new Set(
-    performsOf(defName).map((perform) => model.unqualifiedName(perform.type)),
+    performsOf(defName).map((perform) => model.typeKey(perform)),
   );
   const candidates = partActionDefs().filter((name) => !onPart.has(name));
   const performedElsewhere = candidates.filter(
@@ -391,21 +400,33 @@ function existingChoices(defName) {
   ];
 }
 
-/** The design's action defs that are not scenarios (a sheet performs those, filed in groups). */
+/**
+ * The design's action defs that are not scenarios (a sheet performs those,
+ * filed in groups): its packages', and the ones its part defs own.
+ */
 function partActionDefs() {
-  return model
+  const inPackages = model
     .designPackages()
-    .flatMap((sysmlPackage) => sysmlPackage.model.package.actionDefs || [])
-    .map((definition) => definition.name)
+    .flatMap((sysmlPackage) => sysmlPackage.model.package.actionDefs || []);
+  return [...inPackages, ...ownedByParts()]
+    .map((definition) => model.keyOf(definition))
     .filter(
       (name) => !performersOf(name).some((each) => model.isSheet(each.defName)),
     );
 }
 
+function ownedByParts() {
+  return model
+    .partDefNames()
+    .filter((name) => !model.isSheet(name))
+    .flatMap((name) => model.partDef(name).actionDefs || []);
+}
+
 /** forwardWrite, then forwardWrite_2, ... (a name this part does not use). */
 function suggestedName(defName, actionDef) {
   if (!actionDef) return "";
-  const base = actionDef.charAt(0).toLowerCase() + actionDef.slice(1);
+  const bare = model.unqualifiedName(actionDef); // Tmp117::ShareMe -> shareMe
+  const base = bare.charAt(0).toLowerCase() + bare.slice(1);
   let name = base;
   for (let number = 2; !isFreePerformName(defName, name); number += 1)
     name = `${base}_${number}`;

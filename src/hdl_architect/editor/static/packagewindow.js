@@ -211,6 +211,6 @@ function partUsageOf(defName) {
   if (!sheet) return defName;
   const part = model
     .partsOf(sheet)
-    .find((each) => model.unqualifiedName(each.type) === defName);
+    .find((each) => model.typeKey(each) === defName);
   return part ? part.name : defName;
 }

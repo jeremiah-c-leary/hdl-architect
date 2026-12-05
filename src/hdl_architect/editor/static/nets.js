@@ -8,7 +8,7 @@ import {
   partsOf,
   portDef,
   portsOfDef,
-  unqualifiedName,
+  typeKey,
   wiresOf,
 } from "./model.js";
 import { hasPortLayout, portLayout, sheetLayout } from "./layout.js";
@@ -50,7 +50,7 @@ export function portUsage(D, end) {
 export function globalInfo(D, end) {
   // {cat, source} or null; source as seen inside sheet D
   const u = portUsage(D, end);
-  const g = u && u.type && GLOBAL_DEFS[unqualifiedName(u.type)];
+  const g = u && u.type && GLOBAL_DEFS[typeKey(u)];
   if (!g) return null;
   let dir = u.conjugated ? (g[1] === "in" ? "out" : "in") : g[1];
   return {
@@ -73,7 +73,7 @@ export function globalEnds(D) {
     if (globalInfo(D, e)) out.push(e);
   }
   for (const part of partsOf(D))
-    for (const p of portsOfDef(unqualifiedName(part.type))) {
+    for (const p of portsOfDef(typeKey(part))) {
       const e = { kind: "part", part: part.name, port: p.name };
       if (globalInfo(D, e)) out.push(e);
     }
@@ -131,7 +131,7 @@ export function fmtHz(f) {
 }
 // ---- pairing: a SYSREF or a synchronous reset is sampled by one of its block's clock ports
 export function catOfUsage(u) {
-  const g = u && u.type && GLOBAL_DEFS[unqualifiedName(u.type)];
+  const g = u && u.type && GLOBAL_DEFS[typeKey(u)];
   return g ? g[0] : null;
 }
 export function hasAttr(type, name) {
@@ -371,7 +371,7 @@ function netAbove(armed, fromSheet, toSheet) {
     .filter((end) => end.kind === "edge")
     .map((end) => end.port);
   const subsystems = partsOf(toSheet).filter(
-    (part) => unqualifiedName(part.type) === fromSheet,
+    (part) => typeKey(part) === fromSheet,
   );
   const ends = subsystems.flatMap((part) =>
     edgePorts.map((port) => ({ kind: "part", part: part.name, port })),

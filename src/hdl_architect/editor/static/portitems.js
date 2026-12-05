@@ -25,7 +25,7 @@ function itemsSeen(name, seen) {
 /** The port def of that name, marked seen; null if none, or seen already. */
 function unseenPortDef(name, seen) {
   if (!name) return null;
-  const definition = model.portDef(model.unqualifiedName(name));
+  const definition = model.portDef(model.keyFor(name));
   if (!definition || seen.has(definition.name)) return null;
   seen.add(definition.name);
   return definition;
@@ -56,10 +56,10 @@ export function portItems(port) {
 
 /** The driving role of an interface: the base of a mirror, else itself. */
 export function drivingRole(portDefName) {
-  const definition = model.portDef(model.unqualifiedName(portDefName));
+  const definition = model.portDef(model.keyFor(portDefName));
   if (definition && definition.conjugateOf)
-    return model.unqualifiedName(definition.conjugateOf);
-  return model.unqualifiedName(portDefName);
+    return model.keyFor(definition.conjugateOf);
+  return model.keyFor(portDefName);
 }
 
 /** "csr.write": the port end a performed action's item uses, from the part def's flows; "" if none. */
@@ -99,7 +99,7 @@ function attributesThrough(definition, seen) {
   if (!definition || seen.has(definition.name)) return [];
   seen.add(definition.name);
   const fromGenerals = (definition.specializes || []).flatMap((general) =>
-    attributesThrough(model.portDef(model.unqualifiedName(general)), seen),
+    attributesThrough(model.portDef(model.keyFor(general)), seen),
   );
   const own = (definition.attributes || []).map((attribute) => ({
     ...attribute,

@@ -4,13 +4,13 @@
 //
 //   Copy axi4lite_xbar_s1_m2
 //   Name   [axi4lite_xbar_s1_m3]          Group [axi4lite]
-//   Copied: 5 port usages and their sides · 8 perform actions · kind Rtl
-//   Its action defs, renamed (names are global):
-//     ForwardReadRequest  → [axi4lite_xbar_s1_m3_ForwardReadRequest]
+//   Copied: 5 port usages and their sides · 8 perform actions ·
+//           2 action defs, its own · kind Rtl
 //   Folder: ip/axi4lite/axi4lite_xbar_s1_m3                [Cancel] [Copy]
 //
-// A new name follows the IP's name as it is typed, until it is edited. The
-// copy's port sides are the original's; its window opens on its drawing.
+// Its action defs keep their names: the copy owns them (names are scoped by
+// package and part def, decision 17). The copy's port sides are the
+// original's; its window opens on its drawing.
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
 import * as formDialog from "./formdialog.js";
@@ -50,7 +50,6 @@ function copyForm(list, source) {
     root: dom.picker(roots, where.root || roots[0][0]),
     name: dom.input(`e.g. ${source}_v2`, ""),
     group: dom.input("e.g. xbar (may be empty)", where.group),
-    renames: ownActionDefs(source).map(renameField),
     folder: dom.element("div", "hint-s ip-folder", ""),
     problem: dom.element("div", "mm-dlg-problem", ""),
     rootCount: roots.length,
@@ -66,30 +65,23 @@ function sourceFolder(list, source) {
   return { root: root ? root.folder : "", group: entry.group };
 }
 
-/** The action defs in the IP's package that it performs: its own. */
-function ownActionDefs(source) {
+/** How many action defs come with the copy: the ones it owns, and its package's it performs. */
+function ownActionDefCount(source) {
+  const definition = model.partDef(source);
   const performed = new Set(
-    (model.partDef(source).performs || []).map((perform) =>
-      model.unqualifiedName(perform.type),
-    ),
+    (definition.performs || []).map((perform) => model.typeKey(perform)),
   );
-  const actionDefs = model.packageOf(source).model.package.actionDefs || [];
-  return actionDefs
-    .map((action) => action.name)
-    .filter((name) => performed.has(name));
-}
-
-function renameField(old) {
-  const field = dom.input("a new name", "");
-  field.dataset.old = old;
-  field.oninput = () => (field.dataset.edited = "yes");
-  return field;
+  const inPackage = model.packageOf(source).model.package.actionDefs || [];
+  const performedThere = inPackage.filter((action) =>
+    performed.has(model.keyOf(action)),
+  );
+  return (definition.actionDefs || []).length + performedThere.length;
 }
 
 function copyDialog(form) {
   return {
     title: `Copy ${form.source}`,
-    hint: "Another version of this IP, in a folder of its own. Names are global, so its own action defs get new names.",
+    hint: "Another version of this IP, in a folder of its own. Its action defs come with it, under the same names.",
     body: copyBody(form),
     canSave: () => copyProblems(form).length === 0,
     focus: form.name,
@@ -105,7 +97,6 @@ function copyBody(form) {
   body.push(formDialog.labelled("Name ", form.name));
   body.push(formDialog.labelled("Group ", form.group));
   body.push(dom.element("div", "hint-s", copiedText(form.source)));
-  if (form.renames.length) body.push(renamesBlock(form));
   body.push(form.folder, form.problem);
   return body;
 }
@@ -115,22 +106,13 @@ function copiedText(source) {
   const ports = (definition.ports || []).length;
   const performs = (definition.performs || []).length;
   const kind = model.kindOf(source) || "no kind";
-  return `Copied: ${ports} port usages and their sides · ${performs} perform actions · kind ${kind}`;
+  const actions = ownActionDefCount(source);
+  return `Copied: ${ports} port usages and their sides · ${performs} perform actions · ${actions} action defs, its own · kind ${kind}`;
 }
 
-function renamesBlock(form) {
-  const block = dom.element("div", "ipc-renames");
-  block.append(dom.element("div", "hint-s", "Its action defs, renamed:"));
-  for (const field of form.renames)
-    block.append(formDialog.labelled(`${field.dataset.old} → `, field));
-  return block;
-}
-
-/** The folder, the new names that follow the IP's name, and what is wrong. */
+/** The folder, and what is wrong. */
 function showCopyState(form) {
   const name = form.name.value.trim();
-  for (const field of form.renames)
-    if (!field.dataset.edited) field.value = `${name}_${field.dataset.old}`;
   form.folder.textContent = `Folder: ${copyFolder(form)}/${ipDialogs.folderName(name)}`;
   formDialog.showProblems(form.problem, copyProblems(form));
 }
@@ -146,33 +128,22 @@ function copyProblems(form) {
   const problems = nameProblems(form.name.value.trim(), "The IP's name");
   if (!ipDialogs.GROUP_RE.test(form.group.value.trim()))
     problems.push("A group is folder names joined by /.");
-  for (const field of form.renames)
-    problems.push(...nameProblems(field.value.trim(), field.dataset.old));
-  if (hasRepeats(form)) problems.push("Two new names are the same.");
   return problems;
 }
 
 function nameProblems(name, what) {
   if (!ipDialogs.NAME_RE.test(name))
     return [`${what}: a letter, then letters, digits or _.`];
-  if (model.isDefined(name)) return [`${what}: ${name} exists already.`];
+  if (ipDialogs.packageTaken(name))
+    return [`${what}: package ${ipDialogs.packageFor(name)} exists already.`];
   return [];
 }
 
-function hasRepeats(form) {
-  const names = [form.name, ...form.renames].map((field) => field.value.trim());
-  return new Set(names).size !== names.length;
-}
-
 function copyArgs(form) {
-  const renames = {};
-  for (const field of form.renames)
-    renames[field.dataset.old] = field.value.trim();
   return {
     def: form.source,
     name: form.name.value.trim(),
     folder: copyFolder(form),
-    renames,
   };
 }
 

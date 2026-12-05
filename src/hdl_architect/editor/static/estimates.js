@@ -64,8 +64,7 @@ function isRollUp(defName) {
 function currentCounts(defName) {
   const attributes = model.partDef(defName).attributes || [];
   const estimate = attributes.find(
-    (attribute) =>
-      model.unqualifiedName(attribute.type) === latestReport.family,
+    (attribute) => model.typeKey(attribute) === latestReport.family,
   );
   if (!estimate) return null;
   return estimate.redefines || {};

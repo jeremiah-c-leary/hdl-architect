@@ -84,14 +84,23 @@ async function settled() {
   await E(page, "refreshActions()");
 }
 
-/** An action def, wherever it is: a new one goes in its performer's package. */
+/** An action def, wherever it is: a new one is owned by its performer (schema 0.13). */
 function actionDef(name) {
   for (const file of readdirSync(server.dir).filter(isModelFile)) {
-    const defs = readModel(server.dir, file).package.actionDefs || [];
-    const found = defs.find((def) => def.name === name);
+    const found = actionDefsIn(readModel(server.dir, file).package).find(
+      (def) => def.name === name,
+    );
     if (found) return found;
   }
   return undefined;
+}
+
+/** A package's action defs, and its part defs' own. */
+function actionDefsIn(sysmlPackage) {
+  const owned = (sysmlPackage.partDefs || []).flatMap(
+    (part) => part.actionDefs || [],
+  );
+  return [...(sysmlPackage.actionDefs || []), ...owned];
 }
 
 function isModelFile(file) {

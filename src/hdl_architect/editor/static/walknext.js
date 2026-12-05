@@ -95,9 +95,8 @@ function performedLabel(defName, choice) {
 function performCount(defName, actionDef) {
   const definition = model.partDef(defName);
   const performs = (definition && definition.performs) || [];
-  return performs.filter(
-    (perform) => model.unqualifiedName(perform.type) === actionDef,
-  ).length;
+  return performs.filter((perform) => model.typeKey(perform) === actionDef)
+    .length;
 }
 
 /** The action defs the part def performs that come in by `port`, one per exit. */
@@ -133,7 +132,7 @@ function comesInBy(flows, performName, end) {
 
 /** The ports the perform's items leave by: `flow from perform.item to port.item;`. */
 function exitsOf(defName, flows, perform) {
-  const actionDef = model.unqualifiedName(perform.type);
+  const actionDef = model.typeKey(perform);
   const performedAs = perform.name;
   const ports = new Set(model.portsOfDef(defName).map(model.portId));
   const exits = flows

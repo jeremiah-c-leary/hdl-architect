@@ -139,9 +139,7 @@ function insideCount(sheet, seen) {
 }
 
 function subsystemsOn(sheet) {
-  const defNames = model
-    .partsOf(sheet)
-    .map((part) => model.unqualifiedName(part.type));
+  const defNames = model.partsOf(sheet).map((part) => model.typeKey(part));
   return defNames.filter(
     (name) => model.partDef(name) && model.partsOf(name).length,
   );
