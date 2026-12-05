@@ -3,7 +3,7 @@
 // def (the user, 2026-11-30: a flat list, "keep the order on the part"):
 //
 //   Port          Port def
-//   clk           ClockIn            a clock (net)     [Rename…] [Change…] [✕]
+//   clk           ClockIn            a clock (net)     [Rename…] [Change…] [Properties…] [✕]
 //   timestamp1    TimeStampSource                      [Rename…] [Change…] [✕]
 //   [+ Port usage]
 //
@@ -97,6 +97,11 @@ function buttonsCell(defName, row) {
     ),
     dom.button("Change…", `The port def of ${row.name}`, () =>
       changePortDef(defName, row),
+    ),
+    dom.button(
+      "Properties…",
+      `${row.name}'s settings (a reset's active level, ...) and description`,
+      () => portDialogs.portProperties(defName, row.name),
     ),
     dom.button("✕", `Delete the port ${row.name} and its wires`, () =>
       deletePort(defName, row),

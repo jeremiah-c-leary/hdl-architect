@@ -1,0 +1,11 @@
+CAPI=2:
+name: acme:ip:spi_master:0.1.0
+description: SPI_MASTER (UserIp). Existing IP, instantiated as it is; list its files.
+filesets:
+  rtl:
+    # The IP's HDL files, in compile order, e.g. rtl/spi_master.vhd
+    files: [rtl/spi_master_axi.vhd]
+    file_type: vhdlSource-2008
+    logical_name: spi_master_lib
+targets:
+  default: {filesets: [rtl]}

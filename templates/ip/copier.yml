@@ -1,0 +1,6 @@
+_answers_file: .copier-answers.yml
+name:         {type: str, help: part def name in the model (a UserIp)}
+entity:       {type: str, help: folder and core name (snake case)}
+vendor:       {type: str, default: acme}
+library:      {type: str, default: ip, help: the IP collection's library in core names}
+logical_name: {type: str, help: VHDL library the IP is compiled into}

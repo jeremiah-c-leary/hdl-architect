@@ -48,7 +48,7 @@ from hdl_architect.core.ops import (
 )
 
 # Part kinds that are IP: they bring their own performed actions.
-IP_KINDS = {"VendorIp", "HardMacro"}
+IP_KINDS = {"VendorIp", "UserIp", "HardMacro"}
 DIRECTIONS = ("in", "out")
 
 

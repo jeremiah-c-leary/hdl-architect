@@ -553,6 +553,7 @@ KINDS = {
     "Container",
     "Rtl",
     "VendorIp",
+    "UserIp",
     "HardMacro",
     "RegisterFile",
     "FpgaComponent",
@@ -1411,7 +1412,8 @@ def operations() -> dict:
     """Every operation: this module's, the performed actions' (action_ops,
     action_links, action_hops, action_walk and action_groups; a part def's
     own, part_actions), the address map's
-    (address_ops) and the interfaces' (interface_ops). They build on this
+    (address_ops), the interfaces' (interface_ops) and user IP's (ip_ops).
+    They build on this
     module, so they are imported here, when first needed."""
     from hdl_architect.core.action_groups import GROUP_OPERATIONS
     from hdl_architect.core.action_hops import HOP_OPERATIONS
@@ -1421,6 +1423,7 @@ def operations() -> dict:
     from hdl_architect.core.action_ops import ACTION_OPERATIONS
     from hdl_architect.core.action_walk import WALK_OPERATIONS
     from hdl_architect.core.interface_ops import INTERFACE_OPERATIONS
+    from hdl_architect.core.ip_ops import IP_OPERATIONS
 
     return {
         **OPERATIONS,
@@ -1432,6 +1435,7 @@ def operations() -> dict:
         **PART_ACTION_OPERATIONS,
         **ADDRESS_OPERATIONS,
         **INTERFACE_OPERATIONS,
+        **IP_OPERATIONS,
     }
 
 

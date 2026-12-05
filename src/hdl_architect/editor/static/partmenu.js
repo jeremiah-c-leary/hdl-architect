@@ -15,8 +15,9 @@ import * as partActionsWindow from "./partactionswindow.js";
 import * as portDialogs from "./portdialogs.js";
 import * as state from "./state.js";
 
-/** Kinds that are not offered: a part def is never just one of these. */
-const HIDDEN_KINDS = new Set(["FpgaComponent", "Container"]);
+/** Kinds that are not offered: a part def is never just one of these, and
+ * a UserIp is made by `ha new-ip`, in a folder of its own (the IP trial). */
+const HIDDEN_KINDS = new Set(["FpgaComponent", "Container", "UserIp"]);
 
 export function partMenu(event, sheet, part) {
   const component = { sheet, part, def: model.partType(sheet, part) };

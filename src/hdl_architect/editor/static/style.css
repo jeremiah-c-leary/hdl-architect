@@ -1639,3 +1639,67 @@ svg text {
   flex: 1;
   width: auto;
 }
+/* IP mode (ipbanner.js, ipdialogs.js, ipdrawing.js; the user, 2026-12-04) */
+.ib-folders {
+  color: var(--muted);
+}
+.ip-radio {
+  display: block;
+  margin: 4px 0;
+}
+.ip-folder {
+  margin-top: 6px;
+  font-family: monospace;
+}
+.ipd {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 16px;
+  align-items: stretch;
+  margin: 8px 0 14px;
+}
+.ipd-side {
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  padding: 6px 8px;
+  min-height: 120px;
+}
+.ipd-head {
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.ipd-port {
+  display: flex;
+  gap: 10px;
+  padding: 2px 4px;
+  border-radius: 3px;
+  cursor: context-menu;
+}
+.ipd-port:hover {
+  background: var(--panel);
+}
+.ipd-name {
+  font-weight: 600;
+}
+.ipd-type {
+  color: var(--muted);
+}
+.ipd-right .ipd-port {
+  justify-content: flex-end;
+}
+.ipd-tip {
+  margin-top: 6px;
+}
+.ipd-block {
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 10px 16px;
+  min-width: 160px;
+  text-align: center;
+  align-self: center;
+}
+.ipc-renames {
+  margin: 6px 0;
+}

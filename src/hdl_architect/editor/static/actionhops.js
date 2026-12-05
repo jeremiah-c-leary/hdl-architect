@@ -19,7 +19,7 @@ const SOURCE = "source";
 const INGRESS = "in";
 const EGRESS = "out";
 /** Part kinds that bring their own actions (core/action_ops.py, IP_KINDS). */
-const IP_KINDS = new Set(["VendorIp", "HardMacro"]);
+const IP_KINDS = new Set(["VendorIp", "UserIp", "HardMacro"]);
 
 /** The performed action the table shows, and how to draw the table again. */
 const table = { action: null, redraw: () => {} };
