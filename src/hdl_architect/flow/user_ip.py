@@ -75,7 +75,9 @@ def make_ip_folder(definition: str, folder: Path, settings: dict) -> int:
     docs = read_model_files(settings["paths"])
     model = ops.Model(docs)
     try:
-        result = make_user_ip(model, definition, str(model_file), package_for(definition))
+        result = make_user_ip(
+            model, definition, str(model_file), package_for(definition)
+        )
     except ops.OpError as error:
         print(f"refused ({error.code}): {error.message}", file=sys.stderr)
         return 1

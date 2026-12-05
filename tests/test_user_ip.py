@@ -48,7 +48,11 @@ def design(tmp_path):
     top["parts"] = [{"name": "spi", "type": "SPI_MASTER"}]
     top["bindings"] = [{"ends": [p["name"], f"spi.{p['name']}"]} for p in PORTS]
     package["partDefs"].append(
-        {"name": "SPI_MASTER", "specializes": ["Rtl"], "ports": [dict(p) for p in PORTS]}
+        {
+            "name": "SPI_MASTER",
+            "specializes": ["Rtl"],
+            "ports": [dict(p) for p in PORTS],
+        }
     )
     write_model_file(path, doc)
     return tmp_path
@@ -177,7 +181,9 @@ def test_a_new_name_makes_an_empty_user_ip(design):
     model = ops.Model(docs)
     file_id = str(design / "ip/new_spi/new_spi.json")
     result = ops.run(
-        model, "make_user_ip", {"def": "NEW_SPI", "file": file_id, "package": "NewSpiIp"}
+        model,
+        "make_user_ip",
+        {"def": "NEW_SPI", "file": file_id, "package": "NewSpiIp"},
     )
     assert result.changed == [file_id]
     package = docs[file_id]["package"]
