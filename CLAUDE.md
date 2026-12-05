@@ -190,9 +190,10 @@ review.
   (Subsystem/Fpga) VHDL by hand.
 - Three kinds of HDL, by owner:
   - Container (Subsystem, Fpga, FpgaPart): generated, overwritten every run.
-  - RegisterFile: the model owns its ports; PeakRDL owns its register
-    logic. How the two are joined is OPEN (`HANDOFF.md`). Until decided,
-    the VHDL generator writes a skeleton.
+  - RegisterFile: the model owns its ports (design signals); the HDL is
+    owned like Rtl: a skeleton once, then the designer's, who joins the
+    registers (PeakRDL or otherwise) to the ports (decision 16). Never
+    overwrite it unless the user asks.
   - Rtl (leaf): written once as a skeleton, then the designer's. Never
     overwrite it unless the user asks.
 - Only `core/model.py` reads model files (HA 2's server writes them through
