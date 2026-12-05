@@ -765,9 +765,8 @@ def add_part(
     _check_part_name(sheet, name)
     if (kind is None) == (def_name is None):
         raise OpError("bad_request", "give either a kind or a part def")
-    if def_name is not None:
-        model.part_def(def_name)
-        type_ = short(def_name)
+    if def_name is not None:  # written as short as it can be (decision 17)
+        type_ = model.reference(model.part_def(def_name)[2], sheet)
     else:
         if short(kind) not in KINDS or kind not in model.part_defs:
             raise OpError("not_found", f"no kind {kind}")
@@ -891,7 +890,7 @@ def set_part_def(
     file, pkg, sheet = model.part_def(sheet_name)
     part = _part(sheet, part_name)
     _, _, new_def = model.part_def(def_name)
-    part["type"] = short(def_name)
+    part["type"] = model.reference(new_def, sheet)
     model.ensure_part_import(pkg, def_name)
     have = {ident(u) for u in new_def.get("ports", [])}
     dead = (

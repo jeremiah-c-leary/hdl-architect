@@ -306,3 +306,18 @@ def test_one_crossbars_action_def_is_not_used_by_the_other(crossbars):
     assert result.notes[-1] == "Deleted action def ForwardRead."
     assert "actionDefs" not in model.part_def("XbarM2")[2]
     assert model.part_def("XbarM3")[2]["actionDefs"] == [{"name": "ForwardRead"}]
+
+
+def test_a_part_of_one_of_two_uarts_is_written_qualified(libraries):
+    from hdl_architect.core import ops
+    from hdl_architect.core.files import read_model_files
+
+    write_package(libraries, top("Design", [], ["user_lib::*", "vendor_lib::*"]))
+    model = ops.Model(read_model_files([libraries]))
+    args = {"sheet": "Top", "name": "u0", "def": "vendor_lib::uart"}
+    assert ops.run(model, "add_part", args).data == {"type": "vendor_lib::uart"}
+    args = {"sheet": "Top", "part": "u0", "def": "user_lib::uart"}
+    ops.run(model, "set_part_def", args)
+    assert model.part_def("Top")[2]["parts"] == [
+        {"name": "u0", "type": "user_lib::uart"}
+    ]
