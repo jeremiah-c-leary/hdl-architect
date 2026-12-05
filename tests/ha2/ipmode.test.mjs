@@ -108,6 +108,25 @@ test("a port added on the right side is drawn and saved there", async () => {
   );
 });
 
+test("[+ Port] under the left ports adds one there", async () => {
+  await page.click('.ipd-left .ipd-add:text-is("+ Port")');
+  await page.click('.mi:text-is("AXI4Lite")');
+  await page.click('.mi:text-is("Axi4LiteManager")');
+  await page.waitForSelector("dialog[open]");
+  await page.fill("dialog[open] input[placeholder='name']", "m0");
+  await page.keyboard.press("Enter");
+  await waitFor(
+    async () => (await sideText("left")).includes("m0"),
+    "m0 drawn",
+  );
+  await saved(page);
+  assert.equal(readModel(server.dir, IP_LAYOUT).ports.AxiXbar.m0.side, "left");
+  assert.equal(
+    await E(page, "document.querySelectorAll('.ipd-add').length"),
+    2,
+  );
+});
+
 test("Properties… on a port of the drawing sets the reset's active level", async () => {
   await page.click('.ipd-left .ipd-port:has-text("rst")', { button: "right" });
   await page.click('#menu .mi:has-text("Properties…")');
