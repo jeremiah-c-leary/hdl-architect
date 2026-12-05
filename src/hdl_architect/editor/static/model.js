@@ -339,6 +339,18 @@ export function ownerOf(name) {
 }
 
 /**
+ * A definition's name as written from inside part def `context` (its key),
+ * for a window about that part def: its own definitions bare, anything else
+ * qualified only as much as it must be there (`DroneControl::ForwardWrite`
+ * when the part def owns a ForwardWrite of its own).
+ */
+export function nameFrom(name, context) {
+  const entry = entryFor(name);
+  if (!entry) return name;
+  return referenceTo(entry.qualified, scopeOf(context));
+}
+
+/**
  * A definition's qualified name (`Tmp117Ip::Tmp117::ShareMe`), to send to
  * the server, which then means exactly it; the name itself if none.
  */
