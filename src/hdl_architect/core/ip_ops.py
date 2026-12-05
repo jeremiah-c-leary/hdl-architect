@@ -212,7 +212,9 @@ def import_where_used(model: Model, def_name: str) -> set[str]:
     changed = set()
     for file_id, package, owner in list(model.part_defs.values()):
         if any(short(p["type"]) == def_name for p in owner.get("parts", [])):
-            model.ensure_part_import(model.file_package.get(id(package), package), def_name)
+            model.ensure_part_import(
+                model.file_package.get(id(package), package), def_name
+            )
             changed.add(file_id)
     return changed
 
