@@ -6,8 +6,9 @@
 //   │ rst   ResetIn       │  │ Rtl                │  │                     │
 //   └─────────────────────┘  └────────────────────┘  └─────────────────────┘
 //
-// Right-click a side: Add a port ▸ family ▸ port def (the library's, then
-// the IP's own), or New interface… (made in the IP's folder). Right-click a
+// [+ Port] under a side's ports (or right-click the side): family ▸ port def
+// (the library's, then the IP's own), or New interface… (made in the IP's
+// folder). Right-click a
 // port: Move to the other side, Delete. Sides are kept in the IP's layout
 // file, as a part's are; every change saves in the IP's folder.
 import * as dom from "./dom.js";
@@ -43,11 +44,29 @@ function sideColumn(def, side, redraw) {
   column.append(dom.element("div", "ipd-head", `${side} ports`));
   for (const port of portsOnSide(def, side))
     column.append(portLine(def, port, redraw));
-  column.append(
-    dom.element("div", "hint-s ipd-tip", "right-click: add a port"),
-  );
+  column.append(addPortButton({ def, side, redraw }));
   column.oncontextmenu = (event) => sideMenu(event, { def, side, redraw });
   return column;
+}
+
+/** [+ Port]: the Add a port menu, opened just below the button. */
+function addPortButton(place) {
+  const button = dom.button(
+    "+ Port",
+    `Add a port on the ${place.side} side of ${place.def}`,
+    () => openAddPortMenu(button, place),
+  );
+  button.classList.add("ipd-add");
+  button.dataset.side = place.side;
+  return button;
+}
+
+function openAddPortMenu(button, place) {
+  const box = button.getBoundingClientRect();
+  menus.menu(box.left, box.bottom, [
+    { head: `Add a port on the ${place.side} of ${place.def}` },
+    ...familyEntries(place),
+  ]);
 }
 
 /** The ports drawn on `side`, top to bottom. */
