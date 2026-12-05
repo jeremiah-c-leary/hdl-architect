@@ -300,7 +300,8 @@ function addItem(name, draft, itemDef) {
   if (!itemDef) return;
   discardDraft(name, draft);
   const taken = new Set(itemsOf(name).map((item) => item.name));
-  const base = itemDef.charAt(0).toLowerCase() + itemDef.slice(1);
+  const bare = model.unqualifiedName(itemDef);
+  const base = bare.charAt(0).toLowerCase() + bare.slice(1);
   let itemName = base;
   for (let number = 2; taken.has(itemName); number += 1)
     itemName = `${base}_${number}`;
@@ -434,6 +435,7 @@ function suggestedName(defName, actionDef) {
   if (!actionDef) return "";
   const bare = model.unqualifiedName(actionDef); // Tmp117::ShareMe -> shareMe
   const base = bare.charAt(0).toLowerCase() + bare.slice(1);
+  if (!state.NAME_RE.test(base)) return ""; // never legal: no suggestion (no endless loop)
   let name = base;
   for (let number = 2; !isFreePerformName(defName, name); number += 1)
     name = `${base}_${number}`;
