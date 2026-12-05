@@ -222,9 +222,7 @@ def test_create_ip_refuses_a_taken_or_bad_name(design):
     docs = read_model_files([design])
     for name in (TOP, "2fast", ""):
         with pytest.raises(OpError):
-            ops.run(
-                ops.Model(docs), "create_ip", {"name": name, "folder": str(design)}
-            )
+            ops.run(ops.Model(docs), "create_ip", {"name": name, "folder": str(design)})
 
 
 def test_ip_paths_join_the_model_paths(tmp_path):
@@ -235,7 +233,10 @@ def test_ip_paths_join_the_model_paths(tmp_path):
     )
     settings, _ = config.load(tmp_path / "ha.toml")
     paths = [Path(p).resolve() for p in settings["model"]["paths"]]
-    assert paths == [(tmp_path / "design").resolve(), (tmp_path.parent / "shared_ip").resolve()]
+    assert paths == [
+        (tmp_path / "design").resolve(),
+        (tmp_path.parent / "shared_ip").resolve(),
+    ]
 
 
 def test_server_lists_ip_and_creates_its_folder(design):
@@ -246,7 +247,12 @@ def test_server_lists_ip_and_creates_its_folder(design):
     store = Store([design], [ip_root])
     bases = {p["file"]: p["version"] for p in store.scan()}
     code, answer = store.apply_op(
-        {"op": "create_ip", "name": "AxiXbar", "folder": f"{ip_root}/xbar", "bases": bases}
+        {
+            "op": "create_ip",
+            "name": "AxiXbar",
+            "folder": f"{ip_root}/xbar",
+            "bases": bases,
+        }
     )
     assert code == 200, answer
     assert (ip_root / "xbar" / "axi_xbar" / "axi_xbar.json").is_file()
@@ -259,7 +265,9 @@ def xbar_ip(design: Path) -> dict:
     """An IP with an own action def, performed twice, and a flow."""
     docs = read_model_files([design])
     folder = str(design / "ip" / "xbar")
-    result = ops.run(ops.Model(docs), "create_ip", {"name": "XBAR_S1_M2", "folder": folder})
+    result = ops.run(
+        ops.Model(docs), "create_ip", {"name": "XBAR_S1_M2", "folder": folder}
+    )
     package = docs[result.data["file"]]["package"]
     package["actionDefs"] = [{"name": "Forward"}]
     package["partDefs"][0]["performs"] = [

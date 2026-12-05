@@ -155,7 +155,9 @@ def check_renames(model: Model, own: list[dict], renames: dict) -> None:
 
 def check_new_definition_name(model: Model, name: str) -> None:
     if not NAME_RE.match(name or ""):
-        raise OpError("bad_name", f"{name!r}: a name is a letter, then letters, digits or _")
+        raise OpError(
+            "bad_name", f"{name!r}: a name is a letter, then letters, digits or _"
+        )
     if any(name in index for index in definition_indexes(model)):
         raise OpError("exists", f"{name} is already the name of a definition")
 
@@ -194,7 +196,9 @@ def shares_definitions(package: dict, definition: dict, own: list[dict]) -> bool
 
 def check_ip_name(model: Model, name: str) -> None:
     if not NAME_RE.match(name or ""):
-        raise OpError("bad_name", f"{name!r}: a name is a letter, then letters, digits or _")
+        raise OpError(
+            "bad_name", f"{name!r}: a name is a letter, then letters, digits or _"
+        )
     check_new_definition_name(model, name)
 
 
