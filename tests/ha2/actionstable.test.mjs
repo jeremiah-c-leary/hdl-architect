@@ -487,9 +487,35 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
       "[...document.querySelectorAll('[data-action-def=GetTemp] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
     );
     await page.selectOption('[data-role="GetTemp|newDirection"]', direction);
+    // only what ethernet's ports carry that way, each with its ports
+    assert.ok(
+      (await itemDefChoices()).includes(
+        direction === "in" ? "Axi4LiteRead  (cmd)" : "Irq  (Interrupt)",
+      ),
+    );
     await page.selectOption('[data-role="GetTemp|newItemDef"]', itemDef);
     await settled();
   }
+  // Other item defs… lists every item def, as the design's and the library's
+  await E(
+    page,
+    "[...document.querySelectorAll('[data-action-def=GetTemp] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
+  );
+  const carriedIn = await itemDefChoices();
+  assert.deepEqual(carriedIn.slice(-1), ["Other item defs…"]);
+  await page.selectOption('[data-role="GetTemp|newItemDef"]', "*other*");
+  await waitFor(
+    async () => (await itemDefChoices()).length > carriedIn.length,
+    "every item def",
+  );
+  assert.equal(
+    await E(page, "document.activeElement.dataset.role"),
+    "GetTemp|newItemDef",
+  );
+  await E(
+    page,
+    "document.querySelector('[data-action-def=GetTemp] .pa-draft button').click()",
+  );
   assert.deepEqual(actionDef("GetTemp").parameters, [
     { name: "axi4LiteRead", direction: "in", type: "Axi4LiteRead" },
     { name: "irq", direction: "out", type: "Irq" },
@@ -518,6 +544,14 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
     ),
     ["cmd", "Interrupt"],
   );
+  // the row reads "in Axi4LiteRead by cmd's item"
+  assert.deepEqual(
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-perform=getTemp] thead th')].map((th) => th.textContent)",
+    ),
+    ["Direction", "Item def", "Port", "Item", ""],
+  );
   await E(page, "closePartActions()");
   await clickPart("ethernet");
   await menuShowing("ethernet: in by cmd");
@@ -530,6 +564,14 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
   ]);
   await E(page, "closeSequence()");
 });
+
+/** The texts of + Item's item def choices for GetTemp. */
+function itemDefChoices() {
+  return E(
+    page,
+    "[...document.querySelector('[data-role=\"GetTemp|newItemDef\"]').options].map((option) => option.textContent)",
+  );
+}
 
 /** Wait for the menu to show, headed `head`. */
 async function menuShowing(head) {

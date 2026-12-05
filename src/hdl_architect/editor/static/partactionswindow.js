@@ -12,13 +12,13 @@
 //   [Items ✓] [Port defs ⚠1] [Port usages ✓] [Actions ✓]         [+ Action]
 //   ForwardWrite                                    action def            [✕]
 //     forwardWrite_M0   perform action   used by 0 steps                  [✕]
-//       Direction  Port     Item        Item def
-//       in         [s1 ▾]   [write ▾]   RegisterWrite                     [✕]
-//       out        [M0 ▾]   [write ▾]   RegisterWrite                     [✕]
+//       Direction  Item def        Port     Item
+//       in         RegisterWrite   [s1 ▾]   [write ▾]                     [✕]
+//       out        RegisterWrite   [M0 ▾]   [write ▾]                     [✕]
 //       [+ Item]
 //     forwardWrite_M1   perform action   used by 1 step                   [✕]
-//       in         [s1 ▾]   [write ▾]   RegisterWrite
-//       out        [M1 ▾]   [write ▾]   RegisterWrite
+//       in         RegisterWrite   [s1 ▾]   [write ▾]
+//       out        RegisterWrite   [M1 ▾]   [write ▾]
 //     [+ Perform action]
 //
 // The actions are grouped by action def (the user, 2026-11-29): + Action
@@ -55,7 +55,7 @@ let openTab = "actions";
 /** A saved row whose port was changed, its item not chosen yet: "perform|item" -> port. */
 const pendingPorts = new Map();
 
-const HEADINGS = ["Direction", "Port", "Item", "Item def", ""];
+const HEADINGS = ["Direction", "Item def", "Port", "Item", ""];
 
 // ------------------------------------------------------------------ open and close
 
@@ -380,13 +380,14 @@ function cell(content) {
 
 // ------------------------------------------------------------------ a saved row
 
-/** An item of the action def: its direction, its port and the port's item, its item def. */
+/** An item of the action def: its direction and item def, then its port and the port's item ("in RegisterWrite by csr's write"). */
 function savedRow(perform, item) {
   const key = `${perform.name}|${item.name}`;
   const end = shownEnd(perform, item, key);
   const row = dom.element("tr", "pa-row");
   row.dataset.item = item.name;
   row.append(cell(dom.element("span", "pa-direction", item.direction)));
+  row.append(cell(itemDefText(item)));
   const want = { direction: item.direction, type: item.type };
   const port = portSelect(want, end.port, "(no port)");
   port.dataset.role = `${key}|port`;
@@ -396,7 +397,6 @@ function savedRow(perform, item) {
   carried.dataset.role = `${key}|item`;
   carried.onchange = () => moveLine(perform, item, [end.port, carried.value]);
   row.append(cell(carried));
-  row.append(cell(itemDefText(item)));
   row.append(cell(""));
   return row;
 }
