@@ -374,6 +374,11 @@ as friction shows.
 - [ ] A design using IP-mode IPs, generated and compiled end to end.
 - [ ] The open questions in "Waiting on the user", 10.
 
+**Names (decision 17)**
+- [ ] The SysML text generator quotes (or HA refuses) names that are SysML
+      keywords (`first`, `all`, ...): SysON silently drops what follows
+      (found 2026-12-05, `docs/history/schema-notes.md`, version 0.13).
+
 **Estimates (E)**
 - [x] Resources: model, roll-up, margins, device library, reports, HA 2
       banner, hierarchy view, device view, leaf entry (PRs #29-#32).

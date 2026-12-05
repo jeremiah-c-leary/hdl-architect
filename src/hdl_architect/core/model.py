@@ -82,6 +82,12 @@ class Instance:
     # "user_lib::Uart"; `definition` stays the bare name (the HDL entity's)
     qualified: str = ""
 
+    @property
+    def identity(self) -> str:
+        """What tells two definitions apart: the qualified name (two
+        packages may each have a `uart`), else the bare one."""
+        return self.qualified or self.definition
+
     def walk(self) -> Iterator["Instance"]:
         """Pre-order: parent before children."""
         yield self

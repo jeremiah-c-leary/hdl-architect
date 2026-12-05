@@ -35,7 +35,11 @@ def uart(package: str, library: str | None) -> dict:
     """A package with a part def `uart` (Rtl), in a VHDL library or none."""
     definition = {"name": "uart", "specializes": ["FpgaLib::Rtl"]}
     if library:
-        source = {"vhdl_library": library, "files": ["uart.vhd"]}
+        source = {
+            "vhdl_library": library,
+            "hdl_language": "VHDL-2008",
+            "files": ["uart.vhd"],
+        }
         definition["metadata"] = [{"type": "HdlSource", "values": source}]
     imports = [{"name": "FpgaLib::*"}]
     return {"name": package, "imports": imports, "partDefs": [definition]}
@@ -57,9 +61,11 @@ def top(name: str, parts: list[tuple[str, str]], imports=()) -> dict:
 def libraries(tmp_path):
     """vendor_lib, user_lib and project_lib, each with its own uart."""
     shutil.copy(FPGA_LIB, tmp_path / "FpgaLib.json")
-    write_package(tmp_path, uart("vendor_lib", "vendor_lib"))
-    write_package(tmp_path, uart("user_lib", "user_lib"))
-    write_package(tmp_path, uart("project_lib", "project_lib"))
+    for name in ("vendor_lib", "user_lib", "project_lib"):
+        folder = tmp_path / name  # each library a folder of its own
+        folder.mkdir()
+        write_package(folder, uart(name, name))
+        (folder / "uart.vhd").write_text(f"-- {name}'s uart\n")
     return tmp_path
 
 
@@ -225,3 +231,38 @@ def test_find_lists_every_candidate_when_ambiguous():
     with pytest.raises(Ambiguous) as error:
         index.find("uart")
     assert error.value.candidates == ["A::uart", "B::uart"]
+
+
+# ------------------------------------------------ the generators (PR 2)
+
+
+def test_vhdl_instantiates_each_uart_from_its_own_library(libraries):
+    from hdl_architect.generators.vhdl import structural
+
+    parts = [("u0", "vendor_lib::uart"), ("u1", "user_lib::uart")]
+    write_package(libraries, top("Design", parts))
+    lines, problems = structural(load_ir(libraries, "Top"))
+    text = "\n".join(lines)
+    assert "entity vendor_lib.uart" in text
+    assert "entity user_lib.uart" in text
+
+
+def test_the_compile_plan_compiles_both_uarts(libraries):
+    from hdl_architect.generators.questa_compile import compile_plan
+
+    parts = [("u0", "vendor_lib::uart"), ("u1", "user_lib::uart")]
+    write_package(libraries, top("Design", parts))
+    plan, libraries_used, _ = compile_plan(load_ir(libraries, "Top"))
+    assert {"vendor_lib", "user_lib"} <= set(libraries_used)
+
+
+def test_sysml_text_puts_owned_action_defs_in_their_part_def(crossbars, tmp_path):
+    from hdl_architect.generators import sysml
+
+    out = tmp_path / "out"
+    assert sysml.main(["--path", str(crossbars), "--out", str(out)]) == 0
+    text = (out / "XbarM3Ip.sysml").read_text()
+    assert (
+        "    part def XbarM3 :> FpgaLib::Rtl {\n        action def ForwardRead;" in text
+    )
+    assert "perform action fwd : ForwardRead;" in text

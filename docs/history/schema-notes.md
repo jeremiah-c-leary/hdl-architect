@@ -385,3 +385,15 @@ inserted as text and read back with AQL:
   does `import vendor_lib::*; import project_lib::uart;` (the member import
   does not win either). Hence the reader's rule above: the model never
   depends on how a reader settles an ambiguous name.
+
+Generated text, same day (project `scoped-names-check`, package `Gen3`):
+`ha gen sysml` on two crossbar packages that each own `ForwardRead` and
+`Forward` (a step `readStep : ForwardRead` inside `Forward`), inserted as
+generated (FpgaLib cut down to the kinds they use): every perform and the
+step resolve to their own part def's action defs
+(`XbarM3Ip::XbarM3::ForwardRead`, `...::XbarM3::Forward`).
+
+Found on the way, not yet handled: a name that is a SysML keyword (`first`,
+`all`) is not quoted by the generator, and SysON then silently drops the
+rest of the text (a perform named `all` became an unnamed `Actions::Action`
+and the next package was missing). Such names need `'first'`, or refusing.

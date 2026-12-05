@@ -27,6 +27,8 @@ from pathlib import Path
 import jsonschema
 
 from hdl_architect.core.model import JSON_SCHEMA as SCHEMA  # noqa: E402
+from hdl_architect.core.model import definition_entries
+from hdl_architect.core.names import Ambiguous, Clash, NameIndex
 from hdl_architect.core.port_items import interface_items
 
 SWAP = {"in": "out", "out": "in", "inout": "inout"}
@@ -184,15 +186,13 @@ def constraint(c: dict, indent: str) -> list[str]:
 # written with the readable name: `Control.'Processing CSR'`.
 DEFS: dict[str, dict] = {}
 
-# Definitions in a package inside a file's package (0.12: HA 2's groups of
-# actions), by name: their qualified names. The model's names are unique, but
-# SysML sees a nested package's members only qualified, so a reference to one
-# is written `DroneControlFPGASys::StatusAndControl::Software_arms_motors`.
-NESTED: dict[str, str] = {}
-
-# Every port def of every input file, by name: a conjugate role's items
-# include those its base inherits.
-PORT_DEFS: dict[str, dict] = {}
+# Every definition of every input file, by qualified name (core/names.py):
+# names are scoped by package (0.13), so a reference is read as the model
+# reader reads it. A definition in a package inside a file's package (0.12:
+# HA 2's groups of actions) is seen by SysML only qualified, so a reference
+# to one is written `DroneControlFPGASys::StatusAndControl::Software_arms_motors`.
+INDEX = NameIndex()
+QUALIFIED: dict[int, str] = {}  # id(definition) -> its qualified name
 
 DEF_KINDS = (
     "attributeDefs",
@@ -204,55 +204,97 @@ DEF_KINDS = (
 )
 
 
-def index_defs(pkg: dict, prefix: str = "") -> None:
-    qname = prefix + package_name(pkg)
-    if prefix:
-        for kind in DEF_KINDS:
-            for d in pkg.get(kind, []):
-                NESTED[d["name"]] = f"{qname}::{d['name']}"
-    for d in pkg.get("portDefs", []):
-        PORT_DEFS[d["name"]] = d
-    for d in pkg.get("partDefs", []):
-        DEFS[d["name"]] = {
-            "package": qname,
-            "ports": {
-                p["shortName"]: p["name"]
-                for p in d.get("ports", [])
-                if "shortName" in p
-            },
-            "parts": {
-                p["name"]: p.get("type", "").split("::")[-1] for p in d.get("parts", [])
-            },
-        }
-    for sub in pkg.get("packages", []):
-        index_defs(sub, qname + "::")
+def reset() -> None:
+    """Forget every indexed definition (before a run)."""
+    DEFS.clear()
+    INDEX.by_qualified.clear()
+    INDEX.by_name.clear()
+    QUALIFIED.clear()
 
 
-def type_ref(u: dict) -> str:
+def qualified_of(d: dict) -> str:
+    """A definition's qualified name: the indexed one, or found by name."""
+    if id(d) in QUALIFIED:
+        return QUALIFIED[id(d)]
+    entry = find(d["name"])
+    return entry.qualified if entry is not None else d["name"]
+
+
+def index_defs(pkg: dict, file) -> None:
+    """Index a file's definitions, and each part def's readable port names."""
+    for entry in definition_entries(pkg, file):
+        INDEX.add(entry)
+        QUALIFIED[id(entry.definition)] = entry.qualified
+    for entry in definition_entries(pkg, file):
+        if entry.kind == "partDefs":
+            DEFS[entry.qualified] = named_ports(entry.definition)
+
+
+def named_ports(d: dict) -> dict:
+    return {
+        "ports": {
+            p["shortName"]: p["name"] for p in d.get("ports", []) if "shortName" in p
+        },
+        "parts": {p["name"]: p.get("type", "") for p in d.get("parts", [])},
+    }
+
+
+def find(name: str, kinds=None, owner: str | None = None):
+    """The definition a reference means; None if unknown or ambiguous (the
+    model reader reports those)."""
+    try:
+        return INDEX.find(name, kinds=kinds, owner=owner)
+    except Ambiguous:
+        return None
+
+
+def port_def_of(name: str) -> dict | None:
+    entry = find(name, kinds=("portDefs",))
+    return entry.definition if entry is not None else None
+
+
+def port_defs() -> list[dict]:
+    return [e.definition for e in INDEX.entries() if e.kind == "portDefs"]
+
+
+def type_ref(u: dict, owner: str | None = None) -> str:
     """A usage's type. SysML resolves a name to the nearest declaration, so in
     `part Control : Control;` the type would be the part itself: qualify it
     with its package when the usage has the same name as its type."""
     t = u["type"]
-    if "::" not in t and t == u["name"] and t in DEFS:
-        return f"{DEFS[t]['package']}::{t}"
-    return def_ref(t)
+    entry = find(t, kinds=("partDefs",))
+    if "::" not in t and t == u["name"] and entry is not None:
+        return entry.qualified
+    return def_ref(t, owner)
 
 
-def def_ref(name: str) -> str:
-    """A reference to a definition: qualified if it is in a nested package."""
+def def_ref(name: str, owner: str | None = None) -> str:
+    """A reference to a definition, as written, but qualified in full if the
+    definition is in a package inside a file's package."""
     if "::" in name:
         return name
-    return NESTED.get(name, name)
+    entry = find(name, owner=owner)
+    if entry is None or entry.owner is not None:
+        return name
+    if entry.qualified.count("::") > 1:  # in a nested package
+        return "::".join(quoted(part) for part in entry.qualified.split("::"))
+    return name
+
+
+def quoted(name: str) -> str:
+    """A name as SysML writes it: quoted when it is not an identifier."""
+    return name if NAME_RE.match(name) else f"'{name}'"
 
 
 def ref(d: dict, end: str) -> str:
     """A bind / connect end of part def `d`, using a port's readable name if any."""
-    me = DEFS.get(d["name"], {"ports": {}, "parts": {}})
+    me = DEFS.get(qualified_of(d), {"ports": {}, "parts": {}})
     head, _, tail = end.partition(".")
     if not tail:  # a port of `d` itself
         return f"'{me['ports'][head]}'" if head in me["ports"] else end
     port, _, rest = tail.partition(".")
-    named = DEFS.get(me["parts"].get(head, ""), {}).get("ports", {})
+    part_type = find(me["parts"].get(head, ""), kinds=("partDefs",))
+    named = DEFS.get(part_type.qualified if part_type else "", {}).get("ports", {})
     if port in named and not rest:
         return f"{head}.'{named[port]}'"
     return end
@@ -273,6 +315,7 @@ def metadata(m: dict, indent: str) -> list[str]:
 
 def part_def(d: dict, indent: str) -> list[str]:
     i2 = indent + IND
+    owner = qualified_of(d)
     head = f"{indent}{'abstract ' if d.get('isAbstract') else ''}part def {d['name']}"
     if d.get("specializes"):
         head += " :> " + ", ".join(d["specializes"])
@@ -286,12 +329,13 @@ def part_def(d: dict, indent: str) -> list[str]:
         + redefinitions(d.get("redefines", {}), i2),
         [line for c in d.get("constraints", []) for line in constraint(c, i2)],
         [line for p in d.get("parts", []) for line in usage("part", p, i2)],
+        owned_action_defs(d, i2, owner),
         [
             f"{i2}bind {ref(d, b['ends'][0])} = {ref(d, b['ends'][1])};"
             for b in d.get("bindings", [])
         ],
         [line for c in d.get("connections", []) for line in connection(d, c, i2)],
-        [line for p in d.get("performs", []) for line in perform(p, i2)]
+        [line for p in d.get("performs", []) for line in perform(p, i2, owner)]
         + [f"{i2}allocate {a['from']} to {a['to']};" for a in d.get("allocations", [])],
         [
             f"{i2}flow from {ref(d, f['from'])} to {ref(d, f['to'])};"
@@ -316,15 +360,23 @@ def connection(d: dict, c: dict, indent: str) -> list[str]:
     return [head + " {"] + body + [f"{indent}}}"]
 
 
-def perform(p: dict, indent: str) -> list[str]:
+def owned_action_defs(d: dict, indent: str, owner: str | None) -> list[str]:
+    """The action defs a part def owns (0.13), one after another."""
+    lines: list[str] = []
+    for ad in d.get("actionDefs", []):
+        lines += ([""] if lines else []) + action_def(ad, indent, owner)
+    return lines
+
+
+def perform(p: dict, indent: str, owner: str | None = None) -> list[str]:
     """`perform action name : Type;`, with its doc if it has one."""
-    head = f"{indent}perform action {p['name']} : {def_ref(p['type'])}"
+    head = f"{indent}perform action {p['name']} : {def_ref(p['type'], owner)}"
     if "doc" not in p:
         return [head + ";"]
     return [head + " {"] + doc(p["doc"], indent + IND) + [f"{indent}}}"]
 
 
-def action_def(d: dict, indent: str) -> list[str]:
+def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     i2, i3 = indent + IND, indent + IND + IND
     body = doc(d["doc"], i2) if "doc" in d else []
     for c in d.get("comments", []):
@@ -332,7 +384,7 @@ def action_def(d: dict, indent: str) -> list[str]:
     body += [line for p in d.get("parameters", []) for line in item(p, i2)]
     for a in d.get("actions", []):
         head = f"{i2}action {a['name']}" + (
-            f" : {def_ref(a['type'])}" if "type" in a else ""
+            f" : {def_ref(a['type'], owner)}" if "type" in a else ""
         )
         inner = (doc(a["doc"], i3) if "doc" in a else []) + [
             line for p in a.get("parameters", []) for line in item(p, i3)
@@ -404,10 +456,7 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
         lines += [""] + inner_lines
         errors += inner_errors
     lines.append("}")
-    names = [d["name"] for d in definitions_of(pkg)]
-    errors += [
-        f"{n}: declared twice" for n in sorted({n for n in names if names.count(n) > 1})
-    ]
+    # two definitions with one qualified name: reported when indexing (Clash)
     return lines, errors
 
 
@@ -424,11 +473,11 @@ def mirror_with_generals(pd: dict, base: dict) -> tuple[dict, list[dict]]:
         item["name"]
         for general, mirror in mirrored.items()
         if mirror
-        for item in interface_items(PORT_DEFS.get, general)
+        for item in interface_items(port_def_of, general)
     }
     items = [
         item
-        for item in conjugate(interface_items(PORT_DEFS.get, base["name"]))
+        for item in conjugate(interface_items(port_def_of, base["name"]))
         if item["name"] not in inherited
     ]
     if mirrors:
@@ -443,7 +492,7 @@ def short(name: str | None) -> str:
 
 def mirror_of(name: str) -> str | None:
     """The port def that is `name`'s other role (conjugateOf it), if any."""
-    for other in PORT_DEFS.values():
+    for other in port_defs():
         if short(other.get("conjugateOf")) == name:
             return other["name"]
     return None
@@ -489,14 +538,6 @@ def nested_definitions(pkg: dict, indent: str) -> list[str]:
     return lines[1:] if lines and lines[0] == "" else lines
 
 
-def definitions_of(pkg: dict) -> list[dict]:
-    """Every definition of a package and of the packages inside it."""
-    found = [d for kind in DEF_KINDS for d in pkg.get(kind, [])]
-    for inner in pkg.get("packages", []):
-        found += definitions_of(inner)
-    return found
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(
         prog="ha gen sysml", description=__doc__.splitlines()[0]
@@ -523,13 +564,15 @@ def main(argv=None) -> int:
     if not files:
         ap.error("no model files: give JSON files or --path")
     failed = False
-    DEFS.clear()
-    NESTED.clear()
-    PORT_DEFS.clear()
-    for f in files:  # first pass: named ports, for references
+    reset()
+    for f in files:  # first pass: every definition, for references
         model = json.loads(Path(f).read_text(encoding="utf-8"))
         if isinstance(model, dict) and isinstance(model.get("package"), dict):
-            index_defs(model["package"])
+            try:
+                index_defs(model["package"], f)
+            except Clash as error:
+                print(f"error: {error}")
+                failed = True
     for f in files:
         model = json.loads(Path(f).read_text(encoding="utf-8"))
         if not isinstance(model, dict) or "schemaVersion" not in model:
