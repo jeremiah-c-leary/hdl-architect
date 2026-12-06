@@ -3,12 +3,12 @@
 // left (packagetree.js); the one selected on the right (packagedetail.js),
 // with what can be done to it, Move to… among them.
 //
-//   Package                [Problems only ☐] Filter [   ]            [Close]
+//   Package     [Problems only ☐] [Unused only ☐] Filter [   ]      [Close]
 //   ▼ Library (ships with HA)        │ TimeStamp
 //   ▼ IP                             │ item def · Design · DroneControlFPGAInterfaces
 //   ▼ Design: DroneControlFPGA       │ Used by …
 //     ▼ DroneControlFPGAInterfaces ⚠1│ ⚠ used by an IP: …
-//       ▼ item defs ⚠1               │ [Move to…] [Rename…] [✕]
+//       ▼ item defs ⚠1               │ [Move to…] [Rename…] [Delete]
 //   ⚠     TimeStamp                  │
 //
 // It opens on the first definition with something to fix. The tree only
@@ -28,6 +28,7 @@ const view = {
   closed: new Set(["level:Library"]),
   selected: null,
   problemsOnly: false,
+  unusedOnly: false,
   filter: "",
 };
 
@@ -104,21 +105,29 @@ function openUpTo(qualified) {
 function drawTools() {
   const holder = svg.$("pkTools");
   if (holder.childElementCount) return;
-  const problems = dom.element("input");
-  problems.type = "checkbox";
-  problems.id = "pkProblemsOnly";
-  problems.onchange = () => setProblemsOnly(problems.checked);
   const filter = dom.input("a name, or part of one", "");
   filter.id = "pkFilter";
   filter.oninput = () => setFilter(filter.value);
-  const label = dom.element("label", "pk-tool");
-  label.append(problems, document.createTextNode(" Problems only"));
-  holder.append(label, dom.element("span", "pk-tool", "Filter "), filter);
+  holder.append(
+    toolCheckbox("pkProblemsOnly", "Problems only", "problemsOnly"),
+    toolCheckbox("pkUnusedOnly", "Unused only", "unusedOnly"),
+    dom.element("span", "pk-tool", "Filter "),
+    filter,
+  );
 }
 
-function setProblemsOnly(checked) {
-  view.problemsOnly = checked;
-  drawWindow();
+/** A checkbox that sets view[setting] and redraws. */
+function toolCheckbox(id, text, setting) {
+  const box = dom.element("input");
+  box.type = "checkbox";
+  box.id = id;
+  box.onchange = () => {
+    view[setting] = box.checked;
+    drawWindow();
+  };
+  const label = dom.element("label", "pk-tool");
+  label.append(box, document.createTextNode(` ${text}`));
+  return label;
 }
 
 function setFilter(text) {
@@ -165,11 +174,12 @@ function isOpenNode(node) {
 }
 
 function isFiltering() {
-  return view.problemsOnly || Boolean(view.filter);
+  return view.problemsOnly || view.unusedOnly || Boolean(view.filter);
 }
 
 function matches(row) {
   if (view.problemsOnly && !row.problems.length) return false;
+  if (view.unusedOnly && !row.unused) return false;
   return !view.filter || row.name.toLowerCase().includes(view.filter);
 }
 

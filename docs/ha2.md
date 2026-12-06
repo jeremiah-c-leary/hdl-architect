@@ -522,9 +522,20 @@ the family ClocksAndResets), an action def a part def owns under it. It opens on
 - the to-dos of the old tabs (an interface that carries no items, ...).
 
 Click a definition, or ↑↓ (←→ close and open a folder), to see it on the
-right: who uses it, its ⚠, and **Move to…**, **Rename…**, **✕** (only when
-nothing uses it), **Items…** (an interface's) or **Open…** (a part def's).
-**Problems only** and **Filter** narrow the tree.
+right: who uses it, its ⚠, and **Move to…**, **Rename…**, **Items…** (an
+interface's) or **Open…** (a part def's), and **Delete**. **Problems only**,
+**Unused only** and **Filter** narrow the tree.
+
+**Delete** (the user, 2026-12-06) is on only when nothing uses the
+definition; while something does, it is off and its tip says what. It is
+not offered for the library's, an action def a part def owns (it goes with
+its part def), the FPGA (the part def that specializes `FpgaPart`) or an
+IP's part defs (used from outside the model). Deleting a part def
+(`delete_part_def`) takes the action defs it owns, its performs and its
+drawing in the layout file; what it performed may then be unused. HDL
+files on disk are never touched. **Unused only** lists exactly what
+Delete is on for, so unused part defs show there, though an unused part
+def is not a ⚠ (one drawn but not placed yet is normal).
 
 Moving is its own dialog, never a drag (the user: moving and selecting are
 different tasks). **Move to…** lists only the packages it may go to: a

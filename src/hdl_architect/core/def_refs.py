@@ -1,6 +1,7 @@
 """
 hdl_architect.core.def_refs - every reference to a definition, and the two
-operations that change what references must say: rename_def and move_def.
+operations that change what references must say: rename_def and move_def;
+and delete_part_def, for a part def nothing uses.
 
 A reference is a name written in the model that means a definition: a
 specialization (`:>`), a port def's `conjugateOf`, the type of a usage
@@ -368,6 +369,55 @@ def import_into(model: Model, site: Site, definition: dict) -> bool:
     return True
 
 
+# ---------------------------------------------------------------- delete
+
+
+def delete_part_def(model: Model, name: str) -> Result:
+    """Delete a part def nothing uses (the user, 2026-12-06: [Delete] in the
+    Package window). The action defs it owns and its performs go with it;
+    HDL files on disk are never touched. Not for the library's, nor the
+    FPGA (the part def that specializes FpgaPart)."""
+    entry = entry_named(model, name)
+    if entry.kind != "partDefs":
+        raise OpError("not_part_def", f"{entry.name} is not a part def")
+    check_deletable(model, entry)
+    fid = take_out(model, entry)
+    model.reindex()
+    return Result({fid})
+
+
+def check_deletable(model: Model, entry: Entry) -> None:
+    if is_library_file(entry.file):
+        raise OpError("library", f"{entry.name} is in the library")
+    if is_fpga(entry.definition):
+        raise OpError("top", f"{entry.name} is the FPGA")
+    users = users_of(model, entry.definition)
+    if users:
+        where = users[0].context.get("name", "?") if users[0].context else "?"
+        raise OpError("in_use", f"{entry.name} is used ({len(users)}, e.g. in {where})")
+
+
+def is_fpga(definition: dict) -> bool:
+    """The FPGA: the part def that specializes FpgaPart."""
+    return any(
+        general.split("::")[-1] == "FpgaPart"
+        for general in definition.get("specializes", [])
+    )
+
+
+def users_of(model: Model, definition: dict) -> list[Site]:
+    """The references that use a definition: not its own, nor its other
+    role's link to it."""
+    return [
+        site
+        for site, meant in meanings(model)
+        if meant is definition
+        and site.inside is not definition
+        and site.key != "conjugateOf"
+    ]
+
+
 DEFINITION_OPERATIONS = {
     "move_def": (lambda m, a: move_def(m, a["name"], a["to"]), ["name", "to"], []),
+    "delete_part_def": (lambda m, a: delete_part_def(m, a["name"]), ["name"], []),
 }

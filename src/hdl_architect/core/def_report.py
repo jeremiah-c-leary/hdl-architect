@@ -25,6 +25,7 @@ from pathlib import PurePath
 from hdl_architect.core.def_refs import (
     MOVABLE_KINDS,
     all_packages,
+    is_fpga,
     is_library_file,
     meanings,
     other_roles,
@@ -47,6 +48,10 @@ def definitions_report(model: Model, level_of) -> dict:
     for entry in model.names.entries():
         row = by_qualified[entry.qualified]
         row["problems"] = problems_of(model, entry, row, by_qualified)
+        row["deletable"] = is_deletable(entry, row)
+        row["unused"] = row["deletable"] and all(
+            not each["usedBy"] for each in roles_of(row, by_qualified)
+        )
         row["targets"], row["noTargets"] = targets_of(row, rows, packages)
     return {"packages": packages, "definitions": rows}
 
@@ -158,8 +163,7 @@ def problems_of(model: Model, entry: Entry, row: dict, by_qualified: dict) -> li
     user_levels = {user["level"] for user in row["usedBy"]}
     if row["level"] == "Design" and "IP" in user_levels:
         problems.append("used by an IP: other designs using the IP won't have it")
-    pair = [row, *(by_qualified[name] for name in row["otherRoles"])]
-    if all(is_unused(each) for each in pair):
+    if all(is_unused(each) for each in roles_of(row, by_qualified)):
         problems.append("used by nothing")
     return problems
 
@@ -173,6 +177,26 @@ def also_in(model: Model, entry: Entry) -> list[str]:
         for other in model.names.by_name.get(entry.name, [])
         if other is not entry and other.owner is None
     ]
+
+
+def roles_of(row: dict, by_qualified: dict) -> list[dict]:
+    """The row, and its other role's (a pair of port def roles is one interface)."""
+    return [row, *(by_qualified[name] for name in row["otherRoles"])]
+
+
+# kinds the Package window's [Delete] is for (each has its delete operation)
+DELETABLE_KINDS = ("itemDefs", "portDefs", "actionDefs", "partDefs")
+
+
+def is_deletable(entry: Entry, row: dict) -> bool:
+    """[Delete] is offered (on when nothing uses it): not for the library's,
+    an action def a part def owns (it goes with its part def), the FPGA, or
+    an IP's part defs (its block is used from outside the model)."""
+    if row["level"] == "Library" or entry.owner or entry.kind not in DELETABLE_KINDS:
+        return False
+    if entry.kind == "partDefs":
+        return row["level"] != "IP" and not is_fpga(entry.definition)
+    return True
 
 
 def is_unused(row: dict) -> bool:
