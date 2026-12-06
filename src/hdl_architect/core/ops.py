@@ -1179,6 +1179,22 @@ def set_doc(model: Model, def_name: str, port: str | None, text: str | None) -> 
     return Result({file})
 
 
+def set_part_doc(
+    model: Model, sheet_name: str, part_name: str, text: str | None
+) -> Result:
+    """Set the description (SysML doc) of one part usage on a sheet; empty
+    removes it (the user, 2026-12-06: the part usage's own description, on
+    its General tab)."""
+    file, _, sheet = model.part_def(sheet_name)
+    part = _part(sheet, part_name)
+    t = "\n".join(line.strip() for line in (text or "").split("\n")).strip()
+    if t:
+        part["doc"] = t
+    else:
+        part.pop("doc", None)
+    return Result({file})
+
+
 def set_port_name(model: Model, def_name: str, port: str, label: str | None) -> Result:
     """Give a port a readable SysML name ("Processing CSR"), or remove it (None,
     empty, or the identifier itself). The identifier stays: in the file the
@@ -1473,6 +1489,11 @@ OPERATIONS = {
         lambda m, a: set_doc(m, a["def"], a.get("port"), a.get("text")),
         ["def"],
         ["port", "text"],
+    ),
+    "set_part_doc": (
+        lambda m, a: set_part_doc(m, a["sheet"], a["part"], a.get("text")),
+        ["sheet", "part"],
+        ["text"],
     ),
     "set_port_name": (
         lambda m, a: set_port_name(m, a["def"], a["port"], a.get("name")),

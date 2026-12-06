@@ -1,7 +1,23 @@
 // HA 2: the General tab of the part def window (partactionswindow.js; the
 // user, 2026-12-06: "General tab first, remove the right-click entries. The
 // user should always know they can go to the window to find what they
-// want."). The part def's own settings, each for every instance:
+// want.").
+//
+// Opened on a part usage, it is that part usage's: its own name and
+// description; its part def is shown read only below (the user: "I should
+// not be able to change the part def from the part usage [General] tab";
+// "those are part def properties"):
+//
+//   Part usage   axi4lite_crossbar_s1_m3_2                [Rename…]
+//   Description  [crossbar on FPD_CSR_2                          ]
+//   ── Definition ──────────────────────────────────────────────────
+//   Part def     axi4lite_crossbar_s1_m3
+//   Kind         Rtl
+//   Crossbar     yes: its manager ports get memory map windows
+//   Package      Axi4liteCrossbarS1M3Ip · IP
+//
+// Opened on a part def itself (an IP in IP mode; a design's part def from
+// the Package window's Open…), it is the part def's, editable:
 //
 //   Name         SPI_MASTER_3WIRE                         [Rename…]
 //   Description  [3-wire SPI master for external device registers ]
@@ -9,10 +25,8 @@
 //   Crossbar     [ ] its manager ports get memory map windows
 //   Package      SpiMaster3wireIp · IP
 //
+// An IP's part def is changed only in IP mode; the library's never.
 // Its estimate has a tab of its own (partestimatetab.js: one per family).
-//
-// What belongs to one part usage (its name, Change definition…, Delete, a
-// crossbar's memory map windows) stays on the part's right-click menu.
 // Every change is one operation, one undo step.
 import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
@@ -34,20 +48,65 @@ export function kindsAvailable() {
 }
 
 /**
- * The tab for part def `def`. `context` = {renamed(newName)}: called after
- * Rename…, so the window follows the part def to its new name.
+ * The tab for what the window shows, `view` = {part, def, sheet, ip}.
+ * `context` = {renamed(newName), partRenamed(newName)}: called after a
+ * Rename…, so the window follows to the new name.
  */
-export function generalTable(def, context) {
+export function generalTable(view, context) {
+  const rows = view.part
+    ? usageRows(view, context)
+    : partDefRows(view, context);
   const table = dom.element("table", "pa-table pa-general");
+  for (const row of rows) table.append(row);
+  return table;
+}
+
+function usageRows(view, context) {
+  if (!usageOf(view)) return [settingRow("Part usage", gone(view))];
+  return [
+    settingRow("Part usage", usageNameCell(view, context)),
+    settingRow("Description", usageDescriptionCell(view)),
+    sectionRow("Definition"),
+    ...readOnlyRows(view.def),
+  ];
+}
+
+function partDefRows(view, context) {
+  if (!canChangePartDef(view)) return readOnlyRows(view.def);
+  const def = view.def;
+  return [
+    settingRow("Name", nameCell(def, context)),
+    settingRow("Description", descriptionCell(def)),
+    settingRow("Kind", kindCell(def)),
+    ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
+    settingRow("Package", packageCell(def)),
+  ];
+}
+
+/** An IP's part def changes only in IP mode; the library's never. */
+function canChangePartDef(view) {
+  if (view.ip) return true;
+  return model.levelOfDefinition(model.keyFor(view.def)) === "Design";
+}
+
+/** The part def, read only: its name, description, kind, crossbar, package. */
+function readOnlyRows(def) {
   const rows = [
-    ["Name", nameCell(def, context)],
-    ["Description", descriptionCell(def)],
-    ["Kind", kindCell(def)],
-    ...crossbarRows(def),
+    ["Part def", dom.element("b", "", def)],
+    ["Description", dom.element("span", "", model.partDef(def).doc || "")],
+    ["Kind", dom.element("span", "", model.kindOf(def) || "")],
+    ...crossbarTextRows(def),
     ["Package", packageCell(def)],
   ];
-  for (const [label, cell] of rows) table.append(settingRow(label, cell));
-  return table;
+  return rows.map(([label, cell]) => settingRow(label, cell));
+}
+
+function sectionRow(title) {
+  const row = dom.element("tr", "pa-section");
+  const cell = dom.element("th", "", `── ${title} ──`);
+  cell.colSpan = 2;
+  row.append(cell);
+  return row;
 }
 
 /** A General tab has nothing to fix. */
@@ -62,6 +121,62 @@ function settingRow(label, content) {
   cell.append(content);
   row.append(dom.element("th", "", label), cell);
   return row;
+}
+
+// ------------------------------------------------------------------ the part usage
+
+function usageNameCell(view, context) {
+  const cell = dom.element("span");
+  const rename = dom.button(
+    "Rename…",
+    `Rename this part (${view.part}) only; its wires follow`,
+    () => askAndRenamePart(view, context),
+  );
+  cell.append(dom.element("b", "", view.part), " ", rename);
+  return cell;
+}
+
+async function askAndRenamePart(view, context) {
+  const name = dialogs.askName("Part name", view.part);
+  if (!name || name === view.part) return;
+  if (model.partsOf(view.sheet).some((part) => part.name === name)) {
+    alert(`${view.sheet} already has a part called ${name}.`);
+    return;
+  }
+  const done = await edits.renamePart(view.sheet, view.part, name);
+  if (done) context.partRenamed(name);
+}
+
+function usageDescriptionCell(view) {
+  const field = dom.element("textarea", "pa-description");
+  field.rows = 2;
+  field.placeholder = "what this part does here, in a line or two";
+  field.value = usageOf(view).doc || "";
+  field.onchange = () => saveUsageDescription(view, field.value);
+  return field;
+}
+
+function usageOf(view) {
+  return model.partsOf(view.sheet).find((part) => part.name === view.part);
+}
+
+/** The part was renamed or deleted elsewhere (undo, the right-click menu). */
+function gone(view) {
+  return dom.element(
+    "span",
+    "hint-s",
+    `${view.part} is no longer on ${view.sheet}: close this window and open the part again.`,
+  );
+}
+
+function saveUsageDescription(view, text) {
+  const doc = text.trim();
+  if ((usageOf(view).doc || "") === doc) return;
+  store.applyOp("set_part_doc", {
+    sheet: view.sheet,
+    part: view.part,
+    text: doc,
+  });
 }
 
 // ------------------------------------------------------------------ Name
@@ -126,6 +241,15 @@ function kindChoice(def, kind, isCurrent) {
 }
 
 // ------------------------------------------------------------------ Crossbar
+
+/** Crossbar, read only: "yes: …" or "no". */
+function crossbarTextRows(def) {
+  if (!addresses.canMarkCrossbars()) return [];
+  const text = addresses.isCrossbar(def)
+    ? "yes: its manager ports get memory map windows"
+    : "no";
+  return [["Crossbar", dom.element("span", "", text)]];
+}
 
 /** [Crossbar] when the model has the Crossbar part def; else nothing. */
 function crossbarRows(def) {

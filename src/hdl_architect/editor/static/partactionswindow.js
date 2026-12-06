@@ -53,7 +53,12 @@ import * as state from "./state.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
 
-/** The part shown: {part, def}; null when the window is closed. */
+/**
+ * What is shown: {part, def, sheet, ip}; null when the window is closed.
+ * Three ways (the user, 2026-12-06): a part usage (`part` on `sheet`); an
+ * IP in IP mode (`ip`, no part); a part def on its own (no part, not `ip`:
+ * the Package window's Open…), where a part def's options are set.
+ */
 let shown = null;
 /** The tab shown: "ports" or "actions". */
 let openTab = "actions";
@@ -70,14 +75,38 @@ const HEADINGS = ["Direction", "Item def", "Port", "Item", ""];
  * fix, else on Actions.
  */
 export function openPartActions(part, def, tab) {
-  shown = { part, def };
-  state.editor.ipDef = part === null ? def : null;
+  if (part === null)
+    return openWindow({ part, def, sheet: null, ip: true }, tab);
+  const sheet = sheetOfUsage(part, def);
+  if (!sheet) return openPartDef(def, tab);
+  return openWindow({ part, def, sheet, ip: false }, tab);
+}
+
+/** Open the window on part def `def` itself, not on a part usage of it. */
+export function openPartDef(def, tab) {
+  openWindow({ part: null, def, sheet: null, ip: false }, tab);
+}
+
+/** The sheet part usage `part` (of `def`) is on: the open sheet, if it is there. */
+function sheetOfUsage(part, def) {
+  const sheets = [state.editor.sheet, ...model.partDefNames()];
+  return sheets.find((sheet) => isUsageOn(sheet, part, def)) || null;
+}
+
+function isUsageOn(sheet, part, def) {
+  if (!sheet || !model.partDef(sheet)) return false;
+  return model.partType(sheet, part) === def;
+}
+
+function openWindow(view, tab) {
+  shown = view;
+  state.editor.ipDef = view.ip ? view.def : null;
   pendingPorts.clear();
   portDefsTab.clearPicks();
   actionDefsTab.clearDrafts();
   openTab = tab || firstTabToFix();
   svg.$("partActionsView").hidden = false;
-  placeBelowBanner(part === null);
+  placeBelowBanner(view.ip);
   drawWindow();
   focusFirst();
 }
@@ -148,14 +177,15 @@ function drawWindow() {
 }
 
 function drawTab(body) {
-  if (openTab === "ports" && isIp())
+  if (openTab === "ports" && isOnItsOwn())
     body.append(ipDrawing.ipDrawing(shown.def, drawWindow));
   if (openTab === "actions") drawActions(body);
   else body.append(TAB_TABLES[openTab]());
 }
 
-/** Open as an IP (IP mode), not as a part on a sheet. */
-function isIp() {
+/** Open on the part def itself (an IP in IP mode, or from the Package
+ * window): its own drawing on Port usages. */
+function isOnItsOwn() {
   return shown.part === null;
 }
 
@@ -175,7 +205,8 @@ function drawActions(body) {
 function titleText() {
   const kind = model.kindOf(shown.def);
   const kindText = kind ? ` (${kind})` : "";
-  if (isIp()) return `IP ${shown.def}${kindText} · ${ipFolderText()}`;
+  if (shown.ip) return `IP ${shown.def}${kindText} · ${ipFolderText()}`;
+  if (isOnItsOwn()) return `part def ${shown.def}${kindText}`;
   return `${shown.part} : ${shown.def}${kindText}`;
 }
 
@@ -223,7 +254,11 @@ const TABS = [
 
 /** The tables of the tabs before Actions. */
 const TAB_TABLES = {
-  general: () => generalTab.generalTable(shown.def, { renamed: followRename }),
+  general: () =>
+    generalTab.generalTable(shown, {
+      renamed: followRename,
+      partRenamed: followPartRename,
+    }),
   estimate: () => estimateTab.estimateTable(shown.def),
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
@@ -239,7 +274,7 @@ const TAB_HINTS = {
   estimate:
     "This part def's resource estimate in every device family the model has, by vendor; ★ marks the target's family. Type a number and leave the field to save it (all zeros removes the family's estimate). A roll-up block shows the sum of its parts, read only.",
   general:
-    "This part def's own settings, for every instance [part def]: its name, description, kind and the rest. What belongs to one part on a sheet (its name, Change definition…, Delete) is on its right-click menu.",
+    "On a part [part usage]: this part's own name and description, with its part def shown read only. A part def's own settings (name, description, kind, crossbar) are set on the part def itself: the Package window (select it; Open…), or IP mode for an IP.",
   items:
     "The item defs [item def] this part uses, and new ones: what travels across ports, and where each belongs (Library, IP, Design). The port defs pick them next. (The library's are read here, changed in the library; the Package window lists them all.)",
   portDefs:
@@ -255,6 +290,11 @@ const TAB_HINTS = {
 /** After Rename… on General: show the part def by its new name. */
 function followRename(newName) {
   shown = { ...shown, def: newName };
+  drawWindow();
+}
+
+function followPartRename(newName) {
+  shown = { ...shown, part: newName };
   drawWindow();
 }
 
