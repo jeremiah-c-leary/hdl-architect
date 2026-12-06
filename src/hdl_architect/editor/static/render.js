@@ -426,6 +426,7 @@ function componentOf(sheet, part) {
   const place = sheet.places.parts[part.name];
   const defName = model.typeKey(part);
   return {
+    sheetName: sheet.name,
     part,
     place,
     column: sheet.geometry.cols[place.col],
@@ -566,10 +567,13 @@ function gripRect(component, y) {
 }
 
 /** A resize from the top keeps each port where it is on the sheet. */
-function resizeFromTop({ part, place, defName }) {
+function resizeFromTop({ sheetName, part, place, defName }) {
   const offsets = model
     .portsOfDef(defName)
-    .map((port) => [port.name, layout.portLayout(defName, port.name).offset]);
+    .map((port) => [
+      port.name,
+      portPlace({ sheetName, part }, port.name).offset,
+    ]);
   return {
     kind: "resizeTop",
     part: part.name,
@@ -592,7 +596,7 @@ function drawDefNotFound(component) {
 /** A port as drawn on its component: where it is, its net, its state. */
 function portDrawing(sheet, component, port) {
   const end = { kind: "part", part: component.part.name, port: port.name };
-  const place = layout.portLayout(component.defName, port.name);
+  const place = portPlace(component, port.name);
   const drawing = {
     port,
     side: place.side,
@@ -601,7 +605,7 @@ function portDrawing(sheet, component, port) {
     global: nets.globalInfo(sheet.name, end), // a clock, reset or SYSREF port
     net: sheet.netByEnd[model.endStr(end)],
     armed: isArmed(end), // the port being wired from
-    picked: edits.isPicked(component.defName, port.name),
+    picked: edits.isPicked(component.defName, port.name, component.part.name),
   };
   drawing.crowded = isCrowded(component, drawing);
   return drawing;
@@ -616,7 +620,7 @@ function isCrowded(component, drawing) {
 
 function facesAcross(component, drawing, other) {
   if (other.name === drawing.port.name) return false;
-  const otherPlace = layout.portLayout(component.defName, other.name);
+  const otherPlace = portPlace(component, other.name);
   const level = Math.abs(otherPlace.offset - drawing.offset) < SIZE.PGAP;
   return otherPlace.side !== drawing.side && level;
 }
@@ -636,10 +640,18 @@ function drawComponentPort(sheet, component, port) {
       port: port.name,
       off0: drawing.offset,
     });
-  box.oncontextmenu = (event) => {
-    keepRightClickToPort(event);
-    portMenu.partPortMenu(event, component.defName, port.name);
-  };
+  box.oncontextmenu = (event) => componentPortMenu(event, component, port);
+}
+
+/** Right-click on a component's port: its menu, for this part usage. */
+function componentPortMenu(event, component, port) {
+  keepRightClickToPort(event);
+  portMenu.portMenu(event, {
+    def: component.defName,
+    name: port.name,
+    isEdge: false,
+    part: component.part.name,
+  });
 }
 
 /** The port's square on the box's edge; a clock or reset in its net's colour. */
@@ -716,7 +728,16 @@ function samplingClockPlace(component, port) {
   if (!clockName) return null;
   const ports = model.portsOfDef(component.defName);
   if (!ports.some((other) => other.name === clockName)) return null;
-  return layout.portLayout(component.defName, clockName);
+  return portPlace(component, clockName);
+}
+
+/** Where one of a component's ports is: this part usage's own place for it. */
+function portPlace(component, portName) {
+  return layout.partPortLayout(
+    component.sheetName,
+    component.part.name,
+    portName,
+  );
 }
 
 function bracketXOf(component, side) {
