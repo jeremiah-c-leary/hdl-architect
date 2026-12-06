@@ -35,14 +35,30 @@ async function submenuText() {
   return E(page, "[...document.querySelectorAll('.menu-box')].pop().innerText");
 }
 
-test("a part's menu, and its Kind and Change definition menus", async () => {
+test("a part's menu: this part usage and the drawing only; its Change definition menu", async () => {
   await E(page, `partMenu(${CLICK}, '${TOP}', 'temp_if')`);
   const text = await menuText();
-  for (const entry of ["temp_if : ", "Open its sheet", "Add a port", "Delete"])
+  const entries = [
+    "temp_if : ",
+    "Open its sheet",
+    "Rename instance",
+    "Change definition",
+    "Delete",
+  ];
+  for (const entry of entries)
     assert.ok(text.includes(entry), `${entry} in the menu`);
-  await choose("Kind:");
-  assert.match(await menuText(), /is a…/);
-  await E(page, `partMenu(${CLICK}, '${TOP}', 'temp_if')`);
+  for (const moved of [
+    "Kind",
+    "Crossbar",
+    "Description of",
+    "Rename definition",
+    "Estimate",
+    "Add a port",
+  ])
+    assert.ok(
+      !text.includes(moved),
+      `${moved} is on the General tab, not the menu`,
+    );
   await choose("Change definition");
   assert.match(await menuText(), /Type of temp_if/);
   await E(page, "hideMenu()");

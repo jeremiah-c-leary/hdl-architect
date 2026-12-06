@@ -50,10 +50,11 @@ const bar = (name) =>
       };
     })()`,
   );
-const menuText = (part) =>
+/** The Estimate line of a part's General tab (its part def window). */
+const estimateText = (part) =>
   E(
     page,
-    `(partMenu({ clientX: 10, clientY: 10 }, '${TOP}', '${part}'), document.getElementById('menu').innerText)`,
+    `(openPartActions('${part}', partType('${TOP}', '${part}'), 'general'), document.querySelector('#paBody tr[data-setting=Estimate]').innerText)`,
   );
 const uartEstimate = () =>
   readModel(server.dir, SUBS)
@@ -120,14 +121,17 @@ test("a bar turns amber in the margin and red past the device", async () => {
 
 // ------------------------------------------------------------------ the menu and the dialog
 
-test("a leaf offers an estimate; a roll-up block says it is the sum of its parts", async () => {
-  assert.match(await menuText("uart"), /Estimate ✓…/);
-  assert.match(await menuText("ethernet"), /Resources: the sum of its parts/);
+test("a leaf's General tab offers an estimate; a roll-up block's says it is the sum of its parts", async () => {
+  assert.match(await estimateText("uart"), /Estimate ✓…/);
   assert.match(
-    await menuText("CLK_RST_CTRL"),
+    await estimateText("ethernet"),
     /Resources: the sum of its parts/,
   );
-  await E(page, "hideMenu()");
+  assert.match(
+    await estimateText("CLK_RST_CTRL"),
+    /Resources: the sum of its parts/,
+  );
+  await E(page, "closePartActions()");
 });
 
 test("entering an estimate: on disk at once, and the banner follows", async () => {
@@ -146,8 +150,8 @@ test("all zeros removes the estimate: the leaf is not estimated", async () => {
     async () => (await bannerText()).includes("1 not estimated"),
     "uart not estimated",
   );
-  assert.match(await menuText("uart"), /Estimate…/);
-  await E(page, "hideMenu()");
+  assert.match(await estimateText("uart"), /Estimate…/);
+  await E(page, "closePartActions()");
 });
 
 test("undo puts the estimate back, and the banner follows", async () => {

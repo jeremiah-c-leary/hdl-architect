@@ -1,7 +1,9 @@
 // HA 2: the part def window (Open TIMESTAMP… on a part; the user,
 // 2026-11-29: "a way to collect all the information about timestamp so I
-// can set its action defs"). Four tabs, in the order they depend on each
-// other (so the method is learned by doing it), each marked ✓ or ⚠N: Items
+// can set its action defs"). General first (partgeneraltab.js: the part
+// def's own settings, moved off the right-click menu, 2026-12-06), then
+// tabs in the order they depend on each other (so the method is learned by
+// doing it), each marked ✓ or ⚠N: Items
 // (partitemstab.js: the item defs), Port defs (partportdefstab.js: the
 // interfaces and the items they carry), Port usages (partportstab.js: each
 // port and its port def) and Actions: a part def's actions,
@@ -40,6 +42,7 @@ import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
 import * as actionDefsTab from "./partactiondefstab.js";
+import * as generalTab from "./partgeneraltab.js";
 import * as itemsTab from "./partitemstab.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portsTab from "./partportstab.js";
@@ -61,7 +64,7 @@ const HEADINGS = ["Direction", "Item def", "Port", "Item", ""];
 
 /**
  * Open the window on a part usage of the open sheet and its part def, on
- * `tab` ("items", "portDefs", "ports", "actionDefs" or "actions"); else on the first tab with something to
+ * `tab` ("general", "items", "portDefs", "ports", "actionDefs" or "actions"); else on the first tab with something to
  * fix, else on Actions.
  */
 export function openPartActions(part, def, tab) {
@@ -184,6 +187,11 @@ function ipFolderText() {
 
 const TABS = [
   {
+    key: "general",
+    label: "General",
+    count: () => generalTab.problemCount(),
+  },
+  {
     key: "items",
     label: "Items",
     count: () => itemsTab.problemCount(shown.def),
@@ -208,6 +216,7 @@ const TABS = [
 
 /** The tables of the tabs before Actions. */
 const TAB_TABLES = {
+  general: () => generalTab.generalTable(shown.def, { renamed: followRename }),
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
@@ -219,6 +228,8 @@ const TAB_TABLES = {
 };
 
 const TAB_HINTS = {
+  general:
+    "This part def's own settings, for every instance [part def]: its name, description, kind and the rest. What belongs to one part on a sheet (its name, Change definition…, Delete) is on its right-click menu.",
   items:
     "The item defs [item def] this part uses, and new ones: what travels across ports, and where each belongs (Library, IP, Design). The port defs pick them next. (The library's are read here, changed in the library; the Package window lists them all.)",
   portDefs:
@@ -230,6 +241,12 @@ const TAB_HINTS = {
   actions:
     "Where each action's items travel on this part [perform action usage]: a port for each item, of its item def. The walk offers only these. + Perform action under an action def (from Action defs).",
 };
+
+/** After Rename… on General: show the part def by its new name. */
+function followRename(newName) {
+  shown = { ...shown, def: newName };
+  drawWindow();
+}
 
 /** [Ports ⚠1] [Actions ✓]: left to right, the order they depend on each other. */
 function drawTabs() {

@@ -38,7 +38,7 @@ with no model files, so it never overwrites anything. From a terminal:
 | a sheet's edge ports | the sheet's part def's own ports |
 | a solid wire between components | `connect a.p to b.q` |
 | a dashed wire from an edge port | `bind p = a.q` |
-| a component's kind (its colour, HA 1's: grey Subsystem, green Rtl, orange VendorIp, blue HardMacro, yellow RegisterFile, purple HwPart, red FPGA) | what its part def specializes; change it with right-click, Kind… |
+| a component's kind (its colour, HA 1's: grey Subsystem, green Rtl, orange VendorIp, blue HardMacro, yellow RegisterFile, purple HwPart, red FPGA) | what its part def specializes; change it on the General tab of its window (right-click, Open …) |
 | an interface (port def) on a port | the port's `type`; a port may have none while exploring (drawn hollow; filled = has one) |
 
 ## Doing things
@@ -85,7 +85,12 @@ with no model files, so it never overwrites anything. From a terminal:
   same on every instance of its part def and on that part def's own sheet
   edge (as in HA 1).
 - **Rename / delete:** right-click a component, port or wire. Delete
-  removes the selected component.
+  removes the selected component. A component's menu has only what is this
+  part usage's (Rename instance…, Change definition…, Delete) or the
+  drawing's; its part def's own settings (name, description, kind,
+  Crossbar, estimate) are on the General tab of its window (the user,
+  2026-12-06: "The user should always know they can go to the window to
+  find what they want").
 - **Navigate:** double-click a component to open its sheet; the breadcrumb
   shows where you are; ◀ (or Alt+Left) goes back.
 - **Undo / redo:** Ctrl+Z, Ctrl+Shift+Z (or the arrows at the top).
@@ -135,8 +140,9 @@ net is still plain SysML: a sheet port bound to the block ports it feeds
 them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
 `sys_reset_f` show up as nets with no change to the model.
 
-- **Add clock/reset ports:** right-click a block or a sheet edge, **Add a
-  port ▸ ClocksAndResets ▸** ClockIn, ClockOut, ResetIn, ... They are
+- **Add clock/reset ports:** right-click a sheet edge, **Add a port ▸
+  ClocksAndResets ▸** ClockIn, ClockOut, ResetIn, ... (a block's: + Port
+  usage on the Port usages tab of its window) They are
   typed with the model's ClockIn/ResetIn... (or `~ClockIn` where only
   ClockIn exists, as in FpgaLib).
 - **Put ports on a net: the Clocks & resets mode** (top bar; decided with
@@ -211,8 +217,8 @@ every block stays at its depth, so all the blocks one synchroniser resets
 share a column.
 
 Both are read-only: clocks and resets are assigned on the sheets. A
-generated clock: give the PLL block a clock output (right-click, Add a port
-▸ ClocksAndResets ▸ ClockOut), set its frequency (right-click ▸
+generated clock: give the PLL block a clock output (+ Port usage on the
+Port usages tab of its window, ClockOut), set its frequency (right-click ▸
 Frequency…), then right-click ▸ Assign sinks and click the ports it drives.
 
 ## Resource estimates
@@ -223,10 +229,10 @@ VendorIp, HardMacro, RegisterFile) have estimates; a roll-up block (one with
 parts, or a Subsystem, FPGA, ...) is the sum of its parts and is broken down,
 never estimated.
 
-- **Enter an estimate:** right-click a leaf block, **Estimate…**: one count
-  per resource of the device's family (LUTs, flip-flops, ...). All zeros
-  removes it. On a roll-up block the menu says "Resources: the sum of its
-  parts" instead.
+- **Enter an estimate:** the General tab of a leaf block's window
+  (right-click, Open …), **Estimate…**: one count per resource of the
+  device's family (LUTs, flip-flops, ...). All zeros removes it. On a
+  roll-up block it says "Resources: the sum of its parts" instead.
 - **The resource banner** (under the toolbar) shows the target device and
   one bar per resource. A bar is green within the budget, amber once it
   eats into the margin, red past the device; a line marks where the margin
@@ -319,9 +325,10 @@ base that is not a multiple of its size; a block with a subordinate port
 that no map reaches, which is often a wire missing). These are the same as `ha report addresses` prints.
 The picker in the view's bar chooses the root too.
 
-On a sheet, right-click any part for **Crossbar** (✓ when its part def
-specializes `Crossbar`; click it to change that). A crossbar's menu also has
-**Memory map windows…**. FpgaLib's crossbar IP is already marked.
+**Crossbar** is a box on the General tab of a part def's window (ticked
+when its part def specializes `Crossbar`; every instance). A crossbar's
+right-click menu has **Memory map windows…** (the windows are on that part's
+connections, so on its menu, not its part def's). FpgaLib's crossbar IP is already marked.
 
 ## Performed actions
 
@@ -432,8 +439,8 @@ call the actions of a composed action def "steps": `add_step`, ...)
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
 - **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
-  on a part def in the Package window) gathers one part def: five tabs, ✓
-  or ⚠N, in the order they depend on each other (the user: "I need to see
+  on a part def in the Package window) gathers one part def: General (its
+  own settings), then five tabs, ✓ or ⚠N, in the order they depend on each other (the user: "I need to see
   every step going left to right"). Items and Port defs show every
   definition this part def uses, the library's too (read only), each with
   where it belongs (Library, IP, Design), and the design's that nothing

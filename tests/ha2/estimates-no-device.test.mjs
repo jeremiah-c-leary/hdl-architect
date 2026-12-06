@@ -22,7 +22,7 @@ test("a model without a target device says so", async () => {
     assert.match(
       await E(
         plainPage,
-        `(partMenu({ clientX: 10, clientY: 10 }, '${TOP}', 'uart'), document.getElementById('menu').innerText)`,
+        `(openPartActions('uart', partType('${TOP}', 'uart'), 'general'), document.querySelector('#paBody tr[data-setting=Estimate]').innerText)`,
       ),
       /Estimate: no target device/,
     );
