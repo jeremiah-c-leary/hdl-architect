@@ -298,3 +298,27 @@ test("an IP's part def: Kind read only (changed in IP mode), and no Open…", as
   );
   assert.ok(!(await detailButtons()).includes("Open…"));
 });
+
+test("an IP's part def out of IP mode: every tab read only, saying where it changes", async () => {
+  await E(page, "openPartDef(keyFor('SpiIp::SPI_MASTER'), 'ports')");
+  assert.match(
+    await E(page, "document.querySelector('#paBody .pa-locked').textContent"),
+    /is an IP: change it in IP mode: read only here/,
+  );
+  assert.equal(
+    await E(
+      page,
+      "[...document.querySelectorAll('#paBody button, #paBody input, #paBody select')].filter((each) => !each.disabled).length",
+    ),
+    0,
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=partDef]').click()");
+  assert.equal(
+    await E(
+      page,
+      "document.querySelectorAll('#paBody input:not([disabled])').length",
+    ),
+    0,
+  );
+  await E(page, "closePartActions()");
+});

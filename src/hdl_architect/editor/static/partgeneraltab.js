@@ -1,23 +1,11 @@
-// HA 2: the General tab of the part def window (partactionswindow.js; the
-// user, 2026-12-06: "General tab first, remove the right-click entries. The
-// user should always know they can go to the window to find what they
-// want.").
+// HA 2: the Part def and Part usage tabs of the part def window
+// (partactionswindow.js; the user, 2026-12-06: "maybe we should have a
+// [Part def] tab"; "the rule is you can change the part def if it is within
+// your scope").
 //
-// Opened on a part usage, it is that part usage's: its own name and
-// description; its part def is shown read only below (the user: "I should
-// not be able to change the part def from the part usage [General] tab";
-// "those are part def properties"):
-//
-//   Part usage   axi4lite_crossbar_s1_m3_2                [Rename…]
-//   Description  [crossbar on FPD_CSR_2                          ]
-//   ── Definition ──────────────────────────────────────────────────
-//   Part def     axi4lite_crossbar_s1_m3
-//   Kind         Rtl
-//   Crossbar     yes: its manager ports get memory map windows
-//   Package      Axi4liteCrossbarS1M3Ip · IP
-//
-// Opened on a part def itself (an IP in IP mode; a design's part def from
-// the Package window's Open…), it is the part def's, editable:
+// Part def, first: the part def's own settings, for every part usage of it.
+// Editable when it is in scope (the design's; an IP's in IP mode), else
+// read only, saying where it is changed:
 //
 //   Name         SPI_MASTER_3WIRE                         [Rename…]
 //   Description  [3-wire SPI master for external device registers ]
@@ -25,16 +13,18 @@
 //   Crossbar     [ ] its manager ports get memory map windows
 //   Package      SpiMaster3wireIp · IP
 //
-// An IP's part def is changed only in IP mode; the library's never.
-// Its estimate has a tab of its own (partestimatetab.js: one per family).
+// Part usage, last, only when the window was opened on a part: that part's
+// own name (Rename… renames this part only) and description.
+//
+//   Part usage   axi4lite_crossbar_s1_m3_2                [Rename…]
+//   Description  [crossbar on FPD_CSR_2                          ]
+//
 // Every change is one operation, one undo step.
 import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
 import * as model from "./model.js";
-import * as packageWindow from "./packagewindow.js";
-import * as partActionsWindow from "./partactionswindow.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
@@ -50,14 +40,19 @@ export function kindsAvailable() {
 }
 
 /**
- * The tab for what the window shows, `view` = {part, def, sheet, ip}.
- * `context` = {renamed(newName), partRenamed(newName)}: called after a
- * Rename…, so the window follows to the new name.
+ * The Part def tab, `view` = {part, def, sheet, ip}. `context` =
+ * {renamed(newName)}: called after Rename…, so the window follows.
  */
-export function generalTable(view, context) {
-  const rows = view.part
-    ? usageRows(view, context)
-    : partDefRows(view, context);
+export function partDefTable(view, context) {
+  return tableOf(partDefRows(view, context));
+}
+
+/** The Part usage tab. `context` = {partRenamed(newName)}. */
+export function partUsageTable(view, context) {
+  return tableOf(usageRows(view, context));
+}
+
+function tableOf(rows) {
   const table = dom.element("table", "pa-table pa-general");
   for (const row of rows) table.append(row);
   return table;
@@ -68,13 +63,11 @@ function usageRows(view, context) {
   return [
     settingRow("Part usage", usageNameCell(view, context)),
     settingRow("Description", usageDescriptionCell(view)),
-    sectionRow("Definition"),
-    ...readOnlyRows(view.def, editPartDefButton(view.def)),
   ];
 }
 
 function partDefRows(view, context) {
-  if (!canChangePartDef(view)) return readOnlyRows(view.def);
+  if (!isInScope(view)) return readOnlyRows(view.def);
   const def = view.def;
   return [
     settingRow("Name", nameCell(def, context)),
@@ -85,47 +78,33 @@ function partDefRows(view, context) {
   ];
 }
 
-/** An IP's part def changes only in IP mode; the library's never. */
-function canChangePartDef(view) {
+/** The part def is in scope (it may be changed here): the design's, or an
+ * IP's in IP mode; never the library's. */
+export function isInScope(view) {
   if (view.ip) return true;
-  return model.levelOfDefinition(model.keyFor(view.def)) === "Design";
+  return levelOf(view.def) === "Design";
 }
 
-/** The part def, read only: its name, description, kind, crossbar, package;
- * `extra` beside its name (a part usage's [Edit part def…]). */
-function readOnlyRows(def, extra) {
-  const name = dom.element("span");
-  name.append(dom.element("b", "", def));
-  if (extra) name.append(" ", extra);
+/** Where an out-of-scope part def is changed, for its tabs' notice. */
+export function whyOutOfScope(def) {
+  if (levelOf(def) === "IP") return "is an IP: change it in IP mode";
+  return "is in the library";
+}
+
+function levelOf(def) {
+  return model.levelOfDefinition(model.keyFor(def));
+}
+
+/** The part def, read only: its name, description, kind, crossbar, package. */
+function readOnlyRows(def) {
   const rows = [
-    ["Part def", name],
+    ["Name", dom.element("b", "", def)],
     ["Description", dom.element("span", "", model.partDef(def).doc || "")],
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
     ...crossbarTextRows(def),
     ["Package", packageCell(def)],
   ];
   return rows.map(([label, cell]) => settingRow(label, cell));
-}
-
-/** [Edit part def…]: the part def in the Package window, where its own
- * options are set (an IP's: read there, changed in IP mode). */
-function editPartDefButton(def) {
-  return dom.button(
-    "Edit part def…",
-    `${def} in the Package window: its name, description, kind and the rest`,
-    () => {
-      partActionsWindow.closePartActions();
-      packageWindow.openPackageWindowOn(model.qualifiedNameOf(def));
-    },
-  );
-}
-
-function sectionRow(title) {
-  const row = dom.element("tr", "pa-section");
-  const cell = dom.element("th", "", `── ${title} ──`);
-  cell.colSpan = 2;
-  row.append(cell);
-  return row;
 }
 
 /** A General tab has nothing to fix. */

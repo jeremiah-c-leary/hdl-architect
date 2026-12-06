@@ -104,7 +104,7 @@ function openWindow(view, tab) {
   pendingPorts.clear();
   portDefsTab.clearPicks();
   actionDefsTab.clearDrafts();
-  openTab = tab || firstTabToFix();
+  openTab = isShownTab(tab) ? tab : firstTabToFix();
   svg.$("partActionsView").hidden = false;
   placeBelowBanner(view.ip);
   drawWindow();
@@ -112,7 +112,9 @@ function openWindow(view, tab) {
 }
 
 function firstTabToFix() {
-  const tab = TABS.find((each) => each.key !== "actions" && each.count());
+  const tab = visibleTabs().find(
+    (each) => each.key !== "actions" && each.count(),
+  );
   return tab ? tab.key : "actions";
 }
 
@@ -176,11 +178,16 @@ function drawWindow() {
   drawTab(body);
 }
 
+function isShownTab(key) {
+  return visibleTabs().some((tab) => tab.key === key);
+}
+
 function drawTab(body) {
   if (openTab === "ports" && isOnItsOwn())
     body.append(ipDrawing.ipDrawing(shown.def, drawWindow));
   if (openTab === "actions") drawActions(body);
   else body.append(TAB_TABLES[openTab]());
+  if (openTab !== "partUsage" && !generalTab.isInScope(shown)) lockTab(body);
 }
 
 /** Open on the part def itself (an IP in IP mode, or from the Package
@@ -202,6 +209,22 @@ function drawActions(body) {
     );
 }
 
+/**
+ * A part def out of scope (an IP's outside IP mode, the library's): its
+ * tabs are read only, and say where it is changed (the user, 2026-12-06:
+ * "If it outside your scope then you can not change any defs").
+ */
+function lockTab(body) {
+  const why = generalTab.whyOutOfScope(shown.def);
+  body.prepend(
+    dom.element("div", "pa-locked", `${shown.def} ${why}: read only here.`),
+  );
+  for (const control of body.querySelectorAll(
+    "input, select, textarea, button",
+  ))
+    control.disabled = true;
+}
+
 function titleText() {
   const kind = model.kindOf(shown.def);
   const kindText = kind ? ` (${kind})` : "";
@@ -218,15 +241,20 @@ function ipFolderText() {
 
 // ------------------------------------------------------------------ the tabs
 
+// The part def's tabs, left to right in the order they depend on each
+// other, then the part usage's own (the user, 2026-12-06: "You kind of
+// have everything you need to define a part def and part usage in one
+// window with tabs"). A part def's tabs are read only when it is out of
+// scope: an IP's outside IP mode, the library's always.
 const TABS = [
   {
-    key: "general",
-    label: "General",
+    key: "partDef",
+    label: "Part def",
     count: () => generalTab.problemCount(),
   },
   {
-    key: "estimate",
-    label: "Estimate",
+    key: "attributes",
+    label: "Attributes",
     count: () => estimateTab.problemCount(),
   },
   {
@@ -250,16 +278,25 @@ const TABS = [
     count: () => actionDefsTab.problemCount(shown.def),
   },
   { key: "actions", label: "Perform actions", count: () => actionsToFix() },
+  {
+    key: "partUsage",
+    label: "Part usage",
+    count: () => 0,
+    onlyOnAPart: true,
+  },
 ];
+
+/** The tabs shown: Part usage only when the window was opened on a part. */
+function visibleTabs() {
+  return TABS.filter((tab) => !tab.onlyOnAPart || shown.part);
+}
 
 /** The tables of the tabs before Actions. */
 const TAB_TABLES = {
-  general: () =>
-    generalTab.generalTable(shown, {
-      renamed: followRename,
-      partRenamed: followPartRename,
-    }),
-  estimate: () => estimateTab.estimateTable(shown.def),
+  partDef: () => generalTab.partDefTable(shown, { renamed: followRename }),
+  attributes: () => estimateTab.estimateTable(shown.def),
+  partUsage: () =>
+    generalTab.partUsageTable(shown, { partRenamed: followPartRename }),
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
@@ -271,10 +308,10 @@ const TAB_TABLES = {
 };
 
 const TAB_HINTS = {
-  estimate:
-    "This part def's resource estimate in every device family the model has, by vendor; ★ marks the target's family. Type a number and leave the field to save it (all zeros removes the family's estimate). A roll-up block shows the sum of its parts, read only.",
-  general:
-    "On a part [part usage]: this part's own name and description, with its part def shown read only. A part def's own settings (name, description, kind, crossbar) are set on the part def itself: the Package window (select it; Open…), or IP mode for an IP.",
+  attributes:
+    "Its attributes [attribute]: the resource estimate in every device family the model has, by vendor; ★ marks the target's family. Type a number and leave the field to save it (all zeros removes the family's estimate). A roll-up block shows the sum of its parts, read only.",
+  partDef:
+    "This part def [part def]: its name, description, kind and crossbar, for every part usage of it. Changed here when it is yours (the design's; an IP's in IP mode), else read only.",
   items:
     "The item defs [item def] this part uses, and new ones: what travels across ports, and where each belongs (Library, IP, Design). The port defs pick them next. (The library's are read here, changed in the library; the Package window lists them all.)",
   portDefs:
@@ -285,6 +322,8 @@ const TAB_HINTS = {
     "What this part def can do [action def]: each one's items, with no ports. An action def has one breakdown wherever it is performed, so each level gets its own.",
   actions:
     "Where each action's items travel on this part [perform action usage]: a port for each item, of its item def. The walk offers only these. + Perform action under an action def (from Action defs).",
+  partUsage:
+    "This part [part usage] on its sheet: its own name and description. Everything else here is its part def's.",
 };
 
 /** After Rename… on General: show the part def by its new name. */
@@ -302,7 +341,7 @@ function followPartRename(newName) {
 function drawTabs() {
   const holder = svg.$("paTabs");
   holder.innerHTML = "";
-  for (const tab of TABS) holder.append(tabButton(tab));
+  for (const tab of visibleTabs()) holder.append(tabButton(tab));
 }
 
 function tabButton(tab) {

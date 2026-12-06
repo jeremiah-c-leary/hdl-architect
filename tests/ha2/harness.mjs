@@ -141,7 +141,7 @@ const ZYNQ = "ZynqUltraScalePlusResources";
 export async function estimateTabText(page, part) {
   await E(
     page,
-    `openPartActions('${part}', partType('${TOP}', '${part}'), 'estimate')`,
+    `openPartActions('${part}', partType('${TOP}', '${part}'), 'attributes')`,
   );
   await waitFor(
     () => E(page, "document.querySelector('#paBody .pe-target') !== null"),

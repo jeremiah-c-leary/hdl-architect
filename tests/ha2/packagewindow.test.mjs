@@ -131,8 +131,8 @@ test("Open… on a part def opens the part def window on it, over the Package wi
       "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
     ),
     [
-      "general",
-      "estimate",
+      "partDef",
+      "attributes",
       "items",
       "portDefs",
       "ports",

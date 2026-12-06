@@ -201,7 +201,7 @@ function fixButtons(row) {
  * of it (the user, 2026-12-06). An IP's opens in IP mode instead. */
 function openButton(row) {
   return dom.button("Open…", `The part def window of ${row.name}`, () =>
-    partActionsWindow.openPartDef(model.keyFor(row.qualified), "general"),
+    partActionsWindow.openPartDef(model.keyFor(row.qualified), "partDef"),
   );
 }
 

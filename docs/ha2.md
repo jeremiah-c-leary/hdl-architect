@@ -94,13 +94,10 @@ with no model files, so it never overwrites anything. From a terminal:
 - **Rename / delete:** right-click a component, port or wire. Delete
   removes the selected component. A component's menu has only what is this
   part usage's (Rename instance…, Change definition…, Delete) or the
-  drawing's. Its window (Open …) has the part's own name and description
-  on General, with its part def read only below; the part def's own
-  settings (name, description, kind, Crossbar) are set on the part def
-  itself: [Edit part def…] there, or the Package window (the user,
-  2026-12-06: "I should not be able to change the part def from the part
-  usage [General] tab"; "part defs should have their own way of
-  configuring them").
+  drawing's. Its window (Open …) has a tab per element: the part def's
+  tabs first, then **Part usage** with the part's own name and
+  description (the user, 2026-12-06: "the rule is you can change the part
+  def if it is within your scope").
 - **Navigate:** double-click a component to open its sheet; the breadcrumb
   shows where you are; ◀ (or Alt+Left) goes back.
 - **Undo / redo:** Ctrl+Z, Ctrl+Shift+Z (or the arrows at the top).
@@ -240,7 +237,7 @@ VendorIp, HardMacro, RegisterFile) have estimates; a roll-up block (one with
 parts, or a Subsystem, FPGA, ...) is the sum of its parts and is broken down,
 never estimated.
 
-- **Enter an estimate:** the Estimate tab of a leaf block's window
+- **Enter an estimate:** the Attributes tab of a leaf block's window
   (right-click, Open …): every device family the model has, grouped by
   vendor (a family's resources specialize an abstract vendor attribute def,
   e.g. `ZynqUltraScalePlusResources :> AMDResources :> FpgaResources`), ★
@@ -341,8 +338,7 @@ that no map reaches, which is often a wire missing). These are the same as `ha r
 The picker in the view's bar chooses the root too.
 
 **Crossbar** is a box beside a design part def's Kind in the Package
-window, and on the General tab of the window opened on the part def itself
-(ticked when its part def specializes `Crossbar`; every instance; an IP's
+window, and on the Part def tab of its window (ticked when its part def specializes `Crossbar`; every instance; an IP's
 is changed in IP mode). A crossbar's
 right-click menu has **Memory map windows…** (the windows are on that part's
 connections, so on its menu, not its part def's). FpgaLib's crossbar IP is already marked.
@@ -456,12 +452,15 @@ call the actions of a composed action def "steps": `add_step`, ...)
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
 - **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
-  on a part def in the Package window) gathers one part def: General, then
-  five tabs. Opened on a part, General is that part usage's (its own name,
-  Rename… for this part only, its own description) with the part def read
-  only and [Edit part def…]; opened on the part def itself (Open… in the
-  Package window, or an IP in IP mode) General is the part def's own
-  settings, editable. The other tabs are ✓ or ⚠N, in the order they depend on each other (the user: "I need to see
+  on a part def in the Package window) gathers a part def and, opened on a
+  part, that part usage: **Part def** (name, description, kind, Crossbar,
+  package), **Attributes** (its estimate in each device family), Items,
+  Port defs, Port usages, Action defs, Perform actions, then **Part usage**
+  (only on a part: its own name, Rename… for this part only, its own
+  description). A part def's tabs are editable when it is in scope (the
+  design's; an IP's in IP mode) and read only otherwise, saying where it
+  is changed ("is an IP: change it in IP mode"); the part usage's is
+  always editable. The tabs are ✓ or ⚠N, in the order they depend on each other (the user: "I need to see
   every step going left to right"). Items and Port defs show every
   definition this part def uses, the library's too (read only), each with
   where it belongs (Library, IP, Design), and the design's that nothing
