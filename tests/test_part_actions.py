@@ -512,3 +512,49 @@ def test_an_action_def_is_made_alone_then_performed_and_never_inside_itself(desi
     design.run("add_action_def", **{"def": "Timestamp"}, name="Spare")
     design.run("delete_action_def", name="Spare")
     assert "Spare" not in design.model.action_defs
+
+
+def designs_own(design, name: str) -> dict:
+    """Give the design an item def of its own named like the library's
+    (an item def made before the library had one: the drone's SpiRead)."""
+    file, package, _ = design.model.item_defs["TimeStamp"]
+    item_def = {"name": name}
+    package["itemDefs"].append(item_def)
+    design.model.reindex()
+    return item_def
+
+
+def test_the_designs_item_def_named_like_the_librarys_is_deleted_by_its_qualified_name(
+    design,
+):
+    designs_own(design, "SpiRead")
+    qualified = design.model.qualified_of(designs_own_def(design, "SpiRead"))
+    assert design.refused("delete_item_def", name="SpiRead") == "ambiguous"
+    design.run("delete_item_def", name=qualified)
+    assert "library" in str(design.model.item_defs["SpiRead"][0])
+
+
+def test_the_librarys_users_do_not_hold_the_designs_namesake(design):
+    designs_own(design, "SpiRead")
+    qualified = design.model.qualified_of(designs_own_def(design, "SpiRead"))
+    source = design.model.port_defs["TimeStampSource"][2]
+    source["items"].append(
+        {"name": "read", "direction": "out", "type": "PortDefs::SpiRead"}
+    )
+    design.run("delete_item_def", name=qualified)
+    assert "library" in str(design.model.item_defs["SpiRead"][0])
+
+
+def test_a_description_goes_to_the_definition_its_qualified_name_means(design):
+    designs_own(design, "SpiRead")
+    own = designs_own_def(design, "SpiRead")
+    assert design.refused("set_doc", **{"def": "SpiRead"}, text="x") == "ambiguous"
+    design.run("set_doc", **{"def": design.model.qualified_of(own)}, text="Mine.")
+    assert own["doc"] == "Mine."
+    assert design.model.item_defs["PortDefs::SpiRead"][2].get("doc") != "Mine."
+
+
+def designs_own_def(design, name: str) -> dict:
+    """The design's item def `name` (not the library's)."""
+    _, package, _ = design.model.item_defs["TimeStamp"]
+    return next(each for each in package["itemDefs"] if each["name"] == name)

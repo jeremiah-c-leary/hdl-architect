@@ -506,7 +506,7 @@ def delete_item_def(model: Model, name: str) -> Result:
     file, package, item_def = entry
     if "library" in PurePath(file).parts:
         raise OpError("library", f"{name} is the library's: it is not deleted here")
-    users = item_def_users(model, item_def["name"])
+    users = item_def_users(model, item_def)
     if users:
         raise OpError(
             "in_use", f"{name} types {', '.join(users)}: change or remove those first"
@@ -518,25 +518,43 @@ def delete_item_def(model: Model, name: str) -> Result:
     return Result({file})
 
 
-def item_def_users(model: Model, name: str) -> list[str]:
-    """What is typed by it: "TimeStampSource.timeStamp", "Send.timeStamp"."""
+def item_def_users(model: Model, item_def: dict) -> list[str]:
+    """What is typed by it: "TimeStampSource.timeStamp", "Send.timeStamp".
+    By the definition, not its name: the library's SpiRead and a design's
+    SpiRead are two item defs."""
     users = []
     for index, key in (
         (model.port_defs, "items"),
         (model.action_defs, "parameters"),
     ):
         for def_name, (_, _, definition) in index.items():
-            users += typed_by(definition.get(key, []), name, def_name)
+            users += typed_by(model, definition.get(key, []), item_def, def_name)
     for def_name, (_, _, owner) in model.part_defs.items():
         for port in owner.get("ports", []):
-            users += typed_by(port.get("items", []), name, f"{def_name}.{ident(port)}")
+            place = f"{def_name}.{ident(port)}"
+            users += typed_by(model, port.get("items", []), item_def, place)
     return users
 
 
-def typed_by(items: list, name: str, owner: str) -> list[str]:
+def typed_by(model: Model, items: list, item_def: dict, owner: str) -> list[str]:
+    """The items typed by `item_def`: "Owner.item"."""
     return [
-        f"{owner}.{item['name']}" for item in items if short(item.get("type")) == name
+        f"{owner}.{item['name']}"
+        for item in items
+        if may_be_typed_by(model, item, item_def)
     ]
+
+
+def may_be_typed_by(model: Model, item: dict, item_def: dict) -> bool:
+    """Is the item typed by `item_def`? An ambiguous type counts as yes: it
+    might mean it, and deleting it would change what the item means."""
+    if short(item.get("type")) != item_def["name"]:
+        return False
+    try:
+        place = model.item_defs.get(item.get("type"))
+    except OpError:
+        return True
+    return place is not None and place[2] is item_def
 
 
 def delete_interface(model: Model, name: str) -> Result:

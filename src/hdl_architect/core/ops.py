@@ -1201,16 +1201,23 @@ def delete_wire(model: Model, sheet_name: str, a: str, b: str) -> Result:
     raise OpError("not_found", f"no wire between {a} and {b} on {sheet_name}")
 
 
+def _definition_named(model: Model, name: str) -> tuple[str, dict]:
+    """(file, definition) a name (bare or qualified) means, of any kind; a
+    bare name two packages define is refused, never guessed."""
+    try:
+        entry = model.names.find(name, lenient=True)
+    except Ambiguous as error:
+        raise OpError("ambiguous", str(error)) from error
+    if entry is None:
+        raise OpError("not_found", f"no definition {name}")
+    return entry.file, entry.definition
+
+
 def set_doc(model: Model, def_name: str, port: str | None, text: str | None) -> Result:
     """Set the description (SysML doc) of a definition, or of one of its ports;
     empty removes it. Lines are trimmed."""
     if port is None:
-        entry = next(
-            ((f, d) for f, _, _, d in _all_defs(model) if d["name"] == def_name), None
-        )
-        if entry is None:
-            raise OpError("not_found", f"no definition {def_name}")
-        file, obj = entry
+        file, obj = _definition_named(model, def_name)
     else:
         file, _, _, obj = _port(model, def_name, port)
     t = "\n".join(line.strip() for line in (text or "").split("\n")).strip()
