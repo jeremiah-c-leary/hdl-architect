@@ -136,19 +136,22 @@ test("the library's rows are read only; the IP's have Rename… and ✕", async 
   await E(page, "closePartActions()");
 });
 
-test("the Package window's Items tab shows each item def's level", async () => {
+test("the Package window says each item def's level", async () => {
   await E(page, "document.getElementById('packageBtn').click()");
-  await E(
-    page,
-    "document.querySelector('#pkTabs .pk-tab[data-tab=items]').click()",
+  await page.waitForSelector("#pkTree .pk-def");
+  const placeOf = async (qualified) => {
+    await E(
+      page,
+      `document.querySelector('[data-id="def:${qualified}"]').click()`,
+    );
+    return E(page, "document.querySelector('#pkDetail .hint-s').textContent");
+  };
+  assert.equal(await placeOf("SpiIp::SpiCommand"), "item def · IP · SpiIp");
+  assert.equal(
+    await placeOf("DesignItems::TimeStamp"),
+    "item def · Design · DesignItems",
   );
-  const levels = await E(
-    page,
-    `Object.fromEntries([...document.querySelectorAll('#pkBody tr[data-name]')]
-      .map((row) => [row.dataset.name, row.cells[2].textContent]))`,
-  );
-  assert.equal(levels.SpiCommand, "IP");
-  assert.equal(levels.TimeStamp, "Design");
+  await E(page, "closePackageWindow()");
 });
 
 /** The open dialog's Belongs to choices: [text, checked, disabled]. */

@@ -315,7 +315,18 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pk-tab { border-top-color: ; border-top-style: ; border-top-width: ; border-right-color: ; border-right-style: ; border-right-width: ; border-left-color: ; border-left-style: ; border-left-width: ; border-image-source: ; border-image-slice: ; border-image-width: ; border-image-outset: ; border-image-repeat: ; border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; border-radius: 6px 6px 0px 0px; padding: 4px 12px; background: none; }
 .pk-tab.pk-open { background: #ffffff; font-weight: bold; }
 .pk-tab.pk-todo { color: rgb(180, 83, 9); }
-#pkBody { padding: 6px 12px 12px; font-size: 13px; }
+.pk-tools { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #d8dde5; font-size: 13px; }
+.pk-split { display: flex; flex: 1 1 0%; min-height: 0px; font-size: 13px; }
+.pk-tree { flex: 0 0 45%; overflow: auto; border-right: 1px solid #d8dde5; padding: 4px 0px; }
+.pk-node { display: block; width: 100%; text-align: left; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; padding: 2px 8px; white-space: pre; font: inherit; }
+.pk-node:focus { outline: 1px dotted #6b7686; }
+.pk-node.pk-selected { background: #d8dde5; }
+.pk-level { font-weight: bold; }
+.pk-kind { color: #6b7686; }
+.pk-detail-pane { flex: 1 1 0%; overflow: auto; padding: 6px 12px 12px; }
+.pk-detail h3 { margin: 4px 0px; }
+.pk-used-by, .pk-detail .pk-problems, .pk-buttons { margin-top: 8px; }
+.pk-buttons { display: flex; gap: 6px; }
 .pk-hint, .pk-empty { padding: 4px 0px 8px; }
 .pk-table { border-collapse: collapse; }
 .pk-table th { text-align: left; font-weight: normal; color: #6b7686; font-size: 12px; padding: 2px 12px 2px 0px; }

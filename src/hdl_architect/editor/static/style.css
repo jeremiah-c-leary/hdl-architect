@@ -1503,9 +1503,65 @@ svg text {
 .pk-tab.pk-todo {
   color: #b45309;
 }
-#pkBody {
-  padding: 6px 12px 12px;
+/* the Package window: a tree of definitions, and the one selected */
+.pk-tools {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
   font-size: 13px;
+}
+.pk-split {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  font-size: 13px;
+}
+.pk-tree {
+  flex: 0 0 45%;
+  overflow: auto;
+  border-right: 1px solid var(--line);
+  padding: 4px 0;
+}
+.pk-node {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  white-space: pre;
+  font: inherit;
+}
+.pk-node:focus {
+  outline: 1px dotted var(--muted);
+}
+.pk-node.pk-selected {
+  background: var(--line);
+}
+.pk-level {
+  font-weight: bold;
+}
+.pk-kind {
+  color: var(--muted);
+}
+.pk-detail-pane {
+  flex: 1;
+  overflow: auto;
+  padding: 6px 12px 12px;
+}
+.pk-detail h3 {
+  margin: 4px 0;
+}
+.pk-used-by,
+.pk-detail .pk-problems,
+.pk-buttons {
+  margin-top: 8px;
+}
+.pk-buttons {
+  display: flex;
+  gap: 6px;
 }
 .pk-hint,
 .pk-empty {
