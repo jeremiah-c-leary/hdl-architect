@@ -4,10 +4,18 @@
 //
 //   WriteImuControlRegister   action def · performed here as writeImuControlRegister   [Rename…] [✕]
 //      Description  [writes the IMU control subsystem's registers            ]
-//      Items     Direction  Item     Item def
-//                in         write    RegisterWrite                            [✕]
-//                [in ▾]     (named after its item def)  [choose… ▾]          [✕]
+//      Items     Direction  Item def
+//                in         RegisterWrite                                     [✕]
+//                in         SpiTransfer  as command                           [✕]
+//                in         SpiTransfer  as payload                           [✕]
+//                [in ▾]     [choose… ▾]                                       [✕]
 //                [+ Item]
+//
+// An item is named after its item def (RegisterWrite: registerWrite) and
+// the name is not shown; a second item of one item def is named by the user
+// ("as command"), never `_2` (the user, 2026-12-05: "do not add _2"). A name
+// is shown whenever it is not the one its item def gives, or its item def
+// has two items here.
 //
 // + Item's item def is chosen from what this part def's ports carry that
 // way, each with its ports ("RegisterWrite  (csr)"), so the choices narrow
@@ -31,7 +39,7 @@ const DIRECTIONS = [
   ["in", "in"],
   ["out", "out"],
 ];
-const HEADINGS = ["Direction", "Item", "Item def", ""];
+const HEADINGS = ["Direction", "Item def", ""];
 /** The item def picker's choice that lists every item def. */
 const OTHER_ITEM_DEFS = "*other*";
 /** A specialization's indent under its general in the item def choices (spaces an <option> keeps). */
@@ -227,8 +235,7 @@ function itemRow(name, item) {
   const row = dom.element("tr", item.type ? "pa-row" : "pa-row pk-todo");
   row.dataset.item = item.name;
   row.append(dom.element("td", "", item.direction));
-  row.append(dom.element("td", "", item.name));
-  row.append(dom.element("td", "", model.typeKey(item) || "⚠ none"));
+  row.append(dom.element("td", "", itemDefLabel(item, itemsOf(name))));
   const action = dom.element("td");
   action.append(
     dom.button("✕", `Remove ${item.name} from ${name}`, () =>
@@ -252,11 +259,8 @@ function draftRow(defName, name, draft) {
   const itemDef = itemDefPicker(defName, draft);
   itemDef.dataset.role = `${name}|newItemDef`;
   itemDef.onchange = () => pickItemDef(name, draft, itemDef.value);
-  row.append(
-    cellOf(direction),
-    dom.element("td", "pa-type", "(named after its item def)"),
-  );
-  row.append(cellOf(itemDef), cellOf(discardButton(name, draft)));
+  row.append(cellOf(direction), cellOf(itemDef));
+  row.append(cellOf(discardButton(name, draft)));
   return row;
 }
 
@@ -358,22 +362,66 @@ function discardDraft(name, draft) {
   list.splice(list.indexOf(draft), 1);
 }
 
-/** The item, named after its item def (RegisterWrite: registerWrite), the name made unique. */
-function addItem(name, draft, itemDef) {
+/** The item, named after its item def (RegisterWrite: registerWrite); if that name is taken, the user names it. */
+async function addItem(name, draft, itemDef) {
   if (!itemDef) return;
+  let itemName = defaultItemName(itemDef);
+  if (isTakenItemName(name, itemName))
+    itemName = await askItemName(name, itemDef);
+  if (!itemName) return;
   discardDraft(name, draft);
-  const taken = new Set(itemsOf(name).map((item) => item.name));
-  const bare = model.unqualifiedName(itemDef);
-  const base = bare.charAt(0).toLowerCase() + bare.slice(1);
-  let itemName = base;
-  for (let number = 2; taken.has(itemName); number += 1)
-    itemName = `${base}_${number}`;
   store.applyOp("add_action_item", {
     action: name,
     name: itemName,
     direction: draft.direction,
     type: itemDef,
   });
+}
+
+/** registerWrite for RegisterWrite. */
+function defaultItemName(itemDef) {
+  const bare = model.unqualifiedName(itemDef);
+  return bare.charAt(0).toLowerCase() + bare.slice(1);
+}
+
+function isTakenItemName(name, itemName) {
+  return itemsOf(name).some((item) => item.name === itemName);
+}
+
+/** The second item of an item def: its name, asked for ("" if cancelled). */
+async function askItemName(name, itemDef) {
+  const field = dom.input("e.g. command, payload", "");
+  const others = itemsOf(name)
+    .filter((item) => model.typeKey(item) === itemDef)
+    .map((item) => item.name);
+  const pressed = await formDialog.askInDialog({
+    title: `Another ${model.unqualifiedName(itemDef)} for ${name}`,
+    hint: `${name} has ${others.join(", ") || defaultItemName(itemDef)} already: name this one by what it is for.`,
+    body: [formDialog.labelled("Item", field)],
+    canSave: () => isFreeItemName(name, field.value.trim()),
+    focus: field,
+    okText: "OK",
+    className: "pa-dialog",
+  });
+  if (pressed !== "ok") return "";
+  return field.value.trim();
+}
+
+function isFreeItemName(name, itemName) {
+  return state.NAME_RE.test(itemName) && !isTakenItemName(name, itemName);
+}
+
+/**
+ * "SpiTransfer", or "SpiTransfer  as command" when the name says something:
+ * it is not the one its item def gives, or the item def has two items here.
+ */
+export function itemDefLabel(item, items) {
+  const itemDef = model.typeKey(item);
+  if (!itemDef) return "⚠ none";
+  const twice = items.filter((each) => model.typeKey(each) === itemDef);
+  if (twice.length < 2 && item.name === defaultItemName(itemDef))
+    return itemDef;
+  return `${itemDef}  as ${item.name}`;
 }
 
 function removeItem(name, item) {

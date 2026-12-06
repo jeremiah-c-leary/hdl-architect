@@ -387,7 +387,7 @@ function savedRow(perform, item) {
   const row = dom.element("tr", "pa-row");
   row.dataset.item = item.name;
   row.append(cell(dom.element("span", "pa-direction", item.direction)));
-  row.append(cell(itemDefText(item)));
+  row.append(cell(itemDefText(perform, item)));
   const want = { direction: item.direction, type: item.type };
   const port = portSelect(want, end.port, "(no port)");
   port.dataset.role = `${key}|port`;
@@ -409,8 +409,11 @@ function shownEnd(perform, item, key) {
 }
 
 /** The action def's item's item def; "⚠ none" (✕ and + Item again takes the port item's). */
-function itemDefText(item) {
-  if (item.type) return dom.element("span", "pa-type", typeText(item));
+function itemDefText(perform, item) {
+  if (item.type) {
+    const shown = actionDefsTab.itemDefLabel(item, actionItems(perform));
+    return dom.element("span", "pa-type", shown);
+  }
   const missing = dom.element("span", "pk-problems", "⚠ none");
   missing.title =
     "This item has no item def: ✕ it and + Item again to take the port item's.";
