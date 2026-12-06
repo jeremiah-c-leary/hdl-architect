@@ -51,19 +51,13 @@ export function problemCount(defName) {
   return portDefGroups(defName).filter((group) => group.problems.length).length;
 }
 
-/** The design's own port defs (either role) this part def's ports are typed by. */
+/** The port defs (either role; the library's too) this part def's ports are typed by. */
 function usedRoles(defName) {
   const names = model
     .portsOfDef(defName)
     .map((port) => model.typeKey(port))
-    .filter((name) => name && isOwn(name));
+    .filter((name) => name && model.portDef(name));
   return [...new Set(names)];
-}
-
-function isOwn(name) {
-  const definition = model.portDef(name);
-  if (!definition || interfaces.isGlobalNet(name)) return false;
-  return !model.isLibraryPackage(model.packageOf(name));
 }
 
 /** The design's own driving roles (not families, not mirrors). */
@@ -107,14 +101,16 @@ function groupOf(name) {
     definition,
     driver: model.portDef(driverName),
     isMirror: Boolean(definition.conjugateOf),
+    inLibrary: model.levelOfDefinition(name) === "Library",
   };
   group.otherRole = group.isMirror ? driverName : mirrorOf(name);
   group.problems = problemsOf(group);
   return group;
 }
 
-/** A port def that carries no items: no action can use its ports. */
+/** A port def that carries no items: no action can use its ports. The library's, and a clock's or a reset's, have none to fix. */
 function problemsOf(group) {
+  if (group.inLibrary || interfaces.isGlobalNet(group.name)) return [];
   const carried = portItems.interfaceItems(group.name);
   if (!carried.length) return ["carries no items: no action can use its ports"];
   return carried
@@ -135,7 +131,7 @@ export function portDefsTable(defName, redrawWindow) {
       dom.element(
         "div",
         "hint-s pa-empty",
-        "None of this part's ports has a port def of the design's own (the library's are changed in the library).",
+        "None of this part's ports has a port def yet.",
       ),
     );
   holder.append(addPortDefButton(defName));
@@ -146,20 +142,39 @@ function groupBlock(defName, group) {
   const block = dom.element("div", "pa-group pd-group");
   block.dataset.portDef = group.name;
   block.append(groupHeading(defName, group), descriptionLine(group));
-  block.append(
-    section("Items", items.itemsTable(group, redraw), addItemButton(group)),
-  );
-  block.append(
-    section("Signals", attributes.signalsTable(group), addSignalButton(group)),
-  );
-  block.append(
+  block.append(...sections(group));
+  if (group.inLibrary) makeReadOnly(block);
+  return block;
+}
+
+/** Items, Signals and Settings, each with its + button (none for the library's). */
+function sections(group) {
+  const own = !group.inLibrary;
+  return [
+    section(
+      "Items",
+      items.itemsTable(group, redraw),
+      own && addItemButton(group),
+    ),
+    section(
+      "Signals",
+      attributes.signalsTable(group),
+      own && addSignalButton(group),
+    ),
     section(
       "Settings",
       attributes.settingsTable(group),
-      addSettingButton(group),
+      own && addSettingButton(group),
     ),
-  );
-  return block;
+  ];
+}
+
+/** The library's: read here, changed in the library (its fields greyed, its rows' buttons gone). */
+function makeReadOnly(block) {
+  for (const field of block.querySelectorAll("input, select"))
+    field.disabled = true;
+  for (const button of block.querySelectorAll("table button")) button.remove();
+  block.classList.add("pa-library");
 }
 
 /** "TimeStampSource  port def · family Time · used by 5 ports here  ⚠ …  [Specialize…] [Rename…] [✕]". */
@@ -176,12 +191,14 @@ function groupHeading(defName, group) {
 }
 
 function headingButtons(group) {
+  const specialize = dom.button(
+    "Specialize…",
+    `A new port def with everything ${group.name} has, and more`,
+    () => specializePortDef(group),
+  );
+  if (group.inLibrary) return [specialize];
   return [
-    dom.button(
-      "Specialize…",
-      `A new port def with everything ${group.name} has, and more`,
-      () => specializePortDef(group),
-    ),
+    specialize,
     dom.button("Rename…", `Rename ${group.name}`, () => renamePortDef(group)),
     dom.button("✕", `Delete ${group.name} and its other role`, () =>
       deletePortDef(group),
@@ -227,10 +244,11 @@ function descriptionLine(group) {
   return formDialog.labelled("Description", field);
 }
 
-/** "Items" and its table, with its + button under it. */
+/** "Items" and its table, with its + button (if any) under it. */
 function section(title, table, button) {
   const holder = dom.element("div", "pd-section");
-  holder.append(dom.element("div", "pd-section-title", title), table, button);
+  holder.append(dom.element("div", "pd-section-title", title), table);
+  if (button) holder.append(button);
   return holder;
 }
 
@@ -403,6 +421,21 @@ async function renamePortDef(group) {
  */
 async function specializePortDef(group) {
   const pair = rolePair(group);
+  const fields = specializeFields(pair);
+  const dialog = specializeDialog(fields, pair);
+  if (group.inLibrary) dialog.hint += ` ${libraryWarning(pair)}`;
+  const pressed = await formDialog.askInDialog(dialog);
+  if (pressed !== "ok") return;
+  store.applyOp("specialize_interface", {
+    top: model.fpgaSheet() || model.sheetNames()[0],
+    def: group.name,
+    driver: fields.driver.value.trim(),
+    mirror: fields.mirror.value.trim(),
+  });
+}
+
+/** The two new names; the mirror's follows the driver's until it is typed. */
+function specializeFields(pair) {
   const fields = {
     driver: dom.input(`e.g. Receiver${pair.driver}`, ""),
     mirror: dom.input(`e.g. Receiver${pair.mirror}`, ""),
@@ -412,14 +445,12 @@ async function specializePortDef(group) {
     fields.mirrorTyped = true;
   };
   fields.driver.oninput = () => followDriver(fields, pair);
-  const pressed = await formDialog.askInDialog(specializeDialog(fields, pair));
-  if (pressed !== "ok") return;
-  store.applyOp("specialize_interface", {
-    top: model.fpgaSheet() || model.sheetNames()[0],
-    def: group.name,
-    driver: fields.driver.value.trim(),
-    mirror: fields.mirror.value.trim(),
-  });
+  return fields;
+}
+
+/** Specializing the library's: a bus of its own (the user, 2026-12-05). */
+function libraryWarning(pair) {
+  return `⚠ This makes a new bus: its two ends connect to each other, not to the library's ${pair.driver} or ${pair.mirror}. To say only what crosses, make an item def that is a kind of the port's item instead.`;
 }
 
 function followDriver(fields, pair) {

@@ -39,7 +39,8 @@ const INDENT = "\u00a0".repeat(4);
 
 /**
  * The item defs the part def uses (the library's too), then the design's
- * unused ones, each specialization after its general:
+ * unused ones, and the item defs they specialize, each specialization
+ * after its general:
  * [{name, depth, doc, level, packageName, inLibrary, problems}].
  */
 export function itemRows(defName) {
@@ -48,7 +49,14 @@ export function itemRows(defName) {
     (name) => !used.includes(name) && isUnused(name),
   );
   const inIp = model.levelOfDefinition(defName) === "IP";
-  return nested([...used, ...unused]).map((each) => itemRow(each, inIp));
+  return nested(withGenerals([...used, ...unused])).map((each) =>
+    itemRow(each, inIp),
+  );
+}
+
+/** The names and every item def they specialize, so each is shown under its own general. */
+function withGenerals(names) {
+  return [...new Set(names.flatMap((name) => model.itemDefLine(name)))];
 }
 
 // ------------------------------------------------------------------ specializations under their generals

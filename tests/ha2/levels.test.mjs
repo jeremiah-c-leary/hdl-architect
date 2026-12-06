@@ -55,7 +55,11 @@ function spiIp() {
       { name: "PortDefs::*" },
       { name: "DesignItems::*" },
     ],
-    itemDefs: [{ name: "SpiCommand" }],
+    itemDefs: [
+      { name: "SpiCommand" },
+      // a kind of SpiRead, which nothing here uses: shown under it, not SpiTransfer
+      { name: "ReadOnce", specializes: ["SpiRead"] },
+    ],
     partDefs: [master],
   };
 }
@@ -102,8 +106,12 @@ test("an IP's Items tab: its own, the library's and the design's, each with its 
   const shown = rows.map((row) => row.slice(0, 3));
   assert.deepEqual(
     shown.filter((row) => row[1] === "Library").map((row) => row[0]),
-    ["SpiTransfer", `${INDENT}SpiWrite`, "SpiReadData"],
+    ["SpiTransfer", `${INDENT}SpiWrite`, `${INDENT}SpiRead`, "SpiReadData"],
   );
+  const readOnce = shown.find((row) => row[0].trim() === "ReadOnce");
+  assert.equal(readOnce[0], `${INDENT}${INDENT}ReadOnce`); // under SpiRead
+  const order = shown.map((row) => row[0].trim());
+  assert.equal(order.indexOf("ReadOnce"), order.indexOf("SpiRead") + 1);
   assert.ok(
     shown.some((row) => row.join("|") === "SpiCommand|IP|SpiIp"),
     rows.join(" / "),
@@ -274,5 +282,32 @@ test("+ Port def: a protocol of its own, belonging to the IP", async () => {
     join("ip", "spi", "spi_master", "spi_master_interfaces.json"),
   ).package.portDefs.map((each) => each.name);
   assert.ok(made.includes("DshotOut"), made.join(","));
+  await E(page, "closePartActions()");
+});
+
+test("the Port defs tab shows the library's port def, read only, with Specialize… and its warning", async () => {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  const group = '#partActionsView [data-port-def="Spi4WireController"]';
+  const heading = await E(
+    page,
+    `document.querySelector('${group} .pa-group-heading').innerText`,
+  );
+  assert.match(heading, /Library, PortDefs/);
+  const buttons = await E(
+    page,
+    `[...document.querySelectorAll('${group} button')].map((b) => b.textContent)`,
+  );
+  assert.deepEqual(buttons, ["Specialize…"]);
+  const editable = await E(
+    page,
+    `[...document.querySelectorAll('${group} input, ${group} select')].filter((f) => !f.disabled).length`,
+  );
+  assert.equal(editable, 0);
+  await E(
+    page,
+    `document.querySelector('${group} .pa-group-heading button').click()`,
+  );
+  await page.waitForFunction(dialogSays("This makes a new bus"));
+  await page.keyboard.press("Escape");
   await E(page, "closePartActions()");
 });
