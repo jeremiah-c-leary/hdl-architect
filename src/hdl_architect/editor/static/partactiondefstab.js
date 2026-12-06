@@ -34,6 +34,8 @@ const DIRECTIONS = [
 const HEADINGS = ["Direction", "Item", "Item def", ""];
 /** The item def picker's choice that lists every item def. */
 const OTHER_ITEM_DEFS = "*other*";
+/** A specialization's indent under its general in the item def choices (spaces an <option> keeps). */
+const INDENT = "\u00a0\u00a0\u00a0\u00a0";
 
 /** Rows added with + Item, not saved until their item def is picked: action def -> [draft]. */
 const drafts = new Map();
@@ -288,12 +290,26 @@ function itemDefPicker(defName, draft) {
   return dom.groupedPicker([carriedGroup, otherGroup], "");
 }
 
-/** [item def, "RegisterWrite  (csr, s1)"]: each with the ports that carry it. */
+/** [item def, "RegisterWrite  (csr, s1)"]: each with the ports that carry it, then, indented, those that specialize it (SpiWrite under SpiTransfer). */
 function carriedChoices(carried) {
-  return [...carried].map(([itemDef, ports]) => [
-    itemDef,
-    `${itemDef}  (${ports.join(", ")})`,
-  ]);
+  const choices = new Map();
+  for (const [itemDef, ports] of carried) {
+    choices.set(itemDef, choiceLabel(itemDef, ports));
+    for (const special of uncarriedSpecializations(itemDef, carried))
+      choices.set(special, INDENT + choiceLabel(special, ports));
+  }
+  return [...choices];
+}
+
+/** The item defs that specialize this one and no port carries itself. */
+function uncarriedSpecializations(itemDef, carried) {
+  return model
+    .specializationsOf(itemDef)
+    .filter((special) => !carried.has(special));
+}
+
+function choiceLabel(itemDef, ports) {
+  return `${itemDef}  (${ports.join(", ")})`;
 }
 
 /** An item def picked: the item saved, or Other item defs… lists them all. */

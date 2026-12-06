@@ -244,13 +244,13 @@ def chosen_action_item(
     for IP)."""
     if end.item:
         named = action_ops.find_parameter(performer.action, end.item)
-        check_same_item(named, port_item)
+        check_same_item(model, named, port_item)
         return named
     existing = parameter_named(performer.action, port_item)
     if existing is None:
         name = unique_parameter_name(performer.action, port_item["name"])
         return new_action_item(model, performer, (name, port_item))
-    check_same_item(existing, port_item)
+    check_same_item(model, existing, port_item)
     return existing
 
 
@@ -280,15 +280,17 @@ def new_action_item(model: Model, performer: Performer, named: tuple) -> dict:
     return action_ops.with_type(made, port_item.get("type"))
 
 
-def check_same_item(action_item: dict, port_item: dict) -> None:
-    """The action's item and the port's item are the same kind of thing."""
+def check_same_item(model: Model, action_item: dict, port_item: dict) -> None:
+    """The action's item travels as the port's item: the same direction, and
+    the same item def or one it specializes (decided 2026-12-05: a SpiWrite
+    goes out by an SPI port's `transfer : SpiTransfer`)."""
     if action_item["direction"] != port_item["direction"]:
         raise OpError(
             "direction",
             f"{action_item['name']} is {action_item['direction']}, but the "
             f"port's {port_item['name']} is {port_item['direction']}",
         )
-    if action_ops.type_of(action_item) != action_ops.type_of(port_item):
+    if not action_ops.travels_as(model, action_item, port_item):
         raise OpError(
             "types",
             f"{action_item['name']} is {action_ops.type_of(action_item)}, but "

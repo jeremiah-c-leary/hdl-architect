@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.10",
+  "schemaVersion": "0.14",
   "package": {
     "name": "PortDefs",
     "doc": "Signal types and port definitions. Every interface is a pair of port defs, one per role, named for the role (convention 6): ...Out/...In, ...Tx/...Rx, ...Controller/...Target. The two ports of a connect are the two roles of the same interface. Directed attributes are the signals; undirected ones are parameters. `differential`: the port's signals are differential pairs on the board. Families: each interface's driving role specializes an abstract port def that names its family (SPI, I2C, Discrete, ...); HA 2's menus group interfaces by family.",
@@ -70,6 +70,20 @@
       {
         "name": "SpiReadData",
         "doc": "The data a SPI target returns during a transfer."
+      },
+      {
+        "name": "SpiWrite",
+        "specializes": [
+          "SpiTransfer"
+        ],
+        "doc": "A SPI transfer that writes to the target: a write command and its data (most SPI devices mark it with a read/write bit)."
+      },
+      {
+        "name": "SpiRead",
+        "specializes": [
+          "SpiTransfer"
+        ],
+        "doc": "A SPI transfer that reads from the target: a read command; the data comes back as SpiReadData."
       },
       {
         "name": "I2cTransfer",

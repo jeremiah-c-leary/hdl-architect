@@ -422,6 +422,38 @@ export function itemDefNames() {
   return definitionNames().filter((name) => isInCollection(name, "itemDefs"));
 }
 
+/** An item def and those it specializes, directly or not, nearest first (keys): SpiWrite, SpiTransfer (schema 0.14). */
+export function itemDefLine(name) {
+  const line = [];
+  const pending = [keyFor(name)];
+  while (pending.length) {
+    const next = pending.shift();
+    if (line.includes(next)) continue;
+    line.push(next);
+    pending.push(...itemDefGenerals(next));
+  }
+  return line;
+}
+
+function itemDefGenerals(name) {
+  const found = definitionInCollection(name, "itemDefs");
+  if (!found) return [];
+  return (found.specializes || []).map((general) => keyFor(general));
+}
+
+/** Can an item of `itemType` travel as one of `carrierType` (a port's item)? The same item def, or one it specializes: a SpiWrite is a SpiTransfer. */
+export function travelsAs(itemType, carrierType) {
+  return itemDefLine(itemType).includes(carrierType);
+}
+
+/** The item defs that specialize this one, directly or not (keys, alphabetical). */
+export function specializationsOf(name) {
+  const key = keyFor(name);
+  return itemDefNames().filter(
+    (other) => other !== key && itemDefLine(other).includes(key),
+  );
+}
+
 function isInCollection(name, collection) {
   return definitionInCollection(name, collection) !== null;
 }
