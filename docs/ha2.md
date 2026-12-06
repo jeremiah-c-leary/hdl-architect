@@ -81,9 +81,16 @@ with no model files, so it never overwrites anything. From a terminal:
   its ports swap sides.
 - **Move several ports to the other side:** Shift+click each port (or
   Shift+drag along a sheet edge to pick every edge port in that range), then
-  press F or right-click one of them. A port's side is one setting: the
-  same on every instance of its part def and on that part def's own sheet
-  edge (as in HA 1).
+  press F or right-click one of them.
+- **Each part usage has its own port layout** (the user, 2026-12-06: "Each
+  part usage needs to be independent"): flipping a part, moving a port to
+  the other side or dragging it along its side changes that part only. The
+  sides and positions are kept with the part in its sheet's layout file
+  (`sheets.<sheet>.parts.<part>.ports`). The part def's own layout
+  (`ports.<part def>`, an IP's in its own folder) is the default a new part
+  usage starts from; changing it later, e.g. in the IP's drawing, leaves
+  existing part usages alone. A part def's own sheet edge has its own
+  sides too.
 - **Rename / delete:** right-click a component, port or wire. Delete
   removes the selected component. A component's menu has only what is this
   part usage's (Rename instance…, Change definition…, Delete) or the

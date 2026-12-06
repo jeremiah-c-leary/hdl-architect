@@ -3,6 +3,7 @@ import { GEOMETRY as G, editor } from "./state.js";
 import { showHint } from "./statusbar.js";
 import { askName } from "./dialogs.js";
 import {
+  allSysmlPackages,
   endStr,
   packageOf,
   partDef,
@@ -11,7 +12,13 @@ import {
   portsOfDef,
 } from "./model.js";
 import { drawnWires } from "./nets.js";
-import { hasPortLayout, layoutOf, portLayout, sheetLayout } from "./layout.js";
+import {
+  hasPortLayout,
+  layoutOf,
+  partPortLayout,
+  portLayout,
+  sheetLayout,
+} from "./layout.js";
 import { applyOp, mutate } from "./store.js";
 import { render } from "./render.js";
 
@@ -169,7 +176,6 @@ export async function connectPorts(a, b) {
   // a connect is written left component first (the end that anchors the wire)
   const [first, second] =
     !isBind && sl.parts[a.part].col > sl.parts[b.part].col ? [b, a] : [a, b];
-  const owner = (e) => (e.kind === "edge" ? D : partType(D, e.part));
   const wiredElsewhere = (e) =>
     drawnWires(D).some(
       (w) => endStr(w.a) === endStr(e) || endStr(w.b) === endStr(e),
@@ -181,11 +187,11 @@ export async function connectPorts(a, b) {
     // turn a component port to `side` if nothing else was wired to it
     if (
       e.kind !== "part" ||
-      portLayout(owner(e), e.port).side === side ||
+      partPortLayout(D, e.part, e.port).side === side ||
       wasWired
     )
       return;
-    setPortSide(owner(e), e.port, side);
+    partPortLayout(D, e.part, e.port).side = side; // this part usage only
     turned.push(endStr(e));
   };
   const res = await applyOp(
@@ -265,7 +271,31 @@ export function renamePort(P, old, nu) {
       sl.edge[nu] = sl.edge[old];
       delete sl.edge[old];
     }
+    for (const own of usagePortPlaces(P)) renameKey(own, old, nu);
   });
+}
+
+/** Each part usage of `P`, on any sheet: its own port places ({port: place}). */
+function usagePortPlaces(P) {
+  const found = [];
+  for (const sysmlPackage of allSysmlPackages()) {
+    const sheets = (sysmlPackage.layout && sysmlPackage.layout.sheets) || {};
+    for (const [sheet, sl] of Object.entries(sheets))
+      found.push(...ownPlacesOf(sheet, sl, P));
+  }
+  return found;
+}
+
+function ownPlacesOf(sheet, sl, P) {
+  return Object.entries(sl.parts || {})
+    .filter(([part, place]) => place.ports && partType(sheet, part) === P)
+    .map(([, place]) => place.ports);
+}
+
+function renameKey(places, old, nu) {
+  if (!places[old]) return;
+  places[nu] = places[old];
+  delete places[old];
 }
 export function renameDef(old, nu) {
   const L = layoutOf(packageOf(old));
@@ -343,39 +373,60 @@ export function insertColumn(D, at) {
 export function otherSide(s) {
   return s === "left" ? "right" : "left";
 }
+/** A new port's side: the default for its part def's part usages placed
+ * from now on, and its side on the part def's own sheet edge. */
 export function setPortSide(P, port, side) {
-  // one side per port of a part def: on every instance of it, and on its own sheet's edge (as in HA 1)
   portLayout(P, port).side = side;
   const sl = layoutOf(packageOf(P)).sheets[P];
   if (sl && sl.edge[port]) sl.edge[port].side = side;
 }
-export function sideOf(P, port, isEdge) {
-  return isEdge ? sheetLayout(P).edge[port].side : portLayout(P, port).side;
+
+/**
+ * Where a picked port is drawn: a sheet's own edge port, or a port of one
+ * part usage (each part usage has its own sides, the user, 2026-12-06).
+ * `x` = {P, port, isEdge, part, sheet}; sheet defaults to the open one.
+ */
+function placeOfPick(x) {
+  if (x.isEdge) return sheetLayout(x.P).edge[x.port];
+  return partPortLayout(x.sheet || editor.sheet, x.part, x.port);
 }
+
 export function flipPorts(list) {
-  // list: [{P, port, isEdge}]
   mutate(() => {
-    for (const x of list)
-      setPortSide(x.P, x.port, otherSide(sideOf(x.P, x.port, x.isEdge)));
+    for (const x of list) {
+      const place = placeOfPick(x);
+      place.side = otherSide(place.side);
+    }
   });
 }
 export function flipComponent(D, name) {
   const P = partType(D, name);
-  flipPorts(portsOfDef(P).map((p) => ({ P, port: p.name, isEdge: false })));
-  showHint(
-    `Flipped ${name}: its ports swapped sides (on every instance of ${P}, and on ${P}'s own sheet).`,
-  );
+  const ports = portsOfDef(P).map((p) => ({
+    P,
+    port: p.name,
+    isEdge: false,
+    part: name,
+    sheet: D,
+  }));
+  flipPorts(ports);
+  showHint(`Flipped ${name}: its ports swapped sides (this part only).`);
 }
-export const pickKey = (P, port) => `${P}.${port}`;
-export function isPicked(P, port) {
-  return editor.picked.some((x) => pickKey(x.P, x.port) === pickKey(P, port));
+
+/** A pick's key: an edge port by its sheet, a part's port by its part. */
+export function pickKey(P, port, part) {
+  return part ? `part:${part}.${port}` : `edge:${P}.${port}`;
 }
-export function togglePick(P, port, isEdge) {
-  if (isPicked(P, port))
+export function isPicked(P, port, part) {
+  const key = pickKey(P, port, part);
+  return editor.picked.some((x) => pickKey(x.P, x.port, x.part) === key);
+}
+export function togglePick(P, port, isEdge, part) {
+  const key = pickKey(P, port, isEdge ? undefined : part);
+  if (isPicked(P, port, isEdge ? undefined : part))
     editor.picked = editor.picked.filter(
-      (x) => pickKey(x.P, x.port) !== pickKey(P, port),
+      (x) => pickKey(x.P, x.port, x.part) !== key,
     );
-  else editor.picked.push({ P, port, isEdge });
+  else editor.picked.push({ P, port, isEdge, part: isEdge ? undefined : part });
   render();
   showHint(
     editor.picked.length

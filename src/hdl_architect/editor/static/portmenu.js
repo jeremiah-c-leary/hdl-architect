@@ -1,7 +1,8 @@
 // HA 2: the right-click menu of a port, on a part or on the sheet's edge.
 //
-// `port` is {def, name, isEdge}: the part def (or sheet) it belongs to, its
-// name, and whether it is the sheet's own port (drawn on the edge).
+// `port` is {def, name, isEdge, part}: the part def (or sheet) it belongs
+// to, its name, whether it is the sheet's own port (drawn on the edge), and
+// for a component's port, its part usage (each has its own port sides).
 import * as addressDialogs from "./addressdialogs.js";
 import * as addresses from "./addresses.js";
 import * as descriptions from "./descriptions.js";
@@ -86,7 +87,10 @@ function deleteEntry(port) {
 }
 
 function isOneOfSeveralPicked(port) {
-  return state.editor.picked.length > 1 && edits.isPicked(port.def, port.name);
+  return (
+    state.editor.picked.length > 1 &&
+    edits.isPicked(port.def, port.name, port.part)
+  );
 }
 
 function portHeading(port, found) {
@@ -126,15 +130,15 @@ function rootEntry(port, found) {
 
 /** Move it to the other side, or pick it to move several. */
 function placeEntries(port) {
-  const { def, name, isEdge } = port;
+  const { def, name, isEdge, part } = port;
   return [
     {
       label: "Move to the other side",
-      act: () => edits.flipPorts([{ P: def, port: name, isEdge }]),
+      act: () => edits.flipPorts([{ P: def, port: name, isEdge, part }]),
     },
     {
       label: "Pick it (Shift+click) to move several",
-      act: () => edits.togglePick(def, name, isEdge),
+      act: () => edits.togglePick(def, name, isEdge, part),
     },
   ];
 }
