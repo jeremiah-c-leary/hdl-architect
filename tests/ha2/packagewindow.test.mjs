@@ -113,7 +113,7 @@ test("Items… in the detail pane fixes a port def from here: its ⚠ goes", asy
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Open… on a part def opens the part def window over it (General, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
+test("Open… on a part def opens the part def window over it (General, Estimate, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
   await selectInTree(await E(page, "qualifiedNameOf('Tmp117')"));
   await pressDetail("Open…");
   await waitFor(
@@ -129,7 +129,15 @@ test("Open… on a part def opens the part def window over it (General, Items, P
       page,
       "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
     ),
-    ["general", "items", "portDefs", "ports", "actionDefs", "actions"],
+    [
+      "general",
+      "estimate",
+      "items",
+      "portDefs",
+      "ports",
+      "actionDefs",
+      "actions",
+    ],
   );
   await E(page, "document.querySelector('#paTabs [data-tab=ports]').click()");
   assert.ok(

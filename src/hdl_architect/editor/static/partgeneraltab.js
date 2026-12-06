@@ -7,8 +7,9 @@
 //   Description  [3-wire SPI master for external device registers ]
 //   Kind         (•) Rtl  ( ) VendorIp  ( ) HardMacro  ...
 //   Crossbar     [ ] its manager ports get memory map windows
-//   Estimate     [Estimate…]
 //   Package      SpiMaster3wireIp · IP
+//
+// Its estimate has a tab of its own (partestimatetab.js: one per family).
 //
 // What belongs to one part usage (its name, Change definition…, Delete, a
 // crossbar's memory map windows) stays on the part's right-click menu.
@@ -17,7 +18,6 @@ import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
-import * as estimates from "./estimates.js";
 import * as model from "./model.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -44,7 +44,6 @@ export function generalTable(def, context) {
     ["Description", descriptionCell(def)],
     ["Kind", kindCell(def)],
     ...crossbarRows(def),
-    ["Estimate", estimateCell(def)],
     ["Package", packageCell(def)],
   ];
   for (const [label, cell] of rows) table.append(settingRow(label, cell));
@@ -148,14 +147,7 @@ function crossbarCell(def) {
   return label;
 }
 
-// ------------------------------------------------------------------ Estimate and Package
-
-/** Estimate… (or why there is none: no device chosen; the sum of its parts). */
-function estimateCell(def) {
-  const [entry] = estimates.estimateItems({ def });
-  if (entry.head) return dom.element("span", "hint-s", entry.head);
-  return dom.button(entry.label, `The resource estimate of ${def}`, entry.act);
-}
+// ------------------------------------------------------------------ Package
 
 function packageCell(def) {
   const sysmlPackage = model.packageOf(def);

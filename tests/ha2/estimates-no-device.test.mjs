@@ -3,7 +3,13 @@
 // banner's Choose a device… is in choosedevice.test.mjs).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { E, TOP, openPage, startServer, waitFor } from "./harness.mjs";
+import {
+  E,
+  estimateTabText,
+  openPage,
+  startServer,
+  waitFor,
+} from "./harness.mjs";
 
 test("a model without a target device says so", async () => {
   const plain = await startServer();
@@ -20,11 +26,8 @@ test("a model without a target device says so", async () => {
       "No target device.",
     );
     assert.match(
-      await E(
-        plainPage,
-        `(openPartActions('uart', partType('${TOP}', 'uart'), 'general'), document.querySelector('#paBody tr[data-setting=Estimate]').innerText)`,
-      ),
-      /Estimate: no target device/,
+      await estimateTabText(plainPage, "uart"),
+      /No target device yet/,
     );
     assert.deepEqual(plainPage.errors, []);
   } finally {

@@ -229,10 +229,14 @@ VendorIp, HardMacro, RegisterFile) have estimates; a roll-up block (one with
 parts, or a Subsystem, FPGA, ...) is the sum of its parts and is broken down,
 never estimated.
 
-- **Enter an estimate:** the General tab of a leaf block's window
-  (right-click, Open …), **Estimate…**: one count per resource of the
-  device's family (LUTs, flip-flops, ...). All zeros removes it. On a
-  roll-up block it says "Resources: the sum of its parts" instead.
+- **Enter an estimate:** the Estimate tab of a leaf block's window
+  (right-click, Open …): every device family the model has, grouped by
+  vendor (a family's resources specialize an abstract vendor attribute def,
+  e.g. `ZynqUltraScalePlusResources :> AMDResources :> FpgaResources`), ★
+  on the target's family, with the target's capacity beside each count.
+  Type a count and leave the field to save it; all zeros removes the
+  family's estimate. A family with no estimate starts folded. On a roll-up
+  block the tab shows the sum of its parts in each family, read only.
 - **The resource banner** (under the toolbar) shows the target device and
   one bar per resource. A bar is green within the budget, amber once it
   eats into the margin, red past the device; a line marks where the margin

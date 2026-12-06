@@ -59,7 +59,7 @@ test("General is the first tab, and lists the part def's settings", async () => 
     page,
     "[...document.querySelectorAll('#paBody tr[data-setting]')].map((row) => row.dataset.setting)",
   );
-  for (const name of ["Name", "Description", "Kind", "Estimate", "Package"])
+  for (const name of ["Name", "Description", "Kind", "Package"])
     assert.ok(names.includes(name), `${name} on General`);
 });
 

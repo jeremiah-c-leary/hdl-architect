@@ -1,7 +1,8 @@
 // HA 2: the part def window (Open TIMESTAMP… on a part; the user,
 // 2026-11-29: "a way to collect all the information about timestamp so I
 // can set its action defs"). General first (partgeneraltab.js: the part
-// def's own settings, moved off the right-click menu, 2026-12-06), then
+// def's own settings, moved off the right-click menu, 2026-12-06),
+// Estimate (partestimatetab.js: its estimate in every device family), then
 // tabs in the order they depend on each other (so the method is learned by
 // doing it), each marked ✓ or ⚠N: Items
 // (partitemstab.js: the item defs), Port defs (partportdefstab.js: the
@@ -42,6 +43,7 @@ import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
 import * as actionDefsTab from "./partactiondefstab.js";
+import * as estimateTab from "./partestimatetab.js";
 import * as generalTab from "./partgeneraltab.js";
 import * as itemsTab from "./partitemstab.js";
 import * as portDefsTab from "./partportdefstab.js";
@@ -64,7 +66,7 @@ const HEADINGS = ["Direction", "Item def", "Port", "Item", ""];
 
 /**
  * Open the window on a part usage of the open sheet and its part def, on
- * `tab` ("general", "items", "portDefs", "ports", "actionDefs" or "actions"); else on the first tab with something to
+ * `tab` ("general", "estimate", "items", "portDefs", "ports", "actionDefs" or "actions"); else on the first tab with something to
  * fix, else on Actions.
  */
 export function openPartActions(part, def, tab) {
@@ -192,6 +194,11 @@ const TABS = [
     count: () => generalTab.problemCount(),
   },
   {
+    key: "estimate",
+    label: "Estimate",
+    count: () => estimateTab.problemCount(),
+  },
+  {
     key: "items",
     label: "Items",
     count: () => itemsTab.problemCount(shown.def),
@@ -217,6 +224,7 @@ const TABS = [
 /** The tables of the tabs before Actions. */
 const TAB_TABLES = {
   general: () => generalTab.generalTable(shown.def, { renamed: followRename }),
+  estimate: () => estimateTab.estimateTable(shown.def),
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
@@ -228,6 +236,8 @@ const TAB_TABLES = {
 };
 
 const TAB_HINTS = {
+  estimate:
+    "This part def's resource estimate in every device family the model has, by vendor; ★ marks the target's family. Type a number and leave the field to save it (all zeros removes the family's estimate). A roll-up block shows the sum of its parts, read only.",
   general:
     "This part def's own settings, for every instance [part def]: its name, description, kind and the rest. What belongs to one part on a sheet (its name, Change definition…, Delete) is on its right-click menu.",
   items:

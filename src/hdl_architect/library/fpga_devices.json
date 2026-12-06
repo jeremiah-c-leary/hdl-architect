@@ -25,10 +25,18 @@
         "isAbstract": true
       },
       {
+        "name": "AMDResources",
+        "doc": "AMD's device families: each family's resources specialize it (HA 2 groups estimates by vendor).",
+        "isAbstract": true,
+        "specializes": [
+          "FpgaResources"
+        ]
+      },
+      {
         "name": "ZynqUltraScalePlusResources",
         "doc": "AMD Zynq UltraScale+ resources.",
         "specializes": [
-          "FpgaResources"
+          "AMDResources"
         ],
         "attributes": [
           {
