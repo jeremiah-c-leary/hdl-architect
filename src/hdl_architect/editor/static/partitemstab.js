@@ -166,7 +166,7 @@ function isUsedByAnAction(itemDef) {
 /** The Items tab's table. */
 export function itemsTable(defName) {
   const holder = dom.element("div");
-  holder.append(tableOrNote(itemRows(defName)), addItemDefButton());
+  holder.append(tableOrNote(itemRows(defName)), addItemDefButton(defName));
   return holder;
 }
 
@@ -271,12 +271,12 @@ function deleteItemDef(row) {
   store.applyOp("delete_item_def", { name: model.qualifiedNameOf(row.name) });
 }
 
-function addItemDefButton() {
+function addItemDefButton(defName) {
   const holder = dom.element("div", "pa-add");
   const button = dom.button(
     "+ Item def",
     "A new item def: something that travels across ports",
-    () => newItemDef(),
+    () => newItemDef(defName),
   );
   button.id = "paAddItemDef";
   holder.append(button);
@@ -291,17 +291,45 @@ function rowClass(row) {
 
 // ------------------------------------------------------------------ + Item def
 
-/** + Item def: its name and a description; made with the design's interfaces. */
-export async function newItemDef() {
-  const fields = {
-    name: dom.input("e.g. TimeStamp", ""),
-    doc: dom.input("e.g. time since power-up, 64 bits", ""),
-  };
+// The questions in order (the user, 2026-12-05):
+//
+//   Name        [SpiBurstWrite    ]
+//   Description [                 ]
+//   A kind of   [SpiWrite        ▾]  (optional)
+//               It then travels wherever a SpiWrite does: no new port def needed.
+//   Belongs to  (•) this IP: SPI_MASTERInterfaces
+//               ( ) the design: DroneFpgaInterfaces
+//               ( ) a shared library: not set up yet
+//
+// "this IP" is offered in an IP's part def window, and chosen first there.
+
+/** No "A kind of": a picker's empty choice. */
+const NO_GENERAL = "";
+
+/** + Item def: its name, description, what it is a kind of, and where it belongs. */
+export async function newItemDef(defName) {
+  const fields = itemDefFields(defName);
   const pressed = await formDialog.askInDialog(itemDefDialog(fields));
   if (pressed !== "ok") return null;
-  const args = { top: topSheet(), name: fields.name.value.trim() };
+  return store.applyOp("add_item_def", itemDefArgs(fields));
+}
+
+function itemDefFields(defName) {
+  return {
+    name: dom.input("e.g. TimeStamp", ""),
+    doc: dom.input("e.g. time since power-up, 64 bits", ""),
+    general: generalPicker(),
+    generalNote: dom.element("div", "hint-s", generalNote(NO_GENERAL)),
+    places: placeChoices(defName),
+  };
+}
+
+function itemDefArgs(fields) {
+  const args = { top: chosenPlace(fields).top, name: fields.name.value.trim() };
   if (fields.doc.value.trim()) args.doc = fields.doc.value.trim();
-  return store.applyOp("add_item_def", args);
+  // as the lists show it: bare, or qualified only when two packages have one
+  if (fields.general.value) args.specializes = fields.general.value;
+  return args;
 }
 
 function itemDefDialog(fields) {
@@ -311,12 +339,84 @@ function itemDefDialog(fields) {
     body: [
       formDialog.labelled("Item def", fields.name),
       formDialog.labelled("Description", fields.doc),
+      formDialog.labelled("A kind of (optional)", fields.general),
+      fields.generalNote,
+      ...placeSection(fields.places),
     ],
     canSave: () => canSaveName(fields.name.value.trim()),
+    onInput: () => showGeneralNote(fields),
     focus: fields.name,
     okText: "OK",
     className: "pa-dialog",
   };
+}
+
+// ------------------------------------------------------------------ A kind of
+
+function generalPicker() {
+  const names = [...model.itemDefNames()].sort();
+  const options = names.map((name) => [name, name]);
+  return dom.picker([[NO_GENERAL, "(none)"], ...options], NO_GENERAL);
+}
+
+function showGeneralNote(fields) {
+  fields.generalNote.textContent = generalNote(fields.general.value);
+}
+
+function generalNote(general) {
+  if (general === NO_GENERAL)
+    return "Pick one if it is a kind of an item def a port already carries.";
+  return `It then travels wherever a ${general} does: no new port def needed.`;
+}
+
+// ------------------------------------------------------------------ Belongs to
+
+/** Where it can go: [{top, text, radio}], the first chosen. */
+function placeChoices(defName) {
+  const choices = [];
+  if (model.levelOfDefinition(defName) === "IP")
+    choices.push(placeChoice(defName, "this IP"));
+  choices.push(placeChoice(topSheet(), "the design"));
+  choices[0].radio.checked = true;
+  return choices;
+}
+
+/** Its item defs go in <top>Interfaces (made if there is none). */
+function placeChoice(top, who) {
+  const radio = placeRadio(top);
+  return { top, text: `${who}: ${top}Interfaces`, radio };
+}
+
+function placeRadio(value) {
+  const radio = dom.element("input");
+  radio.type = "radio";
+  radio.name = "itemDefPlace";
+  radio.value = value;
+  return radio;
+}
+
+function chosenPlace(fields) {
+  return fields.places.find((place) => place.radio.checked);
+}
+
+function placeSection(places) {
+  const shared = placeRadio("");
+  shared.disabled = true;
+  return [
+    dom.element("div", "pa-belongs", "Belongs to"),
+    ...places.map((place) => radioLabel(place.radio, place.text)),
+    radioLabel(shared, "a shared library: not set up yet"),
+    dom.element("div", "hint-s", BELONGS_HINT),
+  ];
+}
+
+const BELONGS_HINT =
+  "Who uses it? Only this IP (and the designs that use it): the IP. Only this design: the design. Two IPs: a shared library (an IP can't import another IP).";
+
+function radioLabel(input, text) {
+  const label = dom.element("label", "ip-radio");
+  label.append(input, document.createTextNode(` ${text}`));
+  return label;
 }
 
 function canSaveName(name) {

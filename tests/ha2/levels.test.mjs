@@ -7,7 +7,14 @@ import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, HERE, openPage, startServer } from "./harness.mjs";
+import {
+  E,
+  HERE,
+  openPage,
+  readModel,
+  saved,
+  startServer,
+} from "./harness.mjs";
 
 const FIXTURE = join(HERE, "fixtures", "ip_mode");
 /** HA's library as it ships (the fixture's copy is older). */
@@ -130,4 +137,71 @@ test("the Package window's Items tab shows each item def's level", async () => {
   );
   assert.equal(levels.SpiCommand, "IP");
   assert.equal(levels.TimeStamp, "Design");
+});
+
+/** The open dialog's Belongs to choices: [text, checked, disabled]. */
+const placeChoices = () =>
+  E(
+    page,
+    `[...document.querySelectorAll('dialog[open] label.ip-radio')].map((label) =>
+      [label.textContent.trim(), label.querySelector('input').checked, label.querySelector('input').disabled])`,
+  );
+
+test("+ Item def in an IP: a kind of SpiWrite, belonging to the IP", async () => {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'items')");
+  await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.waitForSelector("dialog[open] input");
+  assert.deepEqual(await placeChoices(), [
+    ["this IP: SPI_MASTERInterfaces", true, false],
+    ["the design: DroneFpgaInterfaces", false, false],
+    ["a shared library: not set up yet", false, true],
+  ]);
+  await page.keyboard.type("SpiBurstWrite");
+  await page.selectOption("dialog[open] select", "SpiWrite");
+  const note = await E(
+    page,
+    "document.querySelector('dialog[open]').innerText",
+  );
+  assert.match(note, /travels wherever a SpiWrite does/);
+  await E(page, "document.querySelector('dialog[open] input').focus()");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const made = readModel(
+    server.dir,
+    join("ip", "spi", "spi_master", "spi_master_interfaces.json"),
+  ).package.itemDefs;
+  assert.deepEqual(made, [
+    { name: "SpiBurstWrite", specializes: ["SpiWrite"] },
+  ]);
+});
+
+test("+ Item def in an IP may still put it in the design", async () => {
+  await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.waitForSelector("dialog[open] input");
+  await page.keyboard.type("DesignOnly");
+  await E(
+    page,
+    "[...document.querySelectorAll('dialog[open] input[type=radio]')][1].checked = true",
+  );
+  await E(page, "document.querySelector('dialog[open] input').focus()");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const names = readModel(
+    server.dir,
+    "drone_fpga_interfaces.json",
+  ).package.itemDefs.map((each) => each.name);
+  assert.ok(names.includes("DesignOnly"), names.join(","));
+  await E(page, "closePartActions()");
+});
+
+test("+ Item def in a design part def offers only the design", async () => {
+  await E(page, `openPartActions('${TOP}', '${TOP}', 'items')`);
+  await E(page, "document.getElementById('paAddItemDef').click()");
+  await page.waitForSelector("dialog[open] input");
+  assert.deepEqual(await placeChoices(), [
+    ["the design: DroneFpgaInterfaces", true, false],
+    ["a shared library: not set up yet", false, true],
+  ]);
+  await page.keyboard.press("Escape");
+  await E(page, "closePartActions()");
 });

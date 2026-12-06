@@ -479,9 +479,11 @@ def make_item_def(model: Model, where: tuple, item: dict) -> None:
 
 
 def add_item_def(model: Model, top: str, spec: dict) -> Result:
-    """A new item def in `top`'s design's interfaces package (next to the
-    interfaces that carry it): spec = {name, doc?}. Its name, like every
-    definition's, must be free."""
+    """A new item def in `top`'s interfaces package (next to the interfaces
+    that carry it; `top` is the design's top, or an IP's part def for one
+    that belongs to the IP): spec = {name, doc?, specializes?}. Its name,
+    like every definition's, must be free. `specializes`: the item def it
+    is a kind of (decision 18), made visible to the package."""
     name = spec.get("name")
     if not isinstance(name, str) or not NAME_RE.match(name):
         raise OpError("bad_name", f'"{name}" is not a legal item def name.')
@@ -491,9 +493,19 @@ def add_item_def(model: Model, top: str, spec: dict) -> Result:
     item_def = {"name": name}
     if spec.get("doc"):
         item_def["doc"] = spec["doc"]
+    if spec.get("specializes"):
+        item_def["specializes"] = [general_item_def(model, spec["specializes"])]
+        model.ensure_def_import(package, model.item_defs, spec["specializes"])
     package.setdefault("itemDefs", []).append(item_def)
     model.reindex()
     return Result({file}, data={"name": name})
+
+
+def general_item_def(model: Model, name) -> str:
+    """The item def a new one is a kind of, as written (it must exist)."""
+    if not isinstance(name, str) or model.item_defs.get(name) is None:
+        raise OpError("not_found", f"no item def {name}")
+    return name
 
 
 def delete_item_def(model: Model, name: str) -> Result:
@@ -729,7 +741,7 @@ INTERFACE_OPERATIONS = {
     "add_item_def": (
         lambda m, a: add_item_def(m, a["top"], a),
         ["top", "name"],
-        ["doc"],
+        ["doc", "specializes"],
     ),
     "delete_item_def": (
         lambda m, a: delete_item_def(m, a["name"]),
