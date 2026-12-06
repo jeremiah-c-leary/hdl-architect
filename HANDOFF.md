@@ -347,6 +347,11 @@ as friction shows.
         windows edited on its lines) (`docs/ha2.md`, "Memory map").
   - [ ] Generated crossbar and top-level `.rdl`, and the crossbar config.
   - [ ] The scaffolder's test register file (ID and scratchpad) for empty blocks.
+- [ ] Clock domain crossings (`docs/roadmap.md`, "Clock domain crossings";
+      drone retrospective-3 items 88, 90, 92, 93): synchronous clock groups
+      (how to model them in SysML is open), clock domains banded on the
+      sheet with crossings marked, connections across groups refused in the
+      core, one stack per domain in the clock tree.
 - [ ] Files view (scaffold status per block); protocol editor; new package.
 - [ ] Headless diagram export command for document builds.
 
@@ -412,7 +417,10 @@ as friction shows.
       `.rdl` and crossbar config, CSR hello-world test [D5].
 - [ ] Verification slice with the chosen framework [D6-7].
 - [ ] SDD vertical slice: Pandoc + Word template [D8]; `doc` coverage gate [D9].
-- [ ] CDC constraints, protocol checkers, interrupt map, device tree [D11].
+- [ ] CDC: a synchronizer at each crossing; CDC constraints (XDC; which
+      tool owns internal clock constraints is undecided); later, a
+      structural CDC check on the RTL (tool to be chosen) [D11].
+- [ ] Protocol checkers, interrupt map, device tree [D11].
 - [ ] stacv templates [D13]; dev container + doctor [D14]; impact analysis
       [D15]; waivers and `release` [D17]; WBS [D12]; capability matrix
       [D23a]; VHDL importer [D20]; CycloneDX SBOM from cores.
