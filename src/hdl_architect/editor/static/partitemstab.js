@@ -64,7 +64,7 @@ function designItemDefs() {
     .flatMap((sysmlPackage) =>
       model.definitionsOfKind(sysmlPackage, "itemDefs"),
     )
-    .map((definition) => definition.name);
+    .map((definition) => model.keyOf(definition));
 }
 
 function itemRow(name) {
@@ -158,7 +158,10 @@ function descriptionField(row) {
   const field = dom.input("what it is, in one line", row.doc);
   field.className = "pd-description";
   field.onchange = () =>
-    store.applyOp("set_doc", { def: row.name, text: field.value });
+    store.applyOp("set_doc", {
+      def: model.qualifiedNameOf(row.name),
+      text: field.value,
+    });
   return field;
 }
 
@@ -197,7 +200,7 @@ function deleteButton(row) {
 /** Delete it; refused (and said why) while something is typed by it. */
 function deleteItemDef(row) {
   if (!confirm(`Delete the item def ${row.name}?`)) return;
-  store.applyOp("delete_item_def", { name: row.name });
+  store.applyOp("delete_item_def", { name: model.qualifiedNameOf(row.name) });
 }
 
 function addItemDefButton() {
