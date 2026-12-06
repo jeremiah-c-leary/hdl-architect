@@ -103,9 +103,14 @@ function clockEntry(event, port, found) {
   };
 }
 
-/** What the port is on: the clock that samples it, and its memory map. */
+/**
+ * What the port is on: its memory map; on the sheet's edge, the clock that
+ * samples it too (a part's port has Sampled by on the Port usages tab of
+ * its window; the sheet's own window has no Open entry yet).
+ */
 function busEntries(event, port, found) {
-  return [clockEntry(event, port, found), rootEntry(port, found)];
+  const clock = port.isEdge ? clockEntry(event, port, found) : null;
+  return [clock, rootEntry(port, found)];
 }
 
 /** "Memory map root…", on a root's port (its port def is :> MemoryMapRoot). */

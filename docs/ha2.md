@@ -176,9 +176,10 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
   ResetIn already had): a SYSREF is a signal sampled by its device clock, a
   synchronous reset is synchronous to one. A new SYSREF input on a block with
   one clock is paired with it; a reset is never paired by default (whether it
-  is synchronous is a design decision). Otherwise click the port (or
-  right-click it), "Sampled by…" (also on a sheet's own edge port, e.g.
-  jesd_sysref with jesd_refclk). The pair is drawn as a bracket on the
+  is synchronous is a design decision). Otherwise choose its clock in the
+  **Sampled by** column of the Port usages tab of the block's window (or
+  click the port); on a sheet's own edge port, right-click it, "Sampled
+  by…" (e.g. jesd_sysref with jesd_refclk). The pair is drawn as a bracket on the
   block's edge and written `port sysref : SysrefIn { attribute :>> clock_port
   = "ref_clk"; }`.
 - **Checks:** clock/reset ports on no net; a SYSREF (or synchronous reset)

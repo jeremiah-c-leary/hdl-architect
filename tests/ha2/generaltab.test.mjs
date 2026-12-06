@@ -110,3 +110,51 @@ test("Rename… renames the part def, and the window follows it", async () => {
   assert.equal(await defOf(), `${def}_renamed`, "the part usage follows");
   await E(page, "closePartActions()");
 });
+
+test("Port usages: Sampled by pairs a reset with one of the part def's clocks", async () => {
+  const found = await E(
+    page,
+    `partsOf('${TOP}').map((part) => [part.name, partType('${TOP}', part.name)]).find(([, name]) => clockPortsOf(name).length && portsOfDef(name).some((port) => pairable(port)))`,
+  );
+  assert.ok(found, "a part with a clock and a reset or SYSREF");
+  const [part, def] = found;
+  const port = await E(
+    page,
+    `portsOfDef('${def}').find((each) => pairable(each)).name`,
+  );
+  const clock = await E(page, `clockPortsOf('${def}')[0].name`);
+  await E(page, `openPartActions('${part}', '${def}', 'ports')`);
+  await page.selectOption(`select[data-sampled-by="${port}"]`, clock);
+  await saved(page);
+  assert.equal(
+    await E(
+      page,
+      `pairedClock(portsOfDef('${def}').find((each) => each.name === '${port}'))`,
+    ),
+    clock,
+  );
+  await page.selectOption(`select[data-sampled-by="${port}"]`, "");
+  await saved(page);
+  assert.equal(
+    await E(
+      page,
+      `pairedClock(portsOfDef('${def}').find((each) => each.name === '${port}'))`,
+    ),
+    null,
+  );
+  await E(page, "closePartActions()");
+});
+
+test("a part's port menu has no Sampled by (it is on Port usages)", async () => {
+  const def = await defOf();
+  const port = await E(page, `portsOfDef('${def}')[0].name`);
+  await E(
+    page,
+    `partPortMenu({ clientX: 10, clientY: 10 }, '${def}', '${port}')`,
+  );
+  assert.doesNotMatch(
+    await E(page, "document.getElementById('menu').innerText"),
+    /Sampled by/,
+  );
+  await E(page, "hideMenu()");
+});
