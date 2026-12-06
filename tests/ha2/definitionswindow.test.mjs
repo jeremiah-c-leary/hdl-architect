@@ -183,6 +183,37 @@ test("✕ only for what nothing uses; Problems only lists the ⚠ rows", async (
   assert.equal(design.itemDefs, undefined);
 });
 
+test("a port def's other role sits under its driving role, under the family", async () => {
+  await E(
+    page,
+    "document.querySelector('[data-id=\"level:Library\"]').click()",
+  );
+  const rows = await E(
+    page,
+    `[...document.querySelectorAll('#pkTree .pk-def')].map((row) => [row.dataset.id, parseInt(row.style.paddingLeft)])`,
+  );
+  const indent = Object.fromEntries(rows);
+  const family = indent["def:PortDefs::ClocksAndResets"];
+  assert.equal(indent["def:PortDefs::ClockOut"], family + 16);
+  assert.equal(indent["def:PortDefs::ClockIn"], family + 32);
+  const ids = rows.map(([id]) => id);
+  assert.equal(
+    ids.indexOf("def:PortDefs::ClockIn"),
+    ids.indexOf("def:PortDefs::ClockOut") + 1,
+  );
+  assert.match(
+    await E(
+      page,
+      "document.querySelector('[data-id=\"def:PortDefs::ClockIn\"]').textContent",
+    ),
+    /ClockIn +\(other role\)/,
+  );
+  await E(
+    page,
+    "document.querySelector('[data-id=\"level:Library\"]').click()",
+  );
+});
+
 test("the library's: no Rename… or ✕, and Move to… is off, saying why", async () => {
   await E(
     page,

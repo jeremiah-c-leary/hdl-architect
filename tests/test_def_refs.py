@@ -202,6 +202,13 @@ def test_the_report_says_where_each_is_and_who_uses_it(model):
     assert rows["XbarM2Ip::XbarM2::ForwardRead"]["owner"] == "XbarM2Ip::XbarM2"
 
 
+def test_the_report_names_the_driving_role_an_other_role_mirrors(model):
+    rows = report(model)
+    assert rows["Design::BeatIn"]["roleOf"] == "Design::BeatOut"
+    assert rows["Design::BeatOut"]["roleOf"] is None
+    assert rows["Design::Beat"]["roleOf"] is None
+
+
 def test_the_report_marks_what_is_wrong_with_where_it_is(model):
     rows = report(model)
     assert "used by an IP: other designs using the IP won't have it" in (

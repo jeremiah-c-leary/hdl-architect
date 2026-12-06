@@ -1,7 +1,9 @@
 // HA 2: the Package window's tree (packagewindow.js; the user, 2026-12-05):
 // every definition, where it is. Levels, then packages (a package inside
 // another under it), then kinds, then definitions; a specialization under
-// its general, an owned action def under its part def:
+// its general, a port def's other role under its driving role (the user:
+// ClockIn belongs with ClockOut, under ClocksAndResets), an owned action
+// def under its part def:
 //
 //   ▼ Design: DroneControlFPGA
 //     ▼ DroneControlFPGAInterfaces            ⚠2
@@ -105,22 +107,30 @@ function kindNode(packageName, [kind, label], here) {
   };
 }
 
-/** The rows that specialize none of the others (the others go under them). */
+/**
+ * The rows that go under none of the others: they specialize none of them,
+ * nor are the other role of one of them.
+ */
 function nested(rows) {
   const names = rows.map((row) => row.qualified);
   return rows.filter(
-    (row) => !row.generals.some((general) => names.includes(general)),
+    (row) => !parentsOf(row).some((parent) => names.includes(parent)),
   );
+}
+
+/** What a row goes under: its generals, or the driving role it mirrors. */
+function parentsOf(row) {
+  return row.roleOf ? [row.roleOf] : row.generals;
 }
 
 function definitionNode(row, siblings) {
   const below = siblings.filter((other) =>
-    other.generals.includes(row.qualified),
+    parentsOf(other).includes(row.qualified),
   );
   return {
     id: `def:${row.qualified}`,
     type: "def",
-    label: row.name,
+    label: row.roleOf ? `${row.name}   (other role)` : row.name,
     note: "",
     row,
     children: [

@@ -82,8 +82,21 @@ def definition_row(model: Model, entry: Entry, uses, level_of) -> dict:
         "uses": used_levels(model, entry, uses, level_of),
         "usedBy": used_by,
         "otherRoles": [other.qualified for other in other_roles(model, entry)],
+        "roleOf": role_of(model, entry),
     }
     return row
+
+
+def role_of(model: Model, entry: Entry) -> str | None:
+    """For a port def's other role: the driving role it is conjugateOf
+    (qualified), so the tree can show the pair together."""
+    mirror_of = entry.definition.get("conjugateOf")
+    if entry.kind != "portDefs" or not mirror_of:
+        return None
+    for other in other_roles(model, entry):
+        if model.means(mirror_of, other.definition, entry.definition):
+            return other.qualified
+    return None
 
 
 def is_a_use(site, definition: dict) -> bool:

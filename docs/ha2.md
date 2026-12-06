@@ -499,8 +499,9 @@ call the actions of a composed action def "steps": `add_step`, ...)
 
 **Package** (top bar) opens a tree of every definition: Library (ships
 with HA), Shared (a team's library: not set up yet), IP, Design; then
-packages, kinds and definitions, a specialization under its general, an
-action def a part def owns under it. It opens on the first one with a ⚠:
+packages, kinds and definitions, a specialization under its general, a
+port def's other role under its driving role (ClockIn under ClockOut, under
+the family ClocksAndResets), an action def a part def owns under it. It opens on the first one with a ⚠:
 
 - also in another package (a bare name two packages define);
 - used by an IP, though it is the design's (other designs using the IP
