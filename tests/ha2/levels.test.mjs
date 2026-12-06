@@ -205,3 +205,74 @@ test("+ Item def in a design part def offers only the design", async () => {
   await page.keyboard.press("Escape");
   await E(page, "closePartActions()");
 });
+
+/** Open the SPI IP's Port defs tab and press + Port def. */
+async function askForPortDef() {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  await E(page, "document.getElementById('paAddPortDef').click()");
+  await page.waitForSelector("dialog[open] button");
+}
+
+/** Press the open dialog's button with this text. */
+const press = (text) =>
+  E(
+    page,
+    `[...document.querySelectorAll('dialog[open] button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`,
+  );
+
+/** A page expression: the open dialog says this. */
+const dialogSays = (text) =>
+  `document.querySelector('dialog[open]')?.innerText.includes(${JSON.stringify(text)})`;
+
+const dialogText = () =>
+  E(page, "document.querySelector('dialog[open]')?.innerText || ''");
+
+test("+ Port def asks first: a standard protocol goes to Ports", async () => {
+  await askForPortDef();
+  const asked = await dialogText();
+  assert.match(asked, /1\. Is it a standard protocol\?/);
+  assert.match(asked, /2\. Only need to say what crosses/);
+  assert.match(asked, /3\. New signals or roles/);
+  assert.equal(
+    await E(page, "document.activeElement.textContent"),
+    "Pick it on Ports",
+  );
+  await page.keyboard.press("Enter"); // the first answer has the focus
+  await page.waitForFunction(
+    "document.querySelector('#paTabs .pk-open')?.dataset.tab === 'ports'",
+  );
+});
+
+test("+ Port def: only what crosses opens New item def", async () => {
+  await askForPortDef();
+  await press("New item def…");
+  await page.waitForFunction(dialogSays("A kind of"));
+  await page.keyboard.press("Escape");
+});
+
+test("+ Port def: a protocol of its own, belonging to the IP", async () => {
+  await askForPortDef();
+  await press("New port def…");
+  await page.waitForFunction(dialogSays("Driving side"));
+  const choices = await placeChoices();
+  assert.deepEqual(choices[0], ["this IP: SPI_MASTERInterfaces", true, false]);
+  await E(
+    page,
+    `(() => { const family = document.querySelector('dialog[open] select');
+      family.value = family.options[1].value;
+      family.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+  );
+  await page.fill(
+    'dialog[open] input[placeholder="e.g. DshotOut"]',
+    "DshotOut",
+  );
+  await page.fill(".pd-rows input >> nth=0", "dshot");
+  await press("Create");
+  await saved(page);
+  const made = readModel(
+    server.dir,
+    join("ip", "spi", "spi_master", "spi_master_interfaces.json"),
+  ).package.portDefs.map((each) => each.name);
+  assert.ok(made.includes("DshotOut"), made.join(","));
+  await E(page, "closePartActions()");
+});

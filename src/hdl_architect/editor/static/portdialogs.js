@@ -9,6 +9,7 @@
 // - New interface…: a new interface, its two roles, its signals and
 //   settings, in the design's own package (add_interface). The New port
 //   window then opens with it, or the port being changed takes it.
+import * as belongsTo from "./belongsto.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
 import * as formDialog from "./formdialog.js";
@@ -272,9 +273,13 @@ function isNumberOfType(text, type) {
 
 // ------------------------------------------------------------------ New interface…
 
-/** Ask for a new interface and add it; then `then(driverName)`. */
-export async function newInterface(then) {
-  const form = interfaceForm();
+/**
+ * Ask for a new interface and add it; then `then(driverName)`. `places`
+ * (belongsto.js): ask where it belongs; else it goes in the IP open in IP
+ * mode, or the design.
+ */
+export async function newInterface(then, places) {
+  const form = interfaceForm(places);
   if ((await formDialog.askInDialog(interfaceDialog(form))) !== "ok")
     return null;
   const res = await store.applyOp("add_interface", interfaceArgs(form));
@@ -284,8 +289,9 @@ export async function newInterface(then) {
 
 const NEW_FAMILY = "__new__";
 
-function interfaceForm() {
+function interfaceForm(places) {
   const form = {
+    places,
     fields: {
       family: familyPicker(),
       familyName: dom.input("e.g. MotorControl", ""),
@@ -325,7 +331,7 @@ function interfaceDialog(form) {
   const check = () => onInterfaceInput(form, problem);
   return {
     title: "New interface",
-    hint: interfaceHint(),
+    hint: interfaceHint(form.places),
     body: interfaceBody(form, problem),
     canSave: () => interfaceProblems(form).length === 0,
     focus: form.fields.family,
@@ -347,6 +353,7 @@ function interfaceBody(form, problem) {
     formDialog.labelled("Other side", fields.mirror),
     formDialog.labelled("Description", fields.doc),
     ...memberBlocks(form),
+    ...(form.places ? belongsTo.placeSection(form.places) : []),
     problem,
   ];
 }
@@ -575,7 +582,7 @@ function interfaceArgs(form) {
   const { fields } = form;
   const isNew = fields.family.value === NEW_FAMILY;
   return {
-    top: interfacesOwner(),
+    top: form.places ? belongsTo.chosenTop(form.places) : interfacesOwner(),
     family: isNew ? fields.familyName.value.trim() : fields.family.value,
     familyDoc: isNew ? fields.familyDoc.value.trim() : "",
     driver: fields.driver.value.trim(),
@@ -586,11 +593,16 @@ function interfaceArgs(form) {
   };
 }
 
-function interfaceHint() {
+const INTERFACE_HINT =
+  "Two port defs: the side that drives the signals, and its mirror. Signals are seen from the driving side.";
+
+/** What it is, and where it goes (unless Belongs to asks). */
+function interfaceHint(places) {
+  if (places) return INTERFACE_HINT;
   const where = state.editor.ipDef
     ? `the IP's own interfaces file, in ${state.editor.ipDef}'s folder`
     : "your design's own interfaces file";
-  return `Two port defs: the side that drives the signals, and its mirror. Signals are seen from the driving side. It goes in ${where}.`;
+  return `${INTERFACE_HINT} It goes in ${where}.`;
 }
 
 /** Whose interfaces file a new interface goes in: the IP open in IP mode

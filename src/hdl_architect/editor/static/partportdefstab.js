@@ -15,10 +15,12 @@
 // window lists them all). A port typed by the mirror role shows that role,
 // from its side. Every change is one operation, one undo step.
 import * as attributes from "./portdefattributes.js";
+import * as belongsTo from "./belongsto.js";
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
 import * as items from "./portdefitems.js";
+import * as itemsTab from "./partitemstab.js";
 import * as model from "./model.js";
 import * as portDialogs from "./portdialogs.js";
 import * as portItems from "./portitems.js";
@@ -136,7 +138,7 @@ export function portDefsTable(defName, redrawWindow) {
         "None of this part's ports has a port def of the design's own (the library's are changed in the library).",
       ),
     );
-  holder.append(addPortDefButton());
+  holder.append(addPortDefButton(defName));
   return holder;
 }
 
@@ -268,16 +270,95 @@ function addButton(text, title, act) {
   return holder;
 }
 
-function addPortDefButton() {
+function addPortDefButton(defName) {
   const holder = dom.element("div", "pa-add");
   const button = dom.button(
     "+ Port def",
-    "A new interface: its family, its two roles, its signals",
-    () => portDialogs.newInterface(),
+    "A new port def: first, whether you need one",
+    () => askBeforePortDef(defName),
   );
   button.id = "paAddPortDef";
   holder.append(button);
   return holder;
+}
+
+// ------------------------------------------------------------------ + Port def: do you need one?
+
+// The questions in order (the user, 2026-12-05), each answer its button:
+//
+//   1. Is it a standard protocol?  SPI · I2C · UART · ...
+//      → use its role from the library: [Pick it on Ports]
+//   2. Only need to say what crosses (a write, not a read)?
+//      → an item def that is a kind of the port's item: [New item def…]
+//   3. New signals or roles (a protocol of your own)?        [New port def…]
+//
+// The third is the New interface window, with Belongs to.
+
+/** What each answer does next. */
+const ANSWERS = {
+  library: () => showPortsTab(),
+  item: (defName) => itemsTab.newItemDef(defName),
+  ok: (defName) =>
+    portDialogs.newInterface(null, belongsTo.placeChoices(defName)),
+};
+
+async function askBeforePortDef(defName) {
+  const libraryButton = answerButton("library", "Pick it on Ports");
+  const pressed = await formDialog.askInDialog({
+    title: "New port def",
+    hint: "Most ports need no port def of their own. Which is it?",
+    body: questions(libraryButton),
+    canSave: () => true,
+    focus: libraryButton,
+    okText: "New port def…",
+    className: "pa-dialog",
+  });
+  const next = ANSWERS[pressed];
+  if (next) next(defName);
+}
+
+function questions(libraryButton) {
+  return [
+    question("1. Is it a standard protocol?", libraryText(), libraryButton),
+    question(
+      "2. Only need to say what crosses (a write, not a read)?",
+      "That is an item def that is a kind of the port's item.",
+      answerButton("item", "New item def…"),
+    ),
+    question(
+      "3. New signals or roles (a protocol of your own)?",
+      "Then a new port def: New port def….",
+      null,
+    ),
+  ];
+}
+
+function libraryText() {
+  const names = interfaces
+    .familiesBySource()
+    .library.map((family) => family.name);
+  return `${names.join(" · ")}: use its role from the library, picked for the port on Ports.`;
+}
+
+function question(text, answer, button) {
+  const block = dom.element("div", "pd-block pa-question");
+  block.append(
+    dom.element("b", "", text),
+    dom.element("div", "hint-s", answer),
+  );
+  if (button) block.append(button);
+  return block;
+}
+
+/** A button that closes the dialog with this answer. */
+function answerButton(value, text) {
+  const button = dom.element("button", "at-button", text);
+  Object.assign(button, { value, type: "submit" });
+  return button;
+}
+
+function showPortsTab() {
+  document.querySelector('#paTabs .pk-tab[data-tab="ports"]').click();
 }
 
 // ------------------------------------------------------------------ changes

@@ -16,6 +16,7 @@
 // to another package is not done here (a window of its own, to come).
 // Port defs come next: there a port def is given items by picking a
 // direction and an item def (portdefitems.js).
+import * as belongsTo from "./belongsto.js";
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
@@ -320,12 +321,13 @@ function itemDefFields(defName) {
     doc: dom.input("e.g. time since power-up, 64 bits", ""),
     general: generalPicker(),
     generalNote: dom.element("div", "hint-s", generalNote(NO_GENERAL)),
-    places: placeChoices(defName),
+    places: belongsTo.placeChoices(defName),
   };
 }
 
 function itemDefArgs(fields) {
-  const args = { top: chosenPlace(fields).top, name: fields.name.value.trim() };
+  const top = belongsTo.chosenTop(fields.places);
+  const args = { top, name: fields.name.value.trim() };
   if (fields.doc.value.trim()) args.doc = fields.doc.value.trim();
   // as the lists show it: bare, or qualified only when two packages have one
   if (fields.general.value) args.specializes = fields.general.value;
@@ -341,7 +343,7 @@ function itemDefDialog(fields) {
       formDialog.labelled("Description", fields.doc),
       formDialog.labelled("A kind of (optional)", fields.general),
       fields.generalNote,
-      ...placeSection(fields.places),
+      ...belongsTo.placeSection(fields.places),
     ],
     canSave: () => canSaveName(fields.name.value.trim()),
     onInput: () => showGeneralNote(fields),
@@ -369,61 +371,6 @@ function generalNote(general) {
   return `It then travels wherever a ${general} does: no new port def needed.`;
 }
 
-// ------------------------------------------------------------------ Belongs to
-
-/** Where it can go: [{top, text, radio}], the first chosen. */
-function placeChoices(defName) {
-  const choices = [];
-  if (model.levelOfDefinition(defName) === "IP")
-    choices.push(placeChoice(defName, "this IP"));
-  choices.push(placeChoice(topSheet(), "the design"));
-  choices[0].radio.checked = true;
-  return choices;
-}
-
-/** Its item defs go in <top>Interfaces (made if there is none). */
-function placeChoice(top, who) {
-  const radio = placeRadio(top);
-  return { top, text: `${who}: ${top}Interfaces`, radio };
-}
-
-function placeRadio(value) {
-  const radio = dom.element("input");
-  radio.type = "radio";
-  radio.name = "itemDefPlace";
-  radio.value = value;
-  return radio;
-}
-
-function chosenPlace(fields) {
-  return fields.places.find((place) => place.radio.checked);
-}
-
-function placeSection(places) {
-  const shared = placeRadio("");
-  shared.disabled = true;
-  return [
-    dom.element("div", "pa-belongs", "Belongs to"),
-    ...places.map((place) => radioLabel(place.radio, place.text)),
-    radioLabel(shared, "a shared library: not set up yet"),
-    dom.element("div", "hint-s", BELONGS_HINT),
-  ];
-}
-
-const BELONGS_HINT =
-  "Who uses it? Only this IP (and the designs that use it): the IP. Only this design: the design. Two IPs: a shared library (an IP can't import another IP).";
-
-function radioLabel(input, text) {
-  const label = dom.element("label", "ip-radio");
-  label.append(input, document.createTextNode(` ${text}`));
-  return label;
-}
-
 function canSaveName(name) {
   return state.NAME_RE.test(name) && !model.isDefined(name);
-}
-
-/** The design's top (its interfaces package is named after it). */
-function topSheet() {
-  return model.fpgaSheet() || model.sheetNames()[0];
 }
