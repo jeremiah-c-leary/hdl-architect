@@ -38,6 +38,7 @@ from urllib.parse import parse_qs, urlsplit
 from hdl_architect.core import model as core_model
 from hdl_architect.core import new_design
 from hdl_architect.core import ops as core_ops
+from hdl_architect.core.def_report import definitions_report, level_by_folders
 from hdl_architect.core.files import dump_model, write_model_file
 
 ROOT = Path.cwd()  # file ids are shown relative to where the server was started
@@ -263,6 +264,17 @@ class Store:
         """The [ip] paths, as file ids: a model file under one is an IP's."""
         return [file_id_of(folder) for folder in self.ip_paths]
 
+    def definitions(self) -> dict:
+        """The Package window's tree: every package and definition, where it
+        is, who uses it, where it may move (core/def_report.py)."""
+        self.scan()
+        docs = {
+            fid: json.loads(f.read_text(encoding="utf-8"))
+            for fid, f in self.files.items()
+        }
+        level_of = level_by_folders(self.ip_folders())
+        return definitions_report(core_ops.Model(docs), level_of)
+
     def ip_list(self) -> dict:
         """IP mode: the IP folders ([ip] paths) and every model file in them,
         with its group (the folders between the IP path and the IP's own)."""
@@ -442,6 +454,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/new-design":
             with LOCK:
                 return self._json(self.store.new_design_offer())
+        if path == "/api/definitions":
+            with LOCK:
+                return self._json(self.store.definitions())
         if path == "/api/ip":
             with LOCK:
                 return self._json(self.store.ip_list())

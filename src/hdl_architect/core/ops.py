@@ -826,60 +826,11 @@ def delete_part(model: Model, sheet_name: str, name: str) -> Result:
 
 
 def rename_def(model: Model, old: str, new: str) -> Result:
-    """Rename a definition (of any kind) and every reference to it in the model:
-    specializations, the types of every usage (parts, ports, attributes, items,
-    parameters, performs, actions, metadata), conjugateOf, and imports that
-    name it."""
-    entry = next(
-        ((f, p, c, d) for f, p, c, d in _all_defs(model) if d["name"] == old), None
-    )
-    if entry is None:
-        raise OpError("not_found", f"no definition {old}")
-    if new == old:
-        return Result([])
-    if not isinstance(new, str) or not NAME_RE.match(new):
-        raise OpError("bad_name", f'"{new}" is not a legal name.')
-    if new in _def_names(model):
-        raise OpError("exists", f"{new} already exists.")
+    """Rename a definition and every reference that means it, and only those
+    (core/def_refs.py)."""
+    from hdl_architect.core.def_refs import rename_def as rename
 
-    def ref(name):  # `Old` or `Pkg::Old` -> renamed; anything else unchanged
-        if isinstance(name, str) and short(name) == old:
-            return name[: len(name) - len(old)] + new
-        return name
-
-    changed = set()
-    for fid, pkg, coll, d in _all_defs(model):
-        before = repr(d)
-        if d is entry[3]:
-            d["name"] = new
-        if "specializes" in d:
-            d["specializes"] = [ref(x) for x in d["specializes"]]
-        if "conjugateOf" in d:
-            d["conjugateOf"] = ref(d["conjugateOf"])
-        for lst in _USAGE_LISTS:
-            for u in d.get(lst, []):
-                if "type" in u:
-                    u["type"] = ref(u["type"])
-        for m in d.get("metadata", []):
-            m["type"] = ref(m["type"])
-        if repr(d) != before:
-            changed.add(fid)
-    for fid, doc in model.docs.items():
-
-        def walk(pkg):
-            hit = False
-            for i in pkg.get("imports", []):
-                if i["name"].endswith("::" + old):
-                    i["name"] = i["name"][: -len(old)] + new
-                    hit = True
-            for sub in pkg.get("packages", []):
-                hit = walk(sub) or hit
-            return hit
-
-        if isinstance(doc.get("package"), dict) and walk(doc["package"]):
-            changed.add(fid)
-    model.reindex()
-    return Result(changed)
+    return rename(model, old, new)
 
 
 def set_part_def(
@@ -1555,6 +1506,7 @@ def operations() -> dict:
     from hdl_architect.core.action_links import LINK_OPERATIONS
     from hdl_architect.core.action_ops import ACTION_OPERATIONS
     from hdl_architect.core.action_walk import WALK_OPERATIONS
+    from hdl_architect.core.def_refs import DEFINITION_OPERATIONS
     from hdl_architect.core.interface_ops import INTERFACE_OPERATIONS
     from hdl_architect.core.ip_ops import IP_OPERATIONS
 
@@ -1569,6 +1521,7 @@ def operations() -> dict:
         **ADDRESS_OPERATIONS,
         **INTERFACE_OPERATIONS,
         **IP_OPERATIONS,
+        **DEFINITION_OPERATIONS,
     }
 
 
