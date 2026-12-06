@@ -7,6 +7,8 @@
 //   rst           ResetIn           (defaults)               a reset (net)  ...
 //   timestamp1    TimeStampSource                                           [Rename…] [Change…] [✕]
 //
+// Sampled by: for a reset or SYSREF port, which of the part def's clocks
+// samples it (a choice; "(asynchronous)" is none).
 // Settings: the values the port gives its port def's settings (set with
 // Properties…); "(defaults)" when it gives none; blank when its port def
 // has no settings. (The user, 2026-12-05: they belong to the port usage,
@@ -23,6 +25,7 @@ import * as edits from "./edits.js";
 import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
 import * as model from "./model.js";
+import * as nets from "./nets.js";
 import * as chooser from "./portdefchooser.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portDialogs from "./portdialogs.js";
@@ -30,7 +33,7 @@ import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = ["", "Port", "Port def", "Settings", "", ""];
+const HEADINGS = ["", "Port", "Port def", "Settings", "Sampled by", "", ""];
 
 /** The part def's ports, in its order: {port, name, type, note, problems}. */
 export function portRows(defName) {
@@ -120,10 +123,42 @@ function tableRow(defName, row) {
   made.append(dom.element("td", "", row.name));
   made.append(dom.element("td", "", row.type || "(no port def yet)"));
   made.append(dom.element("td", "pa-settings", row.settings));
+  made.append(sampledByCell(defName, row));
   made.append(dom.element("td", "pa-type", row.note));
   made.append(buttonsCell(defName, row));
   return made;
 }
+
+// ------------------------------------------------------------------ Sampled by
+
+/**
+ * Which of the part def's clocks samples a reset or SYSREF port (the user,
+ * 2026-12-06: moved here from the port's right-click menu); blank for any
+ * other port. "(asynchronous)" is no clock.
+ */
+function sampledByCell(defName, row) {
+  const cell = dom.element("td", "pa-sampled-by");
+  if (!nets.pairable(row.port)) return cell;
+  const clocks = nets.clockPortsOf(defName).map((clock) => clock.name);
+  if (!clocks.length) {
+    cell.append(dom.element("span", "hint-s", "no clock port yet"));
+    return cell;
+  }
+  cell.append(clockSelect(defName, row, clocks));
+  return cell;
+}
+
+function clockSelect(defName, row, clocks) {
+  const select = dom.element("select");
+  select.dataset.sampledBy = row.name;
+  select.append(new Option("(asynchronous)", ""));
+  for (const clock of clocks) select.append(new Option(clock, clock));
+  select.value = nets.pairedClock(row.port) || "";
+  select.onchange = () => nets.setPairing(defName, row.name, select.value);
+  return select;
+}
+
+// ------------------------------------------------------------------ buttons
 
 function buttonsCell(defName, row) {
   const cell = dom.element("td", "pa-buttons");

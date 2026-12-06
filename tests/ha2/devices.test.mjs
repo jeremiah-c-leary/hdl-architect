@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
   E,
+  setEstimate,
   HERE,
   TOP,
   openPage,
@@ -52,18 +53,7 @@ const deviceRow = (device) =>
 const rowCount = () =>
   E(page, "document.querySelectorAll('#dvTable .dv-row').length");
 
-async function setUartLut(lut) {
-  await E(page, "(window.__estimate = editEstimate('Uart'), 0)");
-  await E(
-    page,
-    `document.querySelector('#estimateDlg input[name=lut]').value = '${lut}'`,
-  );
-  await E(
-    page,
-    "document.querySelector('#estimateDlg button[value=ok]').click()",
-  );
-  await E(page, "window.__estimate");
-}
+const setUartLut = (lut) => setEstimate(page, "uart", { lut });
 
 test("Devices… sits left of the device name in the banner", async () => {
   const order = await E(

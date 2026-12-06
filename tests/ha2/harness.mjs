@@ -132,3 +132,40 @@ export async function saved(page) {
 export function readModel(dir, file) {
   return JSON.parse(readFileSync(join(dir, file), "utf-8"));
 }
+
+// ------------------------------------------------------------------ the Estimate tab
+
+const ZYNQ = "ZynqUltraScalePlusResources";
+
+/** Open the Estimate tab of a part on the top sheet; its text once drawn. */
+export async function estimateTabText(page, part) {
+  await E(
+    page,
+    `openPartActions('${part}', partType('${TOP}', '${part}'), 'estimate')`,
+  );
+  await waitFor(
+    () => E(page, "document.querySelector('#paBody .pe-target') !== null"),
+    "the Estimate tab",
+  );
+  return E(page, "document.getElementById('paBody').innerText");
+}
+
+/** Type `counts` ({resource: number}) into a part's Estimate tab for
+ * `family`, leave the field (one save), and close the window. */
+export async function setEstimate(page, part, counts, family = ZYNQ) {
+  await estimateTabText(page, part);
+  const fields = JSON.stringify(Object.entries(counts));
+  await E(
+    page,
+    `(() => {
+      let last = null;
+      for (const [name, value] of ${fields}) {
+        last = document.querySelector('[data-key="${family}|' + name + '"]');
+        last.value = String(value);
+      }
+      last.dispatchEvent(new Event('change'));
+    })()`,
+  );
+  await saved(page);
+  await E(page, "closePartActions()");
+}

@@ -13,6 +13,8 @@ this server is an editor for them, like SysON is for its model. It:
   - runs model operations (core.ops, POST /api/op) on the files and writes them.
   - reports the resource roll-up of an FPGA, and its fit on every device of
     its family (core.resources, GET /api/resources, GET /api/devices).
+  - gives a part def's estimates in every device family (core.estimate_table,
+    GET /api/estimates?def=...&top=...).
   - shows every memory map of the FPGA (core.addresses, GET /api/addresses).
   - says what a part def performs, step by step (core.actions, GET
     /api/actions?def=...).
@@ -322,6 +324,16 @@ class Store:
             return {"error": str(e)}
         return resources.report_as_dict(report)
 
+    def estimates(self, def_name: str, top: str) -> dict:
+        """Part def `def_name`'s estimates in every family (core.estimate_table),
+        or {"error": ...}."""
+        from hdl_architect.core import estimate_table
+
+        try:
+            return estimate_table.estimate_table(self.paths, def_name, top)
+        except core_model.ModelError as e:
+            return {"error": str(e)}
+
     def actions(self, def_name: str) -> dict:
         """What part def `def_name` performs, step by step (core.actions), or
         {"error": ...}."""
@@ -467,6 +479,12 @@ class Handler(BaseHTTPRequestHandler):
             def_name = parse_qs(urlsplit(self.path).query).get("def", [""])[0]
             with LOCK:
                 return self._json(self.store.actions(def_name))
+        if path == "/api/estimates":
+            query = parse_qs(urlsplit(self.path).query)
+            def_name = query.get("def", [""])[0]
+            top = query.get("top", [""])[0]
+            with LOCK:
+                return self._json(self.store.estimates(def_name, top))
         if path in ("/api/resources", "/api/devices", "/api/addresses"):
             top = parse_qs(urlsplit(self.path).query).get("top", [""])[0]
             report = {

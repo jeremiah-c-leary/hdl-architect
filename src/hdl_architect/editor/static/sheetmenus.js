@@ -8,7 +8,7 @@ import * as edits from "./edits.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
-import * as partMenu from "./partmenu.js";
+import * as generalTab from "./partgeneraltab.js";
 import * as portDialogs from "./portdialogs.js";
 import * as state from "./state.js";
 
@@ -53,7 +53,7 @@ export function columnMenu(event, column) {
 
 /** "Add Rtl…", "Add Subsystem…", ...: a new part def of that kind, and a part of it. */
 function newPartEntries(place) {
-  return partMenu.kindsAvailable().map((kind) => ({
+  return generalTab.kindsAvailable().map((kind) => ({
     label: `Add ${kind}…`,
     act: () => addNewPart(place, kind),
   }));

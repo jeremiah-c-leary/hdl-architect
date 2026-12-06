@@ -159,14 +159,20 @@ test("the menus: a root port's values, a crossbar's windows", async () => {
     "not on a subordinate",
   );
   await E(page, `partMenu(${CLICK}, '${TOP}', 'crossbar')`);
-  const crossbarMenu = await menuText();
-  assert.match(crossbarMenu, /Crossbar ✓/);
-  assert.match(crossbarMenu, /Memory map windows…/);
+  assert.match(await menuText(), /Memory map windows…/);
   await E(page, `partMenu(${CLICK}, '${TOP}', 'csr')`);
   const csrMenu = await menuText();
-  assert.match(csrMenu, /Crossbar \(DeviceCsr, every instance\)/);
   assert.doesNotMatch(csrMenu, /Memory map windows/);
+  assert.doesNotMatch(csrMenu, /Crossbar/, "Crossbar is on General now");
   await E(page, "hideMenu()");
+  const crossbarBox = (part) =>
+    E(
+      page,
+      `(openPartActions('${part}', partType('${TOP}', '${part}'), 'general'), document.getElementById('paCrossbar').checked)`,
+    );
+  assert.equal(await crossbarBox("crossbar"), true);
+  assert.equal(await crossbarBox("csr"), false);
+  await E(page, "closePartActions()");
 });
 
 test("a part def that is no longer a crossbar: the problem is listed", async () => {

@@ -1756,3 +1756,29 @@ svg text {
   text-align: center;
   align-self: center;
 }
+
+/* The part def window's General and Estimate tabs. */
+.pa-general th {
+  text-align: left;
+  vertical-align: top;
+  padding-right: 12px;
+}
+.pa-description {
+  width: 40em;
+}
+.pe-target {
+  margin-bottom: 6px;
+}
+.pe-vendor > summary {
+  font-weight: bold;
+}
+.pe-family {
+  margin-left: 16px;
+}
+.pe-table {
+  margin-left: 16px;
+}
+.pe-count {
+  width: 7em;
+  text-align: right;
+}

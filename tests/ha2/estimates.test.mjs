@@ -9,6 +9,9 @@ import {
   E,
   HERE,
   TOP,
+  estimateTabText,
+  saved,
+  setEstimate,
   openPage,
   readModel,
   startServer,
@@ -50,29 +53,14 @@ const bar = (name) =>
       };
     })()`,
   );
-const menuText = (part) =>
-  E(
-    page,
-    `(partMenu({ clientX: 10, clientY: 10 }, '${TOP}', '${part}'), document.getElementById('menu').innerText)`,
-  );
+const estimateText = (part) => estimateTabText(page, part);
 const uartEstimate = () =>
   readModel(server.dir, SUBS)
     .package.partDefs.find((d) => d.name === "Uart")
     .attributes?.find((a) => a.type === "ZynqUltraScalePlusResources");
 
-async function enterEstimate(defName, counts) {
-  await E(page, `(window.__estimate = editEstimate('${defName}'), 0)`);
-  for (const [name, value] of Object.entries(counts))
-    await E(
-      page,
-      `document.querySelector('#estimateDlg input[name=${name}]').value = '${value}'`,
-    );
-  await E(
-    page,
-    "document.querySelector('#estimateDlg button[value=ok]').click()",
-  );
-  await E(page, "window.__estimate");
-}
+const enterEstimate = (defName, counts) =>
+  setEstimate(page, defName.toLowerCase(), counts);
 const waitForBar = (name, percent) =>
   waitFor(
     async () => (await bar(name)).percent === percent,
@@ -120,14 +108,13 @@ test("a bar turns amber in the margin and red past the device", async () => {
 
 // ------------------------------------------------------------------ the menu and the dialog
 
-test("a leaf offers an estimate; a roll-up block says it is the sum of its parts", async () => {
-  assert.match(await menuText("uart"), /Estimate ✓…/);
-  assert.match(await menuText("ethernet"), /Resources: the sum of its parts/);
-  assert.match(
-    await menuText("CLK_RST_CTRL"),
-    /Resources: the sum of its parts/,
-  );
-  await E(page, "hideMenu()");
+test("a leaf's Estimate tab has its numbers; a roll-up block's says it is the sum of its parts", async () => {
+  const uart = await estimateText("uart");
+  assert.match(uart, /★ target/);
+  assert.doesNotMatch(uart, /no estimate/);
+  assert.match(await estimateText("ethernet"), /The sum of its parts/);
+  assert.match(await estimateText("CLK_RST_CTRL"), /The sum of its parts/);
+  await E(page, "closePartActions()");
 });
 
 test("entering an estimate: on disk at once, and the banner follows", async () => {
@@ -146,8 +133,8 @@ test("all zeros removes the estimate: the leaf is not estimated", async () => {
     async () => (await bannerText()).includes("1 not estimated"),
     "uart not estimated",
   );
-  assert.match(await menuText("uart"), /Estimate…/);
-  await E(page, "hideMenu()");
+  assert.match(await estimateText("uart"), /no estimate/);
+  await E(page, "closePartActions()");
 });
 
 test("undo puts the estimate back, and the banner follows", async () => {
@@ -162,19 +149,28 @@ test("undo puts the estimate back, and the banner follows", async () => {
   );
 });
 
-test("Cancel changes nothing", async () => {
-  const before = JSON.stringify(uartEstimate());
-  await E(page, "(window.__estimate = editEstimate('Uart'), 0)");
-  await E(
-    page,
-    "document.querySelector('#estimateDlg input[name=lut]').value = '9'",
+test("Tab from field to field saves each one and keeps the focus moving", async () => {
+  const before = uartEstimate().redefines.lut;
+  await estimateTabText(page, "uart");
+  await page.click('[data-key="ZynqUltraScalePlusResources|lut"]');
+  await page.keyboard.press("Control+a");
+  await page.keyboard.type("260");
+  await page.keyboard.press("Tab");
+  await saved(page);
+  await waitFor(
+    async () =>
+      (await E(page, "document.activeElement.dataset.key")) ===
+      "ZynqUltraScalePlusResources|ff",
+    "the focus on ff after the save",
   );
-  await E(
-    page,
-    "document.querySelector('#estimateDlg button[value=cancel]').click()",
+  assert.equal(uartEstimate().redefines.lut, 260);
+  await E(page, "closePartActions()");
+  await E(page, "undo()");
+  await waitFor(
+    async () => uartEstimate().redefines.lut === before,
+    "undo puts the old count back on disk",
   );
-  assert.equal(await E(page, "window.__estimate"), null);
-  assert.equal(JSON.stringify(uartEstimate()), before);
+  await E(page, "refreshResources()");
 });
 
 // ------------------------------------------------------------------ the utilization view
