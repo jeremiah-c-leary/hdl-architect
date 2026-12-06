@@ -5,6 +5,7 @@ import { askName } from "./dialogs.js";
 import {
   allSysmlPackages,
   endStr,
+  fpgaSheet,
   packageOf,
   partDef,
   partType,
@@ -310,6 +311,20 @@ export function renameDef(old, nu) {
     }
     if (editor.sheet === old) editor.sheet = nu;
     editor.back = editor.back.map((b) => (b === old ? nu : b));
+  });
+}
+/**
+ * Delete a part def nothing uses (core: delete_part_def; the user,
+ * 2026-12-06): its drawing goes from its layout file. `key` is how the page
+ * names it (model.keyFor), `qualified` its qualified name.
+ */
+export function deletePartDef(key, qualified) {
+  const L = layoutOf(packageOf(key));
+  return applyOp("delete_part_def", { name: qualified }, () => {
+    delete L.sheets[key];
+    delete L.ports[key];
+    editor.back = editor.back.filter((sheet) => sheet !== key);
+    if (editor.sheet === key) editor.sheet = fpgaSheet();
   });
 }
 export function deletePart(D, name) {

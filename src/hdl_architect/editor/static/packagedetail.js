@@ -7,12 +7,16 @@
 //   Description [48 bit timestamp          ]
 //   Used by     SpiMaster3wireIp::SPI_MASTER_3WIRE.timestamp   IP
 //   ⚠ used by an IP: other designs using the IP won't have it
-//   [Move to…] [Rename…] [✕]   (and Items… or Open…, the old tabs' fixes)
+//   [Move to…] [Rename…] [Items…] [Delete]
+//
+// Items… or Open… are the old tabs' fixes. [Delete] (the user, 2026-12-06)
+// is on only when nothing uses it; else its tip says what does.
 //
 // Move to… is its own dialog (the user, 2026-12-05: moving is not
 // selecting): the packages it may go to, and what the move does. Each
 // change is one operation, one undo step.
 import * as dom from "./dom.js";
+import * as edits from "./edits.js";
 import * as formDialog from "./formdialog.js";
 import * as interfaceItems from "./interfaceitems.js";
 import * as model from "./model.js";
@@ -21,7 +25,8 @@ import * as packageTree from "./packagetree.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-/** The ops that delete each kind (refused, and said why, while it is used). */
+/** The ops that delete each kind but part defs (edits.deletePartDef: its
+ * layout goes too). Each is refused, and says why, while it is used. */
 const DELETE_OPS = {
   itemDefs: "delete_item_def",
   portDefs: "delete_interface",
@@ -87,8 +92,8 @@ function buttonsLine(row, context) {
   const line = dom.element("div", "pk-buttons");
   line.append(moveButton(row, context));
   if (row.level !== "Library") line.append(renameButton(row, context));
-  if (canDelete(row)) line.append(deleteButton(row));
   line.append(...fixButtons(row));
+  if (row.deletable) line.append(deleteButton(row));
   return line;
 }
 
@@ -104,20 +109,36 @@ function moveButton(row, context) {
   return button;
 }
 
-function canDelete(row) {
-  return (
-    row.level !== "Library" &&
-    !row.owner &&
-    !row.usedBy.length &&
-    Boolean(DELETE_OPS[row.kind])
+function deleteButton(row) {
+  const button = dom.button(
+    "Delete",
+    `Delete ${row.name}: nothing uses it`,
+    () => confirmAndDelete(row),
   );
+  button.id = "pkDelete";
+  if (!row.unused) {
+    button.disabled = true;
+    button.title = whyNotDeleted(row);
+  }
+  return button;
 }
 
-function deleteButton(row) {
-  return dom.button("✕", `Delete ${row.name}: nothing uses it`, () => {
-    if (!confirm(`Delete ${row.name}?`)) return;
-    store.applyOp(DELETE_OPS[row.kind], { name: row.qualified });
-  });
+/** "Used by Top.xbar (Design), …: remove those first". */
+function whyNotDeleted(row) {
+  const users = row.usedBy.map((user) => user.where);
+  const shown = users.slice(0, 3).join(", ");
+  const more = users.length > 3 ? ` and ${users.length - 3} more` : "";
+  const which = users.length
+    ? `Used by ${shown}${more}`
+    : "Its other role is used";
+  return `${which}: remove those first`;
+}
+
+function confirmAndDelete(row) {
+  if (!confirm(`Delete ${row.name}?`)) return;
+  if (row.kind === "partDefs")
+    edits.deletePartDef(model.keyFor(row.qualified), row.qualified);
+  else store.applyOp(DELETE_OPS[row.kind], { name: row.qualified });
 }
 
 /** The old tabs' fixes: an interface's Items…, a part def's Open…. */

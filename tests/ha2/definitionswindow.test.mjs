@@ -1,7 +1,8 @@
 // The Package window's tree, used to tidy where definitions are (the user,
 // 2026-12-05): an IP that uses a design's item def is a ⚠; Move to… offers
 // only that IP's packages, and the move takes the references and imports
-// with it; Rename… renames only what means it; ✕ deletes what nothing uses.
+// with it; Rename… renames only what means it; [Delete] deletes what
+// nothing uses, and [Unused only] lists just those (the user, 2026-12-06).
 import assert from "node:assert/strict";
 import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -71,7 +72,16 @@ before(async () => {
   writePackage(join(server.dir, IP_FILE), spiIp());
   writePackage(join(server.dir, "DesignItems.json"), {
     name: "DesignItems",
+    imports: [{ name: "PartKinds::*" }],
     itemDefs: [{ name: "TimeStamp" }, { name: "Spare" }],
+    actionDefs: [{ name: "Forward" }],
+    partDefs: [
+      {
+        name: "OldXbar",
+        specializes: ["Rtl"],
+        performs: [{ name: "forward", type: "Forward" }],
+      },
+    ],
   });
   page = await openPage(server.url, TOP);
   await E(page, "window.confirm = () => true");
@@ -159,7 +169,7 @@ test("Rename… renames the item def and the items it types", async () => {
   assert.equal(owned.parameters[0].type, "SpiOrder");
 });
 
-test("✕ only for what nothing uses; Problems only lists the ⚠ rows", async () => {
+test("Delete only for what nothing uses; Problems only lists the ⚠ rows", async () => {
   await select("DesignItems::Spare");
   assert.match(await detailText(), /used by nothing/);
   await E(page, "document.getElementById('pkProblemsOnly').click()");
@@ -169,7 +179,7 @@ test("✕ only for what nothing uses; Problems only lists the ⚠ rows", async (
   );
   assert.ok(rows.length > 0 && rows.every((text) => text.startsWith("⚠")));
   await E(page, "document.getElementById('pkProblemsOnly').click()");
-  await pressDetail("✕");
+  await pressDetail("Delete");
   await saved(page);
   await waitFor(
     async () =>
@@ -214,7 +224,7 @@ test("a port def's other role sits under its driving role, under the family", as
   );
 });
 
-test("the library's: no Rename… or ✕, and Move to… is off, saying why", async () => {
+test("the library's: no Rename… or Delete, and Move to… is off, saying why", async () => {
   await E(
     page,
     "document.querySelector('[data-id=\"level:Library\"]').click()",
@@ -225,4 +235,47 @@ test("the library's: no Rename… or ✕, and Move to… is off, saying why", as
     await E(page, "document.getElementById('pkMove').title"),
     /the library's/,
   );
+});
+
+const treeIds = () =>
+  E(
+    page,
+    "[...document.querySelectorAll('#pkTree .pk-def')].map((row) => row.dataset.id)",
+  );
+
+test("Unused only lists what nothing uses, unused part defs among them", async () => {
+  await E(page, "document.getElementById('pkUnusedOnly').click()");
+  const ids = await treeIds();
+  await E(page, "document.getElementById('pkUnusedOnly').click()");
+  assert.ok(ids.includes("def:DesignItems::OldXbar"), ids.join(" "));
+  assert.ok(!ids.includes("def:DesignItems::Forward"), "OldXbar performs it");
+  assert.ok(!ids.includes(`def:DroneFpgaSys::${TOP}`), "never the FPGA");
+  assert.ok(
+    !ids.some((id) => id.startsWith("def:PartKinds::")),
+    "nor the library's",
+  );
+});
+
+test("Delete is off while something uses it, and says what", async () => {
+  await select("DesignItems::Forward");
+  assert.ok((await detailButtons()).includes("Delete (off)"));
+  assert.match(
+    await E(page, "document.getElementById('pkDelete').title"),
+    /Used by DesignItems::OldXbar\.forward/,
+  );
+});
+
+test("Delete deletes an unused part def; what it performed is then unused", async () => {
+  await select("DesignItems::OldXbar");
+  assert.deepEqual((await detailButtons()).slice(-1), ["Delete"]);
+  await pressDetail("Delete");
+  await saved(page);
+  await waitFor(
+    async () => !(await treeIds()).includes("def:DesignItems::OldXbar"),
+    "OldXbar gone",
+  );
+  const design = readModel(server.dir, "DesignItems.json").package;
+  assert.equal(design.partDefs, undefined);
+  await select("DesignItems::Forward");
+  assert.ok((await detailButtons()).includes("Delete"));
 });
