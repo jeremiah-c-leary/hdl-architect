@@ -35,9 +35,13 @@ const DEFINITION_COLLECTIONS = [
 
 // ------------------------------------------------------------------ packages
 
+/** The [ip] folders (file ids): a model file under one is an IP's. */
+let ipFolders = [];
+
 /** Take the model files the server sent, and index their definitions. */
-export function load(packages) {
+export function load(packages, folders) {
   sysmlPackages = packages;
+  ipFolders = folders || [];
   indexSysmlDefinitions();
 }
 
@@ -59,6 +63,28 @@ export function packageInFile(file) {
 /** A library file (under a library/ folder, as `ha new` makes it), not the design's own. */
 export function isLibraryPackage(sysmlPackage) {
   return /(^|\/)library\//.test(sysmlPackage.file);
+}
+
+/** A model file in one of the [ip] folders (an IP's, as IP mode lists them). */
+export function isIpPackage(sysmlPackage) {
+  return ipFolders.some((folder) => sysmlPackage.file.startsWith(`${folder}/`));
+}
+
+/**
+ * Where a model file's definitions belong (the user, 2026-12-05): "Library"
+ * (ships with HA), "IP", or "Design"; "" for none. The Shared level (a
+ * team's library) is not built yet.
+ */
+export function levelOf(sysmlPackage) {
+  if (!sysmlPackage) return "";
+  if (isLibraryPackage(sysmlPackage)) return "Library";
+  if (isIpPackage(sysmlPackage)) return "IP";
+  return "Design";
+}
+
+/** The level of the package a definition (by its key) is in. */
+export function levelOfDefinition(name) {
+  return levelOf(packageOf(name));
 }
 
 /** The design's own model files: every one but the library's. */

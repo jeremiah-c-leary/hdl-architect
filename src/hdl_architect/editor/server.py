@@ -259,6 +259,10 @@ class Store:
         resolved = path.resolve()
         return any(resolved.is_relative_to(d.resolve()) for d in self.paths)
 
+    def ip_folders(self) -> list[str]:
+        """The [ip] paths, as file ids: a model file under one is an IP's."""
+        return [file_id_of(folder) for folder in self.ip_paths]
+
     def ip_list(self) -> dict:
         """IP mode: the IP folders ([ip] paths) and every model file in them,
         with its group (the folders between the IP path and the IP's own)."""
@@ -429,7 +433,12 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/api/model":
             with LOCK:
-                return self._json({"packages": self.store.scan()})
+                return self._json(
+                    {
+                        "packages": self.store.scan(),
+                        "ipFolders": self.store.ip_folders(),
+                    }
+                )
         if path == "/api/new-design":
             with LOCK:
                 return self._json(self.store.new_design_offer())

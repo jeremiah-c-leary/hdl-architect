@@ -1,0 +1,133 @@
+// Where a definition belongs, shown (D3; the user, 2026-12-05): the Items tab
+// of a part def window lists every item def its ports and actions use, the
+// library's too, with its level (Library, IP, Design) and package, a
+// specialization indented under its general; ⚠ when an IP uses a design's
+// definition. The Package window and the Port defs tab show the level too.
+import assert from "node:assert/strict";
+import { copyFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import { E, HERE, openPage, startServer } from "./harness.mjs";
+
+const FIXTURE = join(HERE, "fixtures", "ip_mode");
+/** HA's library as it ships (the fixture's copy is older). */
+const SHIPPED_PORT_DEFS = join(
+  HERE,
+  "..",
+  "..",
+  "src",
+  "hdl_architect",
+  "library",
+  "port_defs.json",
+);
+const INDENT = " ".repeat(4);
+const TOP = "DroneFpga";
+let server, page;
+
+/** An SPI controller IP: its own SpiCommand, the library's SpiWrite, and the design's TimeStamp. */
+function spiIp() {
+  const command = {
+    name: "CommandWrite",
+    parameters: [
+      { name: "spiWrite", direction: "out", type: "SpiWrite" },
+      { name: "spiCommand", direction: "in", type: "SpiCommand" },
+      { name: "timeStamp", direction: "in", type: "TimeStamp" },
+    ],
+  };
+  const master = {
+    name: "SPI_MASTER",
+    specializes: ["PartKinds::Rtl"],
+    ports: [{ name: "spi", type: "Spi4WireController" }],
+    actionDefs: [command],
+    performs: [{ name: "commandWrite", type: "CommandWrite" }],
+  };
+  return {
+    name: "SpiIp",
+    imports: [
+      { name: "PartKinds::*" },
+      { name: "PortDefs::*" },
+      { name: "DesignItems::*" },
+    ],
+    itemDefs: [{ name: "SpiCommand" }],
+    partDefs: [master],
+  };
+}
+
+function writePackage(file, sysmlPackage) {
+  writeFileSync(
+    file,
+    JSON.stringify({ schemaVersion: "0.14", package: sysmlPackage }),
+  );
+}
+
+before(async () => {
+  server = await startServer(FIXTURE);
+  copyFileSync(
+    SHIPPED_PORT_DEFS,
+    join(server.dir, "library", "port_defs.json"),
+  );
+  const ipFolder = join(server.dir, "ip", "spi", "spi_master");
+  mkdirSync(ipFolder, { recursive: true });
+  writePackage(join(ipFolder, "spi_master.json"), spiIp());
+  writePackage(join(server.dir, "DesignItems.json"), {
+    name: "DesignItems",
+    itemDefs: [{ name: "TimeStamp" }],
+  });
+  page = await openPage(server.url, TOP);
+});
+after(async () => {
+  assert.deepEqual(page.errors, [], "no errors in the page");
+  await server.stop();
+});
+
+/** The Items tab's rows: [item def as shown, level, package, to do]. */
+const itemsTabRows = () =>
+  E(
+    page,
+    `[...document.querySelectorAll('#partActionsView tr[data-item-def]')].map((row) =>
+      [...row.cells].slice(1, 4).map((cell) => cell.textContent)
+        .concat(row.querySelector('.pk-problems').textContent))`,
+  );
+
+test("an IP's Items tab: its own, the library's and the design's, each with its level", async () => {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'items')");
+  const rows = await itemsTabRows();
+  const shown = rows.map((row) => row.slice(0, 3));
+  assert.deepEqual(
+    shown.filter((row) => row[1] === "Library").map((row) => row[0]),
+    ["SpiTransfer", `${INDENT}SpiWrite`, "SpiReadData"],
+  );
+  assert.ok(
+    shown.some((row) => row.join("|") === "SpiCommand|IP|SpiIp"),
+    rows.join(" / "),
+  );
+  const stamp = rows.find((row) => row[0] === "TimeStamp");
+  assert.deepEqual(stamp.slice(1, 3), ["Design", "DesignItems"]);
+  assert.match(stamp[3], /an IP uses a design's definition/);
+});
+
+test("the library's rows are read only; the IP's have Rename… and ✕", async () => {
+  const buttons = await E(
+    page,
+    `Object.fromEntries([...document.querySelectorAll('#partActionsView tr[data-item-def]')]
+      .map((row) => [row.dataset.itemDef, row.querySelectorAll('button, input').length]))`,
+  );
+  assert.equal(buttons.SpiTransfer, 0);
+  assert.equal(buttons.SpiCommand, 3); // description, Rename…, ✕
+  await E(page, "closePartActions()");
+});
+
+test("the Package window's Items tab shows each item def's level", async () => {
+  await E(page, "document.getElementById('packageBtn').click()");
+  await E(
+    page,
+    "document.querySelector('#pkTabs .pk-tab[data-tab=items]').click()",
+  );
+  const levels = await E(
+    page,
+    `Object.fromEntries([...document.querySelectorAll('#pkBody tr[data-name]')]
+      .map((row) => [row.dataset.name, row.cells[2].textContent]))`,
+  );
+  assert.equal(levels.SpiCommand, "IP");
+  assert.equal(levels.TimeStamp, "Design");
+});

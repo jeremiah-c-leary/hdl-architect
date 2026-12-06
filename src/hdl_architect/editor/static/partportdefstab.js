@@ -187,7 +187,7 @@ function headingButtons(group) {
   ];
 }
 
-/** "port def · family Time · specializes UartTX · used by 5 ports here". */
+/** "port def · Design, DroneControlFPGAInterfaces · family Time · specializes UartTX · used by 5 ports here". */
 function headingText(defName, group) {
   const generals = ((group.driver && group.driver.specializes) || []).map(
     (general) => model.keyFor(general),
@@ -200,7 +200,12 @@ function headingText(defName, group) {
   const familyText = family ? ` · family ${family}` : "";
   const generalText = specialized ? ` · specializes ${specialized}` : "";
   const ports = here === 1 ? "1 port" : `${here} ports`;
-  return `port def${familyText}${generalText} · used by ${ports} here`;
+  return `port def · ${placeText(group.name)}${familyText}${generalText} · used by ${ports} here`;
+}
+
+/** Where it belongs: "Design, DroneControlFPGAInterfaces". */
+function placeText(name) {
+  return `${model.levelOfDefinition(name)}, ${model.packageNameOf(name)}`;
 }
 
 function isFamily(name) {

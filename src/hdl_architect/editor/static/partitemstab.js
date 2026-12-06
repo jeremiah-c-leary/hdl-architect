@@ -1,15 +1,19 @@
 // HA 2: the Items tab of the part def window (partactionswindow.js), the
 // first tab (the user, 2026-11-29: "an item tab to the left of Ports and
-// that is where the item will be defined"): the design's own item defs
-// [item def] this part def's ports carry and its actions use, and the
-// design's that nothing uses yet (a new one, assumed for this part). Not
-// the library's (changed in the library), nor other parts' (the Package
-// window lists them all: the user, 2026-11-30).
+// that is where the item will be defined"): every item def [item def] this
+// part def's ports carry and its actions use, the library's too, and the
+// design's that nothing uses yet (a new one, assumed for this part). Each
+// shows its level and package (where it belongs; the user, 2026-12-05), a
+// specialization indented under its general:
 //
-//   Item def       Description
-//   TimeStamp      [timestamp used to mark samples ...]         [✕]
+//      Item def         Level    Package                     Description
+//      SpiTransfer      Library  PortDefs                    one SPI transfer
+//        SpiWrite       Library  PortDefs                    ...
+//   ⚠  TimeStamp        Design   DroneControlFPGAInterfaces  [48 bit ...]  [Rename…] [✕]
 //   [+ Item def]
 //
+// The library's are read here, changed in the library. Moving a definition
+// to another package is not done here (a window of its own, to come).
 // Port defs come next: there a port def is given items by picking a
 // direction and an item def (portdefitems.js).
 import * as dom from "./dom.js";
@@ -19,15 +23,56 @@ import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = ["", "Item def", "Description", "To do", ""];
+const HEADINGS = [
+  "",
+  "Item def",
+  "Level",
+  "Package",
+  "Description",
+  "To do",
+  "",
+];
 
-/** The design's item defs the part def uses, then the design's unused ones: [{name, doc, problems}]. */
+/** How a specialization is indented under its general. */
+const INDENT = "\u00a0".repeat(4);
+
+/**
+ * The item defs the part def uses (the library's too), then the design's
+ * unused ones, each specialization after its general:
+ * [{name, depth, doc, level, packageName, inLibrary, problems}].
+ */
 export function itemRows(defName) {
-  const used = usedItemDefs(defName).filter((name) => !isLibraryItemDef(name));
+  const used = usedItemDefs(defName);
   const unused = designItemDefs().filter(
     (name) => !used.includes(name) && isUnused(name),
   );
-  return [...used, ...unused].map(itemRow);
+  const inIp = model.levelOfDefinition(defName) === "IP";
+  return nested([...used, ...unused]).map((each) => itemRow(each, inIp));
+}
+
+// ------------------------------------------------------------------ specializations under their generals
+
+/** The names in order, each specialization after its general: [{name, depth}]. */
+function nested(names) {
+  return names
+    .filter((name) => !listedGeneral(name, names))
+    .flatMap((name) => withSpecializations(name, names, 0));
+}
+
+function withSpecializations(name, names, depth) {
+  const below = names.filter((other) => listedGeneral(other, names) === name);
+  const rows = below.flatMap((other) =>
+    withSpecializations(other, names, depth + 1),
+  );
+  return [{ name, depth }, ...rows];
+}
+
+/** The nearest item def it specializes that is in the list; undefined if none. */
+function listedGeneral(name, names) {
+  return model
+    .itemDefLine(name)
+    .slice(1)
+    .find((general) => names.includes(general));
 }
 
 function isUnused(name) {
@@ -39,7 +84,7 @@ export function problemCount(defName) {
   return itemRows(defName).filter((row) => row.problems.length).length;
 }
 
-/** The item defs of the part def's ports' items and its actions' items. */
+/** The item defs (keys) of the part def's ports' items and its actions' items. */
 function usedItemDefs(defName) {
   const ports = model.portsOfDef(defName).flatMap(carriedItems);
   const actions = (model.partDef(defName).performs || []).flatMap(actionItems);
@@ -67,20 +112,30 @@ function designItemDefs() {
     .map((definition) => model.keyOf(definition));
 }
 
-function itemRow(name) {
+function itemRow({ name, depth }, inIp) {
   const definition = model.definition(name) || {};
-  const inLibrary = isLibraryItemDef(name);
-  const carriedBy = interfacesCarrying(name);
-  const problems =
-    inLibrary || carriedBy.length || isUsedByAnAction(name)
-      ? []
-      : ["nothing carries it yet: pick it for a port on Ports"];
-  return { name, doc: definition.doc || "", inLibrary, carriedBy, problems };
+  const level = model.levelOfDefinition(name);
+  return {
+    name,
+    depth,
+    doc: definition.doc || "",
+    level,
+    packageName: model.packageNameOf(name),
+    inLibrary: level === "Library",
+    problems: problemsOf(name, level, inIp),
+  };
 }
 
-function isLibraryItemDef(name) {
-  const sysmlPackage = model.packageOf(name);
-  return Boolean(sysmlPackage) && model.isLibraryPackage(sysmlPackage);
+function problemsOf(name, level, inIp) {
+  if (level === "Library") return [];
+  const problems = [];
+  if (inIp && level === "Design")
+    problems.push(
+      "an IP uses a design's definition: other designs using this IP won't have it",
+    );
+  if (isUnused(name))
+    problems.push("nothing carries it yet: pick it for a port on Ports");
+  return problems;
 }
 
 /** The interfaces (driving roles) that declare an item of this item def. */
@@ -142,15 +197,28 @@ function tableRow(row) {
   const made = dom.element("tr", rowClass(row));
   made.dataset.itemDef = row.name;
   made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
-  made.append(dom.element("td", "", row.name));
-  const description = dom.element("td");
-  description.append(descriptionField(row));
-  made.append(description);
+  made.append(dom.element("td", "", INDENT.repeat(row.depth) + row.name));
+  made.append(dom.element("td", "pa-level", row.level));
+  made.append(dom.element("td", "pa-package", row.packageName));
+  made.append(descriptionCell(row));
   made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
-  const action = dom.element("td");
-  action.append(renameButton(row), deleteButton(row));
-  made.append(action);
+  made.append(actionCell(row));
   return made;
+}
+
+/** The library's description, as text; the design's, a field. */
+function descriptionCell(row) {
+  const cell = dom.element("td");
+  if (row.inLibrary) cell.textContent = row.doc;
+  else cell.append(descriptionField(row));
+  return cell;
+}
+
+/** Rename… and ✕, for the design's (and an IP's) own. */
+function actionCell(row) {
+  const cell = dom.element("td");
+  if (!row.inLibrary) cell.append(renameButton(row), deleteButton(row));
+  return cell;
 }
 
 /** Its description, saved on change. */
