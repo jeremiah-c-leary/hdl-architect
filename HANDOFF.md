@@ -198,8 +198,47 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     illegal VHDL, whole-record signals with per-field assignments work;
     `--hwif-report` lists every field path and width. Looked at and not
     taken: an HDL map with record paths, a PeakRDL kind with record ports,
-    flattening, matching names, nested ports (kept for bundles that cross
-    the hierarchy, if a design needs them).
+    flattening, matching names (brittle: a renamed field silently loses its
+    port), nested ports (kept for bundles that cross the hierarchy, if a
+    design needs them). Revisited 2026-12-06 (the user, on the friction of
+    joining fields to ports by hand, and on keeping registers as JSON or
+    TOML instead of SystemRDL); confirmed, for these reasons:
+    - **The register file conforms to the design, never the other way.**
+      A part's ports are the architecture: what the block exchanges with
+      the rest of the system, known at bid time, before anyone knows the
+      registers. How registers are laid out (fields, packing, offsets) is
+      an implementation detail. If the register file shaped the ports,
+      repacking a register would change the drawing, and the model would
+      depend on a tool's output, which the one-way dependency rule forbids
+      (generators read the model; the model never reads them). This is the
+      rule already used for vendor IP: the tool's interface goes behind a
+      wrapper, and the design's ports stay the design's.
+    - **Two owners meet at a register file.** The architect owns which
+      signals there are (the ports, in the model); the designer owns how
+      the registers hold them (the `.rdl`). The mapping between the two
+      belongs to whoever owns the side that changes most, the
+      implementation: when the designer repacks registers, the mapping
+      changes in the same edit, by the same person. So it lives in the
+      RegisterFile's HDL, the designer's file.
+    - **The mapping is explicit code, not inferred.** One assignment per
+      port (`enable <= hwif_out.ctrl.enable.value;`): the compiler checks
+      every join, and a renamed field fails to compile instead of silently
+      disconnecting. Nothing is matched by name, so nothing is brittle.
+    - **HA needs to provide nothing more.** How a team makes registers
+      (PeakRDL, another generator, a CSV flow, by hand) is the team's
+      choice behind the ports; HA only needs to know the part has
+      registers. The scaffolder's test `.rdl` (ID and scratchpad, decision
+      14) is all HA writes, so addressing can be simulated from day one.
+    - **SystemRDL stays the register format** (decision 6). Writing
+      registers as JSON or TOML would not remove the mapping (it has to be
+      said somewhere), and documentation tables need no new format:
+      systemrdl-compiler elaborates a `.rdl` into a tree that a generator
+      queries like the model's JSON. Register generators are a rite of
+      passage (GitHub has many, each with its own format); SystemRDL is the
+      standard they converge on, and PeakRDL can stay one choice among
+      others. PeakRDL's VHDL output has no flat field ports (checked
+      2026-12-06 with the pinned versions: `--cpuif` has `-flat` variants,
+      the field side is always the `hwif_in`/`hwif_out` records).
 17. **Names scoped by package** (2026-12-05, the user: "I would want to be
     able to select between them without have to uniquify the names across
     libraries"): a definition's name is unique only in its namespace (a
