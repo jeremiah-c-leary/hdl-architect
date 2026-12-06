@@ -111,3 +111,40 @@ test("Perform actions sends the SpiWrite by spi's transfer", async () => {
   );
   await E(page, "closePartActions()");
 });
+
+test("a second SpiTransfer is named by the user, never _2; both names shown", async () => {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'actionDefs')");
+  for (const name of ["", "payload"]) {
+    await E(
+      page,
+      "[...document.querySelectorAll('[data-action-def=CommandWrite] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
+    );
+    await page.selectOption('[data-role="CommandWrite|newDirection"]', "out");
+    await page.selectOption(
+      '[data-role="CommandWrite|newItemDef"]',
+      "SpiTransfer",
+    );
+    if (name) {
+      // spiTransfer is taken: the name is asked for
+      await page.waitForSelector("dialog[open] input");
+      await page.keyboard.type(name);
+      await page.keyboard.press("Enter");
+    }
+    await saved(page);
+  }
+  const master = readModel(server.dir, "SpiIp.json").package.partDefs[0];
+  assert.deepEqual(
+    master.actionDefs[0].parameters.map((item) => item.name),
+    ["spiWrite", "spiTransfer", "payload"],
+  );
+  const shown = await E(
+    page,
+    "[...document.querySelectorAll('[data-action-def=CommandWrite] tbody tr td:nth-child(2)')].map((cell) => cell.textContent)",
+  );
+  assert.deepEqual(shown, [
+    "SpiWrite",
+    "SpiTransfer  as spiTransfer",
+    "SpiTransfer  as payload",
+  ]);
+  await E(page, "closePartActions()");
+});
