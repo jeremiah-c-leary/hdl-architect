@@ -1,6 +1,6 @@
-// The package window (packagewindow.js, packagechecks.js): the design's
-// definitions, a tab per kind in the order they depend on each other, each
-// marked ✓ or ⚠N, and the fixes made from it (Items…, Actions…). On the
+// The package window (packagewindow.js, packagetree.js, packagedetail.js):
+// every definition in a tree of levels and packages, the one selected on
+// the right with its ⚠ and the fixes made from it (Items…, Open…). On the
 // Wi-Fi router fixture, whose own interfaces carry no items yet.
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -17,48 +17,76 @@ after(async () => {
   await server.stop();
 });
 
-const tabTexts = () =>
+/** The tree's rows as shown. */
+const treeTexts = () =>
   E(
     page,
-    "[...document.querySelectorAll('#pkTabs .pk-tab')].map((b) => b.textContent)",
+    "[...document.querySelectorAll('#pkTree .pk-node')].map((row) => row.textContent)",
   );
-const openTab = () =>
-  E(page, "document.querySelector('#pkTabs .pk-tab.pk-open').dataset.tab");
-const rowMark = (name) =>
+/** The definition shown in the detail pane. */
+const shown = () =>
   E(
     page,
-    `document.querySelector('#pkBody [data-name=${name}] .pk-mark').textContent`,
+    "document.querySelector('#pkDetail .pk-detail')?.dataset.qualified || ''",
   );
 const isHidden = (id) => E(page, `document.getElementById('${id}').hidden`);
 
-function todoCount(text) {
-  const found = /⚠(\d+)/.exec(text);
-  return found ? Number(found[1]) : 0;
-}
-
-test("Package opens on the first tab with something to fix; the tabs go Items, Interfaces, Actions, Parts", async () => {
-  await E(page, "document.getElementById('packageBtn').click()");
-  const tabs = await tabTexts();
-  assert.deepEqual(
-    tabs.map((text) => text.split(" ")[0]),
-    ["Items", "Interfaces", "Actions", "Parts"],
-  );
-  assert.equal(tabs[0], "Items ✓");
-  assert.equal(await openTab(), "interfaces");
-  assert.equal(
-    await E(page, "document.activeElement.dataset.tab"),
-    "interfaces",
-  );
-  assert.equal(await rowMark("BitOut"), "⚠");
-  assert.equal(await rowMark("BitIn"), "", "a mirror follows its driving role");
-});
-
-test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops", async () => {
-  const before = todoCount((await tabTexts())[1]);
+/** Select a definition in the tree by its qualified name. */
+async function selectInTree(qualified) {
   await E(
     page,
-    "document.querySelector('#pkBody [data-name=BitOut] button').click()",
+    `document.getElementById('pkFilter').value = ${JSON.stringify(qualified.split("::").pop())}`,
   );
+  await E(
+    page,
+    "document.getElementById('pkFilter').dispatchEvent(new Event('input'))",
+  );
+  await E(
+    page,
+    `document.querySelector('[data-id="def:${qualified}"]').click()`,
+  );
+  await waitFor(
+    async () => (await shown()) === qualified,
+    `${qualified} shown`,
+  );
+}
+
+/** Press a button of the detail pane. */
+const pressDetail = (text) =>
+  E(
+    page,
+    `[...document.querySelectorAll('#pkDetail button')].find((b) => b.textContent === ${JSON.stringify(text)}).click()`,
+  );
+
+test("Package opens a tree of levels, on the first definition with something to fix", async () => {
+  await E(page, "document.getElementById('packageBtn').click()");
+  await waitFor(async () => (await shown()) !== "", "a definition shown");
+  const levels = (await treeTexts()).filter((text) =>
+    /^[▼▶▷] (Library|Shared|IP|Design)/.test(text),
+  );
+  assert.deepEqual(
+    levels.map((text) => text.split(" ")[1].replace(":", "")),
+    ["Library", "Shared", "IP", "Design"],
+  );
+  const qualified = await shown();
+  assert.match(
+    await E(
+      page,
+      "document.querySelector('#pkDetail .pk-problems').textContent",
+    ),
+    /⚠/,
+  );
+  assert.equal(
+    await E(page, "document.activeElement.dataset.id"),
+    `def:${qualified}`,
+    "its row has the focus",
+  );
+});
+
+test("Items… in the detail pane fixes a port def from here: its ⚠ goes", async () => {
+  const bitOut = await E(page, "qualifiedNameOf('BitOut')");
+  await selectInTree(bitOut);
+  await pressDetail("Items…");
   await waitFor(
     () => E(page, "document.querySelector('dialog.ii-dialog') !== null"),
     "the Items window",
@@ -72,17 +100,22 @@ test("Items… on a row fixes it from here: the ⚠ goes, the tab's count drops"
   await page.keyboard.type("Level");
   await page.keyboard.press("Enter");
   await saved(page);
-  await waitFor(async () => (await rowMark("BitOut")) === "", "BitOut fixed");
-  assert.equal(todoCount((await tabTexts())[1]), before - 1);
+  await waitFor(
+    async () =>
+      !(
+        await E(
+          page,
+          `document.querySelector('[data-id="def:${bitOut}"]').textContent`,
+        )
+      ).startsWith("⚠"),
+    "BitOut fixed",
+  );
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Parts ▸ Open… opens the part def window over it (Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
-  await E(page, "document.querySelector('#pkTabs [data-tab=parts]').click()");
-  await E(
-    page,
-    "document.querySelector('#pkBody [data-name=Tmp117] button').click()",
-  );
+test("Open… on a part def opens the part def window over it (Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
+  await selectInTree(await E(page, "qualifiedNameOf('Tmp117')"));
+  await pressDetail("Open…");
   await waitFor(
     async () => !(await isHidden("partActionsView")),
     "the Actions window",

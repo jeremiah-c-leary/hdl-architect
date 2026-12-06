@@ -1,70 +1,47 @@
-// HA 2: the package window (the top bar's Package; the user's idea,
-// 2026-11-29): the design's definitions, a tab per kind, in the order they
-// depend on each other, each tab marked ✓ or ⚠N (packagechecks.js):
+// HA 2: the Package window (the top bar's Package; the user, 2026-11-29,
+// made a tree 2026-12-05): every definition, where it is, in a tree on the
+// left (packagetree.js); the one selected on the right (packagedetail.js),
+// with what can be done to it, Move to… among them.
 //
-//   Package DroneControlFPGASys · DroneControlFPGAInterfaces          [Close]
-//   [Items ✓] [Interfaces ⚠1] [Actions ⚠1] [Parts ⚠1]
-//      Port def          Level   Role   Signals  Items  Ports  To do
-//   ⚠  TimeStampSource   Design  role   time            5      carries no items…  [Items…]
+//   Package                [Problems only ☐] Filter [   ]            [Close]
+//   ▼ Library (ships with HA)        │ TimeStamp
+//   ▼ IP                             │ item def · Design · DroneControlFPGAInterfaces
+//   ▼ Design: DroneControlFPGA       │ Used by …
+//     ▼ DroneControlFPGAInterfaces ⚠1│ ⚠ used by an IP: …
+//       ▼ item defs ⚠1               │ [Move to…] [Rename…] [✕]
+//   ⚠     TimeStamp                  │
 //
-// A row's button fixes it from here: Items… (the interface's items) and
-// Open… (the part def window, on top of this one). The window
-// redraws after every change.
+// It opens on the first definition with something to fix. The tree only
+// selects (click, or ↑↓; ←→ close and open); nothing moves by dragging.
+// The window redraws after every change.
 import * as dom from "./dom.js";
-import * as interfaceItems from "./interfaceitems.js";
-import * as model from "./model.js";
 import * as checks from "./packagechecks.js";
-import * as partActionsWindow from "./partactionswindow.js";
+import * as detail from "./packagedetail.js";
+import * as tree from "./packagetree.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
-let openTab = null;
-
-const COLUMNS = {
-  items: [
-    ["Item def", (row) => row.name],
-    ["Level", (row) => row.level],
-    ["Used by", (row) => row.usedBy.join(", ")],
-  ],
-  interfaces: [
-    ["Port def", (row) => row.name],
-    ["Level", (row) => row.level],
-    ["Role", (row) => row.role],
-    ["Signals", (row) => row.signals],
-    ["Items", (row) => row.items],
-    ["Ports", (row) => String(row.ports)],
-  ],
-  actions: [
-    ["Action def", (row) => row.name],
-    ["Items", (row) => row.items],
-    ["Performed by", (row) => row.performedBy],
-  ],
-  parts: [
-    ["Part def", (row) => row.name],
-    ["Kind", (row) => row.kind],
-    ["Actions", (row) => row.actions],
-    ["Ports no action uses", (row) => row.unusedPorts],
-  ],
-};
-
-const EMPTY_TEXT = {
-  items:
-    "No item defs of the design's own yet: Items of … on a port makes one.",
-  interfaces: "No interfaces of the design's own yet.",
-  actions:
-    "No part def performs an action yet: Open … on a part (right-click it).",
-  parts:
-    "No part defs yet (sheets are not listed: their actions are the scenarios).",
+const view = {
+  report: null,
+  rows: new Map(),
+  nodes: [],
+  closed: new Set(["level:Library"]),
+  selected: null,
+  problemsOnly: false,
+  filter: "",
 };
 
 // ------------------------------------------------------------------ open and close
 
-/** Open the window on the first tab with something to fix (else the first). */
-export function openPackageWindow() {
-  openTab = firstTabToFix();
+/** Open the window on the first definition with something to fix. */
+export async function openPackageWindow() {
   svg.$("packageView").hidden = false;
+  drawTools();
+  await refresh();
+  view.selected = firstToFix() || view.selected;
+  openUpTo(view.selected);
   drawWindow();
-  focusOpenTab();
+  focusSelected();
 }
 
 export function closePackageWindow() {
@@ -75,12 +52,6 @@ function isOpen() {
   return !svg.$("packageView").hidden;
 }
 
-function firstTabToFix() {
-  const rows = checks.packageRows();
-  const tab = checks.TABS.find((each) => checks.problemCount(rows[each.key]));
-  return (tab || checks.TABS[0]).key;
-}
-
 svg.$("packageBtn").onclick = openPackageWindow;
 svg.$("pkClose").onclick = closePackageWindow;
 document.addEventListener("keydown", (event) => {
@@ -89,130 +60,234 @@ document.addEventListener("keydown", (event) => {
   if (!svg.$("partActionsView").hidden || event.defaultPrevented) return;
   closePackageWindow();
 });
-window.addEventListener(state.MODEL_SAVED_EVENT, () => {
-  if (isOpen()) drawWindow();
-});
+window.addEventListener(state.MODEL_SAVED_EVENT, redrawIfOpen);
 
-// ------------------------------------------------------------------ drawing
+async function redrawIfOpen() {
+  if (!isOpen()) return;
+  await refresh();
+  drawWindow();
+  focusSelected();
+}
+
+// ------------------------------------------------------------------ the data
+
+/** Ask the server where everything is; join the old tabs' to-dos. */
+async function refresh() {
+  const answer = await fetch("/api/definitions");
+  view.report = await answer.json();
+  view.rows = tree.rowsByQualified(view.report, todoRows());
+  tree.attachOwned(view.rows);
+  view.nodes = tree.buildTree(view.report, view.rows);
+}
+
+/** The old tabs' rows, by qualified name. */
+function todoRows() {
+  const all = Object.values(checks.packageRows()).flat();
+  return new Map(all.map((row) => [row.qualified, row]));
+}
+
+function firstToFix() {
+  const found = tree
+    .definitionsInOrder(view.nodes)
+    .find((node) => node.row.problems.length);
+  return found ? found.row.qualified : null;
+}
+
+/** Open the folders above a definition. */
+function openUpTo(qualified) {
+  const path = qualified && tree.pathTo(view.nodes, `def:${qualified}`);
+  for (const id of path || []) view.closed.delete(id);
+}
+
+// ------------------------------------------------------------------ the toolbar
+
+function drawTools() {
+  const holder = svg.$("pkTools");
+  if (holder.childElementCount) return;
+  const problems = dom.element("input");
+  problems.type = "checkbox";
+  problems.id = "pkProblemsOnly";
+  problems.onchange = () => setProblemsOnly(problems.checked);
+  const filter = dom.input("a name, or part of one", "");
+  filter.id = "pkFilter";
+  filter.oninput = () => setFilter(filter.value);
+  const label = dom.element("label", "pk-tool");
+  label.append(problems, document.createTextNode(" Problems only"));
+  holder.append(label, dom.element("span", "pk-tool", "Filter "), filter);
+}
+
+function setProblemsOnly(checked) {
+  view.problemsOnly = checked;
+  drawWindow();
+}
+
+function setFilter(text) {
+  view.filter = text.trim().toLowerCase();
+  drawWindow();
+}
+
+// ------------------------------------------------------------------ the tree
 
 function drawWindow() {
-  const rows = checks.packageRows();
-  svg.$("pkTitle").textContent = titleText();
-  drawTabs(rows);
-  const body = svg.$("pkBody");
-  body.innerHTML = "";
-  body.append(tabHint(), tabTable(rows[openTab]));
+  drawTree();
+  drawDetail();
 }
 
-function titleText() {
-  const names = model.designPackages().map(model.nameOfPackage);
-  return `Package ${names.join(" · ")}`;
-}
-
-/** [Items ✓] [Interfaces ⚠1] ...: left to right, the order the definitions depend on each other. */
-function drawTabs(rows) {
-  const holder = svg.$("pkTabs");
+function drawTree() {
+  const holder = svg.$("pkTree");
   holder.innerHTML = "";
-  for (const tab of checks.TABS) holder.append(tabButton(tab, rows[tab.key]));
+  for (const [node, depth] of visibleRows())
+    holder.append(treeRow(node, depth));
 }
 
-function tabButton(tab, rows) {
-  const count = checks.problemCount(rows);
-  const mark = count ? `⚠${count}` : "✓";
-  const button = dom.element("button", "pk-tab", `${tab.label} ${mark}`);
-  button.dataset.tab = tab.key;
-  button.title = `${tab.label} [${tab.kind}]: ${count ? `${count} to fix` : "nothing to fix"}`;
-  button.classList.toggle("pk-open", tab.key === openTab);
-  button.classList.toggle("pk-todo", count > 0);
-  button.onclick = () => showTab(tab.key);
-  return button;
+/** [node, depth] for each row shown: filtered, closed folders folded. */
+function visibleRows() {
+  const shown = view.nodes.map(shownLevel).filter(Boolean);
+  return flatten(shown, 0);
 }
 
-function showTab(key) {
-  openTab = key;
-  drawWindow();
-  focusOpenTab();
+/** A level as filtered; an empty one still shown, unless filtering. */
+function shownLevel(node) {
+  const kept = tree.filtered(node, matches);
+  if (kept || isFiltering()) return kept;
+  return { ...node, children: [] };
 }
 
-function focusOpenTab() {
-  const button = svg.$("pkTabs").querySelector(".pk-open");
-  if (button) button.focus();
+function flatten(nodes, depth) {
+  return nodes.flatMap((node) => [
+    [node, depth],
+    ...(isOpenNode(node) ? flatten(node.children, depth + 1) : []),
+  ]);
 }
 
-function tabHint() {
-  const tab = checks.TABS.find((each) => each.key === openTab);
-  const text = `${tab.label} [${tab.kind}]. The tabs go in the order the definitions depend on each other: when every tab to the left is ✓, this one can be worked on.`;
-  return dom.element("div", "hint-s pk-hint", text);
+function isOpenNode(node) {
+  return isFiltering() || !view.closed.has(node.id);
 }
 
-function tabTable(rows) {
-  if (!rows.length)
-    return dom.element("div", "hint-s pk-empty", EMPTY_TEXT[openTab]);
-  const table = dom.element("table", "pk-table");
-  table.append(tableHead());
-  const body = dom.element("tbody");
-  for (const row of rows) body.append(tableRow(row));
-  table.append(body);
-  return table;
+function isFiltering() {
+  return view.problemsOnly || Boolean(view.filter);
 }
 
-function tableHead() {
-  const head = dom.element("thead");
-  const row = dom.element("tr");
-  row.append(dom.element("th", "", ""));
-  for (const [heading] of COLUMNS[openTab])
-    row.append(dom.element("th", "", heading));
-  row.append(dom.element("th", "", "To do"), dom.element("th", "", ""));
-  head.append(row);
-  return head;
+function matches(row) {
+  if (view.problemsOnly && !row.problems.length) return false;
+  return !view.filter || row.name.toLowerCase().includes(view.filter);
 }
 
-function tableRow(row) {
-  const made = dom.element(
-    "tr",
-    row.problems.length ? "pk-row pk-todo" : "pk-row",
-  );
-  made.dataset.name = row.name;
-  made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
-  for (const [, text] of COLUMNS[openTab])
-    made.append(dom.element("td", "", text(row)));
-  made.append(dom.element("td", "pk-problems", row.problems.join("; ")));
-  const action = dom.element("td");
-  const button = fixButton(row);
-  if (button) action.append(button);
-  made.append(action);
-  return made;
+function treeRow(node, depth) {
+  const row = dom.element("button", `pk-node pk-${node.type}`);
+  row.dataset.id = node.id;
+  row.style.paddingLeft = `${8 + depth * 16}px`;
+  row.textContent = rowText(node);
+  if (node.row && node.row.qualified === view.selected)
+    row.classList.add("pk-selected");
+  row.onclick = () => pressRow(node);
+  row.onfocus = () => focusRow(node);
+  row.onkeydown = (event) => treeKey(event, node);
+  return row;
 }
 
-// ------------------------------------------------------------------ fixing from here
-
-/** The button that fixes a row from here, if its tab has one. */
-function fixButton(row) {
-  if (openTab === "interfaces" && row.canEditItems) return itemsButton(row);
-  if (openTab === "parts") return actionsButton(row);
-  return null;
+/** "▼ item defs   ⚠1", "⚠ TimeStamp", "▷ Shared   not set up yet". */
+function rowText(node) {
+  if (node.row) return `${node.row.problems.length ? "⚠ " : ""}${node.label}`;
+  const count = tree.problemCount(node);
+  const tail = [node.note, count ? `⚠${count}` : ""].filter(Boolean);
+  const after = tail.length ? `   ${tail.join("  ")}` : "";
+  return `${foldMark(node)}${node.label}${after}`;
 }
 
-function itemsButton(row) {
-  return dom.button("Items…", `The items ${row.name} carries`, () =>
-    interfaceItems.editInterfaceItems(row.name),
-  );
+function foldMark(node) {
+  if (!node.children.length) return "▷ ";
+  return isOpenNode(node) ? "▼ " : "▶ ";
 }
 
-function actionsButton(row) {
-  return dom.button(
-    "Open…",
-    `The part def window of ${row.name}: its ports and actions`,
-    () => partActionsWindow.openPartActions(partUsageOf(row.name), row.name),
-  );
+function pressRow(node) {
+  if (node.row) select(node.row.qualified);
+  else toggle(node);
 }
 
-/** A part usage of the part def, on the sheet above it; else the part def's name. */
-function partUsageOf(defName) {
-  const sheet = model.sheetContaining(defName);
-  if (!sheet) return defName;
-  const part = model
-    .partsOf(sheet)
-    .find((each) => model.typeKey(each) === defName);
-  return part ? part.name : defName;
+function focusRow(node) {
+  if (node.row && node.row.qualified !== view.selected)
+    select(node.row.qualified);
+}
+
+function select(qualified) {
+  view.selected = qualified;
+  for (const row of svg.$("pkTree").querySelectorAll(".pk-node"))
+    row.classList.toggle("pk-selected", row.dataset.id === `def:${qualified}`);
+  drawDetail();
+}
+
+function toggle(node) {
+  if (view.closed.has(node.id)) view.closed.delete(node.id);
+  else view.closed.add(node.id);
+  drawTree();
+  focusId(node.id);
+}
+
+// ------------------------------------------------------------------ keys in the tree
+
+const TREE_KEYS = {
+  ArrowDown: (node) => focusNext(node, 1),
+  ArrowUp: (node) => focusNext(node, -1),
+  ArrowLeft: (node) => closeFolder(node),
+  ArrowRight: (node) => openFolder(node),
+};
+
+function treeKey(event, node) {
+  const act = TREE_KEYS[event.key];
+  if (!act) return;
+  event.preventDefault();
+  act(node);
+}
+
+function focusNext(node, step) {
+  const rows = [...svg.$("pkTree").querySelectorAll(".pk-node")];
+  const index = rows.findIndex((row) => row.dataset.id === node.id);
+  const next = rows[index + step];
+  if (next) next.focus();
+}
+
+function closeFolder(node) {
+  if (isFolder(node) && !view.closed.has(node.id)) toggle(node);
+}
+
+function openFolder(node) {
+  if (isFolder(node) && view.closed.has(node.id)) toggle(node);
+}
+
+function isFolder(node) {
+  return !node.row && node.children.length > 0;
+}
+
+function focusId(id) {
+  const row = svg.$("pkTree").querySelector(`[data-id="${CSS.escape(id)}"]`);
+  if (row) row.focus();
+}
+
+function focusSelected() {
+  if (view.selected) focusId(`def:${view.selected}`);
+  else focusId(view.nodes[0].id);
+}
+
+// ------------------------------------------------------------------ the detail pane
+
+function drawDetail() {
+  const holder = svg.$("pkDetail");
+  holder.innerHTML = "";
+  const row = view.rows.get(view.selected);
+  if (!row) {
+    holder.append(dom.element("div", "hint-s", "Select a definition."));
+    return;
+  }
+  holder.append(detail.detailPane(row, detailContext()));
+}
+
+function detailContext() {
+  return { report: view.report, selectAfter: selectAfterChange };
+}
+
+/** After a rename or a move: select the definition by its new name. */
+function selectAfterChange(qualified) {
+  view.selected = qualified;
+  openUpTo(qualified);
 }

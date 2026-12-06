@@ -432,12 +432,12 @@ call the actions of a composed action def "steps": `add_step`, ...)
   sub-step that takes them. **▼** folds it; **Expand all** / **Collapse
   all**. Esc closes it.
 - **The part def window: Open TIMESTAMP…** (right-click a part; or Open…
-  on the package window's Parts) gathers one part def: four tabs, ✓ or
-  ⚠N, in the order they depend on each other (the user: "I need to see
-  every step going left to right"). Both tabs show only the design's own
-  definitions this part def uses, and the design's that nothing uses yet
-  (a new one, assumed for this part): not the library's (changed in the
-  library), nor other parts' (the Package window lists them all).
+  on a part def in the Package window) gathers one part def: five tabs, ✓
+  or ⚠N, in the order they depend on each other (the user: "I need to see
+  every step going left to right"). Items and Port defs show every
+  definition this part def uses, the library's too (read only), each with
+  where it belongs (Library, IP, Design), and the design's that nothing
+  uses yet (a new one, assumed for this part).
   **Items** [item def]: each with its description (edited in place); **+
   Item def** makes one, **Rename…** renames one (everything typed by it
   follows: a misspelling fixed, a bid's quick name made right), ✕ deletes one (refused, saying what, while
@@ -494,6 +494,38 @@ call the actions of a composed action def "steps": `add_step`, ...)
   with no wire. Pressed again, it hides it.
 - All three follow every change; the data is the core's, as
   `ha report actions` prints it.
+
+## The Package window: where every definition is
+
+**Package** (top bar) opens a tree of every definition: Library (ships
+with HA), Shared (a team's library: not set up yet), IP, Design; then
+packages, kinds and definitions, a specialization under its general, a
+port def's other role under its driving role (ClockIn under ClockOut, under
+the family ClocksAndResets), an action def a part def owns under it. It opens on the first one with a ⚠:
+
+- also in another package (a bare name two packages define);
+- used by an IP, though it is the design's (other designs using the IP
+  won't have it);
+- used by nothing (a pair of port def roles counts as one);
+- the to-dos of the old tabs (an interface that carries no items, ...).
+
+Click a definition, or ↑↓ (←→ close and open a folder), to see it on the
+right: who uses it, its ⚠, and **Move to…**, **Rename…**, **✕** (only when
+nothing uses it), **Items…** (an interface's) or **Open…** (a part def's).
+**Problems only** and **Filter** narrow the tree.
+
+Moving is its own dialog, never a drag (the user: moving and selecting are
+different tasks). **Move to…** lists only the packages it may go to: a
+definition an IP uses only into that IP's packages (an IP never imports a
+design, nor another IP; used by two IPs, nowhere until a shared library
+exists); one that uses a design's definition not into an IP. A port def
+moves with its other role. The library's, a part def (it stays with its
+HDL and layout) and an owned action def do not move. Every reference that
+means it follows, and each file that uses it imports its new package
+(`move_def`). **Rename…** changes only the references that mean it, so
+another package's definition of the same name is left alone; a reference
+the new name makes ambiguous is qualified (`rename_def`; both in
+`core/def_refs.py`).
 
 ## Checks
 

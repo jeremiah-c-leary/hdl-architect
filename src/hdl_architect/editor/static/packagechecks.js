@@ -41,6 +41,11 @@ function ownDefinitions(collection) {
     );
 }
 
+/** Its qualified name: the Package window finds its row by it. */
+function qualifiedOf(definition) {
+  return model.qualifiedNameOf(model.keyOf(definition));
+}
+
 /** Where a definition belongs: "Design" or "IP" here (the library's are not listed). */
 function levelOf(definition) {
   return model.levelOfDefinition(model.keyOf(definition));
@@ -67,6 +72,7 @@ function itemRows() {
     const problems = usedBy.length ? [] : ["nothing uses it yet"];
     return {
       name: definition.name,
+      qualified: qualifiedOf(definition),
       level: levelOf(definition),
       usedBy,
       problems,
@@ -96,6 +102,7 @@ function typedItems(definition, itemDef) {
 function interfaceRows() {
   return ownDefinitions("portDefs").map((definition) => ({
     name: definition.name,
+    qualified: qualifiedOf(definition),
     level: levelOf(definition),
     role: roleText(definition),
     signals: (definition.attributes || [])
@@ -145,6 +152,7 @@ function actionRows() {
       const items = definition.parameters || [];
       return {
         name: definition.name,
+        qualified: qualifiedOf(definition),
         items: itemsText(items),
         performedBy: performers(definition.name).join(", "),
         problems: actionProblems(items),
@@ -182,6 +190,7 @@ function partRows() {
     .filter((definition) => isPartRow(definition.name))
     .map((definition) => ({
       name: definition.name,
+      qualified: qualifiedOf(definition),
       kind: model.kindOf(definition.name) || "",
       actions: performsOf(definition.name)
         .map((perform) => perform.name)
