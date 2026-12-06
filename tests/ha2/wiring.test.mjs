@@ -44,12 +44,13 @@ test("two roles of one interface connect, and the ports turn to face each other"
   const n = await conns();
   await connect(end(L, "t_m"), end(R, "t_s"));
   assert.equal(await conns(), n + 1);
+  // each part usage turns its own port (its part def's default is not changed)
   assert.equal(
-    await E(page, `portLayout('${await typeOf(L)}', 't_m').side`),
+    await E(page, `partPortLayout(editor.sheet, '${L}', 't_m').side`),
     "right",
   );
   assert.equal(
-    await E(page, `portLayout('${await typeOf(R)}', 't_s').side`),
+    await E(page, `partPortLayout(editor.sheet, '${R}', 't_s').side`),
     "left",
   );
 });

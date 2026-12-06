@@ -19,7 +19,7 @@ import {
   fitHeights,
   geometry,
   layOutSheet,
-  portLayout,
+  partPortLayout,
   setAbsY,
   sheetLayout,
 } from "./layout.js";
@@ -108,7 +108,7 @@ window.addEventListener("mousemove", (ev) => {
   else if (d.kind === "port") {
     // a port stays inside its block: moving it never moves anything else
     const h = sl.parts[d.part].h;
-    portLayout(d.P, d.port).offset = Math.min(
+    partPortLayout(D, d.part, d.port).offset = Math.min(
       Math.max(G.PMT, d.off0 + dy),
       h - G.PMB,
     );
@@ -121,7 +121,10 @@ window.addEventListener("mousemove", (ev) => {
     q.y = Math.min(Math.max(G.TOP + 10, d.y0 + dy), bottom - G.MINH);
     q.h = bottom - q.y;
     for (const n in d.offs)
-      portLayout(d.P, n).offset = Math.max(G.PMT, d.y0 + d.offs[n] - q.y);
+      partPortLayout(D, d.part, n).offset = Math.max(
+        G.PMT,
+        d.y0 + d.offs[n] - q.y,
+      );
     fitHeights(D);
   }
   render();
@@ -171,7 +174,7 @@ window.addEventListener("mouseup", (ev) => {
           ? Object.keys(d.offs).filter(
               (n) =>
                 sheetLayout(editor.sheet).parts[d.part].y +
-                  portLayout(d.P, n).offset !==
+                  partPortLayout(editor.sheet, d.part, n).offset !==
                 d.y0 + d.offs[n],
             )
           : [];
@@ -284,6 +287,7 @@ window.addEventListener("mouseup", (ev) => {
       d.kind === "edge" ? editor.sheet : d.P,
       d.port,
       d.kind === "edge",
+      d.part,
     );
   } else if (d.kind === "port" || d.kind === "edge") {
     const end =

@@ -33,6 +33,35 @@ export function hasPortLayout(P, port) {
   return !!(L.ports[P] && L.ports[P][port]);
 }
 
+/**
+ * A part usage's own place for one of its ports, {side, offset}, kept with
+ * the part in its sheet's layout (the user, 2026-12-06: "Each part usage
+ * needs to be independent"). The part def's place (portLayout) is only the
+ * default a part usage starts from; changing it later leaves existing part
+ * usages alone. Before the part is placed on the sheet, the default.
+ */
+export function partPortLayout(D, part, port) {
+  const place = sheetLayout(D).parts[part];
+  const P = partType(D, part);
+  if (!place) return portLayout(P, port);
+  const own = place.ports || (place.ports = {});
+  if (!own[port]) own[port] = { ...portLayout(P, port) };
+  return own[port];
+}
+
+export function hasPartPortLayout(D, part, port) {
+  const place = sheetLayout(D).parts[part];
+  return Boolean(place && place.ports && place.ports[port]);
+}
+
+/** Each port's place on one part usage: drop the ports its def no longer has. */
+function dropGonePorts(place, P) {
+  if (!place.ports) return;
+  const names = new Set(portsOfDef(P).map((port) => port.name));
+  for (const name of Object.keys(place.ports))
+    if (!names.has(name)) delete place.ports[name];
+}
+
 export function ensureLayout(D) {
   const sl = sheetLayout(D);
   const parts = partsOf(D);
@@ -100,8 +129,13 @@ export function ensureLayout(D) {
   for (const p of parts) {
     const P = typeKey(p);
     if (!partDef(P)) continue;
+    dropGonePorts(sl.parts[p.name], P);
     for (const port of portsOfDef(P)) {
-      if (hasPortLayout(P, port.name)) continue;
+      if (hasPartPortLayout(D, p.name, port.name)) continue;
+      if (hasPortLayout(P, port.name)) {
+        partPortLayout(D, p.name, port.name); // from the part def's default
+        continue;
+      }
       const w = wires.find((w) =>
         [w.a, w.b].some(
           (e) => e.kind === "part" && e.part === p.name && e.port === port.name,
@@ -121,13 +155,16 @@ export function ensureLayout(D) {
             sl.parts[other.part].col > sl.parts[p.name].col ? "right" : "left";
       }
       const offs = portsOfDef(P)
-        .filter((q) => q.name !== port.name && hasPortLayout(P, q.name))
-        .map((q) => portLayout(P, q.name))
+        .filter(
+          (q) => q.name !== port.name && hasPartPortLayout(D, p.name, q.name),
+        )
+        .map((q) => partPortLayout(D, p.name, q.name))
         .filter((l) => l.side === side)
         .map((l) => l.offset);
-      const pl = portLayout(P, port.name);
+      const pl = portLayout(P, port.name); // the default, for later part usages
       pl.side = side;
       pl.offset = offs.length ? Math.max(...offs) + G.PGAP : G.PMT;
+      partPortLayout(D, p.name, port.name);
     }
   }
 }
@@ -151,11 +188,11 @@ export function fitHeights(D) {
     if (partDef(P))
       for (const side of ["left", "right"]) {
         const ports = portsOfDef(P).filter(
-          (x) => portLayout(P, x.name).side === side,
+          (x) => partPortLayout(D, p.name, x.name).side === side,
         );
         const fixed = ports
           .filter((x) => wired.has(`${p.name}.${x.name}`))
-          .map((x) => portLayout(P, x.name))
+          .map((x) => partPortLayout(D, p.name, x.name))
           .sort((a, b) => a.offset - b.offset);
         const taken = [];
         for (const l of fixed) {
@@ -166,7 +203,7 @@ export function fitHeights(D) {
         }
         for (const l of ports
           .filter((x) => !wired.has(`${p.name}.${x.name}`))
-          .map((x) => portLayout(P, x.name))
+          .map((x) => partPortLayout(D, p.name, x.name))
           .sort((a, b) => a.offset - b.offset)) {
           let o = Math.max(G.PMT, l.offset);
           while (taken.some((t) => Math.abs(t - o) < G.PGAP)) o += 2;
@@ -229,9 +266,8 @@ export function setAbsY(D, end, y) {
     sl.edge[end.port].y = Math.max(G.TOP + 10, y);
     return;
   }
-  const q = sl.parts[end.part],
-    P = partType(D, end.part);
-  const l = portLayout(P, end.port);
+  const q = sl.parts[end.part];
+  const l = partPortLayout(D, end.part, end.port);
   let off = y - q.y;
   if (off < G.PMT) {
     q.y = y - G.PMT;
@@ -332,7 +368,7 @@ export function absPort(D, geo, end) {
   const q = sl.parts[end.part];
   const P = partType(D, end.part);
   if (!q || !P || !partDef(P) || !geo.cols[q.col]) return null;
-  const l = portLayout(P, end.port);
+  const l = partPortLayout(D, end.part, end.port);
   const col = geo.cols[q.col];
   return {
     x: l.side === "left" ? col.x0 : col.x1,
