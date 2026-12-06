@@ -54,6 +54,25 @@ export function portItems(port) {
   return [...own, ...inherited];
 }
 
+/** The item defs a part def's ports carry that way: item def -> its ports, in port order. */
+export function itemDefsCarried(defName, direction) {
+  const carried = new Map();
+  for (const port of model.portsOfDef(defName))
+    addCarried(carried, port, direction);
+  return carried;
+}
+
+function addCarried(carried, port, direction) {
+  const portName = model.portId(port);
+  for (const item of portItems(port)) {
+    const itemDef = model.typeKey(item);
+    if (item.direction !== direction || !itemDef) continue;
+    const ports = carried.get(itemDef) || [];
+    if (!ports.includes(portName)) ports.push(portName);
+    carried.set(itemDef, ports);
+  }
+}
+
 /** The driving role of an interface: the base of a mirror, else itself. */
 export function drivingRole(portDefName) {
   const definition = model.portDef(model.keyFor(portDefName));

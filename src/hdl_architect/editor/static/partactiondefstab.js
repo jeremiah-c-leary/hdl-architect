@@ -6,7 +6,13 @@
 //      Description  [writes the IMU control subsystem's registers            ]
 //      Items     Direction  Item     Item def
 //                in         write    RegisterWrite                            [✕]
+//                [in ▾]     (named after its item def)  [choose… ▾]          [✕]
 //                [+ Item]
+//
+// + Item's item def is chosen from what this part def's ports carry that
+// way, each with its ports ("RegisterWrite  (csr)"), so the choices narrow
+// from left to right (the user, 2026-12-05); Other item defs… lists them all
+// (an item no port carries yet).
 //   [+ Action def]
 //
 // The action defs this part def performs, and the design's that nothing
@@ -17,6 +23,7 @@
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
+import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
@@ -25,6 +32,8 @@ const DIRECTIONS = [
   ["out", "out"],
 ];
 const HEADINGS = ["Direction", "Item", "Item def", ""];
+/** The item def picker's choice that lists every item def. */
+const OTHER_ITEM_DEFS = "*other*";
 
 /** Rows added with + Item, not saved until their item def is picked: action def -> [draft]. */
 const drafts = new Map();
@@ -139,7 +148,7 @@ function groupBlock(defName, name) {
   const items = dom.element("div", "pd-section");
   items.append(
     dom.element("div", "pd-section-title", "Items"),
-    itemsTable(name),
+    itemsTable(defName, name),
     addItemButton(name),
   );
   block.append(items);
@@ -198,7 +207,7 @@ function descriptionLine(name) {
 
 // ------------------------------------------------------------------ items
 
-function itemsTable(name) {
+function itemsTable(defName, name) {
   const table = dom.element("table", "pa-table");
   const head = dom.element("thead");
   const headRow = dom.element("tr");
@@ -207,7 +216,7 @@ function itemsTable(name) {
   const body = dom.element("tbody");
   for (const item of itemsOf(name)) body.append(itemRow(name, item));
   for (const draft of drafts.get(name) || [])
-    body.append(draftRow(name, draft));
+    body.append(draftRow(defName, name, draft));
   table.append(head, body);
   return table;
 }
@@ -229,16 +238,18 @@ function itemRow(name, item) {
 }
 
 /** + Item's row: the direction, then the item def, which saves it (named after it). */
-function draftRow(name, draft) {
+function draftRow(defName, name, draft) {
   const row = dom.element("tr", "pa-row pa-draft");
   const direction = dom.picker(DIRECTIONS, draft.direction);
   direction.dataset.role = `${name}|newDirection`;
   direction.onchange = () => {
     draft.direction = direction.value;
+    redraw();
+    focusRole(`${name}|newDirection`);
   };
-  const itemDef = itemDefPicker();
+  const itemDef = itemDefPicker(defName, draft);
   itemDef.dataset.role = `${name}|newItemDef`;
-  itemDef.onchange = () => addItem(name, draft, itemDef.value);
+  itemDef.onchange = () => pickItemDef(name, draft, itemDef.value);
   row.append(
     cellOf(direction),
     dom.element("td", "pa-type", "(named after its item def)"),
@@ -260,8 +271,44 @@ function discardButton(name, draft) {
   });
 }
 
+/** What the part def's ports carry that way, then Other item defs…; every item def once asked for, or if they carry nothing. */
+function itemDefPicker(defName, draft) {
+  const carried = portItems.itemDefsCarried(defName, draft.direction);
+  if (draft.everyItemDef || !carried.size) return everyItemDefPicker();
+  const carriedGroup = {
+    label: `Carried ${draft.direction} by its ports`,
+    names: [],
+    extra: carriedChoices(carried),
+  };
+  const otherGroup = {
+    label: "Not carried",
+    names: [],
+    extra: [[OTHER_ITEM_DEFS, "Other item defs…"]],
+  };
+  return dom.groupedPicker([carriedGroup, otherGroup], "");
+}
+
+/** [item def, "RegisterWrite  (csr, s1)"]: each with the ports that carry it. */
+function carriedChoices(carried) {
+  return [...carried].map(([itemDef, ports]) => [
+    itemDef,
+    `${itemDef}  (${ports.join(", ")})`,
+  ]);
+}
+
+/** An item def picked: the item saved, or Other item defs… lists them all. */
+function pickItemDef(name, draft, value) {
+  if (value !== OTHER_ITEM_DEFS) {
+    addItem(name, draft, value);
+    return;
+  }
+  draft.everyItemDef = true;
+  redraw();
+  focusRole(`${name}|newItemDef`);
+}
+
 /** The design's item defs, then the library's. */
-function itemDefPicker() {
+function everyItemDefPicker() {
   const names = model.itemDefNames();
   const library = names.filter((name) =>
     model.isLibraryPackage(model.packageOf(name)),
