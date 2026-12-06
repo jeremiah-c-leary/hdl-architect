@@ -6,7 +6,7 @@
 //      Description  [48 bit timestamp                         ]
 //      Items     Direction  Item       Item def                     (portdefitems.js)
 //      Signals   Direction  Name  Type  Width                       (portdefattributes.js)
-//      Settings  Name  Type  Default  Set on ports
+//      Settings  Name  Type  Default             (the values ports give them: on Ports)
 //   [+ Port def]
 //
 // Only the design's own port defs that this part def's ports use, and the

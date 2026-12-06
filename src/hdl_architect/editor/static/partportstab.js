@@ -2,9 +2,15 @@
 // each port [port usage] of the part def, in the part's order, and its port
 // def (the user, 2026-11-30: a flat list, "keep the order on the part"):
 //
-//   Port          Port def
-//   clk           ClockIn            a clock (net)     [Rename…] [Change…] [Properties…] [✕]
-//   timestamp1    TimeStampSource                      [Rename…] [Change…] [✕]
+//   Port          Port def          Settings
+//   clk           ClockIn           frequency_hz = 50000000  a clock (net)  [Rename…] [Change…] [Properties…] [✕]
+//   rst           ResetIn           (defaults)               a reset (net)  ...
+//   timestamp1    TimeStampSource                                           [Rename…] [Change…] [✕]
+//
+// Settings: the values the port gives its port def's settings (set with
+// Properties…); "(defaults)" when it gives none; blank when its port def
+// has no settings. (The user, 2026-12-05: they belong to the port usage,
+// not the Port defs tab.)
 //   [+ Port usage]
 //
 // What a port carries is on the Port defs tab. Change… picks its port def
@@ -20,10 +26,11 @@ import * as model from "./model.js";
 import * as chooser from "./portdefchooser.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portDialogs from "./portdialogs.js";
+import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-const HEADINGS = ["", "Port", "Port def", "", ""];
+const HEADINGS = ["", "Port", "Port def", "Settings", "", ""];
 
 /** The part def's ports, in its order: {port, name, type, note, problems}. */
 export function portRows(defName) {
@@ -40,9 +47,37 @@ function portRow(port) {
     port,
     name: model.portId(port),
     type: model.typeKey(port),
+    settings: settingsText(port),
     note: portNote(port),
     problems: port.type ? [] : ["no port def yet"],
   };
+}
+
+// ------------------------------------------------------------------ a port's settings
+
+/** "frequency_hz = 50000000, active_low = false"; "(defaults)"; "" when its port def has no settings. */
+function settingsText(port) {
+  const names = settingNames(port.type);
+  if (!names.length) return "";
+  const given = Object.entries(port.redefines || {}).filter(([name]) =>
+    names.includes(name),
+  );
+  if (!given.length) return "(defaults)";
+  return given.map(([name, value]) => `${name} = ${value}`).join(", ");
+}
+
+/** Its port def's settings (undirected attributes, its generals' too), kept on the driving role. */
+function settingNames(type) {
+  if (!type) return [];
+  const driver = model.portDef(portItems.drivingRole(type));
+  if (!driver) return [];
+  const all = [
+    ...(driver.attributes || []),
+    ...portItems.inheritedAttributes(driver),
+  ];
+  return all
+    .filter((attribute) => !attribute.direction)
+    .map((attribute) => attribute.name);
 }
 
 function portNote(port) {
@@ -84,6 +119,7 @@ function tableRow(defName, row) {
   made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
   made.append(dom.element("td", "", row.name));
   made.append(dom.element("td", "", row.type || "(no port def yet)"));
+  made.append(dom.element("td", "pa-settings", row.settings));
   made.append(dom.element("td", "pa-type", row.note));
   made.append(buttonsCell(defName, row));
   return made;

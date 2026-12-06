@@ -44,7 +44,11 @@ function spiIp() {
   const master = {
     name: "SPI_MASTER",
     specializes: ["PartKinds::Rtl"],
-    ports: [{ name: "spi", type: "Spi4WireController" }],
+    ports: [
+      { name: "clk", type: "ClockIn", redefines: { frequency_hz: 50000000 } },
+      { name: "rst", type: "ResetIn" },
+      { name: "spi", type: "Spi4WireController" },
+    ],
     actionDefs: [command],
     performs: [{ name: "commandWrite", type: "CommandWrite" }],
   };
@@ -309,5 +313,26 @@ test("the Port defs tab shows the library's port def, read only, with Specialize
   );
   await page.waitForFunction(dialogSays("This makes a new bus"));
   await page.keyboard.press("Escape");
+  await E(page, "closePartActions()");
+});
+
+test("the Ports tab shows the settings each port gives; Port defs no longer does", async () => {
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'ports')");
+  const settings = await E(
+    page,
+    `Object.fromEntries([...document.querySelectorAll('#partActionsView tr[data-port]')]
+      .map((row) => [row.dataset.port, row.querySelector('.pa-settings').textContent]))`,
+  );
+  assert.deepEqual(settings, {
+    clk: "frequency_hz = 50000000",
+    rst: "(defaults)",
+    spi: "",
+  });
+  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  const headings = await E(
+    page,
+    "[...document.querySelectorAll('#partActionsView th')].map((th) => th.textContent)",
+  );
+  assert.ok(!headings.includes("Set on ports"), headings.join(","));
   await E(page, "closePartActions()");
 });
