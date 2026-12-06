@@ -9,7 +9,8 @@
 //   ⚠ used by an IP: other designs using the IP won't have it
 //   [Move to…] [Rename…] [Items…] [Delete]
 //
-// Items… or Open… are the old tabs' fixes. [Delete] (the user, 2026-12-06)
+// Items… is an interface's (an old tab's fix); a design part def has
+// Open… instead, and its Kind and Crossbar above (an IP's read only). [Delete] (the user, 2026-12-06)
 // is on only when nothing uses it; else its tip says what does.
 //
 // Move to… is its own dialog (the user, 2026-12-05: moving is not
@@ -21,6 +22,7 @@ import * as formDialog from "./formdialog.js";
 import * as interfaceItems from "./interfaceitems.js";
 import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
+import * as generalTab from "./partgeneraltab.js";
 import * as packageTree from "./packagetree.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -45,6 +47,7 @@ export function detailPane(row, context) {
     dom.element("h3", "", row.name),
     dom.element("div", "hint-s", placeText(row)),
     descriptionLine(row),
+    ...partDefLines(row),
     usedByBlock(row),
     problemsBlock(row),
     buttonsLine(row, context),
@@ -68,6 +71,46 @@ function descriptionLine(row) {
   field.onchange = () =>
     store.applyOp("set_doc", { def: row.qualified, text: field.value });
   return formDialog.labelled("Description", field);
+}
+
+// ------------------------------------------------------------------ a part def's options
+
+/**
+ * A part def's Kind and Crossbar (the user, 2026-12-06: "part defs should
+ * have their own way of configuring them and their options"): a design's
+ * changed here, for every part usage of it; an IP's read here and changed
+ * in IP mode; the library's read only.
+ */
+function partDefLines(row) {
+  if (row.kind !== "partDefs") return [];
+  const def = model.keyFor(row.qualified);
+  if (row.level === "Design") return editableOptions(def);
+  return readOnlyOptions(def, row.level);
+}
+
+function editableOptions(def) {
+  const lines = [optionLine("Kind", generalTab.kindCell(def, "pkKind"))];
+  if (generalTab.hasCrossbars())
+    lines.push(
+      optionLine("Crossbar", generalTab.crossbarCell(def, "pkCrossbar")),
+    );
+  return lines;
+}
+
+function readOnlyOptions(def, level) {
+  const where = level === "IP" ? "  (changed in IP mode)" : "";
+  const kind = dom.element("span", "", (model.kindOf(def) || "") + where);
+  const lines = [optionLine("Kind", kind)];
+  for (const [label, cell] of generalTab.crossbarTextRows(def))
+    lines.push(optionLine(label, cell));
+  return lines;
+}
+
+function optionLine(label, content) {
+  const line = dom.element("div", "pk-option");
+  line.dataset.option = label;
+  line.append(dom.element("b", "", `${label} `), content);
+  return line;
 }
 
 function usedByBlock(row) {
@@ -141,36 +184,25 @@ function confirmAndDelete(row) {
   else store.applyOp(DELETE_OPS[row.kind], { name: row.qualified });
 }
 
-/** The old tabs' fixes: an interface's Items…, a part def's Open…. */
+/** An interface's Items… (an old tab's fix); a design part def's Open…. */
 function fixButtons(row) {
-  if (!row.todo) return [];
-  if (row.kind === "portDefs" && row.todo.canEditItems)
+  if (row.kind === "portDefs" && row.todo && row.todo.canEditItems)
     return [
       dom.button("Items…", `The items ${row.name} carries`, () =>
         interfaceItems.editInterfaceItems(model.keyFor(row.qualified)),
       ),
     ];
-  if (row.kind === "partDefs")
-    return [
-      dom.button("Open…", `The part def window of ${row.name}`, () =>
-        openPartDef(model.keyFor(row.qualified)),
-      ),
-    ];
+  if (row.kind === "partDefs" && row.level === "Design")
+    return [openButton(row)];
   return [];
 }
 
-function openPartDef(defName) {
-  partActionsWindow.openPartActions(partUsageOf(defName), defName);
-}
-
-/** A part usage of the part def, on the sheet above it; else the part def's name. */
-function partUsageOf(defName) {
-  const sheet = model.sheetContaining(defName);
-  if (!sheet) return defName;
-  const part = model
-    .partsOf(sheet)
-    .find((each) => model.typeKey(each) === defName);
-  return part ? part.name : defName;
+/** Open…: the part def window on the part def itself, not on a part usage
+ * of it (the user, 2026-12-06). An IP's opens in IP mode instead. */
+function openButton(row) {
+  return dom.button("Open…", `The part def window of ${row.name}`, () =>
+    partActionsWindow.openPartDef(model.keyFor(row.qualified), "general"),
+  );
 }
 
 // ------------------------------------------------------------------ Rename…

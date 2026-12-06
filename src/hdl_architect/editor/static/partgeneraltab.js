@@ -33,6 +33,8 @@ import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
 import * as model from "./model.js";
+import * as packageWindow from "./packagewindow.js";
+import * as partActionsWindow from "./partactionswindow.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
@@ -67,7 +69,7 @@ function usageRows(view, context) {
     settingRow("Part usage", usageNameCell(view, context)),
     settingRow("Description", usageDescriptionCell(view)),
     sectionRow("Definition"),
-    ...readOnlyRows(view.def),
+    ...readOnlyRows(view.def, editPartDefButton(view.def)),
   ];
 }
 
@@ -89,16 +91,33 @@ function canChangePartDef(view) {
   return model.levelOfDefinition(model.keyFor(view.def)) === "Design";
 }
 
-/** The part def, read only: its name, description, kind, crossbar, package. */
-function readOnlyRows(def) {
+/** The part def, read only: its name, description, kind, crossbar, package;
+ * `extra` beside its name (a part usage's [Edit part def…]). */
+function readOnlyRows(def, extra) {
+  const name = dom.element("span");
+  name.append(dom.element("b", "", def));
+  if (extra) name.append(" ", extra);
   const rows = [
-    ["Part def", dom.element("b", "", def)],
+    ["Part def", name],
     ["Description", dom.element("span", "", model.partDef(def).doc || "")],
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
     ...crossbarTextRows(def),
     ["Package", packageCell(def)],
   ];
   return rows.map(([label, cell]) => settingRow(label, cell));
+}
+
+/** [Edit part def…]: the part def in the Package window, where its own
+ * options are set (an IP's: read there, changed in IP mode). */
+function editPartDefButton(def) {
+  return dom.button(
+    "Edit part def…",
+    `${def} in the Package window: its name, description, kind and the rest`,
+    () => {
+      partActionsWindow.closePartActions();
+      packageWindow.openPackageWindowOn(model.qualifiedNameOf(def));
+    },
+  );
 }
 
 function sectionRow(title) {
@@ -220,20 +239,22 @@ function saveDescription(def, text) {
 
 // ------------------------------------------------------------------ Kind
 
-function kindCell(def) {
+/** Kind as a choice of the model's kinds; `group` names the radio group
+ * (each window has its own). */
+export function kindCell(def, group = "paKind") {
   const cell = dom.element("span", "pa-kinds-choice");
   const current = model.kindOf(def);
   for (const kind of kindsAvailable())
-    cell.append(kindChoice(def, kind, kind === current));
+    cell.append(kindChoice(def, kind, { group, isCurrent: kind === current }));
   if (!cell.childElementCount)
     cell.append("No kinds in the model (part defs named Rtl, VendorIp, ...)");
   return cell;
 }
 
-function kindChoice(def, kind, isCurrent) {
+function kindChoice(def, kind, choice) {
   const radio = dom.element("input");
-  Object.assign(radio, { type: "radio", name: "paKind", value: kind });
-  radio.checked = isCurrent;
+  Object.assign(radio, { type: "radio", name: choice.group, value: kind });
+  radio.checked = choice.isCurrent;
   radio.onchange = () => edits.setKind(def, kind);
   const label = dom.element("label", "pa-choice");
   label.append(radio, ` ${kind}`);
@@ -243,12 +264,17 @@ function kindChoice(def, kind, isCurrent) {
 // ------------------------------------------------------------------ Crossbar
 
 /** Crossbar, read only: "yes: …" or "no". */
-function crossbarTextRows(def) {
+export function crossbarTextRows(def) {
   if (!addresses.canMarkCrossbars()) return [];
   const text = addresses.isCrossbar(def)
     ? "yes: its manager ports get memory map windows"
     : "no";
   return [["Crossbar", dom.element("span", "", text)]];
+}
+
+/** True when the model has the Crossbar part def (Crossbar can be shown). */
+export function hasCrossbars() {
+  return addresses.canMarkCrossbars();
 }
 
 /** [Crossbar] when the model has the Crossbar part def; else nothing. */
@@ -257,10 +283,10 @@ function crossbarRows(def) {
   return [["Crossbar", crossbarCell(def)]];
 }
 
-function crossbarCell(def) {
+export function crossbarCell(def, id = "paCrossbar") {
   const box = dom.element("input");
   box.type = "checkbox";
-  box.id = "paCrossbar";
+  box.id = id;
   box.checked = addresses.isCrossbar(def);
   box.onchange = () => edits.setCrossbar(def, box.checked);
   const label = dom.element("label", "pa-choice");

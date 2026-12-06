@@ -75,10 +75,38 @@ test("from a part usage, the part def is read only (the user, 2026-12-06)", asyn
     await E(page, `${setting("Kind")}.querySelectorAll('input').length`),
     0,
   );
-  assert.equal(
-    await E(page, `${setting("Part def")}.querySelectorAll('button').length`),
-    0,
+  assert.deepEqual(
+    await E(
+      page,
+      `[...${setting("Part def")}.querySelectorAll('button')].map((b) => b.textContent)`,
+    ),
+    ["Edit part def…"],
+    "no Rename… for the part def",
   );
+});
+
+test("Edit part def… opens the part def in the Package window", async () => {
+  const def = await defOf();
+  await E(
+    page,
+    `[...${setting("Part def")}.querySelectorAll('button')].find((b) => b.textContent === 'Edit part def…').click()`,
+  );
+  await waitFor(
+    () =>
+      E(
+        page,
+        "document.querySelector('#pkDetail .pk-detail')?.dataset.qualified || ''",
+      ).then(
+        async (shown) => shown === (await E(page, `qualifiedNameOf('${def}')`)),
+      ),
+    "the part def selected in the Package window",
+  );
+  assert.equal(
+    await E(page, "document.getElementById('partActionsView').hidden"),
+    true,
+  );
+  await E(page, "closePackageWindow()");
+  await openGeneral();
 });
 
 test("Description is the part usage's own, saved when the field is left", async () => {

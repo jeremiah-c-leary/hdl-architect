@@ -113,7 +113,7 @@ test("Items… in the detail pane fixes a port def from here: its ⚠ goes", asy
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Open… on a part def opens the part def window over it (General, Estimate, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
+test("Open… on a part def opens the part def window on it, over the Package window (General, Estimate, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
   await selectInTree(await E(page, "qualifiedNameOf('Tmp117')"));
   await pressDetail("Open…");
   await waitFor(
@@ -122,7 +122,8 @@ test("Open… on a part def opens the part def window over it (General, Estimate
   );
   assert.match(
     await E(page, "document.getElementById('paTitle').textContent"),
-    /: Tmp117/,
+    /^part def Tmp117/,
+    "on the part def itself, not a part usage of it",
   );
   assert.deepEqual(
     await E(
@@ -426,4 +427,27 @@ test("Action defs: + Existing action def… performs another part's action def h
   // Tmp117 owns ShareMe (0.13): from another part def it is written qualified
   assert.ok(performs.includes("Tmp117::ShareMe"), performs.join(","));
   await E(page, "closePartActions()");
+});
+
+test("a design part def's Kind and Crossbar are set in its detail pane", async () => {
+  await selectInTree(await E(page, "qualifiedNameOf('Tmp117')"));
+  const kinds = await E(
+    page,
+    "[...document.querySelectorAll('#pkDetail [data-option=Kind] input')].map((radio) => radio.value)",
+  );
+  assert.ok(kinds.includes("Rtl"), kinds.join(" "));
+  const other = kinds.find((kind) => kind !== "Rtl" && kind !== "Subsystem");
+  await E(
+    page,
+    `document.querySelector('#pkDetail [data-option=Kind] input[value="${other}"]').click()`,
+  );
+  await saved(page);
+  assert.equal(await E(page, "kindOf('Tmp117')"), other);
+  await E(page, "undo()");
+  await saved(page);
+  assert.equal(
+    await E(page, "document.getElementById('pkCrossbar') !== null"),
+    await E(page, "canMarkCrossbars()"),
+    "Crossbar beside it, when the model has crossbars",
+  );
 });

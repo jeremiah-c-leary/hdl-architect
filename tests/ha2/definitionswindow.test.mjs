@@ -279,3 +279,22 @@ test("Delete deletes an unused part def; what it performed is then unused", asyn
   await select("DesignItems::Forward");
   assert.ok((await detailButtons()).includes("Delete"));
 });
+
+test("an IP's part def: Kind read only (changed in IP mode), and no Open…", async () => {
+  await select("SpiIp::SPI_MASTER");
+  assert.match(
+    await E(
+      page,
+      "document.querySelector('#pkDetail [data-option=Kind]').textContent",
+    ),
+    /Rtl +\(changed in IP mode\)/,
+  );
+  assert.equal(
+    await E(
+      page,
+      "document.querySelectorAll('#pkDetail [data-option=Kind] input').length",
+    ),
+    0,
+  );
+  assert.ok(!(await detailButtons()).includes("Open…"));
+});
