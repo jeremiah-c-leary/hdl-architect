@@ -468,7 +468,7 @@ function itemsCarried(portName, want) {
 function fits(carried, want) {
   if (carried.direction !== want.direction) return false;
   if (!want.type) return true;
-  return model.typeKey(carried) === model.typeKey(want);
+  return model.travelsAs(model.typeKey(want), model.typeKey(carried));
 }
 
 /** The part def's ports that carry something that way. */

@@ -21,7 +21,8 @@
         "0.10",
         "0.11",
         "0.12",
-        "0.13"
+        "0.13",
+        "0.14"
       ]
     },
     "package": {
@@ -790,6 +791,13 @@
       "properties": {
         "name": {
           "$ref": "#/$defs/Name"
+        },
+        "specializes": {
+          "description": "`:> A` (0.14): a more specific kind of an item def, e.g. `item def SpiWrite :> SpiTransfer`; it travels wherever its general does (a port's `transfer : SpiTransfer` carries a SpiWrite).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualifiedName"
+          }
         },
         "doc": {
           "$ref": "#/$defs/Doc"

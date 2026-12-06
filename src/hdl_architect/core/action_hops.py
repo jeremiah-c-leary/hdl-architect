@@ -151,7 +151,8 @@ def set_end(model: Model, where: tuple, end: HopEnd, direction: str) -> list[str
     performer = performer_of(model, found, end.step)
     port = _port(model, performer.def_name, end.port)[3]
     line = ActionEnd(direction, port=end.port)
-    carried_item(carrying_view(ops_port_defs(model), port), (direction, hop), line)
+    view = carrying_view(ops_port_defs(model), port)
+    carried_item(model, view, (direction, hop), line)
     ip = action_ops.is_ip(model, performer.def_name)
     if ip and line.new_port_item:
         raise OpError(
@@ -168,15 +169,17 @@ def set_end(model: Model, where: tuple, end: HopEnd, direction: str) -> list[str
     return set_action_end(model, row, line).notes
 
 
-def carried_item(port: dict, wanted: tuple, line: ActionEnd) -> None:
-    """The port's item of the hop's item def in the line's direction (the
-    one named like the hop's item first), else a new one."""
+def carried_item(model: Model, port: dict, wanted: tuple, line: ActionEnd) -> None:
+    """The port's item the hop's item travels as in the line's direction (of
+    its item def or one it specializes; the one named like the hop's item
+    first), else a new one."""
     direction, hop = wanted
+    hop_item = {"type": hop.type}
     carried = [
         item
         for item in port.get("items", [])
         if item["direction"] == direction
-        and action_ops.type_of(item) == short(hop.type)
+        and action_ops.travels_as(model, hop_item, item)
     ]
     named = [item for item in carried if item["name"] == hop.name]
     if named or carried:

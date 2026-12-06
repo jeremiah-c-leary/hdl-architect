@@ -397,3 +397,32 @@ Found on the way, not yet handled: a name that is a SysML keyword (`first`,
 `all`) is not quoted by the generator, and SysON then silently drops the
 rest of the text (a perform named `all` became an unnamed `Actions::Action`
 and the next package was missing). Such names need `'first'`, or refusing.
+
+## Version 0.14: item defs that specialize others (2026-12-05)
+
+The user wanted an SPI IP's actions to say whether a transfer writes or
+reads, without a port def of its own (decision 18). SysML has the
+construct: an item def specializes another, and a usage of the specific
+one is a usage of the general one too.
+
+| JSON | SysML |
+|---|---|
+| item def `specializes[]` (0.14) | `item def SpiWrite :> SpiTransfer;` |
+
+HA's library (`library/port_defs.json`) has `SpiWrite :> SpiTransfer` and
+`SpiRead :> SpiTransfer`. The core (`action_ops.travels_as`) and HA 2
+(`model.travelsAs`) let an item travel as a port's item of its own item def
+or of one it specializes; two steps' items connect when one's item def is
+the other's or specializes it.
+
+SysON check (2026-12-05, project `item-def-specialization-check`, SysON
+v2026.11, deleted afterwards), inserted as text and read back with AQL:
+`PortDefs` with the four SPI item defs, `abstract port def SPI { out item
+transfer : SpiTransfer; ... }` and `port def Spi4WireController :> SPI`;
+`SpiIp` with `part def SPI_MASTER { action def CommandWrite { out item
+spiWrite : SpiWrite; } perform action commandWrite : CommandWrite; flow
+from commandWrite.spiWrite to spi.transfer; port spi : Spi4WireController;
+}`. Both item defs' superclassifier is `SpiTransfer` (supertypes up to
+`Item`); the flow's ends are `spiWrite` and the `transfer` declared in
+`SPI`, through `Spi4WireController`. SysON does not check a flow's item
+types itself, so the rule above is HA's.

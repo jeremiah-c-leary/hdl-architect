@@ -588,6 +588,41 @@ def type_of(item: dict) -> str | None:
     return short(item.get("type"))
 
 
+def item_def_line(model: Model, type_: str | None) -> list[str]:
+    """An item def and the item defs it specializes, directly or not,
+    nearest first (unqualified): SpiWrite, SpiTransfer (schema 0.14)."""
+    line, pending = [], [type_] if type_ else []
+    while pending:
+        name = pending.pop(0)
+        if short(name) in line:
+            continue
+        line.append(short(name))
+        pending += generals_of(model, name)
+    return line
+
+
+def generals_of(model: Model, name: str) -> list[str]:
+    """The item defs an item def specializes; none if it is not found."""
+    try:
+        place = model.item_defs.get(name)
+    except OpError:  # a bare name two packages define
+        return []
+    return list(place[2].get("specializes", [])) if place else []
+
+
+def travels_as(model: Model, item: dict, carrier: dict) -> bool:
+    """Whether an item can travel as `carrier` (a port's item, or a step's):
+    the same item def, or one the item's specializes (a SpiWrite is a
+    SpiTransfer, so it goes out by an SPI port's transfer)."""
+    return type_of(carrier) in item_def_line(model, item.get("type"))
+
+
+def related_items(model: Model, first: dict, second: dict) -> bool:
+    """Whether two items are the same kind of thing: one item def, or one
+    specializes the other."""
+    return travels_as(model, first, second) or travels_as(model, second, first)
+
+
 def ensure_item_def(model: Model, where: tuple[str, dict], type_: str) -> list[str]:
     """Make item def `type_` in package `where` (file, package) if there is
     none by that name. Returns the notes to show."""
@@ -646,7 +681,7 @@ def connect_items(model: Model, action: str, source: str, target: str) -> Result
     source_item = end_item(model, definition, source)
     target_item = end_item(model, definition, target)
     check_flow_direction(source, source_item, target, target_item)
-    if type_of(source_item) != type_of(target_item):
+    if not related_items(model, source_item, target_item):
         raise OpError(
             "types",
             f"{source} is {type_of(source_item)} but {target} is "

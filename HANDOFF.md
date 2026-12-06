@@ -211,6 +211,18 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     first import (checked; `docs/history/schema-notes.md`, version 0.13).
     Two part defs that would be one VHDL entity in one library clash.
     Reader: `core/names.py`.
+18. **Item defs specialize; a port carries their specializations**
+    (2026-12-05, the user: "I would like to add SpiWrite and SpiRead"):
+    `item def SpiWrite :> SpiTransfer` (schema 0.14). An item travels as a
+    port's (or a step's) item of its own item def or of one it
+    specializes, so an SPI IP's action gives out a `SpiWrite` by the
+    library's `Spi4WireController`, whose `transfer` is a `SpiTransfer`:
+    no port def of its own (a port def that adds items is its own bus and
+    would not mate with the library's other role). Where a definition
+    belongs: the most specific package every user of it can import (HA's
+    library for generic ones such as `SpiWrite`/`SpiRead`; the IP's package;
+    a shared library, not built; the design's). Checked in SysON
+    (`docs/history/schema-notes.md`, version 0.14).
 
 ## Waiting on the user
 
