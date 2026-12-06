@@ -220,7 +220,7 @@ const TAB_TABLES = {
 
 const TAB_HINTS = {
   items:
-    "The design's item defs [item def] this part uses, and new ones: what travels across ports. The port defs pick them next. (The library's are changed in the library; the Package window lists them all.)",
+    "The item defs [item def] this part uses, and new ones: what travels across ports, and where each belongs (Library, IP, Design). The port defs pick them next. (The library's are read here, changed in the library; the Package window lists them all.)",
   portDefs:
     "Everything about each port def [port def] this part's ports use, and new ones: its description, its items, its signals and its settings. Each change saves as you go.",
   ports:

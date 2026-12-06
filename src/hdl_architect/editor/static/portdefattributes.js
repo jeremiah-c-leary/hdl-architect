@@ -5,8 +5,11 @@
 //
 //   Signals   Direction  Name   Type           Width
 //             [out ▾]    [time] [LogicVector ▾] [48]     [✕]
-//   Settings  Name       Type   Default        Set on ports
-//             [rate_hz]  [Integer ▾] [1000]    timestamp0: 500   [✕]
+//   Settings  Name       Type   Default
+//             [rate_hz]  [Integer ▾] [1000]    [✕]
+//
+// The values ports give a setting are on the Ports tab (the user,
+// 2026-12-05).
 //
 // A signal is a directed attribute (a wire: Logic, or LogicVector of a
 // width); a setting an undirected one (a parameter a port can give a
@@ -14,7 +17,6 @@
 // One operation per change (set_interface_attributes), one undo step; the
 // core refuses dropping a setting a port gives a value.
 import * as dom from "./dom.js";
-import * as model from "./model.js";
 import * as portItems from "./portitems.js";
 import * as store from "./store.js";
 
@@ -85,10 +87,10 @@ export function signalsTable(group) {
 }
 
 export function settingsTable(group) {
-  const table = tableWith(["Name", "Type", "Default", "Set on ports", ""]);
+  const table = tableWith(["Name", "Type", "Default", ""]);
   const body = table.querySelector("tbody");
   for (const attribute of inheritedSettings(group))
-    body.append(inheritedSettingRow(group, attribute));
+    body.append(inheritedSettingRow(attribute));
   settingsOf(group).forEach((setting, index) =>
     body.append(settingRow(group, setting, index)),
   );
@@ -122,14 +124,11 @@ function inheritedSignalRow(group, attribute) {
   return row;
 }
 
-function inheritedSettingRow(group, attribute) {
+function inheritedSettingRow(attribute) {
   const row = dom.element("tr", "pa-row pa-library");
   row.append(dom.element("td", "", attribute.name));
   row.append(dom.element("td", "", attribute.type));
   row.append(dom.element("td", "", defaultText(attribute)));
-  row.append(
-    dom.element("td", "pa-type", valuesOnPorts(group, attribute.name)),
-  );
   row.append(dom.element("td", "pa-type", `(from ${attribute.from})`));
   return row;
 }
@@ -179,7 +178,7 @@ function vectorType(signal) {
   return signal.width === 1 ? "Logic" : "LogicVector";
 }
 
-/** [rate_hz] [Integer ▾] [1000] timestamp0: 500 [✕]. */
+/** [rate_hz] [Integer ▾] [1000] [✕]. */
 function settingRow(group, setting, index) {
   const row = dom.element("tr", "pa-row");
   row.dataset.setting = setting.name;
@@ -192,7 +191,6 @@ function settingRow(group, setting, index) {
   fallback.onchange = () =>
     change({ default: typedValue(fallback.value, setting.type) });
   row.append(cell(name), cell(type), cell(fallback));
-  row.append(dom.element("td", "pa-type", valuesOnPorts(group, setting.name)));
   row.append(cell(removeButton("setting", group, setting.name)));
   return row;
 }
@@ -208,26 +206,6 @@ function typedValue(text, type) {
   if (type === "Integer" || type === "Real") return Number(trimmed);
   if (type === "Boolean") return trimmed.toLowerCase() === "true";
   return trimmed;
-}
-
-/** "TIMESTAMP.timestamp0: 500": the ports, of either role, that give it a value. */
-function valuesOnPorts(group, settingName) {
-  const roles = new Set([group.name, group.otherRole].filter(Boolean));
-  return model
-    .partDefNames()
-    .flatMap((defName) =>
-      model
-        .portsOfDef(defName)
-        .filter((port) => roles.has(model.typeKey(port)))
-        .flatMap((port) => portValue(defName, port, settingName)),
-    )
-    .join(", ");
-}
-
-function portValue(defName, port, settingName) {
-  const value = (port.redefines || {})[settingName];
-  if (value === undefined) return [];
-  return [`${defName}.${model.portId(port)}: ${value}`];
 }
 
 function removeButton(kind, group, name) {

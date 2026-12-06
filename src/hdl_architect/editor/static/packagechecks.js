@@ -41,6 +41,11 @@ function ownDefinitions(collection) {
     );
 }
 
+/** Where a definition belongs: "Design" or "IP" here (the library's are not listed). */
+function levelOf(definition) {
+  return model.levelOfDefinition(model.keyOf(definition));
+}
+
 function itemsText(items) {
   return items
     .map((item) => `${item.direction} ${model.itemText(item.name, item.type)}`)
@@ -60,7 +65,12 @@ function itemRows() {
   return ownDefinitions("itemDefs").map((definition) => {
     const usedBy = itemUsers(definition.name);
     const problems = usedBy.length ? [] : ["nothing uses it yet"];
-    return { name: definition.name, usedBy, problems };
+    return {
+      name: definition.name,
+      level: levelOf(definition),
+      usedBy,
+      problems,
+    };
   });
 }
 
@@ -86,6 +96,7 @@ function typedItems(definition, itemDef) {
 function interfaceRows() {
   return ownDefinitions("portDefs").map((definition) => ({
     name: definition.name,
+    level: levelOf(definition),
     role: roleText(definition),
     signals: (definition.attributes || [])
       .map((signal) => signal.name)

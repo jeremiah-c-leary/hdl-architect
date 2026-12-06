@@ -4,8 +4,8 @@
 //
 //   Package DroneControlFPGASys · DroneControlFPGAInterfaces          [Close]
 //   [Items ✓] [Interfaces ⚠1] [Actions ⚠1] [Parts ⚠1]
-//      Port def          Role     Signals  Items   Ports  To do
-//   ⚠  TimeStampSource   role     time             5      carries no items…  [Items…]
+//      Port def          Level   Role   Signals  Items  Ports  To do
+//   ⚠  TimeStampSource   Design  role   time            5      carries no items…  [Items…]
 //
 // A row's button fixes it from here: Items… (the interface's items) and
 // Open… (the part def window, on top of this one). The window
@@ -23,10 +23,12 @@ let openTab = null;
 const COLUMNS = {
   items: [
     ["Item def", (row) => row.name],
+    ["Level", (row) => row.level],
     ["Used by", (row) => row.usedBy.join(", ")],
   ],
   interfaces: [
     ["Port def", (row) => row.name],
+    ["Level", (row) => row.level],
     ["Role", (row) => row.role],
     ["Signals", (row) => row.signals],
     ["Items", (row) => row.items],

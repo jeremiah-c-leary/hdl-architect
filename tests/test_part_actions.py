@@ -9,7 +9,7 @@ import copy
 
 import pytest
 
-from hdl_architect.core import ops
+from hdl_architect.core import action_ops, ops
 from hdl_architect.core.actions import action_report
 from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.new_design import create_design
@@ -558,3 +558,27 @@ def designs_own_def(design, name: str) -> dict:
     """The design's item def `name` (not the library's)."""
     _, package, _ = design.model.item_defs["TimeStamp"]
     return next(each for each in package["itemDefs"] if each["name"] == name)
+
+
+def test_a_new_item_def_may_be_a_kind_of_another(design):
+    design.run("add_item_def", top=TOP, name="SpiBurstWrite", specializes="SpiWrite")
+    file, package, made = design.model.item_defs["SpiBurstWrite"]
+    assert made == {"name": "SpiBurstWrite", "specializes": ["SpiWrite"]}
+    assert {"name": "PortDefs::*"} in package["imports"]  # it sees SpiWrite
+    assert action_ops.travels_as(
+        design.model, {"type": "SpiBurstWrite"}, {"type": "SpiTransfer"}
+    )
+    refusal = design.refused(
+        "add_item_def", top=TOP, name="Other", specializes="NoSuchItem"
+    )
+    assert refusal == "not_found"
+    assert "Other" not in design.model.item_defs
+
+
+def test_an_item_def_that_belongs_to_a_block_goes_next_to_it(design):
+    """`top` an IP's part def: the item def is in its own interfaces package."""
+    design.run("add_item_def", top="Timestamp", name="StampRequest")
+    file, package, _ = design.model.item_defs["StampRequest"]
+    assert package["name"] == "TimestampInterfaces"
+    top_file = design.model.part_def("Timestamp")[0]
+    assert file.rsplit("/", 1)[0] == top_file.rsplit("/", 1)[0]

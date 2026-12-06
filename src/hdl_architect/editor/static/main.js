@@ -154,7 +154,8 @@ async function start() {
 /** Every model file, with its layout, from the server. */
 async function loadModel() {
   const response = await fetch("/api/model");
-  model.load((await response.json()).packages);
+  const answer = await response.json();
+  model.load(answer.packages, answer.ipFolders);
   store.markAllSysmlPackagesSaved(); // what was loaded is what is on disk
 }
 
