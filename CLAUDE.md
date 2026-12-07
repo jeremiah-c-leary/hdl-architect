@@ -234,7 +234,10 @@ review.
 - **ELFWS** owns warning triage of tool logs.
 - **Wrappers** put a vendor's or tool's interface behind the model's ports.
 - **FuseSoC/Edalize** is the flow runner (flow API, not the deprecated tool
-  API). A CAPI2 `.core` file is each block's manifest (files, VHDL library,
+  API). One exception (the user, 2026-12-06): the top core's `questa`
+  target uses the tool API (`default_tool: modelsim`), because Edalize's
+  flow API has no Questa tool; Questa is the commercial simulator used at
+  work. A CAPI2 `.core` file is each block's manifest (files, VHDL library,
   dependencies, licence). Container cores are generated; a designer's leaf
   core and an external IP's own core are hand-written and never
   overwritten. `@HdlSource`/`@IpConfig`/`@Provenance` are to move from the

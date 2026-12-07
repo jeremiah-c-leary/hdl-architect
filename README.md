@@ -50,6 +50,13 @@ commands, activate it:
 Each design keeps its command settings in an `ha.toml` (model paths, top,
 workspace, templates); command-line options override it.
 
+Simulate a scaffolded workspace with FuseSoC, from the workspace folder
+(e.g. `ws/wifi`; `<top core>` is `vendor:library:<top entity>`):
+
+    fusesoc run --target sim <top core>           # GHDL
+    fusesoc run --target questa <top core>        # Questa: needs MODEL_TECH (Questa's bin
+                                                  # folder) and its licence variables set
+
 Formatting: `black src tests` (Python) and `npm run format` (HA 2's browser
 code, after `npm install`). Linting: `flake8` and `npm run lint`. Everything CI checks:
 `scripts/check`. HA 2's behaviour tests alone: `npm run test:ha2`
