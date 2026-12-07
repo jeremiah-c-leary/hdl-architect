@@ -6,6 +6,7 @@
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
     ha gen NAME ...                            run a generator (ha gen --list)
     ha scaffold ...                            create or update a workspace
+    ha scaffold-ip [DEF ...]                   an IP's core, entity and architecture
     ha new-ip DEF [--dir ip/name]              make a drawn part def a user IP folder
     ha check-map DEF                           a user IP's HDL map, as a table
     ha report resources                        estimates vs the target device
@@ -353,6 +354,10 @@ def main(argv=None) -> int:
         return check_map(rest)
     if cmd == "scaffold":
         from hdl_architect.flow.scaffold import main as run
+
+        return run(rest)
+    if cmd == "scaffold-ip":
+        from hdl_architect.flow.ip_scaffold import main as run
 
         return run(rest)
     if cmd == "gen":

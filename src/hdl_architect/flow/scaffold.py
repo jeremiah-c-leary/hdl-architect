@@ -17,6 +17,9 @@ carried over from the spike10 trial.
 - UserIp (existing IP, the IP trial 2026-12-04): its core is the one in its
   model file's folder; FuseSoC is told where (fusesoc.conf), nothing is
   written for it, and its container instantiates its entity directly.
+- Any other leaf whose model file is under [ip] paths (an IP drawn in IP mode,
+  the user, 2026-12-06): the same; `ha scaffold-ip` writes its core, entity
+  and architecture. Nothing is written in an IP's folder from a design.
 - Anything else with no core: reported as missing.
 """
 
@@ -31,7 +34,8 @@ from pathlib import Path
 import yaml
 
 from hdl_architect.core import config
-from hdl_architect.core.model import ModelError, load_ir
+from hdl_architect.core.model import Instance, ModelError, load_ir
+from hdl_architect.flow import ip_scaffold
 from hdl_architect.generators.vhdl import entity_name, skeleton, structural
 
 CONTAINERS = {"Subsystem", "FpgaPart", "Fpga"}
@@ -74,6 +78,38 @@ def user_ip_core(inst) -> tuple[Path, dict] | None:
         return None
     found = sorted(inst.source_file.parent.glob("*.core"))
     return (found[0], read_core(found[0])) if len(found) == 1 else None
+
+
+def is_ip_part(inst: Instance, ip_paths: list[str]) -> bool:
+    """A leaf whose model file is under [ip] paths: an IP, whatever its kind."""
+    if inst.kind in CONTAINERS or inst.source_file is None:
+        return False
+    model_file = inst.source_file.resolve()
+    return any(model_file.is_relative_to(Path(f).resolve()) for f in ip_paths)
+
+
+def ip_problems(inst: Instance, found, paths) -> list[str]:
+    """What is wrong with an IP's core: missing, or its entity out of date."""
+    folder = inst.source_file.parent
+    if found is None and inst.kind == "UserIp":
+        return [f"{inst.definition}: no single .core in {folder}"]
+    if found is None:
+        return [
+            f"{inst.definition}: no core in {folder}; run "
+            f"`ha scaffold-ip {inst.definition}`"
+        ]
+    if inst.kind == "Rtl" and not is_entity_current(inst, paths):
+        return [
+            f"{inst.definition}: its entity is out of date with the model; run "
+            f"`ha scaffold-ip {inst.definition}`"
+        ]
+    return []
+
+
+def is_entity_current(inst: Instance, paths) -> bool:
+    """The IP on its own (no part usage's values), as `ha scaffold-ip` sees it."""
+    ip = load_ir(paths, inst.definition)
+    return ip_scaffold.is_entity_current(ip, inst.source_file.parent)
 
 
 def core_key(core: dict) -> str:
@@ -137,6 +173,7 @@ def main(argv=None) -> int:
     ws_dir = args.ws or sc.get("workspace")
     tpl_dir = args.templates or sc.get("templates")
     project = args.project or sc.get("project")
+    ip_paths = cfg.get("ip", {}).get("paths", [])
     missing = [
         n
         for n, v in (
@@ -182,17 +219,16 @@ def main(argv=None) -> int:
         ent = entity_name(inst.definition)
         key = f"{vendor}:{library}:{ent}"
         lib = f"{ent}_lib"
-        if inst.kind == "UserIp":
+        if inst.kind == "UserIp" or is_ip_part(inst, ip_paths):
             found = user_ip_core(inst)
+            problems += ip_problems(inst, found, paths)
             if found is None:
-                where = inst.source_file.parent if inst.source_file else "?"
                 status.append((inst.definition, inst.kind, None, "MISSING: core"))
-                problems.append(f"{inst.definition}: no single .core in {where}")
                 continue
             ip_cores[inst.identity] = found
             add_fusesoc_library(ws, ent, found[0].parent)
             status.append(
-                (inst.definition, inst.kind, found[0].parent, "ok (user IP's core)")
+                (inst.definition, inst.kind, found[0].parent, "ok (the IP's core)")
             )
             continue
         if inst.kind in CONTAINERS:

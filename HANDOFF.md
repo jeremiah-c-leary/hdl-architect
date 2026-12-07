@@ -178,8 +178,11 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     folder) or uses the library's; one that uses the design's own cannot
     leave the design. In HA 2: IP mode (Create IP, Load IP, Copy IP, the
     IP's drawing); `ha new-ip` makes an IP of a part def drawn in a design.
-    Not shown yet: `ha scaffold` for an IP made in IP mode, and a design
-    with them compiled end to end.
+    `ha scaffold-ip` (2026-12-06, the user) writes an IP-mode IP's files in
+    its own folder: the entity (from the model, every run), the architecture
+    and the core (once, then the designer's); HA 2 stays an editor and does
+    not run it. A design's `ha scaffold` depends on the IP's core and never
+    writes in an IP's folder. The drone design compiles with them (GHDL).
 16. **Registers** (2026-12-05, the user; closes the 11-13 question):
     registers live either **inside the block they control** (the block's
     own `.rdl`; the model shows only its bus port) or in **a part usage of
@@ -443,10 +446,15 @@ as friction shows.
       port Properties… in the IP window.
 - [ ] Description and Settings tabs (Crossbar, kind; more as needed).
 - [ ] Resources tab in the IP window.
-- [ ] Scaffold for IP: the scaffolder treats anything under `[ip] paths`
-      as IP (a new-HDL IP's skeleton and core in its own folder, not in the
-      workspace's `components/`); a [Scaffold] button in IP mode.
-- [ ] A design using IP-mode IPs, generated and compiled end to end.
+- [x] Scaffold for IP: `ha scaffold-ip` (core, entity, architecture in the
+      IP's folder); `ha scaffold` treats anything under `[ip] paths` as IP.
+- [ ] Candidate, not to build yet: HA 2 running `ha scaffold-ip` ([Scaffold]
+      in IP mode); the user, 2026-12-06: keep HA an editor/viewer.
+- [ ] Revisit `UserIp`: with the architecture as the wrapper, is the HDL map
+      still needed? The action checks treat only VendorIp/UserIp/HardMacro as
+      IP, not an Rtl IP under `[ip] paths`.
+- [x] A design using IP-mode IPs, generated and compiled end to end (drone,
+      2026-12-06; PS and REGFILE still need cores).
 - [ ] The open questions in "Waiting on the user", 10.
 
 **Names (decision 17)**

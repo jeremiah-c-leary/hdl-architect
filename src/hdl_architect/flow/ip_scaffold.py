@@ -1,0 +1,236 @@
+"""hdl_architect.flow.ip_scaffold (`ha scaffold-ip`): an IP's files, in its own folder.
+
+    cd examples/drone_gnc && ha scaffold-ip axi4lite_crossbar_s1_m3
+    ha scaffold-ip                       # every IP under [ip] paths
+
+The user, 2026-12-06: an IP drawn in HA 2's IP mode always gets a core, an
+entity file and an architecture file; the user hooks up the entity's ports in
+the architecture. HA 2 stays an editor: this command writes the files.
+
+In the IP's folder (the folder of its model file, under [ip] paths):
+
+- `rtl/<entity>_ent.vhd`: the entity, from the model's ports. Regenerated every
+  run: the ports belong to the model.
+- `rtl/<entity>_rtl.vhd`: the architecture. Written once, empty; then the
+  designer's.
+- `<entity>.core`, README: the team's `ip-rtl` Copier template, applied once;
+  then the designer's.
+
+Only Rtl IPs are scaffolded. A UserIp is existing HDL joined through its HDL
+map (`ha new-ip`): nothing is written for it. A design's `ha scaffold` never
+writes in an IP's folder: it finds the core there and depends on it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from hdl_architect.core import config
+from hdl_architect.core.files import read_model_files
+from hdl_architect.core.model import Instance, ModelError, load_ir
+from hdl_architect.flow import scaffold
+from hdl_architect.generators.vhdl import entity_block, entity_name, hdl_ports
+
+IP_TEMPLATE = "ip-rtl"
+SCAFFOLDED_KIND = "Rtl"
+IEEE = ["library ieee;", "use ieee.std_logic_1164.all;", "use ieee.numeric_std.all;"]
+
+
+def main(argv=None) -> int:
+    args = parse_arguments(argv)
+    try:
+        settings = load_settings(args.config)
+        names = args.definitions or ip_part_defs(settings["ip_paths"])
+        results = [scaffold_ip(name, settings) for name in names]
+    except ModelError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    for result in results:
+        print_result(result)
+    return 0
+
+
+def parse_arguments(argv) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="ha scaffold-ip",
+        description="Write an IP's core, entity and architecture in its own "
+        "folder (default: every IP under [ip] paths). The entity follows the "
+        "model every run; the core and the architecture are written once.",
+    )
+    parser.add_argument("definitions", nargs="*", help="the IPs' part defs")
+    parser.add_argument(
+        "--config", help="settings file (default: ha.toml here or in a parent)"
+    )
+    return parser.parse_args(argv)
+
+
+def load_settings(config_file) -> dict:
+    settings, found = config.load(config_file)
+    if found is None:
+        raise ModelError("no ha.toml here or above")
+    model_paths = settings.get("model", {}).get("paths")
+    ip_paths = settings.get("ip", {}).get("paths")
+    templates = settings.get("scaffold", {}).get("templates")
+    if not (model_paths and ip_paths and templates):
+        raise ModelError(
+            f"{found}: needs [model] paths, [ip] paths and [scaffold] templates"
+        )
+    return {
+        "model_paths": model_paths,
+        "ip_paths": ip_paths,
+        "templates": Path(templates).resolve(),
+    }
+
+
+def ip_part_defs(ip_paths: list[str]) -> list[str]:
+    """The part defs of every model file under the IP folders."""
+    names = []
+    for document in read_model_files(ip_paths).values():
+        names += [
+            part_def["name"] for part_def in document["package"].get("partDefs", [])
+        ]
+    return names
+
+
+# ---------------------------------------------------------------- one IP
+
+
+def scaffold_ip(name: str, settings: dict) -> dict:
+    ip = load_ir(settings["model_paths"], name)
+    folder = ip_folder(ip, settings["ip_paths"])
+    if ip.kind != SCAFFOLDED_KIND:
+        return {"name": name, "folder": folder, "files": [], "skipped": ip.kind}
+    files = [
+        write_core_once(ip, folder, settings["templates"]),
+        write_entity(ip, folder),
+        write_architecture_once(ip, folder),
+    ]
+    return {"name": name, "folder": folder, "files": files, "skipped": None}
+
+
+def ip_folder(ip: Instance, ip_paths: list[str]) -> Path:
+    """The folder of the IP's model file; an error if it is not under [ip] paths."""
+    model_file = ip.source_file.resolve() if ip.source_file else None
+    if model_file is None or not is_under_any(model_file, ip_paths):
+        raise ModelError(
+            f"{ip.definition} is not an IP (its file is not under [ip] paths)"
+        )
+    return model_file.parent
+
+
+def is_under_any(path: Path, folders: list[str]) -> bool:
+    return any(path.is_relative_to(Path(folder).resolve()) for folder in folders)
+
+
+def core_file(ip: Instance, folder: Path) -> Path:
+    return folder / f"{entity_name(ip.definition)}.core"
+
+
+def entity_file(ip: Instance, folder: Path) -> Path:
+    return folder / "rtl" / f"{entity_name(ip.definition)}_ent.vhd"
+
+
+def architecture_file(ip: Instance, folder: Path) -> Path:
+    return folder / "rtl" / f"{entity_name(ip.definition)}_rtl.vhd"
+
+
+def write_core_once(ip: Instance, folder: Path, templates: Path) -> tuple[Path, str]:
+    core = core_file(ip, folder)
+    if core.is_file():
+        return core, "kept (yours)"
+    entity = entity_name(ip.definition)
+    answers = {"name": ip.definition, "entity": entity, "logical_name": f"{entity}_lib"}
+    scaffold.copier(templates / IP_TEMPLATE, folder, answers)
+    return core, "created"
+
+
+def write_entity(ip: Instance, folder: Path) -> tuple[Path, str]:
+    path = entity_file(ip, folder)
+    text = "\n".join(entity_text(ip))
+    if path.is_file() and path.read_text() == text:
+        return path, "unchanged"
+    what = "regenerated" if path.is_file() else "created"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text)
+    return path, what
+
+
+def write_architecture_once(ip: Instance, folder: Path) -> tuple[Path, str]:
+    path = architecture_file(ip, folder)
+    if path.is_file():
+        return path, "kept (yours)"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text("\n".join(architecture_text(ip)))
+    return path, "created (empty: yours from now on)"
+
+
+def is_entity_current(ip: Instance, folder: Path) -> bool:
+    """Whether the IP's entity file is what the model says (for `ha scaffold`)."""
+    path = entity_file(ip, folder)
+    return path.is_file() and path.read_text() == "\n".join(entity_text(ip))
+
+
+# ---------------------------------------------------------------- the VHDL
+
+
+def entity_text(ip: Instance) -> list[str]:
+    """The IP's entity: regenerated from the model every run."""
+    source = ip.source_file.name if ip.source_file else "?"
+    header = [
+        f"-- {entity_name(ip.definition)}: entity generated by `ha scaffold-ip` "
+        f"from {source} every run.",
+        "-- DO NOT EDIT - change the IP's ports in HA 2 (IP mode) instead.",
+        "",
+    ]
+    return header + IEEE + [""] + entity_block(ip) + [""]
+
+
+def architecture_text(ip: Instance) -> list[str]:
+    """An empty architecture, the entity's ports listed: the designer's from now on."""
+    entity = entity_name(ip.definition)
+    header = [
+        f"-- {entity}: architecture written once by `ha scaffold-ip`; yours now.",
+        f"-- Its entity is in {entity}_ent.vhd (regenerated from the model).",
+        "",
+    ]
+    body = [
+        f"architecture rtl of {entity} is",
+        "begin",
+        "",
+        "  -- Write the logic here, or instantiate existing HDL and connect it",
+        "  -- to the entity's ports:",
+        *port_list_comment(ip),
+        "",
+        "end architecture rtl;",
+        "",
+    ]
+    return header + IEEE + [""] + body
+
+
+def port_list_comment(ip: Instance) -> list[str]:
+    signals = [
+        (name, signal.direction)
+        for port in hdl_ports(ip)
+        for name, signal in port.hdl_names()
+    ]
+    width = max((len(name) for name, _ in signals), default=0)
+    return [f"  --   {name:<{width}} {direction}" for name, direction in signals]
+
+
+# ---------------------------------------------------------------- the report
+
+
+def print_result(result: dict) -> None:
+    folder = result["folder"]
+    print(f"{result['name']:26} {folder}")
+    if result["skipped"]:
+        print(f"  skipped: a {result['skipped']} IP (only Rtl IPs are scaffolded)")
+        return
+    for path, what in result["files"]:
+        print(f"  {str(path.relative_to(folder)):40} {what}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())
