@@ -15,5 +15,5 @@ fpga_part:
 # where each kind of block goes (the team's layout rules)
 rtl_dir:       {type: str, default: components}
 subsystem_dir: {type: str, default: subsystems}
-vendor_ip_dir: {type: str, default: ip}
+vendor_ip_dir: {type: str, default: vendor_ip}
 fpga_dir:      {type: str, default: fpga}

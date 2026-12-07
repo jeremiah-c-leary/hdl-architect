@@ -1,0 +1,22 @@
+# {{ name }} (vendor IP wrapper)
+
+A vendor IP (or hard macro) behind the model's ports. The scaffolder writes
+the wrapper's entity from the model; the vendor's block and its hookup are
+yours.
+
+| File | What it says | Who writes it |
+|---|---|---|
+| `rtl/{{ entity }}_ent.vhd` | The wrapper's entity: one VHDL port per model signal | The scaffolder, every run: do not edit |
+| `rtl/{{ entity }}_rtl.vhd` | The wrapper's architecture | The scaffolder once (empty); then you |
+| `{{ entity }}.core` | The wrapper's files and the vendor tool's output (FuseSoC) | The scaffolder once; then you |
+
+## To finish it
+
+1. Generate the IP in the vendor tool and save its output (e.g. the `.xci`)
+   in this folder.
+2. List it in `{{ entity }}.core`, in a `vendor` fileset (the core shows how).
+3. In `rtl/{{ entity }}_rtl.vhd`, instantiate the vendor's block and connect
+   its ports to the entity's.
+4. After changing the ports in HA 2, scaffold again: the entity follows the
+   model; the architecture is not touched, and the compiler says what it
+   now lacks.

@@ -13,6 +13,7 @@ import pytest
 
 from hdl_architect.core import ops
 from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.model import load_ir
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import ip_scaffold, scaffold
 
@@ -160,3 +161,71 @@ def test_an_ip_whose_entity_is_out_of_date_is_reported(project, capsys):
     add_ip_port(project, "rst_b")
     assert scaffold_design(project) == 1
     assert "its entity is out of date" in capsys.readouterr().out
+
+
+# ------------------------------------------- vendor IP (HardMacro :> VendorIp)
+# The user, 2026-12-06: "A hard macro is essentially a vendor IP. It is just
+# hard silicon instead of using resources." "With hard macros, I need to go
+# into the vendor tool and generate the IP and then I create a wrapper for it."
+
+
+def add_hard_macro(project: Path, ports=("clk",)) -> None:
+    """A design part def `PS : HardMacro`, a part `ps` of it in the top."""
+    path = project / "design" / "drone_fpga.json"
+    doc = json.loads(path.read_text())
+    package = doc["package"]
+    package["partDefs"] = [d for d in package["partDefs"] if d["name"] != "PS"]
+    clock = {"name": "clk", "type": "ClockIn"}
+    ps_ports = [clock] + [{"name": p, "type": "ResetIn"} for p in ports[1:]]
+    package["partDefs"].append(
+        {"name": "PS", "specializes": ["HardMacro"], "ports": ps_ports}
+    )
+    top = package["partDefs"][0]
+    if not any(part["name"] == "ps" for part in top["parts"]):
+        top["parts"].append({"name": "ps", "type": "PS"})
+        top["bindings"].append({"ends": ["clk", "ps.clk"]})
+    write_model_file(path, doc)
+
+
+def test_a_hard_macro_is_a_vendor_ip(project):
+    add_hard_macro(project)
+    top = load_ir([project / "design", project / "ip"], TOP)
+    ps = next(child for child in top.children if child.name == "ps")
+    assert ps.kind == "HardMacro"
+    assert ps.is_a("VendorIp")
+    assert not ps.is_a("Rtl")
+
+
+def test_a_design_s_hard_macro_gets_a_wrapper_in_vendor_ip(project):
+    scaffold_ip(project)
+    add_hard_macro(project)
+    assert scaffold_design(project) == 0
+    folder = project / "ws" / "vendor_ip" / "ps"
+    core = (folder / "ps.core").read_text()
+    assert "name: acme:drone:ps:0.1.0" in core
+    assert "[rtl/ps_ent.vhd, rtl/ps_rtl.vhd]" in core
+    top_vhdl = project / "ws" / "fpga" / "drone_fpga" / "gen" / "drone_fpga.vhd"
+    assert "entity ps_lib.ps" in top_vhdl.read_text()
+
+
+def test_the_wrapper_s_entity_follows_the_model_and_the_rest_is_kept(project):
+    scaffold_ip(project)
+    add_hard_macro(project)
+    scaffold_design(project)
+    folder = project / "ws" / "vendor_ip" / "ps"
+    (folder / "rtl" / "ps_rtl.vhd").write_text("-- the designer's own\n")
+    add_hard_macro(project, ports=("clk", "rst_b"))
+    scaffold_design(project)
+    assert "rst_b" in (folder / "rtl" / "ps_ent.vhd").read_text()
+    assert (folder / "rtl" / "ps_rtl.vhd").read_text() == "-- the designer's own\n"
+
+
+def test_a_vendor_ip_in_ip_mode_gets_the_vendor_wrapper(project):
+    path = ip_folder(project) / f"{ENTITY}.json"
+    doc = json.loads(path.read_text())
+    doc["package"]["partDefs"][0]["specializes"] = ["VendorIp"]
+    write_model_file(path, doc)
+    assert scaffold_ip(project, IP) == 0
+    core = (ip_folder(project) / f"{ENTITY}.core").read_text()
+    assert "(vendor IP wrapper)" in core
+    assert f"name: acme:ip:{ENTITY}:0.1.0" in core

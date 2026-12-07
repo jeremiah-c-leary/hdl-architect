@@ -20,6 +20,10 @@ carried over from the spike10 trial.
 - Any other leaf whose model file is under [ip] paths (an IP drawn in IP mode,
   the user, 2026-12-06): the same; `ha scaffold-ip` writes its core, entity
   and architecture. Nothing is written in an IP's folder from a design.
+- VendorIp (a HardMacro is one: it specializes VendorIp): a wrapper in the
+  workspace's vendor IP folder, from the `vendor-ip` template: the core and
+  the architecture once, the entity from the model every run. The designer
+  adds the vendor tool's output and instantiates it in the architecture.
 - Anything else with no core: reported as missing.
 """
 
@@ -98,7 +102,7 @@ def ip_problems(inst: Instance, found, paths) -> list[str]:
             f"{inst.definition}: no core in {folder}; run "
             f"`ha scaffold-ip {inst.definition}`"
         ]
-    if inst.kind == "Rtl" and not is_entity_current(inst, paths):
+    if ip_scaffold.template_for(inst) and not is_entity_current(inst, paths):
         return [
             f"{inst.definition}: its entity is out of date with the model; run "
             f"`ha scaffold-ip {inst.definition}`"
@@ -110,6 +114,21 @@ def is_entity_current(inst: Instance, paths) -> bool:
     """The IP on its own (no part usage's values), as `ha scaffold-ip` sees it."""
     ip = load_ir(paths, inst.definition)
     return ip_scaffold.is_entity_current(ip, inst.source_file.parent)
+
+
+def vendor_wrapper(inst: Instance, folder: Path, tpl: Path, core_names: dict) -> str:
+    """A design's own VendorIp (a HardMacro is one): a wrapper in the workspace's
+    vendor IP folder. The first time, the core, entity and architecture; then
+    only the entity, from the model. A core written by hand (no entity file of
+    the scaffolder's next to it) is left alone."""
+    template = tpl / ip_scaffold.VENDOR_TEMPLATE
+    if not (folder / f"{entity_name(inst.definition)}.core").is_file():
+        ip_scaffold.write_wrapper(inst, folder, template, core_names)
+        return "created (wrapper: entity from the model; add the vendor's files)"
+    if not ip_scaffold.entity_file(inst, folder).is_file():
+        return "ok (core found)"
+    _, what = ip_scaffold.write_entity(inst, folder)
+    return f"ok (wrapper; entity {what})"
 
 
 def core_key(core: dict) -> str:
@@ -303,6 +322,16 @@ def main(argv=None) -> int:
             status.append(
                 (inst.definition, inst.kind, folder, what + "; gen/ regenerated")
             )
+        elif inst.is_a("VendorIp"):
+            core_names = {"vendor": vendor, "library": library}
+            folder = (
+                cores[key][0].parent if key in cores else ws / place["VendorIp"] / ent
+            )
+            what = vendor_wrapper(inst, folder, tpl, core_names)
+            cores.setdefault(
+                key, (folder / f"{ent}.core", read_core(folder / f"{ent}.core"))
+            )
+            status.append((inst.definition, inst.kind, folder, what))
         elif key in cores:
             status.append(
                 (inst.definition, inst.kind, cores[key][0].parent, "ok (core found)")

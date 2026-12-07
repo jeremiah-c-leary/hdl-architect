@@ -36,8 +36,11 @@
       },
       {
         "name": "HardMacro",
-        "doc": "A hard block of the FPGA itself (transceiver, PLL, ...) (2026-11-22).",
-        "isAbstract": true
+        "doc": "A hard block of the FPGA itself (processing system, transceiver, PLL, ...) (2026-11-22). A vendor IP in hard silicon (the user, 2026-12-06): generated in the vendor tool and wrapped like any vendor IP; its estimate counts hard blocks, not fabric.",
+        "isAbstract": true,
+        "specializes": [
+          "VendorIp"
+        ]
       },
       {
         "name": "RegisterFile",
