@@ -1,0 +1,11 @@
+CAPI=2:
+name: {{ vendor }}:{{ library }}:{{ entity }}:0.1.0
+description: {{ name }} (IP). Written once by ha scaffold-ip; yours now (add your files or depends).
+filesets:
+  rtl:
+    # The entity first: ha scaffold-ip regenerates it from the model every run.
+    files: [rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
+    file_type: vhdlSource-2008
+    logical_name: {{ logical_name }}
+targets:
+  default: {filesets: [rtl], toplevel: {{ entity }}}

@@ -1,0 +1,21 @@
+# {{ name }} (IP)
+
+An IP drawn in HA 2's IP mode. Its ports are the model's; its HDL is yours.
+Made by `ha scaffold-ip {{ name }}`.
+
+| File | What it says | Who writes it |
+|---|---|---|
+| `{{ entity }}.json` | The part def {{ name }}: its ports, actions and attributes (SysML) | HA 2, in IP mode |
+| `rtl/{{ entity }}_ent.vhd` | The entity: one VHDL port per model signal | `ha scaffold-ip`, every run: do not edit |
+| `rtl/{{ entity }}_rtl.vhd` | The architecture | `ha scaffold-ip` once (empty); then you |
+| `{{ entity }}.core` | The IP's files and VHDL library (FuseSoC) | `ha scaffold-ip` once; then you |
+
+## To finish it
+
+1. Write the architecture in `rtl/{{ entity }}_rtl.vhd`: the logic itself, or
+   existing HDL instantiated and connected to the entity's ports. List any
+   files you add (or a `depend` on their core) in `{{ entity }}.core`.
+2. After changing the IP's ports in HA 2, run `ha scaffold-ip {{ name }}`
+   again: the entity follows the model; the architecture is not touched, and
+   the compiler says what it now lacks.
+3. A design using the IP: `ha scaffold` finds this core and depends on it.
