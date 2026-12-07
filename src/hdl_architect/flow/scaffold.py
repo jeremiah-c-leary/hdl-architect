@@ -29,6 +29,10 @@ carried over from the spike10 trial.
   library; its own parts' files are in it (flow/component_subsystem.py), so
   they get no folders of their own.
 - Anything else with no core: reported as missing.
+
+The top's core has three targets: `sim` (GHDL, Edalize's flow API), `questa`
+(Questa, through Edalize's tool API: its flow API has no Questa tool; the
+user, 2026-12-06) and `synth` (Vivado).
 """
 
 from __future__ import annotations
@@ -328,6 +332,14 @@ def main(argv=None) -> int:
                     "toplevel": ent,
                     "flow": "sim",
                     "flow_options": {"tool": "ghdl"},
+                }
+                # Questa (the user, 2026-12-06: the commercial tool used at
+                # work). Edalize's flow API has no Questa tool (0.6.8), so this
+                # target uses its tool API: the one exception to the flow API.
+                core["targets"]["questa"] = {
+                    "default_tool": "modelsim",
+                    "filesets": ["rtl"],
+                    "toplevel": ent,
                 }
                 core["targets"]["synth"] = {
                     "filesets": ["rtl"],

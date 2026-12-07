@@ -394,8 +394,12 @@ as friction shows.
 - [x] Commit the move, push, merge to `main`; every change since is a PR.
 - [x] CI on GitHub Actions: `scripts/check` on every PR and on main, Python
       3.11 and 3.14 (2026-11-25) [D2-3]. Also Black, Prettier, flake8, ESLint.
-- [ ] Move `@HdlSource` / `@IpConfig` / `@Provenance` into cores; the
-      compile script from cores or an Edalize Questa target [D10].
+- [ ] Move `@HdlSource` / `@IpConfig` / `@Provenance` into cores.
+- [x] An Edalize Questa target [D10]: the top core's `questa` target
+      (2026-12-06, the user: Questa is the tool used at work). Edalize's
+      flow API has no Questa tool (0.6.8), so it uses the tool API
+      (`default_tool: modelsim`). Needs `MODEL_TECH` (Questa's `bin`) and
+      the licence variables set. The drone compiles and elaborates (0 errors).
 - [ ] VHDL generator: `FpgaPart` as a container (the scaffolder already does).
 - [ ] Leaf drift check: a designer's entity vs the model's ports.
 - [ ] Schema migrations alongside `schemaVersion` [D19].
