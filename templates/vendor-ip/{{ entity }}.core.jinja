@@ -1,0 +1,15 @@
+CAPI=2:
+name: {{ vendor }}:{{ library }}:{{ entity }}:0.1.0
+description: {{ name }} (vendor IP wrapper). Written once by the scaffolder; yours now (add the vendor tool's files).
+filesets:
+  vendor:
+    # The vendor tool's output, e.g. [{{ entity }}_ip.xci]
+    files: []
+    file_type: xci
+  rtl:
+    # The entity first: the scaffolder regenerates it from the model every run.
+    files: [rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
+    file_type: vhdlSource-2008
+    logical_name: {{ logical_name }}
+targets:
+  default: {filesets: [vendor, rtl], toplevel: {{ entity }}}
