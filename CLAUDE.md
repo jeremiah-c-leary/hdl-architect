@@ -190,6 +190,8 @@ review.
   (Subsystem/Fpga) VHDL by hand.
 - Three kinds of HDL, by owner:
   - Container (Subsystem, Fpga, FpgaPart): generated, overwritten every run.
+    A ComponentSubsystem (:> Subsystem) is one too, in one folder with its
+    parts' files: their entities every run, their architectures once.
   - RegisterFile: the model owns its ports (design signals); the HDL is
     owned like Rtl: a skeleton once, then the designer's, who joins the
     registers (PeakRDL or otherwise) to the ports (decision 16). Never

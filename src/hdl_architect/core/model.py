@@ -64,7 +64,7 @@ class Port:
 class Instance:
     name: str  # instance name, e.g. "tx_core"
     definition: str  # definition name, e.g. "UartTx"
-    kind: str | None  # Rtl, VendorIp, UserIp, HardMacro, RegisterFile, Subsystem, Fpga
+    kind: str | None  # Rtl, VendorIp, ..., Subsystem, ComponentSubsystem, Fpga
     metadata: dict[str, dict]  # {"HdlSource": {...}, "Provenance": {...}, ...}
     generics: dict[str, object]  # values for this instance (overrides applied)
     generic_defaults: dict[str, object]  # defaults declared on the definition

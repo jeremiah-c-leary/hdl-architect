@@ -9,6 +9,7 @@ export const KIND_COLORS = {
   Fpga: "#c96a61",
   HwPart: "#7c5cc4",
   Subsystem: "#6b7280",
+  ComponentSubsystem: "#5f7a6a",
   Container: "#6b7280",
   Rtl: "#2f8f57",
   VendorIp: "#c9822f",
@@ -24,6 +25,7 @@ export const CONTAINER_KINDS = new Set([
   "FpgaPart",
   "Fpga",
   "Subsystem",
+  "ComponentSubsystem",
   "Container",
 ]);
 /** Sizes of the drawing, in pixels. */

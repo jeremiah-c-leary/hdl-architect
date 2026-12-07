@@ -43,7 +43,14 @@ CLOCK_AND_RESET = [
     {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
 ]
 KIND_PACKAGE = "PartKinds"
-CONTAINER_KINDS = {"SystemPart", "FpgaPart", "Fpga", "Subsystem", "Container"}
+CONTAINER_KINDS = {
+    "SystemPart",
+    "FpgaPart",
+    "Fpga",
+    "Subsystem",
+    "ComponentSubsystem",
+    "Container",
+}
 
 
 def make_user_ip(model: Model, def_name: str, file_id: str, package: str) -> Result:

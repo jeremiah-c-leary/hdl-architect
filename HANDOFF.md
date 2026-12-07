@@ -189,6 +189,17 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     `vendor_ip/` when drawn in the design, in its IP folder when drawn in IP
     mode. The designer generates the IP in the vendor tool, adds its output
     to the core and instantiates it in the architecture.
+    ComponentSubsystem (2026-12-06, the user: "a component that was broken
+    down"): `part def ComponentSubsystem :> Subsystem`. Drawn like any
+    subsystem, but `ha scaffold` writes one folder, `components/<entity>/`,
+    with one core and one VHDL library (both generated every run). Its own
+    entity and structural architecture are regenerated every run; for each
+    of its parts (a design leaf used nowhere else), `<part>_ent.vhd` every
+    run and `<part>_rtl.vhd` once, then the designer's. IPs, vendor IPs,
+    subsystems and shared part defs keep their own cores. A part def used in
+    a ComponentSubsystem and elsewhere too is a design issue: HA 2's Package
+    window flags it ("it should be a component of its own"). Folders left
+    from before are reported, never moved or deleted.
 16. **Registers** (2026-12-05, the user; closes the 11-13 question):
     registers live either **inside the block they control** (the block's
     own `.rdl`; the model shows only its bus port) or in **a part usage of
@@ -462,6 +473,10 @@ as friction shows.
 - [x] A design using IP-mode IPs, generated and compiled end to end (drone,
       2026-12-06). PS now gets a wrapper (HardMacro :> VendorIp); REGFILE
       (RegisterFile, PeakRDL) still needs a core.
+- [x] ComponentSubsystem: one folder, core and library for a subsystem
+      that is one component (the user, 2026-12-06). Not yet: a container
+      inside one (it keeps its own folder), adding hand-written files to
+      its core.
 - [ ] The open questions in "Waiting on the user", 10.
 
 **Names (decision 17)**

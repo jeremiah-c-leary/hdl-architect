@@ -61,7 +61,7 @@ def compile_plan(top: Instance):
         seen_defs.add(inst.identity)
         src = inst.metadata.get("HdlSource")
         if not src:
-            if inst.kind not in ("Subsystem", "Fpga"):
+            if inst.kind not in ("Subsystem", "ComponentSubsystem", "Fpga"):
                 missing.append(inst)
             continue
         lang = src.get("hdl_language")
