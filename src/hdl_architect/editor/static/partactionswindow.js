@@ -183,11 +183,15 @@ function isShownTab(key) {
 }
 
 function drawTab(body) {
+  const contents = isLockedTab() ? lockedHolder(body) : body;
   if (openTab === "ports" && isOnItsOwn())
-    body.append(ipDrawing.ipDrawing(shown.def, drawWindow));
-  if (openTab === "actions") drawActions(body);
-  else body.append(TAB_TABLES[openTab]());
-  if (openTab !== "partUsage" && !generalTab.isInScope(shown)) lockTab(body);
+    contents.append(ipDrawing.ipDrawing(shown.def, drawWindow));
+  if (openTab === "actions") drawActions(contents);
+  else contents.append(TAB_TABLES[openTab]());
+}
+
+function isLockedTab() {
+  return openTab !== "partUsage" && !generalTab.isInScope(shown);
 }
 
 /** Open on the part def itself (an IP in IP mode, or from the Package
@@ -212,17 +216,22 @@ function drawActions(body) {
 /**
  * A part def out of scope (an IP's outside IP mode, the library's): its
  * tabs are read only, and say where it is changed (the user, 2026-12-06:
- * "If it outside your scope then you can not change any defs").
+ * "If it outside your scope then you can not change any defs"). The tab's
+ * contents go in a disabled fieldset, which disables every control in it,
+ * also those a tab adds later (the Attributes tab fills in when the
+ * estimates come back from the server).
  */
-function lockTab(body) {
+function lockedHolder(body) {
   const why = generalTab.whyOutOfScope(shown.def);
-  body.prepend(
-    dom.element("div", "pa-locked", `${shown.def} ${why}: read only here.`),
+  const notice = dom.element(
+    "div",
+    "pa-locked",
+    `${shown.def} ${why}: read only here.`,
   );
-  for (const control of body.querySelectorAll(
-    "input, select, textarea, button",
-  ))
-    control.disabled = true;
+  const holder = dom.element("fieldset", "pa-locked-fields");
+  holder.disabled = true;
+  body.append(notice, holder);
+  return holder;
 }
 
 function titleText() {

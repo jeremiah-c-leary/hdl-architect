@@ -1424,6 +1424,12 @@ svg text {
   border-left: 3px solid var(--warn);
   font-weight: 600;
 }
+.pa-locked-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
 #paBody {
   padding: 6px 12px 12px;
   font-size: 13px;

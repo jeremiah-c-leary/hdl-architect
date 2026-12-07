@@ -308,15 +308,30 @@ test("an IP's part def out of IP mode: every tab read only, saying where it chan
   assert.equal(
     await E(
       page,
-      "[...document.querySelectorAll('#paBody button, #paBody input, #paBody select')].filter((each) => !each.disabled).length",
+      "document.querySelectorAll('#paBody :is(button, input, select, textarea):enabled').length",
     ),
     0,
   );
   await E(page, "document.querySelector('#paTabs [data-tab=partDef]').click()");
   assert.equal(
+    await E(page, "document.querySelectorAll('#paBody input:enabled').length"),
+    0,
+  );
+  await E(page, "closePartActions()");
+});
+
+// The user, 2026-12-06: "I was able to update the estimates for the
+// axi4lite_crossbar_s1_m3 from the part usage." The Attributes tab fills in
+// when the estimates come back from the server, after the tab is drawn.
+test("an IP's estimates are read only too, once they have loaded", async () => {
+  await E(page, "openPartDef(keyFor('SpiIp::SPI_MASTER'), 'attributes')");
+  await page.waitForFunction(
+    "document.querySelectorAll('#paBody .pa-estimates input').length > 0",
+  );
+  assert.equal(
     await E(
       page,
-      "document.querySelectorAll('#paBody input:not([disabled])').length",
+      "document.querySelectorAll('#paBody .pa-estimates :is(input, button, select):enabled').length",
     ),
     0,
   );

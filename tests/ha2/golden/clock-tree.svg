@@ -298,6 +298,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 #partActionsView[hidden] { display: none; }
 .pa-hint, .pa-empty { padding: 8px 12px 0px; }
 .pa-locked { margin: 6px 0px; padding: 4px 8px; border-left: 3px solid #b8571b; font-weight: 600; }
+.pa-locked-fields { margin: 0px; padding: 0px; border: 0px; min-width: 0px; }
 #paBody { padding: 6px 12px 12px; font-size: 13px; }
 .pa-action { padding: 8px 0px; border-bottom: 1px solid #d8dde5; }
 .pa-heading { display: flex; align-items: center; gap: 12px; }
