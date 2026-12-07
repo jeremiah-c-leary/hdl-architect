@@ -183,6 +183,12 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     and the core (once, then the designer's); HA 2 stays an editor and does
     not run it. A design's `ha scaffold` depends on the IP's core and never
     writes in an IP's folder. The drone design compiles with them (GHDL).
+    Vendor IP (2026-12-06, the user): `part def HardMacro :> VendorIp` (a
+    hard macro is a vendor IP in hard silicon). Either gets a wrapper from
+    the `vendor-ip` template, the same three files: in the workspace's
+    `vendor_ip/` when drawn in the design, in its IP folder when drawn in IP
+    mode. The designer generates the IP in the vendor tool, adds its output
+    to the core and instantiates it in the architecture.
 16. **Registers** (2026-12-05, the user; closes the 11-13 question):
     registers live either **inside the block they control** (the block's
     own `.rdl`; the model shows only its bus port) or in **a part usage of
@@ -454,7 +460,8 @@ as friction shows.
       still needed? The action checks treat only VendorIp/UserIp/HardMacro as
       IP, not an Rtl IP under `[ip] paths`.
 - [x] A design using IP-mode IPs, generated and compiled end to end (drone,
-      2026-12-06; PS and REGFILE still need cores).
+      2026-12-06). PS now gets a wrapper (HardMacro :> VendorIp); REGFILE
+      (RegisterFile, PeakRDL) still needs a core.
 - [ ] The open questions in "Waiting on the user", 10.
 
 **Names (decision 17)**

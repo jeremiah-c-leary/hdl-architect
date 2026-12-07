@@ -81,6 +81,13 @@ class Instance:
     # the definition's qualified name (0.13: names are scoped by package), e.g.
     # "user_lib::Uart"; `definition` stays the bare name (the HDL entity's)
     qualified: str = ""
+    # every part def it specializes, directly or not, by bare name: a HardMacro
+    # is also a VendorIp (`part def HardMacro :> VendorIp`, the user, 2026-12-06)
+    generals: set[str] = field(default_factory=set)
+
+    def is_a(self, kind: str) -> bool:
+        """Its kind is `kind`, or specializes it (directly or not)."""
+        return self.kind == kind or kind in self.generals
 
     @property
     def identity(self) -> str:
@@ -669,6 +676,7 @@ def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instan
         path=path,
         source_file=source_file,
         qualified=entry.qualified,
+        generals=_generals(model, defn),
     )
     _resolve_sources(inst.metadata, inst.source_file)
     _attach_hdl_map(inst)
@@ -681,6 +689,29 @@ def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instan
         child.count = m if isinstance(m, int) else 1
         inst.children.append(child)
     return inst
+
+
+def _generals(model: _JsonModel, defn: dict) -> set[str]:
+    """Every part def `defn` specializes, directly or not, by bare name."""
+    found: set[str] = set()
+    pending = [(name, defn) for name in defn.get("specializes", [])]
+    while pending:
+        name, context = pending.pop()
+        bare = name.split("::")[-1]
+        if bare in found:
+            continue
+        found.add(bare)
+        general = _general_definition(model, name, context)
+        if general is not None:
+            pending += [(n, general) for n in general.get("specializes", [])]
+    return found
+
+
+def _general_definition(model: _JsonModel, name: str, context: dict) -> dict | None:
+    try:
+        return model.resolve(name, "partDefs", context).definition
+    except ModelError:
+        return None
 
 
 def _load_ir_json(search_path, top: str, instance_name: str | None = None) -> Instance:
