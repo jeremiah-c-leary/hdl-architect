@@ -24,6 +24,10 @@ carried over from the spike10 trial.
   workspace's vendor IP folder, from the `vendor-ip` template: the core and
   the architecture once, the entity from the model every run. The designer
   adds the vendor tool's output and instantiates it in the architecture.
+- ComponentSubsystem (a Subsystem that is one component, the user,
+  2026-12-06): one folder under the components folder, one core, one VHDL
+  library; its own parts' files are in it (flow/component_subsystem.py), so
+  they get no folders of their own.
 - Anything else with no core: reported as missing.
 """
 
@@ -39,10 +43,10 @@ import yaml
 
 from hdl_architect.core import config
 from hdl_architect.core.model import Instance, ModelError, load_ir
-from hdl_architect.flow import ip_scaffold
+from hdl_architect.flow import component_subsystem, ip_scaffold
 from hdl_architect.generators.vhdl import entity_name, skeleton, structural
 
-CONTAINERS = {"Subsystem", "FpgaPart", "Fpga"}
+CONTAINERS = {"Subsystem", "ComponentSubsystem", "FpgaPart", "Fpga"}
 
 
 def copier(template: Path, dst: Path, data: dict) -> None:
@@ -231,10 +235,15 @@ def main(argv=None) -> int:
     cores = find_cores(ws)
     ip_cores: dict[str, tuple[Path, dict]] = {}  # UserIp definition -> its core
     status, problems, seen = [], [], set()
+    composites = component_subsystem.own_parts_by_composite(top, ip_paths)
+    in_composites = {part.definition for own in composites.values() for part in own}
+    notes = component_subsystem.shared_part_notes(top, composites)
     for inst in top.walk_post():  # children first: their libraries are known
         if inst.identity in seen:
             continue
         seen.add(inst.identity)
+        if inst.definition in in_composites:
+            continue  # its files are in its ComponentSubsystem's folder
         ent = entity_name(inst.definition)
         key = f"{vendor}:{library}:{ent}"
         lib = f"{ent}_lib"
@@ -249,6 +258,17 @@ def main(argv=None) -> int:
             status.append(
                 (inst.definition, inst.kind, found[0].parent, "ok (the IP's core)")
             )
+            continue
+        if component_subsystem.is_component_subsystem(inst):
+            in_workspace = component_subsystem.Workspace(
+                ws, ans["rtl_dir"], f"{vendor}:{library}", cores, ip_cores
+            )
+            folder, what = component_subsystem.scaffold_composite(
+                inst, composites[inst.definition], in_workspace
+            )
+            problems += in_workspace.problems
+            notes += in_workspace.notes
+            status.append((inst.definition, inst.kind, folder, what))
             continue
         if inst.kind in CONTAINERS:
             folder = (
@@ -369,7 +389,9 @@ def main(argv=None) -> int:
             problems.append(f"{inst.definition}: no core named {key}")
 
     for d, k, f, s in status:
-        print(f"{d:22} {k or '-':10} {shown_path(f, ws) if f else '-':32} {s}")
+        print(f"{d:22} {k or '-':18} {shown_path(f, ws) if f else '-':32} {s}")
+    for note in notes:
+        print(f"note: {note}")
     for p in problems:
         print(f"warning: {p}")
     return 1 if problems else 0

@@ -149,6 +149,17 @@ test("Part def: Kind is a choice; picking one changes the part def", async () =>
   await saved(page);
 });
 
+test("Part def: ComponentSubsystem is offered next to Subsystem", async () => {
+  // the user, 2026-12-06: a subsystem that is one component
+  await openGeneral("partDef");
+  const kinds = await E(
+    page,
+    `[...${setting("Kind")}.querySelectorAll('input')].map((radio) => radio.value)`,
+  );
+  const next = kinds[kinds.indexOf("Subsystem") + 1];
+  assert.equal(next, "ComponentSubsystem");
+});
+
 test("Part def: Description is the part def's", async () => {
   const def = await defOf();
   await openGeneral("partDef");

@@ -44,7 +44,7 @@ from pathlib import Path
 from hdl_architect.core import hdl_map
 from hdl_architect.core.model import Instance, ModelError, Port, Signal, load_ir
 
-CONTAINERS = ("Subsystem", "Fpga")
+CONTAINERS = ("Subsystem", "ComponentSubsystem", "Fpga")
 GENERIC_TYPES = {
     "Integer": "integer",
     "Natural": "natural",

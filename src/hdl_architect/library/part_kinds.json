@@ -25,6 +25,14 @@
         "isAbstract": true
       },
       {
+        "name": "ComponentSubsystem",
+        "doc": "A subsystem that is one component (the user, 2026-12-06): drawn as parts and wires like any subsystem, but its parts' HDL lives in its own folder, as one core and one VHDL library. A part def used in it and anywhere else is a design issue: it should be a component of its own.",
+        "isAbstract": true,
+        "specializes": [
+          "Subsystem"
+        ]
+      },
+      {
         "name": "Rtl",
         "doc": "A leaf block in hand-written HDL: scaffolded once, then the designer's (2026-11-22).",
         "isAbstract": true

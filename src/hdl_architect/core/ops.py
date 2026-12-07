@@ -677,6 +677,7 @@ KINDS = {
     "Fpga",
     "HwPart",
     "Subsystem",
+    "ComponentSubsystem",
     "Container",
     "Rtl",
     "VendorIp",

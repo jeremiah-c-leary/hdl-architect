@@ -45,9 +45,11 @@ def definitions_report(model: Model, level_of) -> dict:
         definition_row(model, entry, uses, level_of) for entry in model.names.entries()
     ]
     by_qualified = {row["qualified"]: row for row in rows}
+    shared = shared_component_parts(model, uses)
     for entry in model.names.entries():
         row = by_qualified[entry.qualified]
         row["problems"] = problems_of(model, entry, row, by_qualified)
+        row["problems"] += shared.get(id(entry.definition), [])
         row["deletable"] = is_deletable(entry, row)
         row["unused"] = row["deletable"] and all(
             not each["usedBy"] for each in roles_of(row, by_qualified)
@@ -166,6 +168,77 @@ def problems_of(model: Model, entry: Entry, row: dict, by_qualified: dict) -> li
     if all(is_unused(each) for each in roles_of(row, by_qualified)):
         problems.append("used by nothing")
     return problems
+
+
+# ---------------------------------------------------------------- ComponentSubsystem
+
+COMPONENT_SUBSYSTEM = "ComponentSubsystem"
+
+
+def shared_component_parts(model: Model, uses) -> dict[int, list[str]]:
+    """{id(part def): [problem]} for each part def used in a ComponentSubsystem
+    and anywhere else (the user, 2026-12-06): a ComponentSubsystem's parts are
+    files in its own folder, so a part def used elsewhere too is a design
+    issue: it should be a component of its own."""
+    holders = part_holders(uses)
+    generals = generals_by_definition(uses)
+    found = {}
+    for key, holding in holders.items():
+        names = sorted({model.qualified_of(each) for each in holding})
+        composites = [
+            model.qualified_of(each)
+            for each in holding
+            if is_component_subsystem(each, generals)
+        ]
+        if composites and len(names) > 1:
+            found[key] = [shared_part_text(sorted(set(composites)), names)]
+    return found
+
+
+def shared_part_text(composites: list[str], names: list[str]) -> str:
+    others = [name for name in names if name not in composites[:1]]
+    return (
+        f"used in {COMPONENT_SUBSYSTEM} {composites[0]} and in "
+        f"{', '.join(others)}: it should be a component of its own"
+    )
+
+
+def part_holders(uses) -> dict[int, list[dict]]:
+    """{id(part def): [each part def that has a part of it]}."""
+    holders: dict[int, list[dict]] = {}
+    for site, meant in uses:
+        if is_part_type(site):
+            holders.setdefault(id(meant), []).append(site.inside)
+    return holders
+
+
+def is_part_type(site) -> bool:
+    """A part usage's type: `"type"` of a dict in its part def's `parts`."""
+    if site.key != "type" or site.inside is None:
+        return False
+    return any(part is site.holder for part in site.inside.get("parts", []))
+
+
+def generals_by_definition(uses) -> dict[int, list[dict]]:
+    """{id(definition): [the definitions it specializes]}."""
+    generals: dict[int, list[dict]] = {}
+    for site, meant in uses:
+        if isinstance(site.holder, list) and site.context is site.inside:
+            generals.setdefault(id(site.inside), []).append(meant)
+    return generals
+
+
+def is_component_subsystem(definition: dict, generals: dict) -> bool:
+    """It specializes ComponentSubsystem, directly or not."""
+    pending, seen = [definition], set()
+    while pending:
+        each = pending.pop()
+        if each["name"] == COMPONENT_SUBSYSTEM:
+            return True
+        if id(each) not in seen:
+            seen.add(id(each))
+            pending += generals.get(id(each), [])
+    return False
 
 
 def also_in(model: Model, entry: Entry) -> list[str]:
