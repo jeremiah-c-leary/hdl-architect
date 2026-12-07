@@ -14,7 +14,7 @@ yours.
 
 1. Generate the IP in the vendor tool and save its output (e.g. the `.xci`)
    in this folder.
-2. List it in `{{ entity }}.core`, in the `vendor` fileset.
+2. List it in `{{ entity }}.core`, in a `vendor` fileset (the core shows how).
 3. In `rtl/{{ entity }}_rtl.vhd`, instantiate the vendor's block and connect
    its ports to the entity's.
 4. After changing the ports in HA 2, scaffold again: the entity follows the
