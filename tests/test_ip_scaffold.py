@@ -1,0 +1,162 @@
+"""`ha scaffold-ip` (flow/ip_scaffold.py; the user, 2026-12-06): an IP drawn in
+IP mode gets a core, an entity file and an architecture file in its own
+folder. The entity follows the model every run; the core and the
+architecture are written once, then the designer's. A design's `ha scaffold`
+depends on the IP's core and never writes in the IP's folder."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from hdl_architect.core import ops
+from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.new_design import create_design
+from hdl_architect.flow import ip_scaffold, scaffold
+
+pytest.importorskip("copier")
+
+TOP = "DroneFpga"
+IP = "AxiXbar"
+ENTITY = "axi_xbar"
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
+CLOCK_AND_RESET = [
+    {"name": "clk", "type": "ClockIn"},
+    {"name": "rst", "type": "ResetIn"},
+]
+
+
+@pytest.fixture
+def project(tmp_path):
+    """design/ (its top has `xbar : AxiXbar`), ip/ (the IP, made the way IP
+    mode makes it) and ws/ (the design's workspace), with one ha.toml."""
+    design = tmp_path / "design"
+    create_design(design, TOP)
+    with (design / "ha.toml").open("a") as settings:
+        settings.write(
+            f'\n[scaffold]\nworkspace = "../ws"\ntemplates = "{TEMPLATES}"\n'
+            'project = "drone"\n\n[ip]\npaths = ["../ip"]\n'
+        )
+    create_ip(design, tmp_path / "ip")
+    use_ip_in_top(design)
+    return tmp_path
+
+
+def create_ip(design: Path, ip_folder: Path) -> None:
+    docs = read_model_files([design])
+    result = ops.run(
+        ops.Model(docs), "create_ip", {"name": IP, "folder": str(ip_folder)}
+    )
+    Path(result.data["file"]).parent.mkdir(parents=True)
+    for changed in result.changed:
+        write_model_file(changed, docs[changed])
+
+
+def use_ip_in_top(design: Path) -> None:
+    path = design / "drone_fpga.json"
+    doc = json.loads(path.read_text())
+    package = doc["package"]
+    package["imports"].append({"name": f"{IP}Ip::*"})
+    top = package["partDefs"][0]
+    top["ports"] = [dict(port) for port in CLOCK_AND_RESET]
+    top["parts"] = [{"name": "xbar", "type": IP}]
+    top["bindings"] = [
+        {"ends": [port["name"], f"xbar.{port['name']}"]} for port in CLOCK_AND_RESET
+    ]
+    write_model_file(path, doc)
+
+
+def ha_toml(project: Path) -> str:
+    return str(project / "design" / "ha.toml")
+
+
+def scaffold_ip(project: Path, *names: str) -> int:
+    return ip_scaffold.main([*names, "--config", ha_toml(project)])
+
+
+def scaffold_design(project: Path) -> int:
+    return scaffold.main(["--config", ha_toml(project)])
+
+
+def ip_folder(project: Path) -> Path:
+    return project / "ip" / ENTITY
+
+
+def add_ip_port(project: Path, name: str) -> None:
+    path = ip_folder(project) / f"{ENTITY}.json"
+    doc = json.loads(path.read_text())
+    doc["package"]["partDefs"][0]["ports"].append({"name": name, "type": "ResetIn"})
+    write_model_file(path, doc)
+
+
+# ---------------------------------------------------------------- ha scaffold-ip
+
+
+def test_an_ip_gets_a_core_an_entity_and_an_architecture(project):
+    assert scaffold_ip(project) == 0
+    folder = ip_folder(project)
+    core = (folder / f"{ENTITY}.core").read_text()
+    assert f"name: acme:ip:{ENTITY}:0.1.0" in core
+    assert f"[rtl/{ENTITY}_ent.vhd, rtl/{ENTITY}_rtl.vhd]" in core
+    entity = (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
+    assert f"entity {ENTITY} is" in entity and "DO NOT EDIT" in entity
+    architecture = (folder / "rtl" / f"{ENTITY}_rtl.vhd").read_text()
+    assert f"architecture rtl of {ENTITY} is" in architecture
+
+
+def test_the_entity_follows_the_model_and_the_rest_is_kept(project):
+    scaffold_ip(project, IP)
+    folder = ip_folder(project)
+    architecture = folder / "rtl" / f"{ENTITY}_rtl.vhd"
+    architecture.write_text("-- the designer's own\n")
+    add_ip_port(project, "rst_b")
+    assert scaffold_ip(project, IP) == 0
+    assert "rst_b" in (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
+    assert architecture.read_text() == "-- the designer's own\n"
+
+
+def test_a_design_part_def_is_not_an_ip(project, capsys):
+    assert scaffold_ip(project, TOP) == 1
+    assert "is not an IP" in capsys.readouterr().err
+
+
+def test_a_user_ip_is_skipped(project, capsys):
+    design = project / "design"
+    docs = read_model_files([design, project / "ip"])
+    args = {"name": "SPI_OLD", "folder": str(project / "ip"), "hasHdl": True}
+    result = ops.run(ops.Model(docs), "create_ip", args)
+    Path(result.data["file"]).parent.mkdir(parents=True)
+    write_model_file(result.data["file"], docs[result.data["file"]])
+    assert scaffold_ip(project, "SPI_OLD") == 0
+    assert "skipped: a UserIp IP" in capsys.readouterr().out
+    assert not list((project / "ip" / "spi_old").glob("*.core"))
+
+
+# ---------------------------------------------------------------- ha scaffold
+
+
+def test_the_design_depends_on_the_ip_s_core(project):
+    scaffold_ip(project)
+    assert scaffold_design(project) == 0
+    ws = project / "ws"
+    assert not (ws / "components" / ENTITY).exists(), "nothing for the IP in the design"
+    top_core = (ws / "fpga" / "drone_fpga" / "gen" / "drone_fpga.core").read_text()
+    assert f"acme:ip:{ENTITY}" in top_core
+    top_vhdl = (ws / "fpga" / "drone_fpga" / "gen" / "drone_fpga.vhd").read_text()
+    assert f"entity {ENTITY}_lib.{ENTITY}" in top_vhdl
+    assert f"[library.{ENTITY}]" in (ws / "fusesoc.conf").read_text()
+
+
+def test_an_ip_without_a_core_says_to_run_scaffold_ip(project, capsys):
+    assert scaffold_design(project) == 1
+    assert f"run `ha scaffold-ip {IP}`" in capsys.readouterr().out
+    assert not (project / "ws" / "components" / ENTITY).exists()
+
+
+def test_an_ip_whose_entity_is_out_of_date_is_reported(project, capsys):
+    scaffold_ip(project)
+    add_ip_port(project, "rst_b")
+    assert scaffold_design(project) == 1
+    assert "its entity is out of date" in capsys.readouterr().out

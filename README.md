@@ -37,6 +37,7 @@ commands, activate it:
     ha gen sysml $SP --out gen/sysml              # SysML v2 text (for SysON)
 
     cd examples/wifi_router && ha scaffold        # settings from its ha.toml; workspace in ws/wifi
+    ha scaffold-ip                                # each IP's core, entity and architecture, in its folder
     ha report resources                           # estimates rolled up, against the target device
     ha report devices                             # the design on every device of its family
     ha report actions                             # what the FPGA does, step by step
