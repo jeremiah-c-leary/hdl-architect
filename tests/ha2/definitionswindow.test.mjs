@@ -279,3 +279,61 @@ test("Delete deletes an unused part def; what it performed is then unused", asyn
   await select("DesignItems::Forward");
   assert.ok((await detailButtons()).includes("Delete"));
 });
+
+test("an IP's part def: Kind read only (changed in IP mode), and no Open…", async () => {
+  await select("SpiIp::SPI_MASTER");
+  assert.match(
+    await E(
+      page,
+      "document.querySelector('#pkDetail [data-option=Kind]').textContent",
+    ),
+    /Rtl +\(changed in IP mode\)/,
+  );
+  assert.equal(
+    await E(
+      page,
+      "document.querySelectorAll('#pkDetail [data-option=Kind] input').length",
+    ),
+    0,
+  );
+  assert.ok(!(await detailButtons()).includes("Open…"));
+});
+
+test("an IP's part def out of IP mode: every tab read only, saying where it changes", async () => {
+  await E(page, "openPartDef(keyFor('SpiIp::SPI_MASTER'), 'ports')");
+  assert.match(
+    await E(page, "document.querySelector('#paBody .pa-locked').textContent"),
+    /is an IP: change it in IP mode: read only here/,
+  );
+  assert.equal(
+    await E(
+      page,
+      "document.querySelectorAll('#paBody :is(button, input, select, textarea):enabled').length",
+    ),
+    0,
+  );
+  await E(page, "document.querySelector('#paTabs [data-tab=partDef]').click()");
+  assert.equal(
+    await E(page, "document.querySelectorAll('#paBody input:enabled').length"),
+    0,
+  );
+  await E(page, "closePartActions()");
+});
+
+// The user, 2026-12-06: "I was able to update the estimates for the
+// axi4lite_crossbar_s1_m3 from the part usage." The Attributes tab fills in
+// when the estimates come back from the server, after the tab is drawn.
+test("an IP's estimates are read only too, once they have loaded", async () => {
+  await E(page, "openPartDef(keyFor('SpiIp::SPI_MASTER'), 'attributes')");
+  await page.waitForFunction(
+    "document.querySelectorAll('#paBody .pa-estimates input').length > 0",
+  );
+  assert.equal(
+    await E(
+      page,
+      "document.querySelectorAll('#paBody .pa-estimates :is(input, button, select):enabled').length",
+    ),
+    0,
+  );
+  await E(page, "closePartActions()");
+});

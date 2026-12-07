@@ -105,7 +105,7 @@ const itemsTabRows = () =>
   );
 
 test("an IP's Items tab: its own, the library's and the design's, each with its level", async () => {
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'items')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'items')");
   const rows = await itemsTabRows();
   const shown = rows.map((row) => row.slice(0, 3));
   assert.deepEqual(
@@ -163,7 +163,7 @@ const placeChoices = () =>
   );
 
 test("+ Item def in an IP: a kind of SpiWrite, belonging to the IP", async () => {
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'items')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'items')");
   await E(page, "document.getElementById('paAddItemDef').click()");
   await page.waitForSelector("dialog[open] input");
   assert.deepEqual(await placeChoices(), [
@@ -223,7 +223,7 @@ test("+ Item def in a design part def offers only the design", async () => {
 
 /** Open the SPI IP's Port defs tab and press + Port def. */
 async function askForPortDef() {
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'portDefs')");
   await E(page, "document.getElementById('paAddPortDef').click()");
   await page.waitForSelector("dialog[open] button");
 }
@@ -293,7 +293,7 @@ test("+ Port def: a protocol of its own, belonging to the IP", async () => {
 });
 
 test("the Port defs tab shows the library's port def, read only, with Specialize… and its warning", async () => {
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'portDefs')");
   const group = '#partActionsView [data-port-def="Spi4WireController"]';
   const heading = await E(
     page,
@@ -320,7 +320,7 @@ test("the Port defs tab shows the library's port def, read only, with Specialize
 });
 
 test("the Ports tab shows the settings each port gives; Port defs no longer does", async () => {
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'ports')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'ports')");
   const settings = await E(
     page,
     `Object.fromEntries([...document.querySelectorAll('#partActionsView tr[data-port]')]
@@ -331,7 +331,7 @@ test("the Ports tab shows the settings each port gives; Port defs no longer does
     rst: "(defaults)",
     spi: "",
   });
-  await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'portDefs')");
+  await E(page, "openPartActions(null, 'SPI_MASTER', 'portDefs')");
   const headings = await E(
     page,
     "[...document.querySelectorAll('#partActionsView th')].map((th) => th.textContent)",

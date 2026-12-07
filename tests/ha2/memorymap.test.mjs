@@ -168,7 +168,7 @@ test("the menus: a root port's values, a crossbar's windows", async () => {
   const crossbarBox = (part) =>
     E(
       page,
-      `(openPartActions('${part}', partType('${TOP}', '${part}'), 'general'), document.getElementById('paCrossbar').checked)`,
+      `(openPartDef(partType('${TOP}', '${part}'), 'partDef'), document.getElementById('paCrossbar').checked)`,
     );
   assert.equal(await crossbarBox("crossbar"), true);
   assert.equal(await crossbarBox("csr"), false);

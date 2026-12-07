@@ -1,7 +1,11 @@
-// HA 2: the General tab of the part def window (partactionswindow.js; the
-// user, 2026-12-06: "General tab first, remove the right-click entries. The
-// user should always know they can go to the window to find what they
-// want."). The part def's own settings, each for every instance:
+// HA 2: the Part def and Part usage tabs of the part def window
+// (partactionswindow.js; the user, 2026-12-06: "maybe we should have a
+// [Part def] tab"; "the rule is you can change the part def if it is within
+// your scope").
+//
+// Part def, first: the part def's own settings, for every part usage of it.
+// Editable when it is in scope (the design's; an IP's in IP mode), else
+// read only, saying where it is changed:
 //
 //   Name         SPI_MASTER_3WIRE                         [Rename…]
 //   Description  [3-wire SPI master for external device registers ]
@@ -9,10 +13,12 @@
 //   Crossbar     [ ] its manager ports get memory map windows
 //   Package      SpiMaster3wireIp · IP
 //
-// Its estimate has a tab of its own (partestimatetab.js: one per family).
+// Part usage, last, only when the window was opened on a part: that part's
+// own name (Rename… renames this part only) and description.
 //
-// What belongs to one part usage (its name, Change definition…, Delete, a
-// crossbar's memory map windows) stays on the part's right-click menu.
+//   Part usage   axi4lite_crossbar_s1_m3_2                [Rename…]
+//   Description  [crossbar on FPD_CSR_2                          ]
+//
 // Every change is one operation, one undo step.
 import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
@@ -34,20 +40,71 @@ export function kindsAvailable() {
 }
 
 /**
- * The tab for part def `def`. `context` = {renamed(newName)}: called after
- * Rename…, so the window follows the part def to its new name.
+ * The Part def tab, `view` = {part, def, sheet, ip}. `context` =
+ * {renamed(newName)}: called after Rename…, so the window follows.
  */
-export function generalTable(def, context) {
+export function partDefTable(view, context) {
+  return tableOf(partDefRows(view, context));
+}
+
+/** The Part usage tab. `context` = {partRenamed(newName)}. */
+export function partUsageTable(view, context) {
+  return tableOf(usageRows(view, context));
+}
+
+function tableOf(rows) {
   const table = dom.element("table", "pa-table pa-general");
+  for (const row of rows) table.append(row);
+  return table;
+}
+
+function usageRows(view, context) {
+  if (!usageOf(view)) return [settingRow("Part usage", gone(view))];
+  return [
+    settingRow("Part usage", usageNameCell(view, context)),
+    settingRow("Description", usageDescriptionCell(view)),
+  ];
+}
+
+function partDefRows(view, context) {
+  if (!isInScope(view)) return readOnlyRows(view.def);
+  const def = view.def;
+  return [
+    settingRow("Name", nameCell(def, context)),
+    settingRow("Description", descriptionCell(def)),
+    settingRow("Kind", kindCell(def)),
+    ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
+    settingRow("Package", packageCell(def)),
+  ];
+}
+
+/** The part def is in scope (it may be changed here): the design's, or an
+ * IP's in IP mode; never the library's. */
+export function isInScope(view) {
+  if (view.ip) return true;
+  return levelOf(view.def) === "Design";
+}
+
+/** Where an out-of-scope part def is changed, for its tabs' notice. */
+export function whyOutOfScope(def) {
+  if (levelOf(def) === "IP") return "is an IP: change it in IP mode";
+  return "is in the library";
+}
+
+function levelOf(def) {
+  return model.levelOfDefinition(model.keyFor(def));
+}
+
+/** The part def, read only: its name, description, kind, crossbar, package. */
+function readOnlyRows(def) {
   const rows = [
-    ["Name", nameCell(def, context)],
-    ["Description", descriptionCell(def)],
-    ["Kind", kindCell(def)],
-    ...crossbarRows(def),
+    ["Name", dom.element("b", "", def)],
+    ["Description", dom.element("span", "", model.partDef(def).doc || "")],
+    ["Kind", dom.element("span", "", model.kindOf(def) || "")],
+    ...crossbarTextRows(def),
     ["Package", packageCell(def)],
   ];
-  for (const [label, cell] of rows) table.append(settingRow(label, cell));
-  return table;
+  return rows.map(([label, cell]) => settingRow(label, cell));
 }
 
 /** A General tab has nothing to fix. */
@@ -62,6 +119,62 @@ function settingRow(label, content) {
   cell.append(content);
   row.append(dom.element("th", "", label), cell);
   return row;
+}
+
+// ------------------------------------------------------------------ the part usage
+
+function usageNameCell(view, context) {
+  const cell = dom.element("span");
+  const rename = dom.button(
+    "Rename…",
+    `Rename this part (${view.part}) only; its wires follow`,
+    () => askAndRenamePart(view, context),
+  );
+  cell.append(dom.element("b", "", view.part), " ", rename);
+  return cell;
+}
+
+async function askAndRenamePart(view, context) {
+  const name = dialogs.askName("Part name", view.part);
+  if (!name || name === view.part) return;
+  if (model.partsOf(view.sheet).some((part) => part.name === name)) {
+    alert(`${view.sheet} already has a part called ${name}.`);
+    return;
+  }
+  const done = await edits.renamePart(view.sheet, view.part, name);
+  if (done) context.partRenamed(name);
+}
+
+function usageDescriptionCell(view) {
+  const field = dom.element("textarea", "pa-description");
+  field.rows = 2;
+  field.placeholder = "what this part does here, in a line or two";
+  field.value = usageOf(view).doc || "";
+  field.onchange = () => saveUsageDescription(view, field.value);
+  return field;
+}
+
+function usageOf(view) {
+  return model.partsOf(view.sheet).find((part) => part.name === view.part);
+}
+
+/** The part was renamed or deleted elsewhere (undo, the right-click menu). */
+function gone(view) {
+  return dom.element(
+    "span",
+    "hint-s",
+    `${view.part} is no longer on ${view.sheet}: close this window and open the part again.`,
+  );
+}
+
+function saveUsageDescription(view, text) {
+  const doc = text.trim();
+  if ((usageOf(view).doc || "") === doc) return;
+  store.applyOp("set_part_doc", {
+    sheet: view.sheet,
+    part: view.part,
+    text: doc,
+  });
 }
 
 // ------------------------------------------------------------------ Name
@@ -105,20 +218,22 @@ function saveDescription(def, text) {
 
 // ------------------------------------------------------------------ Kind
 
-function kindCell(def) {
+/** Kind as a choice of the model's kinds; `group` names the radio group
+ * (each window has its own). */
+export function kindCell(def, group = "paKind") {
   const cell = dom.element("span", "pa-kinds-choice");
   const current = model.kindOf(def);
   for (const kind of kindsAvailable())
-    cell.append(kindChoice(def, kind, kind === current));
+    cell.append(kindChoice(def, kind, { group, isCurrent: kind === current }));
   if (!cell.childElementCount)
     cell.append("No kinds in the model (part defs named Rtl, VendorIp, ...)");
   return cell;
 }
 
-function kindChoice(def, kind, isCurrent) {
+function kindChoice(def, kind, choice) {
   const radio = dom.element("input");
-  Object.assign(radio, { type: "radio", name: "paKind", value: kind });
-  radio.checked = isCurrent;
+  Object.assign(radio, { type: "radio", name: choice.group, value: kind });
+  radio.checked = choice.isCurrent;
   radio.onchange = () => edits.setKind(def, kind);
   const label = dom.element("label", "pa-choice");
   label.append(radio, ` ${kind}`);
@@ -127,16 +242,30 @@ function kindChoice(def, kind, isCurrent) {
 
 // ------------------------------------------------------------------ Crossbar
 
+/** Crossbar, read only: "yes: …" or "no". */
+export function crossbarTextRows(def) {
+  if (!addresses.canMarkCrossbars()) return [];
+  const text = addresses.isCrossbar(def)
+    ? "yes: its manager ports get memory map windows"
+    : "no";
+  return [["Crossbar", dom.element("span", "", text)]];
+}
+
+/** True when the model has the Crossbar part def (Crossbar can be shown). */
+export function hasCrossbars() {
+  return addresses.canMarkCrossbars();
+}
+
 /** [Crossbar] when the model has the Crossbar part def; else nothing. */
 function crossbarRows(def) {
   if (!addresses.canMarkCrossbars()) return [];
   return [["Crossbar", crossbarCell(def)]];
 }
 
-function crossbarCell(def) {
+export function crossbarCell(def, id = "paCrossbar") {
   const box = dom.element("input");
   box.type = "checkbox";
-  box.id = "paCrossbar";
+  box.id = id;
   box.checked = addresses.isCrossbar(def);
   box.onchange = () => edits.setCrossbar(def, box.checked);
   const label = dom.element("label", "pa-choice");

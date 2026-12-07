@@ -1,6 +1,7 @@
-// The General tab of the part def window (partgeneraltab.js; the user,
-// 2026-12-06): the part def's own settings, moved off the part's
-// right-click menu. Each saves at once, for every instance.
+// The Part def and Part usage tabs of the part def window
+// (partgeneraltab.js; the user, 2026-12-06): Part def first, the part
+// def's own settings for every part usage; Part usage last, only on a
+// part, that part's own name and description. Each saves at once.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { after, before, test } from "node:test";
@@ -26,8 +27,8 @@ after(async () => {
 
 const PART = "temp_if";
 const defOf = () => E(page, `partType('${TOP}', '${PART}')`);
-const openGeneral = async () =>
-  E(page, `openPartActions('${PART}', '${await defOf()}', 'general')`);
+const openGeneral = async (tab) =>
+  E(page, `openPartActions('${PART}', '${await defOf()}', '${tab}')`);
 const setting = (name) =>
   `document.querySelector('#paBody tr[data-setting="${name}"]')`;
 
@@ -49,35 +50,90 @@ async function partDefOnDisk(name) {
   return null;
 }
 
-test("General is the first tab, and lists the part def's settings", async () => {
-  await openGeneral();
-  assert.equal(
-    await E(page, "document.querySelector('#paTabs .pk-tab').dataset.tab"),
-    "general",
+const tabKeys = () =>
+  E(
+    page,
+    "[...document.querySelectorAll('#paTabs .pk-tab')].map((b) => b.dataset.tab)",
   );
-  const names = await E(
+const settings = () =>
+  E(
     page,
     "[...document.querySelectorAll('#paBody tr[data-setting]')].map((row) => row.dataset.setting)",
   );
+
+test("on a part: Part def first, its tabs, then Part usage last", async () => {
+  await openGeneral("partDef");
+  assert.deepEqual(await tabKeys(), [
+    "partDef",
+    "attributes",
+    "items",
+    "portDefs",
+    "ports",
+    "actionDefs",
+    "actions",
+    "partUsage",
+  ]);
   for (const name of ["Name", "Description", "Kind", "Package"])
-    assert.ok(names.includes(name), `${name} on General`);
+    assert.ok((await settings()).includes(name), `${name} on Part def`);
 });
 
-test("Description saves when the field is left", async () => {
+test("on the part def itself, there is no Part usage tab", async () => {
+  await E(page, `openPartDef('${await defOf()}', 'partUsage')`);
+  const keys = await tabKeys();
+  assert.ok(!keys.includes("partUsage"));
+  assert.notEqual(
+    await E(page, "document.querySelector('#paTabs .pk-open').dataset.tab"),
+    "partUsage",
+    "asked for Part usage: opens on the first tab to fix instead",
+  );
+});
+
+test("Part usage: this part's own name and description", async () => {
+  await openGeneral("partUsage");
+  assert.deepEqual(await settings(), ["Part usage", "Description"]);
+});
+
+test("Part usage's Description is the part's own, not the part def's", async () => {
   const def = await defOf();
+  const defDoc = (await partDefOnDisk(def)).doc;
+  await openGeneral("partUsage");
   await E(
     page,
-    `(() => { const field = ${setting("Description")}.querySelector('textarea'); field.value = 'the temperature sensor interface'; field.dispatchEvent(new Event('change')); })()`,
+    `(() => { const field = ${setting("Description")}.querySelector('textarea'); field.value = 'the board temperature sensor'; field.dispatchEvent(new Event('change')); })()`,
   );
   await saved(page);
-  assert.equal(
-    (await partDefOnDisk(def)).doc,
-    "the temperature sensor interface",
-  );
+  const top = await partDefOnDisk(TOP);
+  const part = top.parts.find((each) => each.name === PART);
+  assert.equal(part.doc, "the board temperature sensor");
+  assert.equal((await partDefOnDisk(def)).doc, defDoc, "not the part def's");
 });
 
-test("Kind is a choice of the model's kinds; picking one changes the part def", async () => {
+test("Part usage's Rename… renames this part only, and the window follows it", async () => {
   const def = await defOf();
+  await openGeneral("partUsage");
+  await E(page, "window.prompt = () => 'temp_if_renamed'");
+  await E(
+    page,
+    `[...${setting("Part usage")}.querySelectorAll('button')].find((b) => b.textContent === 'Rename…').click()`,
+  );
+  await saved(page);
+  await waitFor(
+    async () =>
+      (await E(
+        page,
+        `${setting("Part usage")}.querySelector('b').textContent`,
+      )) === "temp_if_renamed",
+    "the window shows the new name",
+  );
+  assert.equal(await E(page, `partType('${TOP}', 'temp_if_renamed')`), def);
+  await E(page, "undo()");
+  await saved(page);
+  await E(page, "closePartActions()");
+});
+
+test("Part def: Kind is a choice; picking one changes the part def", async () => {
+  const def = await defOf();
+  await openGeneral("partDef");
   const kinds = await E(
     page,
     `[...${setting("Kind")}.querySelectorAll('input')].map((radio) => radio.value)`,
@@ -93,8 +149,23 @@ test("Kind is a choice of the model's kinds; picking one changes the part def", 
   await saved(page);
 });
 
-test("Rename… renames the part def, and the window follows it", async () => {
+test("Part def: Description is the part def's", async () => {
   const def = await defOf();
+  await openGeneral("partDef");
+  await E(
+    page,
+    `(() => { const field = ${setting("Description")}.querySelector('textarea'); field.value = 'the temperature sensor interface'; field.dispatchEvent(new Event('change')); })()`,
+  );
+  await saved(page);
+  assert.equal(
+    (await partDefOnDisk(def)).doc,
+    "the temperature sensor interface",
+  );
+});
+
+test("Part def: Rename… renames it, and the window follows it", async () => {
+  const def = await defOf();
+  await openGeneral("partDef");
   await E(page, `window.prompt = () => '${def}_renamed'`);
   await E(
     page,

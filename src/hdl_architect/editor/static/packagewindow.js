@@ -35,11 +35,21 @@ const view = {
 // ------------------------------------------------------------------ open and close
 
 /** Open the window on the first definition with something to fix. */
-export async function openPackageWindow() {
+export function openPackageWindow() {
+  return openOn(null);
+}
+
+/** Open the window on one definition (its qualified name): a part's
+ * [Edit part def…] (the user, 2026-12-06). */
+export function openPackageWindowOn(qualified) {
+  return openOn(qualified);
+}
+
+async function openOn(qualified) {
   svg.$("packageView").hidden = false;
   drawTools();
   await refresh();
-  view.selected = firstToFix() || view.selected;
+  view.selected = qualified || firstToFix() || view.selected;
   openUpTo(view.selected);
   drawWindow();
   focusSelected();
@@ -53,7 +63,7 @@ function isOpen() {
   return !svg.$("packageView").hidden;
 }
 
-svg.$("packageBtn").onclick = openPackageWindow;
+svg.$("packageBtn").onclick = () => openPackageWindow();
 svg.$("pkClose").onclick = closePackageWindow;
 document.addEventListener("keydown", (event) => {
   if (event.key !== "Escape" || !isOpen()) return;
