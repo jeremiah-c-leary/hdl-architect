@@ -8,9 +8,13 @@
 // are on the General tab of its window, Open X… (the user, 2026-12-06:
 // "The user should always know they can go to the window to find what
 // they want").
+//
+// Trimmed 2026-12-07 (the user): no "Open its sheet" (double-click opens a
+// subsystem's sheet), no Move one column (the mouse does it), no Rename
+// instance and no Change definition (both on the Part usage tab); "Open
+// X…" is "Properties…".
 import * as addressDialogs from "./addressdialogs.js";
 import * as addresses from "./addresses.js";
-import * as dialogs from "./dialogs.js";
 import * as edits from "./edits.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
@@ -22,10 +26,8 @@ export function partMenu(event, sheet, part) {
   const position = { x: event.clientX, y: event.clientY };
   menus.menu(position.x, position.y, [
     { head: `${component.part} : ${component.def}` },
-    ...openEntries(component),
-    ...moveEntries(component),
-    { sep: true },
-    ...usageEntries(component, position),
+    propertiesEntry(component),
+    flipEntry(component),
     ...windowsEntries(component),
     { sep: true },
     deleteEntry(component),
@@ -34,50 +36,21 @@ export function partMenu(event, sheet, part) {
 
 // ------------------------------------------------------------------ the groups
 
-/** Open its sheet, or its window (its part def's settings, ports and actions). */
-function openEntries(component) {
+/** Its window: its part def's tabs, then this part usage's. */
+function propertiesEntry(component) {
   const { part, def } = component;
-  return [
-    { label: "Open its sheet", act: () => interaction.openSheet(def) },
-    {
-      label: `Open ${def}…  (its settings, ports and actions)`,
-      act: () => partActionsWindow.openPartActions(part, def),
-    },
-  ];
+  return {
+    label: "Properties…",
+    act: () => partActionsWindow.openPartActions(part, def),
+  };
 }
 
-/** Move it on this sheet. */
-function moveEntries(component) {
+function flipEntry(component) {
   const { sheet, part } = component;
-  return [
-    {
-      label: "Flip: swap its ports' sides  (F)",
-      act: () => edits.flipComponent(sheet, part),
-    },
-    {
-      label: "Move one column left  (Ctrl+←)",
-      act: () => edits.moveColumn(sheet, part, -1),
-    },
-    {
-      label: "Move one column right (Ctrl+→)",
-      act: () => edits.moveColumn(sheet, part, +1),
-    },
-  ];
-}
-
-/** This part usage's own: its name and which part def it is. */
-function usageEntries(component, position) {
-  const { sheet, part } = component;
-  return [
-    {
-      label: "Rename instance…",
-      act: () => askAndRenamePart(sheet, part),
-    },
-    {
-      label: "Change definition…",
-      act: () => changeDefinitionMenu(component, position),
-    },
-  ];
+  return {
+    label: "Flip: swap its ports' sides  (F)",
+    act: () => edits.flipComponent(sheet, part),
+  };
 }
 
 /** A crossbar's memory map windows: on this part's connections, so here. */
@@ -101,28 +74,20 @@ function deleteEntry(component) {
   };
 }
 
-// ------------------------------------------------------------------ what they ask
+// ------------------------------------------------------------------ double-click
 
-function askAndRenamePart(sheet, part) {
-  const name = dialogs.askName("Instance name", part);
-  if (name && name !== part) edits.renamePart(sheet, part, name);
+/**
+ * Double-click a part: a subsystem (anything drawn as a sheet) opens its
+ * sheet; any other part opens its Properties window.
+ */
+export function openOnDoubleClick(sheet, part) {
+  const def = model.partType(sheet, part);
+  if (model.isSheet(def)) interaction.openSheet(def);
+  else partActionsWindow.openPartActions(part, def);
 }
 
-/** Make the part an instance of another part def. */
-function changeDefinitionMenu(component, position) {
-  const { sheet, part, def } = component;
-  const entries = [{ head: `Type of ${part}` }];
-  for (const name of model.instantiablePartDefNames()) {
-    if (name === sheet) continue;
-    entries.push({
-      label: ticked(name, name === def),
-      act: () => edits.setPartDef(sheet, part, name),
-    });
-  }
-  menus.menu(position.x, position.y, entries);
-}
-
-/** "✓ name" for the current choice. */
-export function ticked(name, isCurrent) {
-  return isCurrent ? `✓ ${name}` : name;
+/** What double-clicking part def `def`'s part does, for its tooltip. */
+export function doubleClickHint(def) {
+  if (model.isSheet(def)) return "Double-click to open its sheet.";
+  return "Double-click for its properties.";
 }

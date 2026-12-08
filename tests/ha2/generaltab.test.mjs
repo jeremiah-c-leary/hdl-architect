@@ -88,9 +88,48 @@ test("on the part def itself, there is no Part usage tab", async () => {
   );
 });
 
-test("Part usage: this part's own name and description", async () => {
+test("Part usage: this part's own name, definition and description", async () => {
   await openGeneral("partUsage");
-  assert.deepEqual(await settings(), ["Part usage", "Description"]);
+  assert.deepEqual(await settings(), [
+    "Part usage",
+    "Definition",
+    "Description",
+  ]);
+});
+
+// The user, 2026-12-07: moved here from the part's right-click menu.
+test("Part usage's Change definition… makes it another part def's part, and the window follows", async () => {
+  const def = await defOf();
+  await openGeneral("partUsage");
+  await E(
+    page,
+    `[...${setting("Definition")}.querySelectorAll('button')].find((b) => b.textContent === 'Change definition…').click()`,
+  );
+  const menu = await E(page, "document.getElementById('menu').innerText");
+  assert.match(menu, /Type of temp_if/);
+  assert.match(menu, new RegExp(`✓ ${def}`), "the current one is ticked");
+  const other = await E(
+    page,
+    `instantiablePartDefNames().find((name) => name !== '${def}' && name !== '${TOP}')`,
+  );
+  await E(
+    page,
+    `[...document.querySelectorAll('#menu .mi')].find((row) => row.textContent === '${other}').click()`,
+  );
+  await saved(page);
+  assert.equal(await defOf(), other);
+  await waitFor(
+    async () =>
+      (await E(
+        page,
+        `${setting("Definition")}.querySelector('b').textContent`,
+      )) === other,
+    "the window shows the new part def",
+  );
+  await E(page, "undo()");
+  await saved(page);
+  assert.equal(await defOf(), def);
+  await E(page, "closePartActions()");
 });
 
 test("Part usage's Description is the part's own, not the part def's", async () => {

@@ -75,7 +75,7 @@ with no model files, so it never overwrites anything. From a terminal:
   shorter than its ports need). Dragging the top down past a port pushes the
   port down, and the wire's other end follows it.
 - **Move:** drag components up and down and between columns (or select one
-  and press Ctrl+← / Ctrl+→, or right-click, Move one column); drag a port
+  and press Ctrl+← / Ctrl+→); drag a port
   along its side (it stays inside its block: resize the block to make room); right-click a port, "Move to the other side".
 - **Flip a component:** select it and press F (or right-click, Flip): all
   its ports swap sides.
@@ -91,11 +91,14 @@ with no model files, so it never overwrites anything. From a terminal:
   usage starts from; changing it later, e.g. in the IP's drawing, leaves
   existing part usages alone. A part def's own sheet edge has its own
   sides too.
+- **Open:** double-click a subsystem (anything drawn as a sheet) to open
+  its sheet; double-click any other component for its Properties window.
 - **Rename / delete:** right-click a component, port or wire. Delete
-  removes the selected component. A component's menu has only what is this
-  part usage's (Rename instance…, Change definition…, Delete) or the
-  drawing's. Its window (Open …) has a tab per element: the part def's
-  tabs first, then **Part usage** with the part's own name and
+  removes the selected component. A component's menu has only
+  Properties…, Flip, Memory map windows… (a crossbar's) and Delete (the
+  user, 2026-12-07); rename a part, or change which part def it is
+  (Change definition…), on its Part usage tab. Its window (Properties…) has a tab per element: the part def's
+  tabs first, then **Part usage** with the part's own name, definition and
   description (the user, 2026-12-06: "the rule is you can change the part
   def if it is within your scope").
 - **Navigate:** double-click a component to open its sheet; the breadcrumb

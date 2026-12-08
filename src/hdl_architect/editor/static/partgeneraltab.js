@@ -14,9 +14,12 @@
 //   Package      SpiMaster3wireIp · IP
 //
 // Part usage, last, only when the window was opened on a part: that part's
-// own name (Rename… renames this part only) and description.
+// own name (Rename… renames this part only), which part def it is (in SysML
+// part of the usage: `part x : Def`; moved here from the right-click menu,
+// the user, 2026-12-07) and description.
 //
 //   Part usage   axi4lite_crossbar_s1_m3_2                [Rename…]
+//   Definition   AXI4LITE_CROSSBAR_S1_M3       [Change definition…]
 //   Description  [crossbar on FPD_CSR_2                          ]
 //
 // Every change is one operation, one undo step.
@@ -24,6 +27,7 @@ import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
+import * as menus from "./menus.js";
 import * as model from "./model.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -47,7 +51,10 @@ export function partDefTable(view, context) {
   return tableOf(partDefRows(view, context));
 }
 
-/** The Part usage tab. `context` = {partRenamed(newName)}. */
+/**
+ * The Part usage tab. `context` = {partRenamed(newName),
+ * definitionChanged(newDef)}.
+ */
 export function partUsageTable(view, context) {
   return tableOf(usageRows(view, context));
 }
@@ -62,6 +69,7 @@ function usageRows(view, context) {
   if (!usageOf(view)) return [settingRow("Part usage", gone(view))];
   return [
     settingRow("Part usage", usageNameCell(view, context)),
+    settingRow("Definition", usageDefinitionCell(view, context)),
     settingRow("Description", usageDescriptionCell(view)),
   ];
 }
@@ -143,6 +151,42 @@ async function askAndRenamePart(view, context) {
   }
   const done = await edits.renamePart(view.sheet, view.part, name);
   if (done) context.partRenamed(name);
+}
+
+function usageDefinitionCell(view, context) {
+  const cell = dom.element("span");
+  const change = dom.button(
+    "Change definition…",
+    `Make ${view.part} a part of another part def; its wires stay where the port names match`,
+    () => changeDefinitionMenu(view, context, change),
+  );
+  cell.append(dom.element("b", "", view.def), " ", change);
+  return cell;
+}
+
+/** The part defs it could be, under the button; the current one ticked. */
+function changeDefinitionMenu(view, context, button) {
+  const entries = [{ head: `Type of ${view.part}` }];
+  for (const name of model.instantiablePartDefNames()) {
+    if (name === view.sheet) continue;
+    entries.push({
+      label: ticked(name, name === view.def),
+      act: () => changeDefinition(view, context, name),
+    });
+  }
+  const place = button.getBoundingClientRect();
+  menus.menu(place.left, place.bottom, entries);
+}
+
+async function changeDefinition(view, context, def) {
+  if (def === view.def) return;
+  const done = await edits.setPartDef(view.sheet, view.part, def);
+  if (done) context.definitionChanged(def);
+}
+
+/** "✓ name" for the current choice. */
+function ticked(name, isCurrent) {
+  return isCurrent ? `✓ ${name}` : name;
 }
 
 function usageDescriptionCell(view) {
