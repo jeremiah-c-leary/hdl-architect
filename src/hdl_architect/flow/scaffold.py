@@ -41,6 +41,7 @@ import argparse
 import os
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
@@ -170,7 +171,23 @@ def logical_name(core: dict) -> str | None:
     return None
 
 
-def main(argv=None) -> int:
+# ---------------------------------------------------------------- settings
+
+
+@dataclass
+class Settings:
+    """Where the model, workspace and templates are: ha.toml, then options."""
+
+    paths: list
+    top: str
+    workspace: Path
+    templates: Path
+    project: str | None
+    ip_paths: list
+    file: Path | None  # the ha.toml they came from
+
+
+def parse_args(argv) -> argparse.Namespace:
     ap = argparse.ArgumentParser(
         prog="ha scaffold",
         description="Create or update a workspace from the model and team Copier "
@@ -188,225 +205,374 @@ def main(argv=None) -> int:
     ap.add_argument("--ws", help="workspace directory")
     ap.add_argument("--templates", help="Copier templates directory")
     ap.add_argument("--project", help="project name, used by the first scaffold")
-    args = ap.parse_args(argv)
+    return ap.parse_args(argv)
+
+
+def chosen_settings(args, cfg: dict) -> dict:
+    """Each setting: the option if given, else ha.toml's."""
+    model, scaffold = cfg.get("model", {}), cfg.get("scaffold", {})
+    return {
+        "paths": args.path or model.get("paths"),
+        "top": args.top or model.get("top"),
+        "workspace": args.ws or scaffold.get("workspace"),
+        "templates": args.templates or scaffold.get("templates"),
+        "project": args.project or scaffold.get("project"),
+    }
+
+
+REQUIRED = {
+    "paths": "[model] paths / --path",
+    "top": "[model] top / --top",
+    "workspace": "[scaffold] workspace / --ws",
+    "templates": "[scaffold] templates / --templates",
+}
+
+
+def missing_settings(chosen: dict) -> list[str]:
+    return [where for key, where in REQUIRED.items() if not chosen[key]]
+
+
+def report_missing_settings(missing: list[str], cfg_file) -> None:
+    where = f"in {cfg_file}" if cfg_file else "(no ha.toml found here or above)"
+    print(f"error: missing {', '.join(missing)} {where}", file=sys.stderr)
+
+
+def load_settings(args) -> Settings | int:
+    """The settings, or the exit code after saying what is wrong."""
     try:
         cfg, cfg_file = config.load(args.config)
     except ModelError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    model, sc = cfg.get("model", {}), cfg.get("scaffold", {})
-    paths = args.path or model.get("paths")
-    top_name = args.top or model.get("top")
-    ws_dir = args.ws or sc.get("workspace")
-    tpl_dir = args.templates or sc.get("templates")
-    project = args.project or sc.get("project")
-    ip_paths = cfg.get("ip", {}).get("paths", [])
-    missing = [
-        n
-        for n, v in (
-            ("[model] paths / --path", paths),
-            ("[model] top / --top", top_name),
-            ("[scaffold] workspace / --ws", ws_dir),
-            ("[scaffold] templates / --templates", tpl_dir),
-        )
-        if not v
-    ]
+    chosen = chosen_settings(args, cfg)
+    missing = missing_settings(chosen)
     if missing:
-        where = f"in {cfg_file}" if cfg_file else "(no ha.toml found here or above)"
-        print(f"error: missing {', '.join(missing)} {where}", file=sys.stderr)
+        report_missing_settings(missing, cfg_file)
         return 2
-    if cfg_file:
-        print(f"settings: {cfg_file}")
-    ws, tpl = Path(ws_dir), Path(tpl_dir).resolve()
+    return Settings(
+        paths=chosen["paths"],
+        top=chosen["top"],
+        workspace=Path(chosen["workspace"]),
+        templates=Path(chosen["templates"]).resolve(),
+        project=chosen["project"],
+        ip_paths=cfg.get("ip", {}).get("paths", []),
+        file=cfg_file,
+    )
 
+
+# ---------------------------------------------------------------- one run
+
+
+@dataclass
+class Run:
+    """One scaffold run: the settings, the project's answers, the cores found
+    or written so far, and what is reported at the end."""
+
+    settings: Settings
+    top: Instance
+    answers: dict  # the project template's answers (.copier-answers.yml)
+    cores: dict  # vendor:library:name -> (core file, core)
+    ip_cores: dict = field(default_factory=dict)  # an IP part's identity -> core
+    status: list = field(default_factory=list)  # (definition, kind, folder, what)
+    problems: list = field(default_factory=list)
+    notes: list = field(default_factory=list)
+
+    @property
+    def ws(self) -> Path:
+        return self.settings.workspace
+
+    @property
+    def tpl(self) -> Path:
+        return self.settings.templates
+
+    @property
+    def vendor(self) -> str:
+        return self.answers["vendor"]
+
+    @property
+    def library(self) -> str:
+        return self.answers["library"]
+
+    def key(self, definition: str) -> str:
+        """A block's core name, without the version: vendor:library:entity."""
+        return f"{self.vendor}:{self.library}:{entity_name(definition)}"
+
+    def place(self, kind: str) -> str:
+        """The workspace folder a kind of block goes in."""
+        return self.answers[PLACE[kind]]
+
+    def report(self, inst: Instance, folder, what: str) -> None:
+        self.status.append((inst.definition, inst.kind, folder, what))
+
+
+# which answer of the project template names each kind's folder
+PLACE = {
+    "Rtl": "rtl_dir",
+    "Subsystem": "subsystem_dir",
+    "VendorIp": "vendor_ip_dir",
+    "FpgaPart": "fpga_dir",
+    "Fpga": "fpga_dir",
+}
+
+
+def project_answers(settings: Settings) -> dict:
+    """The project template's answers; the first run applies the template."""
+    ws = settings.workspace
+    if not (ws / ".copier-answers.yml").is_file():
+        project = settings.project or entity_name(settings.top)
+        copier(settings.templates / "project", ws, {"project": project})
+    return yaml.safe_load((ws / ".copier-answers.yml").read_text())
+
+
+def start_run(settings: Settings) -> Run | int:
+    """The model loaded and the workspace ready, or the exit code."""
     try:
-        top = load_ir(paths, top_name)
+        top = load_ir(settings.paths, settings.top)
     except ModelError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    if not (ws / ".copier-answers.yml").is_file():
-        copier(tpl / "project", ws, {"project": project or entity_name(top_name)})
-    ans = yaml.safe_load((ws / ".copier-answers.yml").read_text())
-    vendor, library = ans["vendor"], ans["library"]
-    place = {
-        "Rtl": ans["rtl_dir"],
-        "Subsystem": ans["subsystem_dir"],
-        "VendorIp": ans["vendor_ip_dir"],
-        "FpgaPart": ans["fpga_dir"],
-        "Fpga": ans["fpga_dir"],
-    }
+    answers = project_answers(settings)
+    return Run(settings, top, answers, find_cores(settings.workspace))
 
-    cores = find_cores(ws)
-    ip_cores: dict[str, tuple[Path, dict]] = {}  # UserIp definition -> its core
-    status, problems, seen = [], [], set()
-    composites = component_subsystem.own_parts_by_composite(top, ip_paths)
+
+# ---------------------------------------------------------------- the blocks
+
+
+def scaffold_blocks(run: Run) -> None:
+    """Each block once, children first: their libraries are known when their
+    container is written. A ComponentSubsystem's own parts are written with
+    it, in its folder."""
+    ip_paths = run.settings.ip_paths
+    composites = component_subsystem.own_parts_by_composite(run.top, ip_paths)
     in_composites = {part.definition for own in composites.values() for part in own}
-    notes = component_subsystem.shared_part_notes(top, composites)
-    for inst in top.walk_post():  # children first: their libraries are known
+    run.notes += component_subsystem.shared_part_notes(run.top, composites)
+    seen = set()
+    for inst in run.top.walk_post():
         if inst.identity in seen:
             continue
         seen.add(inst.identity)
-        if inst.definition in in_composites:
-            continue  # its files are in its ComponentSubsystem's folder
-        ent = entity_name(inst.definition)
-        key = f"{vendor}:{library}:{ent}"
-        lib = f"{ent}_lib"
-        if inst.kind == "UserIp" or is_ip_part(inst, ip_paths):
-            found = user_ip_core(inst)
-            problems += ip_problems(inst, found, paths)
-            if found is None:
-                status.append((inst.definition, inst.kind, None, "MISSING: core"))
-                continue
-            ip_cores[inst.identity] = found
-            add_fusesoc_library(ws, ent, found[0].parent)
-            status.append(
-                (inst.definition, inst.kind, found[0].parent, "ok (the IP's core)")
-            )
-            continue
-        if component_subsystem.is_component_subsystem(inst):
-            in_workspace = component_subsystem.Workspace(
-                ws, ans["rtl_dir"], f"{vendor}:{library}", cores, ip_cores
-            )
-            folder, what = component_subsystem.scaffold_composite(
-                inst, composites[inst.definition], in_workspace
-            )
-            problems += in_workspace.problems
-            notes += in_workspace.notes
-            status.append((inst.definition, inst.kind, folder, what))
-            continue
-        if inst.kind in CONTAINERS:
-            folder = (
-                cores[key][0].parent.parent
-                if key in cores
-                else ws / place[inst.kind] / ent
-            )
-            if not folder.is_dir():
-                copier(
-                    tpl / "subsystem", folder, {"name": inst.definition, "entity": ent}
-                )
-                what = "created (folder from template)"
-            else:
-                what = "ok"
-            # its children's libraries come from their cores, not from the model
-            for c in inst.children:
-                ckey = f"{vendor}:{library}:{entity_name(c.definition)}"
-                child_core = ip_cores.get(c.identity) or cores.get(ckey)
-                if child_core:
-                    c.metadata["HdlSource"] = {
-                        "vhdl_library": logical_name(child_core[1])
-                    }
-            text, probs = structural(inst)
-            problems += [f"{inst.definition}: {p}" for p in probs]
-            gen = folder / "gen"
-            gen.mkdir(exist_ok=True)
-            (gen / f"{ent}.vhd").write_text("\n".join(text))
-            deps = sorted(
-                {
-                    (
-                        core_key(ip_cores[c.identity][1])
-                        if c.identity in ip_cores
-                        else f"{vendor}:{library}:{entity_name(c.definition)}"
-                    )
-                    for c in inst.children
-                }
-            )
-            core = {
-                "name": f"{key}:0.1.0",
-                "description": f"{inst.definition} ({inst.kind}). Generated by the "
-                "scaffolder every run; do not edit.",
-                # the top stays in the default library: Edalize's GHDL flow elaborates
-                # it there
-                "filesets": {
-                    "rtl": {
-                        "files": [f"{ent}.vhd"],
-                        "file_type": "vhdlSource-2008",
-                        **({} if inst is top else {"logical_name": lib}),
-                        **({"depend": deps} if deps else {}),
-                    }
-                },
-                "targets": {"default": {"filesets": ["rtl"], "toplevel": ent}},
-            }
-            if inst is top:
-                core["targets"]["sim"] = {
-                    "filesets": ["rtl"],
-                    "toplevel": ent,
-                    "flow": "sim",
-                    "flow_options": {"tool": "ghdl"},
-                }
-                # Questa (the user, 2026-12-06: the commercial tool used at
-                # work). Edalize's flow API has no Questa tool (0.6.8), so this
-                # target uses its tool API: the one exception to the flow API.
-                core["targets"]["questa"] = {
-                    "default_tool": "modelsim",
-                    "filesets": ["rtl"],
-                    "toplevel": ent,
-                }
-                core["targets"]["synth"] = {
-                    "filesets": ["rtl"],
-                    "toplevel": ent,
-                    "default_tool": "vivado",
-                    "tools": {"vivado": {"part": ans["fpga_part"]}},
-                }
-            (gen / f"{ent}.core").write_text(
-                "CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False)
-            )
-            cores[key] = (gen / f"{ent}.core", core)
-            status.append(
-                (inst.definition, inst.kind, folder, what + "; gen/ regenerated")
-            )
-        elif inst.is_a("VendorIp"):
-            core_names = {"vendor": vendor, "library": library}
-            folder = (
-                cores[key][0].parent if key in cores else ws / place["VendorIp"] / ent
-            )
-            what = vendor_wrapper(inst, folder, tpl, core_names)
-            cores.setdefault(
-                key, (folder / f"{ent}.core", read_core(folder / f"{ent}.core"))
-            )
-            status.append((inst.definition, inst.kind, folder, what))
-        elif key in cores:
-            status.append(
-                (inst.definition, inst.kind, cores[key][0].parent, "ok (core found)")
-            )
-        elif inst.kind == "Rtl":
-            folder = ws / place["Rtl"] / ent
-            copier(
-                tpl / "rtl-block",
-                folder,
-                {
-                    "name": inst.definition,
-                    "entity": ent,
-                    "vendor": vendor,
-                    "library": library,
-                    "logical_name": lib,
-                },
-            )
-            (folder / "rtl" / f"{ent}.vhd").write_text("\n".join(skeleton(inst)))
-            cores[key] = (
-                folder / f"{ent}.core",
-                yaml.safe_load((folder / f"{ent}.core").read_text().split("\n", 1)[1]),
-            )
-            status.append(
-                (
-                    inst.definition,
-                    inst.kind,
-                    folder,
-                    "created (template + entity skeleton)",
-                )
-            )
-        else:
-            status.append(
-                (inst.definition, inst.kind, None, f"MISSING: no core named {key}")
-            )
-            problems.append(f"{inst.definition}: no core named {key}")
+        if inst.definition not in in_composites:
+            scaffold_block(run, inst, composites)
 
-    for d, k, f, s in status:
-        print(f"{d:22} {k or '-':18} {shown_path(f, ws) if f else '-':32} {s}")
-    for note in notes:
+
+def scaffold_block(run: Run, inst: Instance, composites: dict) -> None:
+    """One block, by what it is."""
+    if inst.kind == "UserIp" or is_ip_part(inst, run.settings.ip_paths):
+        scaffold_ip(run, inst)
+    elif component_subsystem.is_component_subsystem(inst):
+        scaffold_component_subsystem(run, inst, composites[inst.definition])
+    elif inst.kind in CONTAINERS:
+        scaffold_container(run, inst)
+    else:
+        scaffold_leaf(run, inst)
+
+
+def scaffold_leaf(run: Run, inst: Instance) -> None:
+    """A vendor IP's wrapper, a leaf with a core, a new Rtl block, or missing."""
+    key = run.key(inst.definition)
+    if inst.is_a("VendorIp"):
+        scaffold_vendor_ip(run, inst)
+    elif key in run.cores:
+        run.report(inst, run.cores[key][0].parent, "ok (core found)")
+    elif inst.kind == "Rtl":
+        scaffold_rtl(run, inst)
+    else:
+        run.report(inst, None, f"MISSING: no core named {key}")
+        run.problems.append(f"{inst.definition}: no core named {key}")
+
+
+def scaffold_ip(run: Run, inst: Instance) -> None:
+    """An IP: its own core, where its model file is; FuseSoC is told where."""
+    found = user_ip_core(inst)
+    run.problems += ip_problems(inst, found, run.settings.paths)
+    if found is None:
+        run.report(inst, None, "MISSING: core")
+        return
+    run.ip_cores[inst.identity] = found
+    add_fusesoc_library(run.ws, entity_name(inst.definition), found[0].parent)
+    run.report(inst, found[0].parent, "ok (the IP's core)")
+
+
+def scaffold_component_subsystem(run: Run, inst: Instance, own_parts) -> None:
+    """One folder, one core and one library, with its own parts' files."""
+    in_workspace = component_subsystem.Workspace(
+        run.ws,
+        run.answers["rtl_dir"],
+        f"{run.vendor}:{run.library}",
+        run.cores,
+        run.ip_cores,
+    )
+    folder, what = component_subsystem.scaffold_composite(inst, own_parts, in_workspace)
+    run.problems += in_workspace.problems
+    run.notes += in_workspace.notes
+    run.report(inst, folder, what)
+
+
+def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
+    """A design's own VendorIp: a wrapper in the vendor IP folder."""
+    key = run.key(inst.definition)
+    ent = entity_name(inst.definition)
+    core_names = {"vendor": run.vendor, "library": run.library}
+    if key in run.cores:
+        folder = run.cores[key][0].parent
+    else:
+        folder = run.ws / run.place("VendorIp") / ent
+    what = vendor_wrapper(inst, folder, run.tpl, core_names)
+    core_file = folder / f"{ent}.core"
+    run.cores.setdefault(key, (core_file, read_core(core_file)))
+    run.report(inst, folder, what)
+
+
+def scaffold_rtl(run: Run, inst: Instance) -> None:
+    """A new Rtl block: the template once, then its entity skeleton. Never
+    touched again: it belongs to the designer."""
+    ent = entity_name(inst.definition)
+    folder = run.ws / run.place("Rtl") / ent
+    answers = {
+        "name": inst.definition,
+        "entity": ent,
+        "vendor": run.vendor,
+        "library": run.library,
+        "logical_name": f"{ent}_lib",
+    }
+    copier(run.tpl / "rtl-block", folder, answers)
+    (folder / "rtl" / f"{ent}.vhd").write_text("\n".join(skeleton(inst)))
+    core_file = folder / f"{ent}.core"
+    run.cores[run.key(inst.definition)] = (core_file, read_core(core_file))
+    run.report(inst, folder, "created (template + entity skeleton)")
+
+
+# ---------------------------------------------------------------- containers
+
+
+def scaffold_container(run: Run, inst: Instance) -> None:
+    """A Subsystem, FpgaPart or Fpga: the template once (its folder), then its
+    structural VHDL and core in gen/, every run."""
+    folder, what = container_folder(run, inst)
+    set_child_libraries(run, inst)
+    gen = folder / "gen"
+    gen.mkdir(exist_ok=True)
+    write_structural(run, inst, gen)
+    write_container_core(run, inst, gen)
+    run.report(inst, folder, what + "; gen/ regenerated")
+
+
+def container_folder(run: Run, inst: Instance) -> tuple[Path, str]:
+    """Its folder (where its core is, if found), made from the template the
+    first time; and what was done."""
+    key = run.key(inst.definition)
+    ent = entity_name(inst.definition)
+    if key in run.cores:
+        folder = run.cores[key][0].parent.parent
+    else:
+        folder = run.ws / run.place(inst.kind) / ent
+    if folder.is_dir():
+        return folder, "ok"
+    answers = {"name": inst.definition, "entity": ent}
+    copier(run.tpl / "subsystem", folder, answers)
+    return folder, "created (folder from template)"
+
+
+def child_core(run: Run, child: Instance) -> tuple[Path, dict] | None:
+    return run.ip_cores.get(child.identity) or run.cores.get(run.key(child.definition))
+
+
+def set_child_libraries(run: Run, inst: Instance) -> None:
+    """Its children's libraries come from their cores, not from the model."""
+    for child in inst.children:
+        found = child_core(run, child)
+        if found:
+            child.metadata["HdlSource"] = {"vhdl_library": logical_name(found[1])}
+
+
+def write_structural(run: Run, inst: Instance, gen: Path) -> None:
+    text, problems = structural(inst)
+    run.problems += [f"{inst.definition}: {p}" for p in problems]
+    (gen / f"{entity_name(inst.definition)}.vhd").write_text("\n".join(text))
+
+
+def dependency(run: Run, child: Instance) -> str:
+    """A child's core, as a dependency: an IP's own, or the workspace's."""
+    if child.identity in run.ip_cores:
+        return core_key(run.ip_cores[child.identity][1])
+    return run.key(child.definition)
+
+
+def container_core(run: Run, inst: Instance) -> dict:
+    ent = entity_name(inst.definition)
+    deps = sorted({dependency(run, child) for child in inst.children})
+    rtl = {"files": [f"{ent}.vhd"], "file_type": "vhdlSource-2008"}
+    # the top stays in the default library: Edalize's GHDL flow elaborates it there
+    if inst is not run.top:
+        rtl["logical_name"] = f"{ent}_lib"
+    if deps:
+        rtl["depend"] = deps
+    return {
+        "name": f"{run.key(inst.definition)}:0.1.0",
+        "description": f"{inst.definition} ({inst.kind}). Generated by the "
+        "scaffolder every run; do not edit.",
+        "filesets": {"rtl": rtl},
+        "targets": {"default": {"filesets": ["rtl"], "toplevel": ent}},
+    }
+
+
+def top_targets(ent: str, fpga_part: str) -> dict:
+    """The top's targets besides `default`."""
+    return {
+        "sim": {
+            "filesets": ["rtl"],
+            "toplevel": ent,
+            "flow": "sim",
+            "flow_options": {"tool": "ghdl"},
+        },
+        # Questa (the user, 2026-12-06: the commercial tool used at work).
+        # Edalize's flow API has no Questa tool (0.6.8), so this target uses
+        # its tool API: the one exception to the flow API.
+        "questa": {"default_tool": "modelsim", "filesets": ["rtl"], "toplevel": ent},
+        "synth": {
+            "filesets": ["rtl"],
+            "toplevel": ent,
+            "default_tool": "vivado",
+            "tools": {"vivado": {"part": fpga_part}},
+        },
+    }
+
+
+def write_container_core(run: Run, inst: Instance, gen: Path) -> None:
+    ent = entity_name(inst.definition)
+    core = container_core(run, inst)
+    if inst is run.top:
+        core["targets"].update(top_targets(ent, run.answers["fpga_part"]))
+    core_file = gen / f"{ent}.core"
+    core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
+    run.cores[run.key(inst.definition)] = (core_file, core)
+
+
+# ---------------------------------------------------------------- the report
+
+
+def print_report(run: Run) -> None:
+    for definition, kind, folder, what in run.status:
+        shown = shown_path(folder, run.ws) if folder else "-"
+        print(f"{definition:22} {kind or '-':18} {shown:32} {what}")
+    for note in run.notes:
         print(f"note: {note}")
-    for p in problems:
-        print(f"warning: {p}")
-    return 1 if problems else 0
+    for problem in run.problems:
+        print(f"warning: {problem}")
+
+
+def main(argv=None) -> int:
+    settings = load_settings(parse_args(argv))
+    if isinstance(settings, int):
+        return settings
+    if settings.file:
+        print(f"settings: {settings.file}")
+    run = start_run(settings)
+    if isinstance(run, int):
+        return run
+    scaffold_blocks(run)
+    print_report(run)
+    return 1 if run.problems else 0
 
 
 if __name__ == "__main__":
