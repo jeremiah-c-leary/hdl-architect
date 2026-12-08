@@ -28,6 +28,7 @@ import * as clocktree from "./clocktree.js";
 import * as diagramExport from "./export.js";
 import * as estimates from "./estimates.js";
 import * as resourceBar from "./resourcebar.js";
+import * as previewBanner from "./previewbanner.js";
 import * as resourceBanner from "./resourcebanner.js";
 import * as resourceView from "./resourceview.js";
 import * as deviceView from "./deviceview.js";
@@ -156,6 +157,7 @@ async function loadModel() {
   const response = await fetch("/api/model");
   const answer = await response.json();
   model.load(answer.packages, answer.ipFolders);
+  previewBanner.showPreview(answer.preview);
   store.markAllSysmlPackagesSaved(); // what was loaded is what is on disk
 }
 

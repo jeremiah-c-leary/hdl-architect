@@ -34,14 +34,17 @@ function freePort() {
   });
 }
 
-/** Start `ha serve` on a scratch copy of `fixture`. Call stop() when done. */
-export async function startServer(fixture = FIXTURE) {
+/**
+ * Start `ha serve` on a scratch copy of `fixture`, with `options` (more
+ * arguments for `ha serve`). Call stop() when done.
+ */
+export async function startServer(fixture = FIXTURE, options = []) {
   const dir = mkdtempSync(join(tmpdir(), "ha2-test-"));
   cpSync(fixture, dir, { recursive: true });
   const port = await freePort();
   const proc = spawn(
     process.env.HA_CMD || "ha",
-    ["serve", "--path", dir, "--port", String(port)],
+    ["serve", "--path", dir, "--port", String(port), ...options],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
   let stderr = "";

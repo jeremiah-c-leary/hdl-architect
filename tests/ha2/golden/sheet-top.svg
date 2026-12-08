@@ -3,6 +3,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0px; height: 100%; background: #f6f7f9; color: #1d2430; font: 13px / 1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
 body { display: flex; flex-direction: column; }
+#previewBanner { padding: 4px 12px; background: rgb(180, 83, 9); color: rgb(255, 255, 255); font-weight: 700; text-align: center; }
 header#top { display: flex; align-items: center; gap: 8px; padding: 6px 12px; background: #ffffff; border-bottom: 1px solid #d8dde5; }
 .brand { font-weight: 700; margin-right: 6px; }
 .spacer { flex: 1 1 0%; }

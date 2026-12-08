@@ -1,6 +1,7 @@
 """HA 2 server (`ha serve`): the editor, reading and writing the model's JSON.
 
     ha serve --path examples/wifi_router            # then open http://127.0.0.1:8765
+    ha serve --path /tmp/copy --port 8766 --preview # a preview: HA 2 says so on top
 
 The model files are the source of truth (core/schema/sysml-json.schema.json);
 this server is an editor for them, like SysON is for its model. It:
@@ -438,6 +439,7 @@ def layout_file(f: Path) -> Path:
 # ---------------------------------------------------------------- HTTP
 class Handler(BaseHTTPRequestHandler):
     store: Store
+    preview: str | None = None  # the preview label HA 2 shows on top, if any
 
     def log_message(self, fmt, *args):  # quiet
         pass
@@ -461,6 +463,7 @@ class Handler(BaseHTTPRequestHandler):
                     {
                         "packages": self.store.scan(),
                         "ipFolders": self.store.ip_folders(),
+                        "preview": self.preview,
                     }
                 )
         if path == "/api/new-design":
@@ -575,6 +578,14 @@ def startup_line(port: int, file_count: int) -> str:
     return f"{address}  ({file_count} model files)"
 
 
+def preview_label(text: str | None, first_path: Path) -> str | None:
+    """The preview's label (the user, 2026-12-07, retrospective 5: a preview
+    looked exactly like the user's own HA 2, and work went into the copy)."""
+    if text is None:
+        return None
+    return text or f"PREVIEW: a copy of the model, not your files ({first_path})"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="ha serve", description=__doc__.splitlines()[0])
     ap.add_argument(
@@ -585,6 +596,14 @@ def main(argv=None) -> int:
         help="model search path directory (repeatable)",
     )
     ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument(
+        "--preview",
+        nargs="?",
+        const="",
+        metavar="TEXT",
+        help="a preview, on a copy of the model: HA 2 shows TEXT on a bar on top "
+        "and in the tab's title (default: says it is a copy, and where)",
+    )
     ap.add_argument(
         "--normalize",
         action="store_true",
@@ -615,6 +634,7 @@ def main(argv=None) -> int:
         print(f"{len(store.files)} model files, {changed} changed")
         return 0
     Handler.store = store
+    Handler.preview = preview_label(args.preview, paths[0])
     srv = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
     print(startup_line(args.port, len(store.scan())))
     try:
