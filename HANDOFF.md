@@ -282,6 +282,11 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     library for generic ones such as `SpiWrite`/`SpiRead`; the IP's package;
     a shared library, not built; the design's). Checked in SysON
     (`docs/history/schema-notes.md`, version 0.14).
+    Changed 2026-12-07 (the user: "I would like to indicate what type of SPI
+    transaction is going on"): the library's `SPI` port def has `out item
+    write : SpiWrite` and `out item read : SpiRead` in place of `transfer`
+    (`readData` stays), so a flow says which: `spiWrite` to `spi.write`.
+    `SpiTransfer` stays as their general item def.
 
 ## Waiting on the user
 

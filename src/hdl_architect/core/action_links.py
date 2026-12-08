@@ -283,7 +283,8 @@ def new_action_item(model: Model, performer: Performer, named: tuple) -> dict:
 def check_same_item(model: Model, action_item: dict, port_item: dict) -> None:
     """The action's item travels as the port's item: the same direction, and
     the same item def or one it specializes (decided 2026-12-05: a SpiWrite
-    goes out by an SPI port's `transfer : SpiTransfer`)."""
+    may go out by a port's `SpiTransfer`; since 2026-12-07 the library's SPI
+    port says `write : SpiWrite` and `read : SpiRead` itself)."""
     if action_item["direction"] != port_item["direction"]:
         raise OpError(
             "direction",

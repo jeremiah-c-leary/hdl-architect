@@ -1,6 +1,7 @@
 // Item defs that specialize others (schema 0.14; the user, 2026-12-05): an
 // SPI IP's action gives out a SpiWrite, and the library's SPI port carries
-// it as its `transfer : SpiTransfer`, with no port def of its own.
+// it with no port def of its own: since 2026-12-07 (the user) the port says
+// which transaction, `write : SpiWrite` and `read : SpiRead`.
 import assert from "node:assert/strict";
 import { copyFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,8 +26,6 @@ const SHIPPED_PORT_DEFS = join(
   "library",
   "port_defs.json",
 );
-/** How the choices indent a specialization under its general. */
-const INDENT = "\u00a0".repeat(4);
 const TOP = "DroneFpga";
 let server, page;
 
@@ -71,7 +70,7 @@ function itemDefChoices() {
   );
 }
 
-test("+ Item offers SpiWrite under SpiTransfer, both by the spi port", async () => {
+test("+ Item offers SpiWrite and SpiRead, by the spi port", async () => {
   await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'actionDefs')");
   await E(
     page,
@@ -79,13 +78,8 @@ test("+ Item offers SpiWrite under SpiTransfer, both by the spi port", async () 
   );
   await page.selectOption('[data-role="CommandWrite|newDirection"]', "out");
   const choices = await itemDefChoices();
-  const at = choices.indexOf("SpiTransfer  (spi)");
-  assert.ok(at >= 0, choices.join(" | "));
-  // the library's two specializations, indented under it
-  assert.deepEqual(choices.slice(at + 1, at + 3), [
-    `${INDENT}SpiRead  (spi)`,
-    `${INDENT}SpiWrite  (spi)`,
-  ]);
+  assert.ok(choices.includes("SpiWrite  (spi)"), choices.join(" | "));
+  assert.ok(choices.includes("SpiRead  (spi)"), choices.join(" | "));
   await page.selectOption('[data-role="CommandWrite|newItemDef"]', "SpiWrite");
   await saved(page);
   const master = readModel(server.dir, "SpiIp.json").package.partDefs[0];
@@ -94,7 +88,7 @@ test("+ Item offers SpiWrite under SpiTransfer, both by the spi port", async () 
   ]);
 });
 
-test("Perform actions sends the SpiWrite by spi's transfer", async () => {
+test("Perform actions sends the SpiWrite by spi's write", async () => {
   await E(page, "document.querySelector('#paTabs [data-tab=actions]').click()");
   const portRole = '[data-role="commandWrite|spiWrite|port"]';
   const ports = await E(
@@ -107,12 +101,12 @@ test("Perform actions sends the SpiWrite by spi's transfer", async () => {
   const master = readModel(server.dir, "SpiIp.json").package.partDefs[0];
   assert.deepEqual(
     master.flows.map((flow) => [flow.from, flow.to]),
-    [["commandWrite.spiWrite", "spi.transfer"]],
+    [["commandWrite.spiWrite", "spi.write"]],
   );
   await E(page, "closePartActions()");
 });
 
-test("a second SpiTransfer is named by the user, never _2; both names shown", async () => {
+test("a second SpiRead is named by the user, never _2; both names shown", async () => {
   await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'actionDefs')");
   for (const name of ["", "payload"]) {
     await E(
@@ -120,12 +114,9 @@ test("a second SpiTransfer is named by the user, never _2; both names shown", as
       "[...document.querySelectorAll('[data-action-def=CommandWrite] .pa-add button')].find((b) => b.textContent === '+ Item').click()",
     );
     await page.selectOption('[data-role="CommandWrite|newDirection"]', "out");
-    await page.selectOption(
-      '[data-role="CommandWrite|newItemDef"]',
-      "SpiTransfer",
-    );
+    await page.selectOption('[data-role="CommandWrite|newItemDef"]', "SpiRead");
     if (name) {
-      // spiTransfer is taken: the name is asked for
+      // spiRead is taken: the name is asked for
       await page.waitForSelector("dialog[open] input");
       await page.keyboard.type(name);
       await page.keyboard.press("Enter");
@@ -135,7 +126,7 @@ test("a second SpiTransfer is named by the user, never _2; both names shown", as
   const master = readModel(server.dir, "SpiIp.json").package.partDefs[0];
   assert.deepEqual(
     master.actionDefs[0].parameters.map((item) => item.name),
-    ["spiWrite", "spiTransfer", "payload"],
+    ["spiWrite", "spiRead", "payload"],
   );
   const shown = await E(
     page,
@@ -143,8 +134,8 @@ test("a second SpiTransfer is named by the user, never _2; both names shown", as
   );
   assert.deepEqual(shown, [
     "SpiWrite",
-    "SpiTransfer  as spiTransfer",
-    "SpiTransfer  as payload",
+    "SpiRead  as spiRead",
+    "SpiRead  as payload",
   ]);
   await E(page, "closePartActions()");
 });

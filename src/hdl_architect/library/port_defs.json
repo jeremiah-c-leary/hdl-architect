@@ -162,9 +162,14 @@
         "isAbstract": true,
         "items": [
           {
-            "name": "transfer",
+            "name": "write",
             "direction": "out",
-            "type": "SpiTransfer"
+            "type": "SpiWrite"
+          },
+          {
+            "name": "read",
+            "direction": "out",
+            "type": "SpiRead"
           },
           {
             "name": "readData",
