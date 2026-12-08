@@ -151,6 +151,11 @@ groups. Weight is the trial's: how much it cost or how often it came up.
     on the sheet).
 45. **Clock and reset as a badge**, not pins (option, for after the trial):
     one label on the block, clock-domain colour showing crossings.
+    *Retired 2026-12-07* (the user): "When you go into a subsystem, you
+    need the clock and reset ports in the ports column in order to assign
+    them." Clocks and resets stay ports. (Colouring parts by clock domain
+    is a separate roadmap row, "Clock domains on the sheet", and keeps
+    the ports.)
 46. **"Show register wires" off**: hide `csr` wires (and optionally the
     crossbars) on the sheet, each `csr` port tagged with the crossbar port
     it hangs off; the tree in the Memory map panel.
