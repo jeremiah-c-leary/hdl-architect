@@ -123,3 +123,20 @@ def test_sysml_text_writes_the_specialization(design, tmp_path):
     text = (out / "PortDefs.sysml").read_text()
     assert "item def SpiWrite :> SpiTransfer {" in text
     assert "item def SpiRead :> SpiTransfer {" in text
+
+
+def test_the_i2c_port_says_which_transaction_too(design):
+    """The user, 2026-12-07: the same shape as SPI. The library's I2C port
+    def has `write : I2cWrite` and `read : I2cRead`, both I2cTransfers."""
+    model = model_of(design)
+    items = model.port_defs["I2C"][2]["items"]
+    assert [(each["name"], each["type"]) for each in items] == [
+        ("write", "I2cWrite"),
+        ("read", "I2cRead"),
+        ("readData", "I2cReadData"),
+    ]
+    for kind in ("I2cWrite", "I2cRead"):
+        assert action_ops.travels_as(model, {"type": kind}, {"type": "I2cTransfer"})
+    action_links.check_same_item(
+        model, item("i2cRead", "out", "I2cRead"), item("read", "out", "I2cRead")
+    )
