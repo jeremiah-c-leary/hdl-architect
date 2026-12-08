@@ -286,7 +286,9 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     transaction is going on"): the library's `SPI` port def has `out item
     write : SpiWrite` and `out item read : SpiRead` in place of `transfer`
     (`readData` stays), so a flow says which: `spiWrite` to `spi.write`.
-    `SpiTransfer` stays as their general item def.
+    `SpiTransfer` stays as their general item def. The same for I2C
+    (2026-12-07, the user): `item def I2cWrite :> I2cTransfer`, `I2cRead
+    :> I2cTransfer`, and the `I2C` port def's `write` and `read`.
 
 ## Waiting on the user
 

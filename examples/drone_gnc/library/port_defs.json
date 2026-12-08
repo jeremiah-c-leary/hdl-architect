@@ -94,6 +94,20 @@
         "doc": "The data an I2C target returns."
       },
       {
+        "name": "I2cWrite",
+        "specializes": [
+          "I2cTransfer"
+        ],
+        "doc": "An I2C transfer that writes to the target: its address with the write bit, then the data."
+      },
+      {
+        "name": "I2cRead",
+        "specializes": [
+          "I2cTransfer"
+        ],
+        "doc": "An I2C transfer that reads from the target: its address with the read bit; the data comes back as I2cReadData."
+      },
+      {
         "name": "UartData",
         "doc": "Characters on a UART, one direction."
       },
@@ -184,9 +198,14 @@
         "isAbstract": true,
         "items": [
           {
-            "name": "transfer",
+            "name": "write",
             "direction": "out",
-            "type": "I2cTransfer"
+            "type": "I2cWrite"
+          },
+          {
+            "name": "read",
+            "direction": "out",
+            "type": "I2cRead"
           },
           {
             "name": "readData",
