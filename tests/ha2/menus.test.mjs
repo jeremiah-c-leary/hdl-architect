@@ -69,7 +69,7 @@ test("a port's menu, and its Set interface menu", async () => {
   const port = await E(page, `portsOfDef('${def}')[0].name`);
   await E(page, `partPortMenu(${CLICK}, '${def}', '${port}')`);
   const text = await menuText();
-  for (const entry of [`${def}.${port}`, "Set interface", "Rename (VHDL name)"])
+  for (const entry of [`${def}.${port}`, "Set interface", "Rename…"])
     assert.ok(text.includes(entry), `${entry} in the menu`);
   await choose("Set interface");
   assert.match(await submenuText(), new RegExp(`Interface of ${port}`));

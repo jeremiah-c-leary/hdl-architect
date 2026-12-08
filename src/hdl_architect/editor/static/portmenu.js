@@ -17,10 +17,6 @@ import * as portItems from "./portitems.js";
 import * as render from "./render.js";
 import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
-import * as svg from "./svg.js";
-
-/** Longest port name shown in the menu before it is cut short. */
-const LABEL_LENGTH = 28;
 
 /** The menu of a port on the sheet's edge. */
 export function edgePortMenu(event, sheetName, name) {
@@ -143,21 +139,19 @@ function placeEntries(port) {
   ];
 }
 
-/** Its readable name, description and VHDL name. */
+/**
+ * Rename… and Description…. A port has one name, which is also its VHDL
+ * name (the user, 2026-12-07: no readable name beside it).
+ */
 function nameEntries(port, found) {
   const { def, name } = port;
-  const label = found.label ? `: ${svg.trunc(found.label, LABEL_LENGTH)}` : "";
   const title = `Description of port ${def}.${name}`;
   return [
-    {
-      label: `Name${label}…`,
-      act: () => descriptions.editLabel(def, name),
-    },
+    { label: "Rename…", act: () => askAndRenamePort(port) },
     {
       label: `Description${found.doc ? " ✓" : ""}…`,
       act: () => descriptions.editDoc(title, { def, port: name }),
     },
-    { label: "Rename (VHDL name)…", act: () => askAndRenamePort(port) },
   ];
 }
 

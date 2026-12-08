@@ -1196,23 +1196,6 @@ def set_part_doc(
     return Result({file})
 
 
-def set_port_name(model: Model, def_name: str, port: str, label: str | None) -> Result:
-    """Give a port a readable SysML name ("Processing CSR"), or remove it (None,
-    empty, or the identifier itself). The identifier stays: in the file the
-    readable text is `name` and the identifier `shortName`."""
-    file, _, _, usage = _port(model, def_name, port)
-    t = (label or "").strip()
-    if any(c in t for c in "'\\\n\r"):
-        raise OpError(
-            "bad_name", "A port name cannot contain quotes, backslashes or line breaks."
-        )
-    if t and t != port:
-        usage["shortName"], usage["name"] = port, t
-    elif "shortName" in usage:
-        usage["name"] = usage.pop("shortName")
-    return Result({file})
-
-
 # -------------------------------------------------- the operations, by name
 # Every front end runs an operation by name with arguments by name: HA 2's
 # server (POST /api/op), `ha op NAME key=value ...`, and later an MCP server.
@@ -1495,11 +1478,6 @@ OPERATIONS = {
         lambda m, a: set_part_doc(m, a["sheet"], a["part"], a.get("text")),
         ["sheet", "part"],
         ["text"],
-    ),
-    "set_port_name": (
-        lambda m, a: set_port_name(m, a["def"], a["port"], a.get("name")),
-        ["def", "port"],
-        ["name"],
     ),
     "set_device": (
         lambda m, a: set_device(m, a["def"], a["device"]),

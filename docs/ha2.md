@@ -579,14 +579,13 @@ refused and says why.
 
 ## Port names and descriptions
 
-Right-click a port, then **Name…**: a readable name for the interface, e.g.
-"Processing CSR". The generated VHDL heads the port's signals with it
-(`-- Processing CSR : Axi4LiteManager`); the VHDL identifiers stay the port's
-own name (`processing_awaddr`, ...), changed with **Rename (VHDL name)…**.
-This is SysML's name and short name: the file holds `"name": "Processing CSR",
-"shortName": "processing"`, and the SysML text reads
-`port <processing> 'Processing CSR' : Axi4LiteManager;`. Connections refer
-to the short name.
+A port has one name, which is also its VHDL name (the user, 2026-12-07):
+right-click a port, then **Rename…**; its wires, flows and clock pairings
+follow. HA 2 no longer gives a port a readable name beside it. A model that
+already has one (SysML's name and short name: `"name": "Processing CSR",
+"shortName": "processing"`, as the wifi router example has) still loads:
+the short name is the identifier, connections refer to it, and the
+generated VHDL heads the port's signals with the readable name.
 
 **Description…** (on a port, a component, or an empty spot in a column for
 the sheet) is SysML's `doc`: free text for readers outside FPGA design, shown
