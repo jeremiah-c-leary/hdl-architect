@@ -1,8 +1,11 @@
-// A design's item def named like the library's (the drone's SpiRead, made
-// before HA's library had one): the Items tab lists it by its qualified
-// name, and its ✕ and description act on it, not on the library's.
+// A design's item def named like the library's (as the drone's SpiRead was,
+// made before HA's library had one): the Items tab lists it by its
+// qualified name, and its ✕ and description act on it, not on the
+// library's. The namesake is one nothing in the library refers to: since
+// 2026-12-07 the library's SPI port def has `read : SpiRead`, and a design's
+// own SpiRead would make that reference ambiguous (decision 17).
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
@@ -15,7 +18,7 @@ import {
 } from "./harness.mjs";
 
 const FIXTURE = join(HERE, "fixtures", "ip_mode");
-/** HA's library as it ships, with its SpiRead (the fixture's copy is older). */
+/** HA's library as it ships (the fixture's copy is older). */
 const SHIPPED_PORT_DEFS = join(
   HERE,
   "..",
@@ -26,22 +29,30 @@ const SHIPPED_PORT_DEFS = join(
   "port_defs.json",
 );
 const TOP = "DroneFpga";
-const OWN = "DesignItems::SpiRead";
+const NAMESAKE = "SpiFlush";
+const OWN = `DesignItems::${NAMESAKE}`;
 let server, page;
 
-/** The design's own package, with its own SpiRead. */
+/** The design's own package, with its own namesake. */
 function designItems() {
   return {
     name: "DesignItems",
-    itemDefs: [{ name: "SpiRead" }, { name: "Keep" }],
+    itemDefs: [{ name: NAMESAKE }, { name: "Keep" }],
   };
+}
+
+/** The shipped library, with a namesake item def nothing refers to. */
+function libraryWithNamesake() {
+  const library = JSON.parse(readFileSync(SHIPPED_PORT_DEFS, "utf8"));
+  library.package.itemDefs.push({ name: NAMESAKE });
+  return JSON.stringify(library);
 }
 
 before(async () => {
   server = await startServer(FIXTURE);
-  copyFileSync(
-    SHIPPED_PORT_DEFS,
+  writeFileSync(
     join(server.dir, "library", "port_defs.json"),
+    libraryWithNamesake(),
   );
   writeFileSync(
     join(server.dir, "DesignItems.json"),
@@ -68,11 +79,11 @@ const savedItemDefs = () =>
     (each) => each.name,
   );
 
-test("the design's SpiRead is listed by its qualified name", async () => {
+test("the design's namesake is listed by its qualified name", async () => {
   await E(page, `openPartActions('${TOP}', '${TOP}', 'items')`);
   const names = await rowNames();
   assert.ok(names.includes(OWN), names.join(","));
-  assert.ok(!names.includes("SpiRead"), names.join(","));
+  assert.ok(!names.includes(NAMESAKE), names.join(","));
 });
 
 test("its description is saved on it, not on the library's", async () => {
@@ -94,6 +105,6 @@ test("its ✕ deletes it; the library's stays", async () => {
   assert.ok(existsSync(join(server.dir, "library", "port_defs.json")));
   const library = readModel(server.dir, join("library", "port_defs.json"));
   const names = library.package.itemDefs.map((each) => each.name);
-  assert.ok(names.includes("SpiRead"));
+  assert.ok(names.includes(NAMESAKE));
   assert.ok(!(await rowNames()).includes(OWN));
 });

@@ -1,7 +1,9 @@
 """Item defs that specialize others (schema 0.14; the user, 2026-12-05):
-`item def SpiWrite :> SpiTransfer` in HA's library, so an SPI IP's action
-can give out a SpiWrite by the library's SPI port, whose `transfer` is a
-SpiTransfer, with no port def of its own."""
+`item def SpiWrite :> SpiTransfer` in HA's library. The library's SPI port
+def says which transaction goes out: `write : SpiWrite` and `read : SpiRead`
+(the user, 2026-12-07; it had one `transfer : SpiTransfer`), so an SPI IP's
+action gives out a SpiWrite by the port's `write`, with no port def of its
+own. An item still travels as an item it specializes."""
 
 from __future__ import annotations
 
@@ -72,7 +74,7 @@ def test_a_spi_write_travels_as_a_spi_transfer_not_the_other_way(design):
     assert not action_ops.related_items(model, write, {"type": "SpiReadData"})
 
 
-def test_the_port_s_transfer_carries_the_action_s_spi_write(design):
+def test_an_item_carries_one_that_specializes_it(design):
     model = model_of(design)
     action_links.check_same_item(
         model,
@@ -88,27 +90,27 @@ def test_the_port_s_transfer_carries_the_action_s_spi_write(design):
     assert refusal.value.code == "types"
 
 
-def test_a_hop_of_spi_write_goes_by_the_port_s_transfer(design):
+def test_a_hop_of_spi_write_goes_by_the_port_s_write(design):
     model = model_of(design)
     port = model.part_def("SPI_MASTER")[2]["ports"][0]
     view = carrying_view(ops_port_defs(model), port)
     hop = SimpleNamespace(name="spiWrite", type="SpiWrite")
     line = action_links.ActionEnd("out", port="spi")
     action_hops.carried_item(model, view, ("out", hop), line)
-    assert line.port_item == "transfer"
+    assert line.port_item == "write"
     assert line.new_port_item is None  # no item of its own on the port
 
 
-def test_the_perform_says_its_spi_write_goes_by_spi_transfer(design):
+def test_the_perform_says_its_spi_write_goes_by_spi_write(design):
     model = model_of(design)
-    via = {"item": "spiWrite", "port": "spi", "portItem": "transfer"}
+    via = {"item": "spiWrite", "port": "spi", "portItem": "write"}
     ops.run(
         model,
         "set_item_port",
         {"def": "SPI_MASTER", "perform": "commandWrite", **via},
     )
     flows = model.part_def("SPI_MASTER")[2]["flows"]
-    assert {"from": "commandWrite.spiWrite", "to": "spi.transfer"}.items() <= flows[
+    assert {"from": "commandWrite.spiWrite", "to": "spi.write"}.items() <= flows[
         0
     ].items()
 
