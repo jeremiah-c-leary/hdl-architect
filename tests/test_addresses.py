@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from hdl_architect.core.addresses import (
+    has_registers,
     CROSSBAR,
     REGISTERS,
     address_report,
@@ -15,6 +16,8 @@ from hdl_architect.core.addresses import (
     report_as_dict,
     size_text,
 )
+from hdl_architect.core.model import _JsonModel
+from hdl_architect.core.resources import part_def
 from hdl_architect.reports import addresses as report_command
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -307,3 +310,26 @@ def test_the_report_for_ha2_counts_overlaps_and_roots_with_no_base(model_dir):
     found = report_as_dict(report_of(model_dir, defs))
     assert found["overlaps"] == [["Top.sub.a", "Top.sub.b"]]
     assert [m["hasBase"] for m in found["maps"]] == [True, False]
+
+
+# ---------------------------------------------------------------- has registers
+
+
+def test_has_registers_is_derived_from_the_bus_port(model_dir):
+    """The user, 2026-12-07: a leaf with a subordinate port on a memory-mapped
+    bus has registers; no flag says so. A crossbar, a block with parts, and a
+    block with only a manager port do not."""
+    report_of(model_dir, design())
+    model = _JsonModel([str(model_dir)])
+    found = {
+        name: has_registers(model, part_def(model, name))
+        for name in ("Regs", "Dma", "Xbar", "Sub", "Cpu", "Top")
+    }
+    assert found == {
+        "Regs": True,
+        "Dma": True,  # a manager port of its own as well: still addressed
+        "Xbar": False,
+        "Sub": False,
+        "Cpu": False,
+        "Top": False,
+    }

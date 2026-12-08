@@ -11,7 +11,10 @@ carried over from the spike10 trial.
 - Finds existing cores anywhere under WS (a core belongs to a block by name:
   vendor:library:<snake name of the definition>).
 - Rtl block with no core: applies the rtl-block template once, then writes the
-  entity skeleton from the model's ports. Never touches it again.
+  entity skeleton from the model's ports. Never touches it again. A block
+  with registers (derived from its bus port: core.addresses.has_registers;
+  the user, 2026-12-07) also gets a starter regs/<entity>.rdl in its core;
+  an existing one whose core lists no .rdl gets a note.
 - Container (Subsystem, FpgaPart): applies the subsystem template once (folder),
   then regenerates gen/<entity>.vhd and gen/<entity>.core every run.
 - UserIp (existing IP, the IP trial 2026-12-04): its core is the one in its
@@ -46,8 +49,9 @@ from pathlib import Path
 
 import yaml
 
-from hdl_architect.core import config
-from hdl_architect.core.model import Instance, ModelError, load_ir
+from hdl_architect.core import addresses, config
+from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
+from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold
 from hdl_architect.generators.vhdl import entity_name, skeleton, structural
 
@@ -270,6 +274,7 @@ class Run:
 
     settings: Settings
     top: Instance
+    model: _JsonModel  # the model itself, for what the IR does not say
     answers: dict  # the project template's answers (.copier-answers.yml)
     cores: dict  # vendor:library:name -> (core file, core)
     ip_cores: dict = field(default_factory=dict)  # an IP part's identity -> core
@@ -304,6 +309,11 @@ class Run:
     def report(self, inst: Instance, folder, what: str) -> None:
         self.status.append((inst.definition, inst.kind, folder, what))
 
+    def has_registers(self, inst: Instance) -> bool:
+        """Derived from its bus port (core.addresses.has_registers)."""
+        definition = part_def(self.model, inst.definition)
+        return addresses.has_registers(self.model, definition)
+
 
 # which answer of the project template names each kind's folder
 PLACE = {
@@ -328,11 +338,12 @@ def start_run(settings: Settings) -> Run | int:
     """The model loaded and the workspace ready, or the exit code."""
     try:
         top = load_ir(settings.paths, settings.top)
+        model = _JsonModel(settings.paths)
     except ModelError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     answers = project_answers(settings)
-    return Run(settings, top, answers, find_cores(settings.workspace))
+    return Run(settings, top, model, answers, find_cores(settings.workspace))
 
 
 # ---------------------------------------------------------------- the blocks
@@ -374,6 +385,7 @@ def scaffold_leaf(run: Run, inst: Instance) -> None:
         scaffold_vendor_ip(run, inst)
     elif key in run.cores:
         run.report(inst, run.cores[key][0].parent, "ok (core found)")
+        note_missing_rdl(run, inst, run.cores[key][1])
     elif inst.kind == "Rtl":
         scaffold_rtl(run, inst)
     else:
@@ -428,18 +440,48 @@ def scaffold_rtl(run: Run, inst: Instance) -> None:
     touched again: it belongs to the designer."""
     ent = entity_name(inst.definition)
     folder = run.ws / run.place("Rtl") / ent
+    registers = run.has_registers(inst)
     answers = {
         "name": inst.definition,
         "entity": ent,
         "vendor": run.vendor,
         "library": run.library,
         "logical_name": f"{ent}_lib",
+        "has_registers": "true" if registers else "false",
     }
     copier(run.tpl / "rtl-block", folder, answers)
     (folder / "rtl" / f"{ent}.vhd").write_text("\n".join(skeleton(inst)))
     core_file = folder / f"{ent}.core"
     run.cores[run.key(inst.definition)] = (core_file, read_core(core_file))
-    run.report(inst, folder, "created (template + entity skeleton)")
+    what = "created (template + entity skeleton"
+    run.report(inst, folder, what + (" + starter .rdl)" if registers else ")"))
+
+
+def note_missing_rdl(run: Run, inst: Instance, core: dict) -> None:
+    """An existing Rtl block with registers whose core lists no .rdl: a note,
+    not a warning (its folder is the designer's; the scaffolder writes there
+    only the first time)."""
+    if inst.kind != "Rtl" or not run.has_registers(inst) or lists_rdl(core):
+        return
+    run.notes.append(
+        f"{inst.definition}: its bus port makes it addressable, but its core "
+        "lists no .rdl: its registers go in a SystemRDL file in its core"
+    )
+
+
+def lists_rdl(core: dict) -> bool:
+    """Does the core list a SystemRDL file, in any fileset?"""
+    for fileset in core.get("filesets", {}).values():
+        if fileset.get("file_type") == "systemRDLSource":
+            return True
+        if any(file_name(each).endswith(".rdl") for each in fileset.get("files", [])):
+            return True
+    return False
+
+
+def file_name(entry) -> str:
+    """A core's file entry: a name, or {name: {its settings}}."""
+    return entry if isinstance(entry, str) else next(iter(entry))
 
 
 # ---------------------------------------------------------------- containers

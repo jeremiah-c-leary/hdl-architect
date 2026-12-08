@@ -7,4 +7,6 @@ logical_name: {type: str, help: VHDL library of this block}
 has_registers:
   type: bool
   default: false
-  help: does the block contain a RegisterFile part?
+  help: >-
+    has the block registers of its own? `ha scaffold` derives it: a subordinate
+    port on a memory-mapped bus (the user, 2026-12-07)

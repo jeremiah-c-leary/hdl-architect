@@ -210,7 +210,15 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     skeleton written once, then the designer's; how the designer makes the
     registers inside it (PeakRDL or otherwise) and joins them to its ports
     is theirs. So: no field-to-signal map in HA, no generated wrapper
-    (option E dropped). What the kind adds over Rtl: HA knows the part has
+    (option E dropped). Which blocks have registers is derived, never
+    stated (2026-12-07, the user: "derive it from the bus port"): a leaf
+    with a subordinate port on a memory-mapped bus, not a crossbar
+    (`core.addresses.has_registers`, the one place generators ask). `ha
+    scaffold` gives a new Rtl block with one a starter `regs/<entity>.rdl`
+    (an ID and a scratchpad) in its core, and notes an existing one whose
+    core lists no `.rdl`. Looked at and not taken: a flag the architect
+    sets (it says the bus port's fact twice, and drifts). If a memory or
+    bridge behind a window needs saying, an opt-out kind like `Crossbar`. What the kind adds over Rtl: HA knows the part has
     registers (a memory map window, the scaffolder's test `.rdl`, its
     `.rdl` found through its core, decision 14). Evidence (scratch check,
     PeakRDL 1.5.0, peakrdl-regblock-vhdl 1.3.1.1, GHDL): PeakRDL's fields

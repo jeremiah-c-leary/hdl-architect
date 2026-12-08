@@ -1,3 +1,22 @@
-// {{ entity }} registers: SystemRDL skeleton from the rtl-block template. Yours to edit.
+// {{ entity }} registers (SystemRDL). Written once by the scaffolder, because
+// {{ name }} has a bus port: an ID and a scratchpad, so its address window can
+// be simulated from the start (decision 14). Yours now: add the block's own.
 addrmap {{ entity }}_regs {
+    reg {
+        name = "ID";
+        desc = "A constant: set it to this block's ID.";
+        field {
+            sw = r;
+            hw = na;
+        } id[32] = 0;
+    } id @ 0x0;
+
+    reg {
+        name = "Scratchpad";
+        desc = "Reads back what was written: checks the bus reaches the block.";
+        field {
+            sw = rw;
+            hw = na;
+        } value[32] = 0;
+    } scratchpad @ 0x4;
 };
