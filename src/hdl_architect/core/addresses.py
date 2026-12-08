@@ -386,9 +386,7 @@ class MapWalk:
         return found
 
     def is_addressed(self, place: Place) -> bool:
-        """Has the part def a subordinate port on a memory-mapped bus?"""
-        ports = place.definition.get("ports", [])
-        return any(port_role(self.model, p) == SUBORDINATE_ROLE for p in ports)
+        return is_addressable(self.model, place.definition)
 
     def inside(self, place: Place, part: dict) -> Place:
         definition = part_def(self.model, part["type"])
@@ -438,6 +436,24 @@ def check_aligned(crossbar: Block, child: Block, report: AddressReport) -> None:
 
 
 # ---------------------------------------------------------------- the model
+
+
+def is_addressable(model: _JsonModel, definition: dict) -> bool:
+    """Has the part def a subordinate port on a memory-mapped bus?"""
+    ports = definition.get("ports", [])
+    return any(port_role(model, port) == SUBORDINATE_ROLE for port in ports)
+
+
+def has_registers(model: _JsonModel, definition: dict) -> bool:
+    """A leaf with registers of its own: addressable (a subordinate port on a
+    memory-mapped bus), and neither a crossbar nor a block with parts. Derived
+    from the bus port, never stated (the user, 2026-12-07: no flag the
+    architect sets). The one place every generator asks."""
+    if definition.get("parts"):
+        return False
+    if CROSSBAR_DEF in part_generals(model, definition):
+        return False
+    return is_addressable(model, definition)
 
 
 def port_role(model: _JsonModel, port: dict) -> str | None:
