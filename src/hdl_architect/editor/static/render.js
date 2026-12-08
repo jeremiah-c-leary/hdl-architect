@@ -502,21 +502,28 @@ function componentText({ part, defName }) {
   const def = model.partDef(defName);
   const doc = def && def.doc;
   const lines = [`${part.name} : ${defName}`, doc];
-  lines.push("Double-click to open its sheet.");
+  lines.push(partMenu.doubleClickHint(defName));
   return lines.filter(Boolean).join("\n");
 }
 
-/** Drag to move; double-click to open its sheet; right-click for its menu. */
+/**
+ * Drag to move; double-click to open it; right-click for its menu. The
+ * double-click is the second mouse-down (its click count): the first click
+ * selects the part and redraws the sheet, so the box clicked second is a new
+ * one and the browser's dblclick, which needs one element, never comes.
+ */
 function whenComponentClicked(sheet, component, box) {
   const { part, place } = component;
-  box.onmousedown = (event) =>
+  box.onmousedown = (event) => {
+    if (event.detail === 2)
+      return partMenu.openOnDoubleClick(sheet.name, part.name);
     interaction.startDrag(event, {
       kind: "part",
       part: part.name,
       y0: place.y,
       col0: place.col,
     });
-  box.ondblclick = () => interaction.openSheet(component.defName);
+  };
   box.oncontextmenu = (event) => {
     event.preventDefault();
     partMenu.partMenu(event, sheet.name, part.name);

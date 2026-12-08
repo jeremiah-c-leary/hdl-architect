@@ -35,18 +35,21 @@ async function submenuText() {
   return E(page, "[...document.querySelectorAll('.menu-box')].pop().innerText");
 }
 
-test("a part's menu: this part usage and the drawing only; its Change definition menu", async () => {
+test("a part's menu: Properties, the drawing and Delete only", async () => {
   await E(page, `partMenu(${CLICK}, '${TOP}', 'temp_if')`);
   const text = await menuText();
-  const entries = [
-    "temp_if : ",
-    "Open its sheet",
-    "Rename instance",
-    "Change definition",
-    "Delete",
-  ];
+  const entries = ["temp_if : ", "Properties…", "Flip", "Delete"];
   for (const entry of entries)
     assert.ok(text.includes(entry), `${entry} in the menu`);
+  // trimmed 2026-12-07: double-click, the mouse and the Part usage tab do these
+  const trimmed = [
+    "Open its sheet",
+    "Move one column",
+    "Rename instance",
+    "Change definition",
+  ];
+  for (const gone of trimmed)
+    assert.ok(!text.includes(gone), `${gone} is not in the menu`);
   for (const moved of [
     "Kind",
     "Crossbar",
@@ -59,8 +62,6 @@ test("a part's menu: this part usage and the drawing only; its Change definition
       !text.includes(moved),
       `${moved} is on the General tab, not the menu`,
     );
-  await choose("Change definition");
-  assert.match(await menuText(), /Type of temp_if/);
   await E(page, "hideMenu()");
 });
 
@@ -103,4 +104,40 @@ test("the sheet's edge and column menus, and the library menu", async () => {
   await choose("Add an instance of a library part");
   assert.match(await menuText(), /Add an instance of/);
   await E(page, "hideMenu()");
+});
+
+// The user, 2026-12-07: a double-click opens a subsystem's sheet; any other
+// part opens its Properties window (no "Open its sheet" in the menu). A real
+// mouse double-click: the first click redraws the sheet, so the second lands
+// on a new box (it once did nothing for that reason).
+async function doubleClickPart(part) {
+  const middle = await E(
+    page,
+    `(() => { const box = [...document.querySelectorAll('rect.comp')].find((el) => el.textContent.startsWith('${part} :')); const r = box.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`,
+  );
+  await page.mouse.dblclick(middle.x, middle.y);
+}
+
+const partWhere = (isOrNot) =>
+  E(
+    page,
+    `partsOf('${TOP}').find((part) => ${isOrNot}isSheet(part.type)).name`,
+  );
+
+test("double-click a leaf: its Properties window, no sheet", async () => {
+  await doubleClickPart(await partWhere("!"));
+  assert.equal(await E(page, "editor.sheet"), TOP);
+  assert.ok(
+    !(await E(page, "document.getElementById('partActionsView').hidden")),
+    "the leaf's Properties window is open",
+  );
+  await E(page, "closePartActions()");
+});
+
+test("double-click a subsystem: its sheet", async () => {
+  const subsystem = await partWhere("");
+  const def = await E(page, `partType('${TOP}', '${subsystem}')`);
+  await doubleClickPart(subsystem);
+  assert.equal(await E(page, "editor.sheet"), def);
+  await E(page, `openSheet('${TOP}')`);
 });

@@ -305,7 +305,10 @@ const TAB_TABLES = {
   partDef: () => generalTab.partDefTable(shown, { renamed: followRename }),
   attributes: () => estimateTab.estimateTable(shown.def),
   partUsage: () =>
-    generalTab.partUsageTable(shown, { partRenamed: followPartRename }),
+    generalTab.partUsageTable(shown, {
+      partRenamed: followPartRename,
+      definitionChanged: followRename,
+    }),
   items: () => itemsTab.itemsTable(shown.def),
   portDefs: () => portDefsTab.portDefsTable(shown.def, drawWindow),
   ports: () => portsTab.portsTable(shown.def),
