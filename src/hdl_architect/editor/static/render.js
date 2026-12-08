@@ -452,7 +452,7 @@ function drawComponent(sheet, component) {
     drawComponentPort(sheet, drawn, port);
 }
 
-/** The box in its kind's colour, with the part's name and its def's. */
+/** The box in its kind's colour, with the part's name. */
 function drawComponentBox(sheet, component) {
   const { part, place, column } = component;
   const attributes = {
@@ -470,18 +470,16 @@ function drawComponentBox(sheet, component) {
   whenComponentClicked(sheet, component, box);
 }
 
-/** In the box: the part's name, and under it its def's (and kind). */
+/**
+ * In the box: the part's name only. Its colour says its kind, and its
+ * tooltip and Properties window its part def (the user, 2026-12-07: "The
+ * color tells me the type and I don't need to know the `part def`").
+ */
 function drawComponentNames(component) {
-  const place = component.place;
   centredText(component, {
-    y: place.y + 20,
+    y: component.place.y + 20,
     className: "comp-name on-kind",
     text: svg.trunc(component.part.name, 22),
-  });
-  centredText(component, {
-    y: place.y + 34,
-    className: "comp-type on-kind",
-    text: svg.trunc(defAndKind(component), 28),
   });
 }
 
@@ -490,12 +488,6 @@ function componentClass(part) {
   if (selected && selected.kind === "part" && selected.name === part.name)
     return "comp sel";
   return "comp";
-}
-
-/** "Uart · Rtl": the def, and its kind when that is a different name. */
-function defAndKind({ defName, kind }) {
-  if (kind && kind !== defName) return `${defName} · ${kind}`;
-  return defName;
 }
 
 function componentText({ part, defName }) {
