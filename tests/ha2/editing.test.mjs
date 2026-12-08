@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { E, openPage, readModel, saved, startServer } from "./harness.mjs";
 
-const FPGA = "wifi_packet_router_fpga.json";
 const SUBS = "wifi_packet_router_subsystems.json";
 let server, page;
 
@@ -54,28 +53,13 @@ test("a component's description goes on its definition", async () => {
   assert.equal(defIn(SUBS, "AdcInterface").doc, "Receives the ADC samples.");
 });
 
-test("a port's name is saved as SysML name + shortName, and comes back", async () => {
-  await E(page, "window.prompt = () => 'Board IRQ'");
-  await E(page, "editLabel('Control', 'dac_irq')");
-  await saved(page);
-  const p = portIn(FPGA, "Control", "dac_irq");
-  assert.equal(p.name, "Board IRQ");
-  assert.equal(p.shortName, "dac_irq");
-  const again = await openPage(server.url);
-  const label = await E(
-    again,
-    "portsOfDef('Control').find(p => p.name === 'dac_irq').label",
-  );
-  assert.equal(label, "Board IRQ");
-});
-
 test("setting a port's interface keeps its name", async () => {
-  await E(page, "window.prompt = () => 'Spare'");
+  // a port with a readable name from an older model: HA 2 no longer makes
+  // them (2026-12-07), but keeps the ones a file has
   await E(
     page,
-    "mutate(() => { partDef('Uart').ports.push({ name: 'spare' }); addPortLayout('Uart', 'spare', 'left'); })",
+    "mutate(() => { partDef('Uart').ports.push({ name: 'spare', label: 'Spare' }); addPortLayout('Uart', 'spare', 'left'); })",
   );
-  await E(page, "editLabel('Uart', 'spare')");
   await E(page, "setPortType('Uart', 'spare', 'BitIn')");
   await saved(page);
   const p = portIn(SUBS, "Uart", "spare");

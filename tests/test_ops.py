@@ -636,20 +636,6 @@ def test_set_doc_on_a_def_and_a_port(wifi):
     still_checks(docs, wifi)
 
 
-def test_set_port_name_is_sysml_name_and_short_name(wifi):
-    docs, m = load(wifi)
-    ops.set_port_name(m, "Uart", "clk", "UART clock")
-    p = port_of(m, "Uart", "clk")
-    assert (p["name"], p["shortName"]) == ("UART clock", "clk")
-    ops.set_port_name(m, "Uart", "clk", "")  # removed: the identifier is the name again
-    p = port_of(m, "Uart", "clk")
-    assert p["name"] == "clk" and "shortName" not in p
-    with pytest.raises(ops.OpError) as e:
-        ops.set_port_name(m, "Uart", "clk", "it's")
-    assert e.value.code == "bad_name"
-    still_checks(docs, wifi)
-
-
 def test_ha_op_runs_any_operation_by_name(wifi, capsys):
     path = ["--path", str(wifi)]
     (wifi / "ha.toml").write_text(f'[model]\npaths = ["."]\ntop = "{TOP}"\n')
