@@ -28,10 +28,11 @@ import argparse
 import sys
 from pathlib import Path
 
-from hdl_architect.core import config
+from hdl_architect.core import addresses, config
 from hdl_architect.core.files import read_model_files
-from hdl_architect.core.model import Instance, ModelError, load_ir
-from hdl_architect.flow import scaffold
+from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
+from hdl_architect.core.resources import part_def
+from hdl_architect.flow import register_maps, scaffold
 from hdl_architect.generators.vhdl import entity_block, entity_name, hdl_ports
 
 RTL_TEMPLATE = "ip-rtl"
@@ -106,8 +107,36 @@ def scaffold_ip(name: str, settings: dict) -> dict:
     if template is None:
         return {"name": name, "folder": folder, "files": [], "skipped": ip.kind}
     core_names = {"library": IP_LIBRARY}
+    registers = template == RTL_TEMPLATE and has_registers(settings, name)
+    if template == RTL_TEMPLATE:
+        core_names["has_registers"] = "true" if registers else "false"
     files = write_wrapper(ip, folder, settings["templates"] / template, core_names)
+    _, core_was = files[0]
+    if registers and core_was == "created":  # a core of before does not list it
+        files += write_rdl_once(ip, folder, settings["templates"])
     return {"name": name, "folder": folder, "files": files, "skipped": None}
+
+
+def has_registers(settings: dict, name: str) -> bool:
+    """Derived from its bus port (core.addresses.has_registers)."""
+    model = _JsonModel(settings["model_paths"])
+    return addresses.has_registers(model, part_def(model, name))
+
+
+def write_rdl_once(ip: Instance, folder: Path, templates: Path) -> list:
+    """regs/<entity>.rdl (the starter: an ID and a scratchpad) and .args
+    (PeakRDL's options), each once; its core lists them when the core is new
+    (the template's has_registers)."""
+    written = []
+    for name, text in register_maps.starter_files(templates, ip).items():
+        path = folder / "regs" / name
+        if path.is_file():
+            written.append((path, "kept (yours)"))
+            continue
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text)
+        written.append((path, "created"))
+    return written
 
 
 def template_for(ip: Instance) -> str | None:
@@ -150,7 +179,13 @@ def core_file(ip: Instance, folder: Path) -> Path:
 
 
 def entity_file(ip: Instance, folder: Path) -> Path:
-    return folder / "rtl" / f"{entity_name(ip.definition)}_ent.vhd"
+    """gen/rtl/<entity>_ent.vhd (decision 19: gen/ is derived output); a block
+    made before keeps rtl/<entity>_ent.vhd, which its core lists."""
+    name = f"{entity_name(ip.definition)}_ent.vhd"
+    before = folder / "rtl" / name
+    if before.is_file():
+        return before
+    return folder / "gen" / "rtl" / name
 
 
 def architecture_file(ip: Instance, folder: Path) -> Path:
@@ -170,12 +205,16 @@ def write_core_once(
 
 
 def write_entity(ip: Instance, folder: Path) -> tuple[Path, str]:
-    path = entity_file(ip, folder)
+    return write_entity_to(ip, entity_file(ip, folder))
+
+
+def write_entity_to(ip: Instance, path: Path) -> tuple[Path, str]:
+    """The entity, from the model, into `path`; unchanged text is not rewritten."""
     text = "\n".join(entity_text(ip))
     if path.is_file() and path.read_text() == text:
         return path, "unchanged"
     what = "regenerated" if path.is_file() else "created"
-    path.parent.mkdir(exist_ok=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
     return path, what
 

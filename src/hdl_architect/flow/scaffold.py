@@ -10,13 +10,19 @@ carried over from the spike10 trial.
 - New workspace: applies the project template (folders, fusesoc.conf, answers).
 - Finds existing cores anywhere under WS (a core belongs to a block by name:
   vendor:library:<snake name of the definition>).
-- Rtl block with no core: applies the rtl-block template once, then writes the
-  entity skeleton from the model's ports. Never touches it again. A block
-  with registers (derived from its bus port: core.addresses.has_registers;
-  the user, 2026-12-07) also gets a starter regs/<entity>.rdl in its core;
-  an existing one whose core lists no .rdl gets a note.
+- Rtl or RegisterFile block with no core: applies the rtl-block template once,
+  writes its entity in gen/rtl/<entity>_ent.vhd (every run from then on: gen/
+  is derived output, decision 19) and an empty architecture in
+  rtl/<entity>_rtl.vhd (once; the designer's). A block made before keeps its
+  own HDL. A block with registers (derived from its bus port:
+  core.addresses.has_registers; the user, 2026-12-07) also gets a starter
+  regs/<entity>.rdl and regs/<entity>.args (PeakRDL's options) in its core;
+  `ha regs` makes its VHDL. One whose core lists no .rdl is left out of the
+  memory map's .rdl files, with a warning.
 - Container (Subsystem, FpgaPart): applies the subsystem template once (folder),
-  then regenerates gen/<entity>.vhd and gen/<entity>.core every run.
+  then regenerates gen/<entity>.core, gen/rtl/<entity>.vhd and gen/regs/ every
+  run: the .rdl files of the crossbars and address spaces on its sheet
+  (flow/register_maps.py; a leaf's own .rdl is found through its core).
 - UserIp (existing IP, the IP trial 2026-12-04): its core is the one in its
   model file's folder; FuseSoC is told where (fusesoc.conf), nothing is
   written for it, and its container instantiates its entity directly.
@@ -52,7 +58,7 @@ import yaml
 from hdl_architect.core import addresses, config
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
-from hdl_architect.flow import component_subsystem, ip_scaffold
+from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
 from hdl_architect.generators.vhdl import entity_name, skeleton, structural
 
 CONTAINERS = {"Subsystem", "ComponentSubsystem", "FpgaPart", "Fpga"}
@@ -278,6 +284,9 @@ class Run:
     answers: dict  # the project template's answers (.copier-answers.yml)
     cores: dict  # vendor:library:name -> (core file, core)
     ip_cores: dict = field(default_factory=dict)  # an IP part's identity -> core
+    ip_core_of: dict = field(default_factory=dict)  # an IP's part def -> its core
+    composite_of: dict = field(default_factory=dict)  # own part def -> its holder
+    maps: register_maps.Maps | None = None  # the memory maps, for the .rdl files
     status: list = field(default_factory=list)  # (definition, kind, folder, what)
     problems: list = field(default_factory=list)
     notes: list = field(default_factory=list)
@@ -314,6 +323,16 @@ class Run:
         definition = part_def(self.model, inst.definition)
         return addresses.has_registers(self.model, definition)
 
+    def warn(self, problem: str) -> None:
+        """A warning, once however many times it is found."""
+        if problem not in self.problems:
+            self.problems.append(problem)
+
+
+# leaves made from the rtl-block template when they have no core: a RegisterFile
+# is a block like any other (the user, 2026-12-08), its starter .rdl from its
+# bus port
+NEW_BLOCK_KINDS = ("Rtl", "RegisterFile")
 
 # which answer of the project template names each kind's folder
 PLACE = {
@@ -343,7 +362,10 @@ def start_run(settings: Settings) -> Run | int:
         print(f"error: {e}", file=sys.stderr)
         return 1
     answers = project_answers(settings)
-    return Run(settings, top, model, answers, find_cores(settings.workspace))
+    run = Run(settings, top, model, answers, find_cores(settings.workspace))
+    report = addresses.address_report(settings.paths, settings.top)
+    run.maps = register_maps.Maps(report, lambda name: leaf_registers(run, name))
+    return run
 
 
 # ---------------------------------------------------------------- the blocks
@@ -379,18 +401,43 @@ def scaffold_block(run: Run, inst: Instance, composites: dict) -> None:
 
 
 def scaffold_leaf(run: Run, inst: Instance) -> None:
-    """A vendor IP's wrapper, a leaf with a core, a new Rtl block, or missing."""
+    """A vendor IP's wrapper, a leaf with a core, a new block, or missing."""
     key = run.key(inst.definition)
     if inst.is_a("VendorIp"):
         scaffold_vendor_ip(run, inst)
     elif key in run.cores:
-        run.report(inst, run.cores[key][0].parent, "ok (core found)")
-        note_missing_rdl(run, inst, run.cores[key][1])
-    elif inst.kind == "Rtl":
+        run.report(inst, run.cores[key][0].parent, leaf_entity(run, inst))
+    elif inst.kind in NEW_BLOCK_KINDS:
         scaffold_rtl(run, inst)
     else:
         run.report(inst, None, f"MISSING: no core named {key}")
         run.problems.append(f"{inst.definition}: no core named {key}")
+
+
+def write_leaf_architecture(inst: Instance, folder: Path) -> None:
+    """rtl/<entity>_rtl.vhd, once: the skeleton's architecture, its outputs
+    tied off so the new block compiles and simulates; the designer's after."""
+    lines = skeleton(inst)
+    start = next(i for i, line in enumerate(lines) if line.startswith("architecture"))
+    entity = entity_name(inst.definition)
+    header = [
+        f"-- {entity}: architecture written once by the scaffolder; yours now.",
+        f"-- Its entity is gen/rtl/{entity}_ent.vhd (regenerated from the model).",
+        "",
+    ]
+    text = header + ip_scaffold.IEEE + [""] + lines[start:]
+    ip_scaffold.architecture_file(inst, folder).write_text("\n".join(text))
+
+
+def leaf_entity(run: Run, inst: Instance) -> str:
+    """A leaf with a core: its entity follows the model when it is in gen/rtl/
+    (decision 19); a leaf made before keeps its own HDL untouched."""
+    folder = run.cores[run.key(inst.definition)][0].parent
+    entity = folder / "gen" / "rtl" / f"{entity_name(inst.definition)}_ent.vhd"
+    if not entity.is_file():
+        return "ok (core found)"
+    _, what = ip_scaffold.write_entity(inst, folder)
+    return f"ok (core found); entity {what}"
 
 
 def scaffold_ip(run: Run, inst: Instance) -> None:
@@ -401,6 +448,7 @@ def scaffold_ip(run: Run, inst: Instance) -> None:
         run.report(inst, None, "MISSING: core")
         return
     run.ip_cores[inst.identity] = found
+    run.ip_core_of[inst.definition] = found
     add_fusesoc_library(run.ws, entity_name(inst.definition), found[0].parent)
     run.report(inst, found[0].parent, "ok (the IP's core)")
 
@@ -414,6 +462,10 @@ def scaffold_component_subsystem(run: Run, inst: Instance, own_parts) -> None:
         run.cores,
         run.ip_cores,
     )
+    in_workspace.starter_regs = lambda part: starter_regs_of(run, part)
+    in_workspace.register_maps = lambda inst, gen: write_register_maps(run, inst, gen)
+    for part in own_parts:
+        run.composite_of[part.definition] = inst.definition
     folder, what = component_subsystem.scaffold_composite(inst, own_parts, in_workspace)
     run.problems += in_workspace.problems
     run.notes += in_workspace.notes
@@ -436,8 +488,9 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
 
 
 def scaffold_rtl(run: Run, inst: Instance) -> None:
-    """A new Rtl block: the template once, then its entity skeleton. Never
-    touched again: it belongs to the designer."""
+    """A new Rtl or RegisterFile block: the template once, its entity in
+    gen/rtl/ (every run from now on) and its architecture in rtl/ (once: the
+    designer's)."""
     ent = entity_name(inst.definition)
     folder = run.ws / run.place("Rtl") / ent
     registers = run.has_registers(inst)
@@ -450,33 +503,90 @@ def scaffold_rtl(run: Run, inst: Instance) -> None:
         "has_registers": "true" if registers else "false",
     }
     copier(run.tpl / "rtl-block", folder, answers)
-    (folder / "rtl" / f"{ent}.vhd").write_text("\n".join(skeleton(inst)))
+    ip_scaffold.write_entity(inst, folder)
+    write_leaf_architecture(inst, folder)
+    if registers:  # the template wrote the .rdl; the .args needs the ports
+        args = register_maps.starter_args(inst)
+        (folder / "regs" / f"{ent}.args").write_text(args)
     core_file = folder / f"{ent}.core"
     run.cores[run.key(inst.definition)] = (core_file, read_core(core_file))
-    what = "created (template + entity skeleton"
-    run.report(inst, folder, what + (" + starter .rdl)" if registers else ")"))
+    what = "created (template, entity, architecture"
+    run.report(inst, folder, what + (", starter .rdl)" if registers else ")"))
 
 
-def note_missing_rdl(run: Run, inst: Instance, core: dict) -> None:
-    """An existing Rtl block with registers whose core lists no .rdl: a note,
-    not a warning (its folder is the designer's; the scaffolder writes there
-    only the first time)."""
-    if inst.kind != "Rtl" or not run.has_registers(inst) or lists_rdl(core):
-        return
-    run.notes.append(
-        f"{inst.definition}: its bus port makes it addressable, but its core "
-        "lists no .rdl: its registers go in a SystemRDL file in its core"
-    )
+# ---------------------------------------------------------------- a leaf's registers
 
 
-def lists_rdl(core: dict) -> bool:
-    """Does the core list a SystemRDL file, in any fileset?"""
+def leaf_registers(run: Run, definition: str) -> str | None:
+    """The addrmap a leaf's own .rdl defines (<entity>_regs), for the
+    crossbars' files; None, with a warning, if it has none yet."""
+    texts = leaf_rdl_texts(run, definition)
+    if texts is None:
+        return None  # its core is missing: said already
+    type_name = register_maps.leaf_type_name(definition)
+    if not texts:
+        run.warn(
+            f"{definition}: its core lists no .rdl, so it is left out of the "
+            "memory map's .rdl files (its window stays in the model)"
+        )
+        return None
+    if not any(register_maps.defines_addrmap(text, type_name) for text in texts):
+        run.warn(
+            f"{definition}: its .rdl defines no addrmap {type_name} (the name "
+            "the crossbars' .rdl files use), so it is left out of them"
+        )
+        return None
+    return type_name
+
+
+def leaf_rdl_texts(run: Run, definition: str) -> list[str] | None:
+    """Its .rdl files' text: a ComponentSubsystem's part's is in the
+    component's regs/ (its core may not be written yet); any other leaf's
+    are those its core lists. None: no core."""
+    if definition in run.composite_of:
+        holder = entity_name(run.composite_of[definition])
+        rdl = (
+            run.ws
+            / run.place("Rtl")
+            / holder
+            / "regs"
+            / f"{entity_name(definition)}.rdl"
+        )
+        return [rdl.read_text()] if rdl.is_file() else []
+    found = holding_core(run, definition)
+    return rdl_texts(*found) if found else None
+
+
+def holding_core(run: Run, definition: str) -> tuple[Path, dict] | None:
+    """The core that holds a leaf: an IP's, or its own."""
+    if definition in run.ip_core_of:
+        return run.ip_core_of[definition]
+    return run.cores.get(run.key(definition))
+
+
+def rdl_texts(core_file: Path, core: dict) -> list[str]:
+    """The text of each .rdl file the core lists that exists."""
+    paths = [core_file.parent / name for name in rdl_names(core)]
+    return [path.read_text() for path in paths if path.is_file()]
+
+
+def starter_regs_of(run: Run, part: Instance) -> dict[str, str]:
+    """A part with registers: its starter regs/ files ({name: text})."""
+    if not run.has_registers(part):
+        return {}
+    return register_maps.starter_files(run.tpl, part)
+
+
+def rdl_names(core: dict) -> list[str]:
+    """The SystemRDL files a core lists, as written (relative to the core)."""
+    found = []
     for fileset in core.get("filesets", {}).values():
-        if fileset.get("file_type") == "systemRDLSource":
-            return True
-        if any(file_name(each).endswith(".rdl") for each in fileset.get("files", [])):
-            return True
-    return False
+        is_rdl = fileset.get("file_type") == "systemRDLSource"
+        for each in fileset.get("files", []):
+            name = file_name(each)
+            if is_rdl or name.endswith(".rdl"):
+                found.append(name)
+    return found
 
 
 def file_name(entry) -> str:
@@ -495,7 +605,8 @@ def scaffold_container(run: Run, inst: Instance) -> None:
     gen = folder / "gen"
     gen.mkdir(exist_ok=True)
     write_structural(run, inst, gen)
-    write_container_core(run, inst, gen)
+    regs = write_register_maps(run, inst, gen)
+    write_container_core(run, inst, gen, regs)
     run.report(inst, folder, what + "; gen/ regenerated")
 
 
@@ -528,9 +639,33 @@ def set_child_libraries(run: Run, inst: Instance) -> None:
 
 
 def write_structural(run: Run, inst: Instance, gen: Path) -> None:
+    """gen/rtl/<entity>.vhd; the file gen/<entity>.vhd of before is removed
+    (gen/ is the scaffolder's own)."""
     text, problems = structural(inst)
     run.problems += [f"{inst.definition}: {p}" for p in problems]
-    (gen / f"{entity_name(inst.definition)}.vhd").write_text("\n".join(text))
+    name = f"{entity_name(inst.definition)}.vhd"
+    (gen / "rtl").mkdir(exist_ok=True)
+    (gen / "rtl" / name).write_text("\n".join(text))
+    (gen / name).unlink(missing_ok=True)
+
+
+def write_register_maps(run: Run, inst: Instance, gen: Path) -> list[str]:
+    """gen/regs/: the .rdl files of the crossbars and address spaces on its
+    sheet, every run; files of before that are no longer made are removed.
+    Returns their names, in compile order."""
+    files = register_maps.files_for(run.maps, inst.definition)
+    run.problems += [w for w in run.maps.warnings if w not in run.problems]
+    regs = gen / "regs"
+    for old in sorted(regs.glob("*.rdl")) if regs.is_dir() else []:
+        if old.name not in {each.name for each in files}:
+            old.unlink()
+    if files:
+        regs.mkdir(exist_ok=True)
+    for each in files:
+        (regs / each.name).write_text(each.text)
+    if regs.is_dir() and not any(regs.iterdir()):
+        regs.rmdir()
+    return [f"regs/{each.name}" for each in files]
 
 
 def dependency(run: Run, child: Instance) -> str:
@@ -540,21 +675,24 @@ def dependency(run: Run, child: Instance) -> str:
     return run.key(child.definition)
 
 
-def container_core(run: Run, inst: Instance) -> dict:
+def container_core(run: Run, inst: Instance, regs: list[str]) -> dict:
     ent = entity_name(inst.definition)
     deps = sorted({dependency(run, child) for child in inst.children})
-    rtl = {"files": [f"{ent}.vhd"], "file_type": "vhdlSource-2008"}
+    rtl = {"files": [f"rtl/{ent}.vhd"], "file_type": "vhdlSource-2008"}
     # the top stays in the default library: Edalize's GHDL flow elaborates it there
     if inst is not run.top:
         rtl["logical_name"] = f"{ent}_lib"
     if deps:
         rtl["depend"] = deps
+    filesets = {"rtl": rtl}
+    if regs:
+        filesets["regs"] = {"files": regs, "file_type": "systemRDLSource"}
     return {
         "name": f"{run.key(inst.definition)}:0.1.0",
         "description": f"{inst.definition} ({inst.kind}). Generated by the "
         "scaffolder every run; do not edit.",
-        "filesets": {"rtl": rtl},
-        "targets": {"default": {"filesets": ["rtl"], "toplevel": ent}},
+        "filesets": filesets,
+        "targets": {"default": {"filesets": list(filesets), "toplevel": ent}},
     }
 
 
@@ -580,9 +718,9 @@ def top_targets(ent: str, fpga_part: str) -> dict:
     }
 
 
-def write_container_core(run: Run, inst: Instance, gen: Path) -> None:
+def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> None:
     ent = entity_name(inst.definition)
-    core = container_core(run, inst)
+    core = container_core(run, inst, regs)
     if inst is run.top:
         core["targets"].update(top_targets(ent, run.answers["fpga_part"]))
     core_file = gen / f"{ent}.core"

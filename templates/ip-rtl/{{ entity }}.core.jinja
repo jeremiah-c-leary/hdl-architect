@@ -3,9 +3,15 @@ name: {{ vendor }}:{{ library }}:{{ entity }}:0.1.0
 description: {{ name }} (IP). Written once by ha scaffold-ip; yours now (add your files or depends).
 filesets:
   rtl:
-    # The entity first: ha scaffold-ip regenerates it from the model every run.
-    files: [rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
+    # gen/rtl/ is derived output, never edited: the entity (ha scaffold-ip,
+    # every run, from the model's ports) and the register block (ha regs).
+    files: [{% if has_registers %}gen/rtl/reg_utils.vhd, gen/rtl/{{ entity }}_regs_pkg.vhd, gen/rtl/{{ entity }}_regs.vhd, {% endif %}gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
+{%- if has_registers %}
+  regs:
+    files: [regs/{{ entity }}.rdl]
+    file_type: systemRDLSource
+{%- endif %}
 targets:
-  default: {filesets: [rtl], toplevel: {{ entity }}}
+  default: {filesets: [rtl{% if has_registers %}, regs{% endif %}], toplevel: {{ entity }}}

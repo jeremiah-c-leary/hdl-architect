@@ -1,4 +1,18 @@
 # {{ name }}
 
-Rtl block `{{ entity }}` (VHDL library `{{ logical_name }}`). The entity skeleton in
-rtl/ comes from the model's ports; after that, every file here is yours.
+Block `{{ entity }}` (VHDL library `{{ logical_name }}`).
+
+| File | What it says | Who writes it |
+|---|---|---|
+| `gen/rtl/{{ entity }}_ent.vhd` | The entity: one VHDL port per model signal | `ha scaffold`, every run: do not edit |
+| `rtl/{{ entity }}_rtl.vhd` | The architecture | `ha scaffold` once (empty); then you |
+{%- if has_registers %}
+| `regs/{{ entity }}.rdl` | The registers (SystemRDL), `addrmap {{ entity }}_regs` | `ha scaffold` once (a starter); then you |
+| `regs/{{ entity }}.args` | PeakRDL's options for it: the bus interface | `ha scaffold` once; then you |
+| `gen/rtl/{{ entity }}_regs*.vhd`, `gen/rtl/reg_utils.vhd` | The register block | `ha regs`, from the .rdl: do not edit |
+{%- endif %}
+| `{{ entity }}.core` | The block's files and VHDL library (FuseSoC) | `ha scaffold` once; then you |
+
+`gen/` is derived output: everything in it can be made again, and nobody
+edits it.{% if has_registers %} Instantiate `{{ entity }}_regs` in the architecture and
+connect its bus to the entity's and its `hwif` to your logic.{% endif %}

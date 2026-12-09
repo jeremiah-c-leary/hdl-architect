@@ -1,7 +1,8 @@
 """`ha scaffold` and registers (the user, 2026-12-07): a block has registers
 when its part def has a subordinate port on a memory-mapped bus, derived,
 never a flag. A new Rtl block with one gets a starter .rdl (an ID and a
-scratchpad, decision 14) in its core; an existing one without, a note."""
+scratchpad, decision 14) in its core; nothing is written in an existing one's
+folder (a block the memory map reaches without one: test_scaffold_register_maps)."""
 
 from __future__ import annotations
 
@@ -58,16 +59,14 @@ def test_a_block_with_no_bus_port_gets_none(workspace):
     assert "regs" not in core_of(workspace, "rstsync")["filesets"]
 
 
-def test_an_existing_block_without_one_gets_a_note(workspace, tmp_path, capsys):
-    """Its folder is the designer's: nothing is written, the run says so."""
+def test_nothing_is_written_in_an_existing_blocks_folder(workspace, tmp_path):
+    """Its folder is the designer's: no .rdl is added to it later."""
     rdl = workspace / "components" / "uart" / "regs" / "uart.rdl"
     core_file = workspace / "components" / "uart" / "uart.core"
     core = core_of(workspace, "uart")
     del core["filesets"]["regs"]
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
     rdl.unlink()
-    capsys.readouterr()
     scaffold_it(tmp_path / "wifi_router")
-    out = capsys.readouterr().out
-    assert "note: Uart: its bus port makes it addressable" in out
     assert not rdl.exists()
+    assert "regs" not in core_of(workspace, "uart")["filesets"]

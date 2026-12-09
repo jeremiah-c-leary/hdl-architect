@@ -18,7 +18,7 @@ Phases (from `HANDOFF.md`): **0** consolidate, **1** HA 2 for architecture, **2*
 | **CO** | Cores | `.core` per block: files, library, version, licence | designer, scaffolder | partly (trial; files still in `@HdlSource`) |
 | **E** | Estimates | resources (and effort) per block | HA 2 | partly (resources: model, device library and `ha report resources`; HA 2 editing to come; effort later) |
 | **F** | Features | performed actions (HA 1's feature arcs) / scenarios (Gherkin) | HA 2, `.feature` files | partly (model, core, `ha report actions`, HA 2 sequence view, footprint and the walk; scenarios not yet) |
-| **A** | Address map | a window (base, size) per register-bearing block; roots | HA 2 | partly (model, `ha report addresses`, HA 2 view and editing; generated `.rdl` next) |
+| **A** | Address map | a window (base, size) per register-bearing block; roots | HA 2 | partly (model, `ha report addresses`, HA 2 view and editing, generated `.rdl` of the crossbars and address spaces; crossbar config next) |
 | **R** | Registers | leaf `.rdl` files | designer | no |
 | **SQ** | Sequences | register sequences by name (proposed input) | designer | no (needs your OK) |
 | **VC** | VC registry | protocol -> verification component | team library | no |
@@ -57,7 +57,7 @@ Phases (from `HANDOFF.md`): **0** consolidate, **1** HA 2 for architecture, **2*
 | Scaffolded workspace and cores | partly | 0 | ● |  |  | ● |  |  |  | ○ |  |  |  |  |  |  |  |  |  | trial works; team templates needed |
 | Leaf drift check (RTL vs model ports) | planned | 0 | ● | ● |  |  |  |  |  | ● |  |  |  |  |  |  |  |  |  |  |
 | Register file wrapper (PeakRDL) | waits on a decision | 3 |  | ● |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  | PeakRDL join undecided |
-| Top-level `.rdl` and crossbar config | next | 3 | ● |  | ● |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  | decided: generated from the windows (decision 14) |
+| Top-level `.rdl` and crossbar config | `.rdl` done; config next | 3 | ● |  | ● |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  | `ha scaffold` writes each crossbar's `addrmap` and one top per address space (`<space>_root.rdl`) into the containers' `gen/regs/` (2026-12-08); the crossbar IP's own configuration is next |
 | Interface timing constraints (stacv) | planned | 3 |  | ● | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
 | Pin constraints | planned | later |  | ○ |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
 | Build ID register | planned | later |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  | ● |  |

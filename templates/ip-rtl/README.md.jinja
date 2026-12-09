@@ -6,8 +6,13 @@ Made by `ha scaffold-ip {{ name }}`.
 | File | What it says | Who writes it |
 |---|---|---|
 | `{{ entity }}.json` | The part def {{ name }}: its ports, actions and attributes (SysML) | HA 2, in IP mode |
-| `rtl/{{ entity }}_ent.vhd` | The entity: one VHDL port per model signal | `ha scaffold-ip`, every run: do not edit |
+| `gen/rtl/{{ entity }}_ent.vhd` | The entity: one VHDL port per model signal | `ha scaffold-ip`, every run: do not edit |
 | `rtl/{{ entity }}_rtl.vhd` | The architecture | `ha scaffold-ip` once (empty); then you |
+{%- if has_registers %}
+| `regs/{{ entity }}.rdl` | The registers (SystemRDL), `addrmap {{ entity }}_regs` | `ha scaffold-ip` once (a starter); then you |
+| `regs/{{ entity }}.args` | PeakRDL's options for it: the bus interface | `ha scaffold-ip` once; then you |
+| `gen/rtl/{{ entity }}_regs*.vhd`, `gen/rtl/reg_utils.vhd` | The register block | `ha regs`, from the .rdl: do not edit |
+{%- endif %}
 | `{{ entity }}.core` | The IP's files and VHDL library (FuseSoC) | `ha scaffold-ip` once; then you |
 
 ## To finish it

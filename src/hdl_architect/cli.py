@@ -7,6 +7,7 @@
     ha gen NAME ...                            run a generator (ha gen --list)
     ha scaffold ...                            create or update a workspace
     ha scaffold-ip [DEF ...]                   an IP's core, entity and architecture
+    ha regs ...                                each block's register VHDL (PeakRDL)
     ha new-ip DEF [--dir ip/name]              make a drawn part def a user IP folder
     ha check-map DEF                           a user IP's HDL map, as a table
     ha report resources                        estimates vs the target device
@@ -354,6 +355,10 @@ def main(argv=None) -> int:
         return check_map(rest)
     if cmd == "scaffold":
         from hdl_architect.flow.scaffold import main as run
+
+        return run(rest)
+    if cmd == "regs":
+        from hdl_architect.flow.register_vhdl import main as run
 
         return run(rest)
     if cmd == "scaffold-ip":

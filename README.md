@@ -38,6 +38,7 @@ commands, activate it:
 
     cd examples/wifi_router && ha scaffold        # settings from its ha.toml; workspace in ws/wifi
     ha scaffold-ip                                # each IP's core, entity and architecture, in its folder
+    ha regs                                       # each block's register VHDL from its .rdl (PeakRDL; the regs extra)
     ha report resources                           # estimates rolled up, against the target device
     ha report devices                             # the design on every device of its family
     ha report actions                             # what the FPGA does, step by step

@@ -161,6 +161,23 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     csr : AxiLiteRoot { :>> map_name = "ps"; :>> base = ...; }`), the
     name defaulting to its part and port (`ps_csr`). One form only: the
     old `attribute root : MemoryMapRoot` is gone and FpgaOne was migrated.
+    Built 2026-12-08 (the user): `ha scaffold` writes the memory maps as
+    SystemRDL (`flow/register_maps.py`). A container's `gen/` is split into
+    `gen/rtl/<entity>.vhd` and `gen/regs/`; `gen/regs/` holds, every run,
+    one `addrmap` per crossbar on its sheet (`<container>__<part>`, placing
+    what each window reaches at its offset) and one top per address space,
+    `<space>_root.rdl`. A part's root ports share one space, named after the
+    part (the PS's FPD_CSR_1 and FPD_CSR_2: `ps_root.rdl`); a `map_name`
+    of the user's own names a space of its own. A window that reaches a
+    leaf places the leaf's own `addrmap <entity>_regs` (a convention: the
+    starter `.rdl` uses it, and the scaffolder checks the leaf's file
+    defines it), found through the leaf's core. A leaf without one is left
+    out, with a warning; nothing is written in its folder (a leaf's folder
+    is the designer's once made). New blocks with a bus port get the
+    starter: Rtl blocks (#89), IPs (`ha scaffold-ip`, with a new core) and
+    a ComponentSubsystem's parts (once, in its folder). Not yet: HA 2's
+    memory map view and `ha report addresses` still show one map per root
+    port; a crossbar inside a ComponentSubsystem gets no `.rdl`.
 
 15. **IP** (2026-12-04, the IP trial; `examples/ip_trial/log.md`): an IP
     is a part def in a package of its own, in a folder of its own, with its
@@ -297,6 +314,59 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     `SpiTransfer` stays as their general item def. The same for I2C
     (2026-12-07, the user): `item def I2cWrite :> I2cTransfer`, `I2cRead
     :> I2cTransfer`, and the `I2C` port def's `write` and `read`.
+
+19. **Block folders: `gen/` is derived output, committed** (2026-12-08,
+    the user). Every block folder the scaffolders make (a container, a
+    ComponentSubsystem, an Rtl or RegisterFile leaf, a scaffolded IP)
+    follows one rule: `gen/` holds only what a tool writes from the model or
+    from the designer's own files, rewritten every run; everything else is
+    the designer's once made. Nobody edits `gen/`.
+    - `gen/rtl/`: every entity HA knows about (`<entity>_ent.vhd`, from the
+      model's ports), a container's or ComponentSubsystem's structural
+      architecture, and PeakRDL's VHDL from the block's `regs/*.rdl`.
+    - `gen/regs/`: the crossbars' and address spaces' `.rdl` (decision 14).
+    - Outside `gen/`, written once then the designer's: the core (a
+      container's and a ComponentSubsystem's are generated), `rtl/<x>_rtl.vhd`
+      architectures and any other HDL, `regs/<entity>.rdl`. A leaf's
+      architecture instantiates PeakRDL's block straight from `gen/rtl/`:
+      PeakRDL's port names stay inside it, never on a SysML port.
+    - Register VHDL: a command (wrapping `peakrdl regblock-vhdl`) writes it
+      into each block's `gen/rtl/`; run by hand or by a flow step (a FuseSoC
+      generator, CI; none exists for PeakRDL yet). Built: `ha regs`
+      (`flow/register_vhdl.py`), PeakRDL pinned in the `regs` extra. The
+      user, 2026-12-08: the designer maps PeakRDL's bus interface, in
+      `regs/<entity>.args` (PeakRDL's own `-f` options file: its TOML
+      config cannot choose the interface), written once with the starter
+      `.rdl`, `--cpuif axi4-lite-flat` for an `Axi4LiteSubordinate`. Every
+      reset port says its polarity (the user, 2026-12-08: `active`, low or
+      high); `ha regs` takes the reset style from the block's reset port
+      and warns, never guesses, when it does not say. Left to the
+      designer, by intent: configuring the
+      crossbar IP to match the windows, and connecting PeakRDL's `hwif`
+      in the architecture (a mapping was tried: it only moved effort and
+      tied SystemRDL into HA). Whether a block's registers fit its window
+      is SystemRDL's check, not HA's: HA knows nothing of the registers.
+      Goal: once scaffolded, PeakRDL builds the documents (HTML memory map,
+      C headers, ...) from the address spaces' `<space>_root.rdl`.
+    - `gen/` is committed with the rest of the code: under configuration
+      control and in the SBOM, a record of everything that built the
+      binary, and still rebuildable. So: generated output stays
+      byte-identical for the same inputs; the SBOM lists the pinned tool
+      versions that wrote `gen/` (HA, PeakRDL, VSG); a CI gate regenerates
+      `gen/` and fails if it differs from what is committed (command line,
+      non-zero exit, JUnit XML). Not built.
+    - Status (branch crossbar-rdl, 2026-12-08): built. Containers and
+      ComponentSubsystems have `gen/rtl/` and `gen/regs/` (a
+      ComponentSubsystem's scaffolder-written files in `rtl/` from before
+      move, when their first line still says so). New leaves, IPs and
+      vendor wrappers have the entity in `gen/rtl/` and the architecture in
+      `rtl/` (a new leaf's with its outputs tied off, as the old skeleton);
+      their cores list PeakRDL's files (`reg_utils.vhd`,
+      `<entity>_regs_pkg.vhd`, `<entity>_regs.vhd`), so `ha regs` runs
+      before a build. Blocks made before keep their layout until they move
+      over, planned separately (the late-changes candidate). Not built: the
+      CI gate, the SBOM entries, entities and architectures for a
+      designer's own sub-blocks (a candidate).
 
 ## Waiting on the user
 
