@@ -1,0 +1,221 @@
+"""hdl_architect.flow.register_vhdl: `ha regs`, each block's register VHDL.
+
+Decision 19 (the user, 2026-12-08). A block with registers has its SystemRDL
+in regs/<entity>.rdl and PeakRDL's options (the bus interface) in
+regs/<entity>.args, both the designer's. `ha regs` runs `peakrdl
+regblock-vhdl` on each, into the block's gen/rtl/ (derived output, never
+edited): <entity>_regs.vhd, <entity>_regs_pkg.vhd and reg_utils.vhd, the
+files its core lists. The reset style comes from the model: the block's reset
+port (`active`, `synchronous`): every reset port says its polarity (the
+user, 2026-12-08), so a block whose reset port does not is a warning, not a
+guess.
+
+Run it after `ha scaffold`, by hand or as a flow step. PeakRDL owns the
+register logic; this only finds each block's files and passes them on.
+A vendor IP's registers wait for the vendor IP layout (a candidate).
+"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+from hdl_architect.core import addresses
+from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
+from hdl_architect.core.resources import part_def
+from hdl_architect.flow import component_subsystem, register_maps, scaffold
+from hdl_architect.generators.vhdl import entity_name
+
+INSTALL = "pip install -e '.[regs]' (peakrdl, peakrdl-regblock-vhdl)"
+
+
+@dataclass
+class Block:
+    """One block's register VHDL: what PeakRDL is given, and where it writes."""
+
+    inst: Instance
+    rdl: Path
+    out: Path  # the block's gen/rtl/
+    reset: str  # PeakRDL's --default-reset
+
+
+@dataclass
+class Design:
+    """What finding the blocks needs: the model and the workspace's cores."""
+
+    top: Instance
+    model: _JsonModel
+    settings: scaffold.Settings
+    cores: dict  # vendor:library:name -> (core file, core)
+    prefix: str  # vendor:library
+    composite_of: dict  # a ComponentSubsystem's own part def -> its definition
+
+
+def main(argv=None) -> int:
+    settings = scaffold.load_settings(parse_args(argv))
+    if isinstance(settings, int):
+        return settings
+    tool = shutil.which("peakrdl")
+    if tool is None:
+        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
+        return 2
+    try:
+        design = load_design(settings)
+    except ModelError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    blocks, problems = find_blocks(design)
+    for block in blocks:
+        problems += make_vhdl(tool, block, settings.workspace)
+    for problem in problems:
+        print(f"warning: {problem}")
+    return 1 if problems else 0
+
+
+def parse_args(argv) -> argparse.Namespace:
+    """The options `ha scaffold` takes (the same ha.toml settings)."""
+    args = scaffold.parse_args(argv)
+    args.templates = args.templates or "."  # not used here; the settings need one
+    return args
+
+
+def load_design(settings: scaffold.Settings) -> Design:
+    answers_file = settings.workspace / ".copier-answers.yml"
+    if not answers_file.is_file():
+        raise ModelError(f"{settings.workspace}: no workspace yet (run ha scaffold)")
+    answers = yaml.safe_load(answers_file.read_text())
+    top = load_ir(settings.paths, settings.top)
+    composites = component_subsystem.own_parts_by_composite(top, settings.ip_paths)
+    return Design(
+        top=top,
+        model=_JsonModel(settings.paths),
+        settings=settings,
+        cores=scaffold.find_cores(settings.workspace),
+        prefix=f"{answers['vendor']}:{answers['library']}",
+        composite_of={
+            part.definition: composite
+            for composite, parts in composites.items()
+            for part in parts
+        },
+    )
+
+
+# ---------------------------------------------------------------- the blocks
+
+
+def find_blocks(design: Design) -> tuple[list[Block], list[str]]:
+    """Each block with registers once, with its files; problems for the rest."""
+    blocks, problems, seen = [], [], set()
+    for inst in design.top.walk_post():
+        if inst.identity in seen or not has_registers(design, inst):
+            continue
+        seen.add(inst.identity)
+        found = block_of(design, inst)
+        if isinstance(found, Block):
+            blocks.append(found)
+        elif found:
+            problems.append(f"{inst.definition}: {found}")
+    return blocks, problems
+
+
+def has_registers(design: Design, inst: Instance) -> bool:
+    definition = part_def(design.model, inst.definition)
+    return addresses.has_registers(design.model, definition)
+
+
+def block_of(design: Design, inst: Instance) -> Block | str | None:
+    """Its Block; else what is missing (None: nothing to do yet)."""
+    if inst.is_a("VendorIp"):
+        return None  # its registers wait for the vendor IP layout
+    found = holding_core(design, inst)
+    if found is None:
+        return "no core yet (run ha scaffold first)"
+    rdl = rdl_of(inst, *found)
+    if rdl is None:
+        return f"its core lists no .rdl defining {type_name(inst)}"
+    if not rdl.with_suffix(".args").is_file() and not register_maps.cpuif_of(inst):
+        return f"no {rdl.with_suffix('.args').name} to say its bus interface (--cpuif)"
+    reset = reset_style(inst)
+    if reset is None:
+        return "its reset port does not say its polarity (active: low or high)"
+    out = found[0].parent / "gen" / "rtl"
+    return Block(inst, rdl, out, reset)
+
+
+def holding_core(design: Design, inst: Instance) -> tuple[Path, dict] | None:
+    """Its own core, an IP's, or its ComponentSubsystem's."""
+    if inst.kind == "UserIp" or scaffold.is_ip_part(inst, design.settings.ip_paths):
+        return scaffold.user_ip_core(inst)
+    holder = design.composite_of.get(inst.definition, inst.definition)
+    return design.cores.get(f"{design.prefix}:{entity_name(holder)}")
+
+
+def rdl_of(inst: Instance, core_file: Path, core: dict) -> Path | None:
+    """The .rdl its core lists that defines addrmap <entity>_regs."""
+    for name in scaffold.rdl_names(core):
+        path = core_file.parent / name
+        if path.is_file() and register_maps.defines_addrmap(
+            path.read_text(), type_name(inst)
+        ):
+            return path
+    return None
+
+
+def type_name(inst: Instance) -> str:
+    return register_maps.leaf_type_name(inst.definition)
+
+
+# ---------------------------------------------------------------- the reset
+
+
+def reset_style(inst: Instance) -> str | None:
+    """PeakRDL's reset style from the block's reset port; None if it does not
+    say its polarity."""
+    for port in inst.ports:
+        if "Reset" in (port.declared or port.type) and port.params.get("active"):
+            return style_of(port.params)
+    return None
+
+
+def style_of(params: dict) -> str:
+    """rst, rst_n, arst or arst_n."""
+    name = "arst" if params.get("synchronous") is False else "rst"
+    if str(params.get("active")).lower() == "low":
+        name += "_n"
+    return name
+
+
+# ---------------------------------------------------------------- PeakRDL
+
+
+def make_vhdl(tool: str, block: Block, ws: Path) -> list[str]:
+    """Run PeakRDL for one block; its problems, if any."""
+    block.out.mkdir(parents=True, exist_ok=True)
+    result = subprocess.run(command(tool, block), capture_output=True, text=True)
+    shown = scaffold.shown_path(block.out, ws)
+    if result.returncode != 0:
+        said = (result.stderr or result.stdout).strip().splitlines()
+        return [f"{block.inst.definition}: PeakRDL failed: {' / '.join(said[-3:])}"]
+    print(f"{block.inst.definition:22} {shown:40} reset {block.reset}")
+    return []
+
+
+def command(tool: str, block: Block) -> list[str]:
+    """The reset first, so the designer's .args may override it."""
+    args = [tool, "regblock-vhdl", str(block.rdl), "--top", type_name(block.inst)]
+    args += ["-o", str(block.out), "--copy-utils-pkg", "--default-reset", block.reset]
+    options = block.rdl.with_suffix(".args")
+    if options.is_file():
+        return args + ["-f", str(options)]
+    cpuif = register_maps.cpuif_of(block.inst)
+    return args + (["--cpuif", cpuif] if cpuif else [])
+
+
+if __name__ == "__main__":
+    sys.exit(main())

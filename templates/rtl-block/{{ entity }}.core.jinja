@@ -3,7 +3,10 @@ name: {{ vendor }}:{{ library }}:{{ entity }}:0.1.0
 description: {{ name }} (Rtl). Written once by the scaffolder; yours now.
 filesets:
   rtl:
-    files: [rtl/{{ entity }}.vhd]
+    # gen/rtl/ is derived output, never edited: the entity (ha scaffold, every
+    # run, from the model's ports) and the register block (ha regs, from
+    # regs/{{ entity }}.rdl). The architecture in rtl/ is yours.
+    files: [{% if has_registers %}gen/rtl/reg_utils.vhd, gen/rtl/{{ entity }}_regs_pkg.vhd, gen/rtl/{{ entity }}_regs.vhd, {% endif %}gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
 {%- if has_registers %}

@@ -100,8 +100,8 @@ def test_an_ip_gets_a_core_an_entity_and_an_architecture(project):
     folder = ip_folder(project)
     core = (folder / f"{ENTITY}.core").read_text()
     assert f"name: acme:ip:{ENTITY}:0.1.0" in core
-    assert f"[rtl/{ENTITY}_ent.vhd, rtl/{ENTITY}_rtl.vhd]" in core
-    entity = (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
+    assert f"[gen/rtl/{ENTITY}_ent.vhd, rtl/{ENTITY}_rtl.vhd]" in core
+    entity = (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").read_text()
     assert f"entity {ENTITY} is" in entity and "DO NOT EDIT" in entity
     architecture = (folder / "rtl" / f"{ENTITY}_rtl.vhd").read_text()
     assert f"architecture rtl of {ENTITY} is" in architecture
@@ -114,7 +114,7 @@ def test_the_entity_follows_the_model_and_the_rest_is_kept(project):
     architecture.write_text("-- the designer's own\n")
     add_ip_port(project, "rst_b")
     assert scaffold_ip(project, IP) == 0
-    assert "rst_b" in (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
+    assert "rst_b" in (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").read_text()
     assert architecture.read_text() == "-- the designer's own\n"
 
 
@@ -145,7 +145,9 @@ def test_the_design_depends_on_the_ip_s_core(project):
     assert not (ws / "components" / ENTITY).exists(), "nothing for the IP in the design"
     top_core = (ws / "fpga" / "drone_fpga" / "gen" / "drone_fpga.core").read_text()
     assert f"acme:ip:{ENTITY}" in top_core
-    top_vhdl = (ws / "fpga" / "drone_fpga" / "gen" / "drone_fpga.vhd").read_text()
+    top_vhdl = (
+        ws / "fpga" / "drone_fpga" / "gen" / "rtl" / "drone_fpga.vhd"
+    ).read_text()
     assert f"entity {ENTITY}_lib.{ENTITY}" in top_vhdl
     assert f"[library.{ENTITY}]" in (ws / "fusesoc.conf").read_text()
 
@@ -203,8 +205,8 @@ def test_a_design_s_hard_macro_gets_a_wrapper_in_vendor_ip(project):
     folder = project / "ws" / "vendor_ip" / "ps"
     core = (folder / "ps.core").read_text()
     assert "name: acme:drone:ps:0.1.0" in core
-    assert "[rtl/ps_ent.vhd, rtl/ps_rtl.vhd]" in core
-    top_vhdl = project / "ws" / "fpga" / "drone_fpga" / "gen" / "drone_fpga.vhd"
+    assert "[gen/rtl/ps_ent.vhd, rtl/ps_rtl.vhd]" in core
+    top_vhdl = project / "ws" / "fpga" / "drone_fpga" / "gen" / "rtl" / "drone_fpga.vhd"
     assert "entity ps_lib.ps" in top_vhdl.read_text()
 
 
@@ -216,7 +218,7 @@ def test_the_wrapper_s_entity_follows_the_model_and_the_rest_is_kept(project):
     (folder / "rtl" / "ps_rtl.vhd").write_text("-- the designer's own\n")
     add_hard_macro(project, ports=("clk", "rst_b"))
     scaffold_design(project)
-    assert "rst_b" in (folder / "rtl" / "ps_ent.vhd").read_text()
+    assert "rst_b" in (folder / "gen" / "rtl" / "ps_ent.vhd").read_text()
     assert (folder / "rtl" / "ps_rtl.vhd").read_text() == "-- the designer's own\n"
 
 
@@ -229,3 +231,52 @@ def test_a_vendor_ip_in_ip_mode_gets_the_vendor_wrapper(project):
     core = (ip_folder(project) / f"{ENTITY}.core").read_text()
     assert "(vendor IP wrapper)" in core
     assert f"name: acme:ip:{ENTITY}:0.1.0" in core
+
+
+# ---------------------------------------------------------------- registers
+
+
+def give_the_ip_a_bus_port(project: Path) -> None:
+    """A subordinate port on a memory-mapped bus: the IP has registers."""
+    path = next(ip_folder(project).glob("*.json"))
+    doc = json.loads(path.read_text())
+    part_def = doc["package"]["partDefs"][0]
+    part_def.setdefault("ports", []).append(
+        {"name": "csr", "type": "Axi4LiteSubordinate"}
+    )
+    write_model_file(path, doc)
+
+
+def test_an_ip_with_a_bus_port_gets_a_starter_rdl(project):
+    """The user, 2026-12-08: as a design's new Rtl block does (decision 16)."""
+    give_the_ip_a_bus_port(project)
+    assert scaffold_ip(project, IP) == 0
+    rdl = ip_folder(project) / "regs" / f"{ENTITY}.rdl"
+    assert f"addrmap {ENTITY}_regs" in rdl.read_text()
+    core = (ip_folder(project) / f"{ENTITY}.core").read_text()
+    assert f"files: [regs/{ENTITY}.rdl]" in core
+    assert "filesets: [rtl, regs]" in core
+    assert f"gen/rtl/{ENTITY}_regs.vhd, gen/rtl/{ENTITY}_ent.vhd" in core
+    args = (ip_folder(project) / "regs" / f"{ENTITY}.args").read_text()
+    assert "--cpuif axi4-lite-flat" in args
+
+
+def test_an_ips_core_of_before_gets_no_rdl_beside_it(project):
+    """Its core is the designer's: a .rdl it does not list would be clutter."""
+    assert scaffold_ip(project, IP) == 0
+    give_the_ip_a_bus_port(project)
+    assert scaffold_ip(project, IP) == 0
+    assert not (ip_folder(project) / "regs").exists()
+
+
+def test_an_ip_made_before_gen_keeps_its_entity_in_rtl(project):
+    """Its core (the designer's) lists rtl/<entity>_ent.vhd: it stays there."""
+    assert scaffold_ip(project, IP) == 0
+    folder = ip_folder(project)
+    (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").rename(
+        folder / "rtl" / f"{ENTITY}_ent.vhd"
+    )
+    add_ip_port(project, "rst_b")
+    assert scaffold_ip(project, IP) == 0
+    assert "rst_b" in (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
+    assert not (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").exists()

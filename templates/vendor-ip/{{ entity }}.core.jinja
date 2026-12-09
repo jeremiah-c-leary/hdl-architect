@@ -8,8 +8,9 @@ filesets:
   #     file_type: xci
   # and `vendor` goes in the default target's filesets.
   rtl:
-    # The entity first: the scaffolder regenerates it from the model every run.
-    files: [rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
+    # The entity first, in gen/ (derived output, never edited): the scaffolder
+    # regenerates it from the model every run.
+    files: [gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
 targets:
