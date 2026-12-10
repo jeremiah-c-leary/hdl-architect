@@ -238,14 +238,20 @@ export function addComponent(D, col, y, kindOrDef, isDef) {
     isDef
       ? { sheet: D, name, def: kindOrDef }
       : { sheet: D, name, kind: kindOrDef },
-    () => {
+    (res) => {
       sheetLayout(D).parts[name] = {
         col,
         y: Math.max(G.TOP + 10, y),
         h: G.MINH,
       };
+      if (!isDef) placeBornPorts(res.data.type);
     },
   );
+}
+
+/** A new block is born with clk and rst (core.ops.add_part): on the left. */
+function placeBornPorts(def) {
+  for (const port of portsOfDef(def)) placePort(def, port.name, "left");
 }
 // Parts and definitions are model operations (core.ops: rename_part,
 // delete_part, rename_def, set_part_def, set_kind): the references follow.

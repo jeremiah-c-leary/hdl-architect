@@ -432,6 +432,14 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       them unassigned, and a port retyped as a clock, reset or SYSREF loses
       the metadata. Existing ports are assigned by hand (the user: no bulk
       tool for now; a candidate).
+    - Born with a clock (the user, 2026-12-10): a new Subsystem,
+      ComponentSubsystem, Rtl, RegisterFile, VendorIp, UserIp or HardMacro
+      part def (Add part on a sheet, Create IP) starts with `clk : ClockIn`
+      and `rst : ResetIn` paired with it, so its other ports have a clock to
+      take. Board-level kinds and the FPGA top are not: their clocks come
+      from the board. Containers are top-down: a subsystem's own choice is
+      its decision and is never replaced by a leaf's (a derive-from-the-leaf
+      rule was tried and rejected).
 
 ## Waiting on the user
 

@@ -684,6 +684,23 @@ def connect_new(model: Model, sheet_name: str, a, b) -> Result:
 
 
 # ---------------------------------------------------------------- parts and definitions
+# A new block is born with a clock and a reset (the user, 2026-12-10): a leaf
+# needs a clock to be synchronous to, and a subsystem one to pass to the
+# leaves inside. Board-level kinds (HwPart, FpgaPart, SystemPart) and the FPGA
+# top are not born with them: their clocks come from the board.
+CLOCK_AND_RESET = [
+    {"name": "clk", "type": "ClockIn"},
+    {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
+]
+BORN_WITH_CLOCK = {
+    "Subsystem",
+    "ComponentSubsystem",
+    "Rtl",
+    "RegisterFile",
+    "VendorIp",
+    "UserIp",
+    "HardMacro",
+}
 # The kinds of part def (PartKinds): a def says its kind by specializing one.
 KINDS = {
     "SystemPart",
@@ -789,14 +806,27 @@ def add_part(
         type_, i = base, 2
         while type_ in taken:
             type_, i = f"{base}{i}", i + 1
-        pkg.setdefault("partDefs", []).append(
-            {"name": type_, "specializes": [short(kind)]}
-        )
+        pkg.setdefault("partDefs", []).append(new_part_def(type_, short(kind)))
         model.reindex()
         model.ensure_part_import(pkg, kind)
+        ensure_clock_and_reset_imports(model, pkg, short(kind))
     model.ensure_part_import(pkg, type_)
     sheet.setdefault("parts", []).append({"name": name, "type": type_})
     return Result({file}, data={"type": type_})
+
+
+def new_part_def(name: str, kind: str) -> dict:
+    """A new part def of `kind`; a block is born with clk and rst."""
+    definition = {"name": name, "specializes": [kind]}
+    if kind in BORN_WITH_CLOCK:
+        definition["ports"] = [dict(port) for port in CLOCK_AND_RESET]
+    return definition
+
+
+def ensure_clock_and_reset_imports(model: Model, pkg: dict, kind: str) -> None:
+    if kind in BORN_WITH_CLOCK:
+        for port in CLOCK_AND_RESET:
+            model.ensure_import(pkg, port["type"])
 
 
 def rename_part(model: Model, sheet_name: str, old: str, new: str) -> Result:

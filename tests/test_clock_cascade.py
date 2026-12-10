@@ -25,14 +25,11 @@ def model(tmp_path):
     made.run = run
     run("add_part", sheet=TOP, name="src", kind="Rtl")
     run("add_port", **{"def": "Src", "name": "clk_out", "type": "ClockOut"})
+    # each new block is born with clk and rst (the user, 2026-12-10)
     run("add_part", sheet=TOP, name="sub", kind="Subsystem")
-    run("add_port", **{"def": "Sub", "name": "clk", "type": "ClockIn"})
     run("add_part", sheet="Sub", name="leaf", kind="Rtl")
-    run("add_port", **{"def": "Leaf", "name": "clk", "type": "ClockIn"})
     run("add_part", sheet="Sub", name="inner", kind="Subsystem")
-    run("add_port", **{"def": "Inner", "name": "clk", "type": "ClockIn"})
     run("add_part", sheet="Inner", name="deep", kind="Rtl")
-    run("add_port", **{"def": "Deep", "name": "clk", "type": "ClockIn"})
     return made
 
 

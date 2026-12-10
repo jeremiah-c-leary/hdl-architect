@@ -672,3 +672,19 @@ def test_every_operation_is_runnable_by_name():
     for name, (call, required, optional) in ops.OPERATIONS.items():
         assert callable(call) and required, name
         assert not set(required) & set(optional), name
+
+
+def test_a_new_block_is_born_with_a_clock_and_a_reset(wifi):
+    """The user, 2026-12-10: subsystems, Rtl, etc. start with clk and rst."""
+    m = ops.Model(read_model_files([wifi]))
+    for name, kind in (("blk", "Rtl"), ("sub", "Subsystem"), ("regs", "RegisterFile")):
+        def_name = ops.add_part(m, TOP, name, kind=kind).data["type"]
+        ports = m.part_def(def_name)[2]["ports"]
+        assert ports == [
+            {"name": "clk", "type": "ClockIn"},
+            {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
+        ]
+    hw = ops.add_part(m, TOP, "board_thing", kind="HwPart").data["type"]
+    assert "ports" not in m.part_def(hw)[2], "board-level parts: no clock"
+    uart = ops.add_part(m, TOP, "uart9", def_name="Uart").data["type"]
+    assert uart == "Uart", "an existing def is not changed"

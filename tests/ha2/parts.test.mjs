@@ -39,6 +39,21 @@ test("a new component of a kind: its part and def on disk, placed in the column"
   assert.equal(JSON.parse(await layoutOfPart("dma_ctrl")).col, 1);
 });
 
+test("a new component is born with clk and rst, on its left (the user, 2026-12-10)", async () => {
+  assert.deepEqual(
+    defOnDisk("DmaCtrl").ports.map((port) => [port.name, port.type]),
+    [
+      ["clk", "ClockIn"],
+      ["rst", "ResetIn"],
+    ],
+  );
+  const sides = await E(
+    page,
+    "['clk', 'rst'].map((port) => portLayout('DmaCtrl', port).side)",
+  );
+  assert.deepEqual(sides, ["left", "left"]);
+});
+
 test("an instance of an existing def", async () => {
   await E(page, "window.prompt = () => 'uart2'");
   await E(page, `addComponent('${TOP}', 2, 300, 'Uart', true)`);
