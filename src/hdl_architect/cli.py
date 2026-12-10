@@ -8,6 +8,7 @@
     ha scaffold ...                            create or update a workspace
     ha scaffold-ip [DEF ...]                   an IP's core, entity and architecture
     ha regs ...                                each block's register VHDL (PeakRDL)
+    ha regs-ip [DEF ...]                       an IP's register VHDL, in its folder
     ha new-ip DEF [--dir ip/name]              make a drawn part def a user IP folder
     ha report resources                        estimates vs the target device
     ha report devices                          the design on every device of the family
@@ -354,6 +355,10 @@ def main(argv=None) -> int:
         return run(rest)
     if cmd == "regs":
         from hdl_architect.flow.register_vhdl import main as run
+
+        return run(rest)
+    if cmd == "regs-ip":
+        from hdl_architect.flow.register_vhdl import main_ip as run
 
         return run(rest)
     if cmd == "scaffold-ip":

@@ -1,4 +1,8 @@
-"""hdl_architect.flow.register_vhdl: `ha regs`, each block's register VHDL.
+"""hdl_architect.flow.register_vhdl: `ha regs` and `ha regs-ip`, each
+block's register VHDL.
+
+    ha regs                    a design's own blocks (run where ha.toml is)
+    ha regs-ip [DEF ...]       an IP's (default: every IP under [ip] paths)
 
 Decision 19 (the user, 2026-12-08). A block with registers has its SystemRDL
 in regs/<entity>.rdl and PeakRDL's options (the bus interface) in
@@ -14,6 +18,12 @@ Run it after `ha scaffold`, by hand or as a flow step. PeakRDL owns the
 register logic; this only finds each block's files and passes them on.
 A wrapped IP (VendorIp, HardMacro, UserIp) is skipped: its .rdl describes
 registers the IP already has.
+
+An IP comes built (the user, 2026-12-10): a design uses it and never changes
+it, as `ha scaffold` never writes in an IP's folder. So `ha regs` skips every
+IP (a part def whose model file is under [ip] paths) and only warns when an
+IP's core lists register VHDL that is not there; `ha regs-ip` builds an IP's,
+as `ha scaffold-ip` scaffolds it.
 """
 
 from __future__ import annotations
@@ -63,20 +73,31 @@ def main(argv=None) -> int:
     settings = scaffold.load_settings(parse_args(argv))
     if isinstance(settings, int):
         return settings
-    tool = shutil.which("peakrdl")
-    if tool is None:
-        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
-        return 2
     try:
         design = load_design(settings)
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     blocks, problems = find_blocks(design)
-    for block in blocks:
-        problems += make_vhdl(tool, block, settings.workspace)
+    return build(blocks, problems, settings.workspace)
+
+
+def peakrdl() -> str | None:
+    """PeakRDL's command, if installed (the regs extra)."""
+    return shutil.which("peakrdl")
+
+
+def build(blocks: list[Block], problems: list[str], shown_from: Path) -> int:
+    """PeakRDL for each block, then every problem (found without PeakRDL,
+    e.g. an IP not built, even when it is not installed)."""
+    tool = peakrdl()
+    for block in blocks if tool else []:
+        problems += make_vhdl(tool, block, shown_from)
     for problem in problems:
         print(f"warning: {problem}")
+    if blocks and tool is None:
+        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
+        return 2
     return 1 if problems else 0
 
 
@@ -118,12 +139,25 @@ def find_blocks(design: Design) -> tuple[list[Block], list[str]]:
         if inst.identity in seen or not has_registers(design, inst):
             continue
         seen.add(inst.identity)
+        if is_ip(design, inst):
+            problems += ip_problems(inst)
+            continue
         found = block_of(design, inst)
         if isinstance(found, Block):
             blocks.append(found)
         elif found:
             problems.append(f"{inst.definition}: {found}")
     return blocks, problems
+
+
+def is_ip(design: Design, inst: Instance) -> bool:
+    return inst.kind == "UserIp" or scaffold.is_ip_part(inst, design.settings.ip_paths)
+
+
+def ip_problems(inst: Instance) -> list[str]:
+    """An IP is never built from a design: only told about if it is not built."""
+    found = scaffold.user_ip_core(inst)
+    return scaffold.ip_not_built(inst, found) if found else []
 
 
 def has_registers(design: Design, inst: Instance) -> bool:
@@ -138,6 +172,11 @@ def block_of(design: Design, inst: Instance) -> Block | str | None:
     found = holding_core(design, inst)
     if found is None:
         return "no core yet (run ha scaffold first)"
+    return block_in(inst, found)
+
+
+def block_in(inst: Instance, found: tuple[Path, dict]) -> Block | str:
+    """The Block of a block whose core is `found`; else what is missing."""
     rdl = rdl_of(inst, *found)
     if rdl is None:
         return f"its core lists no .rdl defining {type_name(inst)}"
@@ -151,9 +190,7 @@ def block_of(design: Design, inst: Instance) -> Block | str | None:
 
 
 def holding_core(design: Design, inst: Instance) -> tuple[Path, dict] | None:
-    """Its own core, an IP's, or its ComponentSubsystem's."""
-    if inst.kind == "UserIp" or scaffold.is_ip_part(inst, design.settings.ip_paths):
-        return scaffold.user_ip_core(inst)
+    """Its own core, or its ComponentSubsystem's."""
     holder = design.composite_of.get(inst.definition, inst.definition)
     return design.cores.get(f"{design.prefix}:{entity_name(holder)}")
 
@@ -171,6 +208,51 @@ def rdl_of(inst: Instance, core_file: Path, core: dict) -> Path | None:
 
 def type_name(inst: Instance) -> str:
     return register_maps.leaf_type_name(inst.definition)
+
+
+# ---------------------------------------------------------------- ha regs-ip
+
+
+def main_ip(argv=None) -> int:
+    args = parse_ip_args(argv)
+    try:
+        settings = ip_scaffold.load_settings(args.config)
+        names = args.definitions or ip_scaffold.ip_part_defs(settings["ip_paths"])
+        found = [ip_block(settings, name) for name in names]
+    except ModelError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    problems = [each for each in found if isinstance(each, str)]
+    blocks = [each for each in found if isinstance(each, Block)]
+    return build(blocks, problems, Path.cwd())
+
+
+def parse_ip_args(argv) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="ha regs-ip",
+        description="Build an IP's register VHDL (PeakRDL) into its own "
+        "gen/rtl/ (default: every IP under [ip] paths). A design's `ha regs` "
+        "never writes in an IP's folder.",
+    )
+    parser.add_argument("definitions", nargs="*", help="the IPs' part defs")
+    parser.add_argument(
+        "--config", help="settings file (default: ha.toml here or in a parent)"
+    )
+    return parser.parse_args(argv)
+
+
+def ip_block(settings: dict, name: str) -> Block | str | None:
+    """An IP's Block; else what is missing (None: no registers to build)."""
+    if not ip_scaffold.has_registers(settings, name):
+        return None
+    ip = load_ir(settings["model_paths"], name)
+    if ip_scaffold.is_wrapped(ip):
+        return None
+    found = scaffold.user_ip_core(ip)
+    if found is None:
+        return f"{ip.definition}: no core yet (run `ha scaffold-ip {ip.definition}`)"
+    block = block_in(ip, found)
+    return block if isinstance(block, Block) else f"{ip.definition}: {block}"
 
 
 # ---------------------------------------------------------------- the reset

@@ -12,7 +12,7 @@ Made by `ha scaffold-ip {{ name }}`.
 {%- if has_registers %}
 | `regs/{{ entity }}.rdl` | The registers (SystemRDL), `addrmap {{ entity }}_regs` | `ha scaffold-ip` once (a starter); then you |
 | `regs/{{ entity }}.args` | PeakRDL's options for it: the bus interface | `ha scaffold-ip` once; then you |
-| `gen/rtl/{{ entity }}_regs*.vhd`, `gen/rtl/reg_utils.vhd` | The register block | `ha regs`, from the .rdl: do not edit |
+| `gen/rtl/{{ entity }}_regs*.vhd`, `gen/rtl/reg_utils.vhd` | The register block | `ha regs-ip {{ name }}`, from the .rdl: do not edit |
 {%- endif %}
 | `{{ entity }}.core` | The IP's files and VHDL library (FuseSoC) | `ha scaffold-ip` once; then you |
 
@@ -24,4 +24,11 @@ Made by `ha scaffold-ip {{ name }}`.
 2. After changing the IP's ports in HA 2, run `ha scaffold-ip {{ name }}`
    again: the entity follows the model; the architecture is not touched, and
    the compiler says what it now lacks.
+{%- if has_registers %}
+3. After changing `regs/{{ entity }}.rdl`, run `ha regs-ip {{ name }}`: the IP
+   comes built, register VHDL included. A design never builds it: its
+   `ha scaffold` and `ha regs` only warn when it is missing.
+4. A design using the IP: `ha scaffold` finds this core and depends on it.
+{%- else %}
 3. A design using the IP: `ha scaffold` finds this core and depends on it.
+{%- endif %}
