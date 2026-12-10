@@ -1,0 +1,174 @@
+"""Which clock each port is synchronous to (the user, 2026-12-10: groundwork
+for clock domain crossing).
+
+The part def says, for each of its ports, which of its own clock ports (in or
+out) the port's signals are synchronous to, or that they are asynchronous:
+
+    port csr : Axi4LiteSubordinate { @SynchronousTo { clock = "clk"; } }
+    port ext_in : BitIn { @Asynchronous; }
+
+A port def cannot say it: the same interface is used in many clock domains.
+A clock domain is not stored: it is found once the part is connected, by
+following the clock port to its source. Clock ports need nothing; a reset or
+SYSREF port says its clock with its `clock_port` setting, as before. Any
+other port with neither is unassigned: a problem HA 2 shows.
+
+A port added to a part def with exactly one clock port is made synchronous
+to it at once (a new part is born with a clock and a reset). Renaming a clock
+port updates its ports; deleting it leaves them unassigned.
+"""
+
+from __future__ import annotations
+
+from hdl_architect.core.ops import GLOBAL, Model, OpError, Result, ident, short
+
+SYNCHRONOUS_TO = "SynchronousTo"
+ASYNCHRONOUS = "Asynchronous"
+CLOCK_METADATA = (SYNCHRONOUS_TO, ASYNCHRONOUS)
+
+
+# ---------------------------------------------------------------- reading
+
+
+def needs_clock(usage: dict) -> bool:
+    """Every port but a clock, reset or SYSREF (those say it otherwise)."""
+    return short(usage.get("type")) not in GLOBAL
+
+
+def clock_ports(owner: dict) -> list[dict]:
+    """The part def's clock ports, in or out."""
+    return [
+        usage
+        for usage in owner.get("ports", [])
+        if GLOBAL.get(short(usage.get("type")), ("",))[0] == "clock"
+    ]
+
+
+def synchronous_to(usage: dict) -> str | None:
+    """The clock it is synchronous to; None if it names none."""
+    for applied in usage.get("metadata", []):
+        if short(applied["type"]) == SYNCHRONOUS_TO:
+            return applied.get("values", {}).get("clock")
+    return None
+
+
+def is_asynchronous(usage: dict) -> bool:
+    return any(short(m["type"]) == ASYNCHRONOUS for m in usage.get("metadata", []))
+
+
+# ---------------------------------------------------------------- the operation
+
+
+def set_synchronous_to(
+    model: Model, def_name: str, port: str, clock: str | None
+) -> Result:
+    """Make `port` synchronous to clock port `clock` of the same part def;
+    None: asynchronous."""
+    file, pkg, owner = model.part_def(def_name)
+    usage = port_usage(owner, def_name, port)
+    if not needs_clock(usage):
+        raise OpError(
+            "not_assignable",
+            f"{def_name}.{port} is a clock, reset or SYSREF port: a reset or "
+            "SYSREF says its clock with its clock_port setting.",
+        )
+    if clock is not None and clock not in names_of(clock_ports(owner)):
+        raise OpError("not_a_clock", f"{def_name} has no clock port {clock}.")
+    apply_clock(model, pkg, usage, clock)
+    return Result({file})
+
+
+def port_usage(owner: dict, def_name: str, port: str) -> dict:
+    for usage in owner.get("ports", []):
+        if ident(usage) == port:
+            return usage
+    raise OpError("not_found", f"{def_name} has no port {port}")
+
+
+def names_of(usages: list[dict]) -> list[str]:
+    return [ident(usage) for usage in usages]
+
+
+def apply_clock(model: Model, pkg: dict, usage: dict, clock: str | None) -> None:
+    """Replace its clock metadata with @SynchronousTo (or @Asynchronous)."""
+    from hdl_architect.core.interface_ops import ensure_metadata_import
+
+    applied = synchronous_metadata(clock)
+    ensure_metadata_import(model, pkg, short(applied["type"]))
+    usage["metadata"] = without_clock(usage) + [applied]
+
+
+def synchronous_metadata(clock: str | None) -> dict:
+    if clock is None:
+        return {"type": ASYNCHRONOUS}
+    return {"type": SYNCHRONOUS_TO, "values": {"clock": clock}}
+
+
+def without_clock(usage: dict) -> list[dict]:
+    """Its metadata other than the clock's."""
+    return [
+        m for m in usage.get("metadata", []) if short(m["type"]) not in CLOCK_METADATA
+    ]
+
+
+def clear_clock(usage: dict) -> None:
+    """Unassigned: no @SynchronousTo and no @Asynchronous."""
+    kept = without_clock(usage)
+    if kept:
+        usage["metadata"] = kept
+    else:
+        usage.pop("metadata", None)
+
+
+# ---------------------------------------------------------------- with other edits
+
+
+def assign_only_clock(model: Model, pkg: dict, owner: dict, usage: dict) -> None:
+    """A new port: synchronous to the part def's clock if it has just one.
+    A model whose library has no SynchronousTo (made before) is left as is."""
+    clocks = clock_ports(owner)
+    if not needs_clock(usage) or len(clocks) != 1:
+        return
+    if not has_metadata_def(model, SYNCHRONOUS_TO):
+        return
+    apply_clock(model, pkg, usage, ident(clocks[0]))
+
+
+def has_metadata_def(model: Model, name: str) -> bool:
+    from hdl_architect.core.interface_ops import metadata_package
+
+    return metadata_package(model, name) is not None
+
+
+def rename_clock(owner: dict, old: str, new: str) -> None:
+    """A clock port renamed: its ports follow."""
+    for usage in owner.get("ports", []):
+        for applied in usage.get("metadata", []):
+            values = applied.get("values", {})
+            if short(applied["type"]) == SYNCHRONOUS_TO and values.get("clock") == old:
+                values["clock"] = new
+
+
+def forget_clock(owner: dict, clock: str) -> list[str]:
+    """A clock port deleted: its ports become unassigned. Notes saying so."""
+    notes = []
+    for usage in owner.get("ports", []):
+        if synchronous_to(usage) == clock:
+            clear_clock(usage)
+            notes.append(f"{ident(usage)} is no longer synchronous to a clock.")
+    return notes
+
+
+def fit_to_type(usage: dict) -> None:
+    """A port now typed as a clock, reset or SYSREF needs no clock metadata."""
+    if not needs_clock(usage):
+        clear_clock(usage)
+
+
+SYNCHRONOUS_OPERATIONS = {
+    "set_synchronous_to": (
+        lambda m, a: set_synchronous_to(m, a["def"], a["port"], a.get("clock")),
+        ["def", "port"],
+        ["clock"],
+    ),
+}

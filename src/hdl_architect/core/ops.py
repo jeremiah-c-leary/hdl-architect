@@ -355,11 +355,14 @@ def matching(model: Model, usage: dict, is_bind: bool) -> tuple[str, bool]:
 
 
 def give_type(model: Model, end: "End", type_: str, conjugated: bool) -> None:
+    from hdl_architect.core.synchronous_ops import fit_to_type
+
     end.usage["type"] = type_
     if conjugated:
         end.usage["conjugated"] = True
     else:
         end.usage.pop("conjugated", None)
+    fit_to_type(end.usage)
     model.ensure_import(end.pkg, type_)
 
 
@@ -439,6 +442,8 @@ def set_interface(
     """Set the interface of ports, given as (part def, port identifier); None
     clears it. With `sheet_name`, an untyped port at the other end of a wire on
     that sheet gets the matching interface too (see `matching`)."""
+    from hdl_architect.core.synchronous_ops import fit_to_type
+
     if type_ is not None and type_ not in model.port_defs:
         raise OpError("not_found", f"no port def {type_}")
     sheet = model.part_def(sheet_name)[2] if sheet_name else None
@@ -455,6 +460,7 @@ def set_interface(
             continue
         usage["type"] = type_
         usage.pop("conjugated", None)
+        fit_to_type(usage)
         model.ensure_import(pkg, type_)
         if sheet is None:
             continue
@@ -529,11 +535,13 @@ def add_port(
     _check_name({"name": def_name}, n)
     if type_ is not None and type_ not in model.port_defs:
         raise OpError("not_found", f"no port def {type_}")
-    owner.setdefault("ports", []).append(
-        {"name": n, **({"type": type_} if type_ else {})}
-    )
+    from hdl_architect.core.synchronous_ops import assign_only_clock
+
+    usage = {"name": n, **({"type": type_} if type_ else {})}
+    owner.setdefault("ports", []).append(usage)
     if type_:
         model.ensure_import(pkg, type_)
+    assign_only_clock(model, pkg, owner, usage)  # the user, 2026-12-10
     return Result({file}, data={"name": n})
 
 
@@ -544,8 +552,11 @@ def rename_port(model: Model, def_name: str, old: str, new: str) -> Result:
     file, _, owner, usage = _port(model, def_name, old)
     if new == old:
         return Result([])
+    from hdl_architect.core.synchronous_ops import rename_clock
+
     _check_name(owner, new)
     usage["shortName" if "shortName" in usage else "name"] = new
+    rename_clock(owner, old, new)  # its ports' @SynchronousTo follow
     changed = {file}
     for fid, d, part in _sheets_using(model, def_name):
         for wires in _wire_lists(d):
@@ -585,6 +596,8 @@ def _rename_in_flows(owner: dict, old: str, new: str) -> None:
 def delete_port(model: Model, def_name: str, port: str) -> Result:
     """Delete a port, every wire to it (on each sheet that uses the def and on
     its own sheet), and any clock pairing that names it."""
+    from hdl_architect.core.synchronous_ops import forget_clock
+
     file, _, owner, usage = _port(model, def_name, port)
     owner["ports"].remove(usage)
     if not owner["ports"]:
@@ -613,6 +626,7 @@ def delete_port(model: Model, def_name: str, port: str) -> Result:
             if not r:
                 del u["redefines"]
             notes.append(f"{ident(u)} is no longer paired with a clock.")
+    notes += forget_clock(owner, port)  # its ports' @SynchronousTo
     if removed:
         notes.insert(0, f"Removed {removed} wire(s) to {def_name}.{port}.")
     notes += _remove_from_flows(owner, port)
@@ -1509,6 +1523,7 @@ def operations() -> dict:
     from hdl_architect.core.def_refs import DEFINITION_OPERATIONS
     from hdl_architect.core.interface_ops import INTERFACE_OPERATIONS
     from hdl_architect.core.ip_ops import IP_OPERATIONS
+    from hdl_architect.core.synchronous_ops import SYNCHRONOUS_OPERATIONS
 
     return {
         **OPERATIONS,
@@ -1522,6 +1537,7 @@ def operations() -> dict:
         **INTERFACE_OPERATIONS,
         **IP_OPERATIONS,
         **DEFINITION_OPERATIONS,
+        **SYNCHRONOUS_OPERATIONS,
     }
 
 

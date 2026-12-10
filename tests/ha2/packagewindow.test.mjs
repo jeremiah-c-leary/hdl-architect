@@ -222,12 +222,14 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
   );
   await changePortDef(port, was);
   await waitFor(
-    () =>
-      E(
-        page,
-        `document.querySelector('[data-port="${port}"].pk-todo') === null`,
-      ),
-    "its port def back",
+    async () =>
+      !(
+        await E(
+          page,
+          `document.querySelector('[data-port="${port}"] .pk-mark').title`,
+        )
+      ).includes("no port def yet"),
+    "its port def back (its clock may still be a ⚠)",
   );
   await rowButton(port, "Rename…");
   await page.keyboard.press("Control+a");
