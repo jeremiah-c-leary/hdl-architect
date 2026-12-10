@@ -12,7 +12,8 @@ guess.
 
 Run it after `ha scaffold`, by hand or as a flow step. PeakRDL owns the
 register logic; this only finds each block's files and passes them on.
-A vendor IP's registers wait for the vendor IP layout (a candidate).
+A wrapped IP (VendorIp, HardMacro, UserIp) is skipped: its .rdl describes
+registers the IP already has.
 """
 
 from __future__ import annotations
@@ -29,7 +30,8 @@ import yaml
 from hdl_architect.core import addresses
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
-from hdl_architect.flow import component_subsystem, register_maps, scaffold
+from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
+from hdl_architect.flow import scaffold
 from hdl_architect.generators.vhdl import entity_name
 
 INSTALL = "pip install -e '.[regs]' (peakrdl, peakrdl-regblock-vhdl)"
@@ -131,8 +133,8 @@ def has_registers(design: Design, inst: Instance) -> bool:
 
 def block_of(design: Design, inst: Instance) -> Block | str | None:
     """Its Block; else what is missing (None: nothing to do yet)."""
-    if inst.is_a("VendorIp"):
-        return None  # its registers wait for the vendor IP layout
+    if ip_scaffold.is_wrapped(inst):
+        return None  # its .rdl describes the IP's own register logic
     found = holding_core(design, inst)
     if found is None:
         return "no core yet (run ha scaffold first)"

@@ -5,7 +5,8 @@ Made by `ha scaffold-ip {{ name }}`.
 
 | File | What it says | Who writes it |
 |---|---|---|
-| `{{ entity }}.json` | The part def {{ name }}: its ports, actions and attributes (SysML) | HA 2, in IP mode |
+| `sysml/{{ entity }}.json` | The part def {{ name }}: its ports, actions and attributes (SysML) | HA 2, in IP mode |
+| `ha/{{ entity }}.layout.json` | Its drawing in HA 2 (sides and positions only) | HA 2 |
 | `gen/rtl/{{ entity }}_ent.vhd` | The entity: one VHDL port per model signal | `ha scaffold-ip`, every run: do not edit |
 | `rtl/{{ entity }}_rtl.vhd` | The architecture | `ha scaffold-ip` once (empty); then you |
 {%- if has_registers %}

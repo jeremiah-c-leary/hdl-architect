@@ -9,7 +9,6 @@
     ha scaffold-ip [DEF ...]                   an IP's core, entity and architecture
     ha regs ...                                each block's register VHDL (PeakRDL)
     ha new-ip DEF [--dir ip/name]              make a drawn part def a user IP folder
-    ha check-map DEF                           a user IP's HDL map, as a table
     ha report resources                        estimates vs the target device
     ha report devices                          the design on every device of the family
     ha report actions                          what the FPGA does, step by step
@@ -349,10 +348,6 @@ def main(argv=None) -> int:
         from hdl_architect.flow.user_ip import new_ip
 
         return new_ip(rest)
-    if cmd == "check-map":
-        from hdl_architect.flow.user_ip import check_map
-
-        return check_map(rest)
     if cmd == "scaffold":
         from hdl_architect.flow.scaffold import main as run
 

@@ -1,5 +1,10 @@
 # IP trial: bringing an existing entity into HA
 
+> Since 2026-12-09 a user IP is a wrapped IP, like a vendor IP: the HDL map
+> this trial ended with is retired. `ip/spi_master/` was moved over: the
+> IP's HDL in `vendor/`, the map's content in the wrapper's architecture
+> (`rtl/spi_master_rtl.vhd`). The log below is the record of the trial.
+
 Started 2026-12-04. The question: how does code that already exists (an
 IP's VHDL entity, with its own port names) become a part def whose ports
 are typed by HA's port defs? Decided so far (the user): IP-XACT carries the

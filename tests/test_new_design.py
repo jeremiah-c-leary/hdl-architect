@@ -18,15 +18,15 @@ def test_creates_settings_library_and_an_empty_fpga(tmp_path):
     written = create_design(folder, "DroneGncFpga", "XCZU3EG")
     assert written == [
         "ha.toml",
-        "library/fpga_devices.json",
-        "library/part_kinds.json",
-        "library/part_metadata.json",
-        "library/port_defs.json",
-        "drone_gnc_fpga.json",
+        "sysml/library/fpga_devices.json",
+        "sysml/library/part_kinds.json",
+        "sysml/library/part_metadata.json",
+        "sysml/library/port_defs.json",
+        "sysml/drone_gnc_fpga.json",
     ]
     for name in written:
         assert (folder / name).is_file()
-    top = json.loads((folder / "drone_gnc_fpga.json").read_text())
+    top = json.loads((folder / "sysml" / "drone_gnc_fpga.json").read_text())
     fpga = top["package"]["partDefs"][0]
     assert fpga["specializes"] == ["FpgaPart"]
     assert fpga["attributes"][0] == {
@@ -47,12 +47,12 @@ def test_ha_toml_names_the_top(tmp_path):
     create_design(tmp_path, "DroneGncFpga")
     settings, _ = load(tmp_path / "ha.toml")
     assert settings["model"]["top"] == "DroneGncFpga"
-    assert settings["model"]["paths"] == [str(tmp_path.resolve())]
+    assert settings["model"]["paths"] == [str((tmp_path / "sysml").resolve())]
 
 
 def test_device_can_be_set_later(tmp_path):
     create_design(tmp_path, "DroneGncFpga")
-    top = json.loads((tmp_path / "drone_gnc_fpga.json").read_text())
+    top = json.loads((tmp_path / "sysml" / "drone_gnc_fpga.json").read_text())
     assert "attributes" not in top["package"]["partDefs"][0]
     check_model([tmp_path])
 

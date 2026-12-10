@@ -47,7 +47,7 @@ def project(tmp_path):
 
 
 def edit_model(design: Path, change) -> None:
-    path = design / "top.json"
+    path = design / "sysml" / "top.json"
     doc = json.loads(path.read_text())
     change(doc["package"]["partDefs"])
     write_model_file(path, doc)

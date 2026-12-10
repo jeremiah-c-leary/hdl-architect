@@ -23,12 +23,11 @@ carried over from the spike10 trial.
   then regenerates gen/<entity>.core, gen/rtl/<entity>.vhd and gen/regs/ every
   run: the .rdl files of the crossbars and address spaces on its sheet
   (flow/register_maps.py; a leaf's own .rdl is found through its core).
-- UserIp (existing IP, the IP trial 2026-12-04): its core is the one in its
-  model file's folder; FuseSoC is told where (fusesoc.conf), nothing is
-  written for it, and its container instantiates its entity directly.
-- Any other leaf whose model file is under [ip] paths (an IP drawn in IP mode,
-  the user, 2026-12-06): the same; `ha scaffold-ip` writes its core, entity
-  and architecture. Nothing is written in an IP's folder from a design.
+- An IP (a leaf whose model file is under [ip] paths: drawn in IP mode, or
+  made by `ha new-ip`): its core is the one in its model file's folder;
+  FuseSoC is told where (fusesoc.conf). `ha scaffold-ip` writes its core,
+  entity and architecture; nothing is written in an IP's folder from a
+  design. A UserIp is a wrapped IP, like a vendor IP (the user, 2026-12-09).
 - VendorIp (a HardMacro is one: it specializes VendorIp): a wrapper in the
   workspace's vendor IP folder, from the `vendor-ip` template: the core and
   the architecture once, the entity from the model every run. The designer
@@ -56,6 +55,7 @@ from pathlib import Path
 import yaml
 
 from hdl_architect.core import addresses, config
+from hdl_architect.core.files import block_folder
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
@@ -96,10 +96,10 @@ def read_core(path: Path) -> dict:
 
 
 def user_ip_core(inst) -> tuple[Path, dict] | None:
-    """A UserIp's core: the one .core in the folder of its model file."""
+    """An IP's core: the one .core in the folder of its model file."""
     if inst.source_file is None:
         return None
-    found = sorted(inst.source_file.parent.glob("*.core"))
+    found = sorted(block_folder(inst.source_file).glob("*.core"))
     return (found[0], read_core(found[0])) if len(found) == 1 else None
 
 
@@ -113,9 +113,7 @@ def is_ip_part(inst: Instance, ip_paths: list[str]) -> bool:
 
 def ip_problems(inst: Instance, found, paths) -> list[str]:
     """What is wrong with an IP's core: missing, or its entity out of date."""
-    folder = inst.source_file.parent
-    if found is None and inst.kind == "UserIp":
-        return [f"{inst.definition}: no single .core in {folder}"]
+    folder = block_folder(inst.source_file)
     if found is None:
         return [
             f"{inst.definition}: no core in {folder}; run "
@@ -132,7 +130,7 @@ def ip_problems(inst: Instance, found, paths) -> list[str]:
 def is_entity_current(inst: Instance, paths) -> bool:
     """The IP on its own (no part usage's values), as `ha scaffold-ip` sees it."""
     ip = load_ir(paths, inst.definition)
-    return ip_scaffold.is_entity_current(ip, inst.source_file.parent)
+    return ip_scaffold.is_entity_current(ip, block_folder(inst.source_file))
 
 
 def vendor_wrapper(inst: Instance, folder: Path, tpl: Path, core_names: dict) -> str:
@@ -476,7 +474,11 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
     """A design's own VendorIp: a wrapper in the vendor IP folder."""
     key = run.key(inst.definition)
     ent = entity_name(inst.definition)
-    core_names = {"vendor": run.vendor, "library": run.library}
+    core_names = {
+        "vendor": run.vendor,
+        "library": run.library,
+        "has_registers": ip_scaffold.as_answer(run.has_registers(inst)),
+    }
     if key in run.cores:
         folder = run.cores[key][0].parent
     else:

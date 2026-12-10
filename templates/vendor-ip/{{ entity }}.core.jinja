@@ -1,17 +1,25 @@
 CAPI=2:
 name: {{ vendor }}:{{ library }}:{{ entity }}:0.1.0
-description: {{ name }} (vendor IP wrapper). Written once by the scaffolder; yours now (add the vendor tool's files).
+description: {{ name }} (wrapped IP). Written once by the scaffolder; yours now (add the IP's files).
 filesets:
-  # The vendor tool's output goes in a fileset of its own, e.g.
+  # The IP itself, in vendor/, goes in a fileset of its own, e.g.
   #   vendor:
-  #     files: [{{ entity }}_ip.xci]
+  #     files: [vendor/{{ entity }}_ip.xci]
   #     file_type: xci
-  # and `vendor` goes in the default target's filesets.
+  # (or the user IP's HDL, file_type: vhdlSource-2008), and `vendor` goes in
+  # the default target's filesets.
   rtl:
     # The entity first, in gen/ (derived output, never edited): the scaffolder
     # regenerates it from the model every run.
     files: [gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
+{%- if has_registers %}
+  regs:
+    # The IP's registers, described by hand (they start as an example): the
+    # memory map and documents read them; their logic is the IP's own.
+    files: [regs/{{ entity }}.rdl]
+    file_type: systemRDLSource
+{%- endif %}
 targets:
-  default: {filesets: [rtl], toplevel: {{ entity }}}
+  default: {filesets: [rtl{% if has_registers %}, regs{% endif %}], toplevel: {{ entity }}}

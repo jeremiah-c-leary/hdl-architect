@@ -185,10 +185,20 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     ha.toml (`[ip] paths`; they join the model's paths), and the folders
     under them group the IP. Two kinds: **Rtl** (new HDL: HA writes the
     entity skeleton, the names are the model's) and **UserIp** (the HDL
-    exists: an HDL map, `<ip>.hdlmap.json` next to its model file, says
-    which entity port each model signal meets; not a model file, so the
-    model stays SysML). A UserIp's entity is instantiated directly in the
-    container, with no wrapper. Top down: ports are defined in HA first,
+    exists). Changed 2026-12-09 (the user): a UserIp is a wrapped IP, like
+    a vendor IP ("the user is the vendor"), and the HDL map, `ha check-map`
+    and the direct instantiation are retired. One layout for every wrapped
+    IP (VendorIp, HardMacro, UserIp), from the `vendor-ip` template:
+    `gen/rtl/<e>_ent.vhd` (the entity, every run), `rtl/<e>_rtl.vhd` (the
+    wrapper's architecture, once, then the designer's: it instantiates the
+    IP and does the renames, inversions and open outputs the map did),
+    `vendor/` (the IP itself: the vendor tool's output or the user IP's
+    HDL, untouched), `regs/<e>.rdl` (when it has a bus port: written once
+    as an example, listed in the core, for the designer to replace with
+    the IP's existing registers from its documentation, `addrmap
+    <e>_regs`; placed in the memory map's `.rdl` files like any block's,
+    never turned into VHDL by `ha regs`) and the core (once). `ha new-ip` writes it. The IP trial's SPI master was
+    moved over. Top down: ports are defined in HA first,
     then mapped; a new port def is made if needed; nobody writes IP-XACT
     or a map by hand (an agent can fill the map). An IP's action defs are
     its own (local to its part def). An IP brings its own port defs (in its
@@ -368,6 +378,30 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       CI gate, the SBOM entries, entities and architectures for a
       designer's own sub-blocks (a candidate).
 
+20. **Block folders: the model in `sysml/`, the drawings in `ha/`**
+    (2026-12-10, the user). One more folder per owner, for a design and an
+    IP alike: a design's block can become an IP later (reused by another
+    FPGA) by moving its folder to the IP folder as it is, and one layout
+    keeps the code simple.
+
+        <block>/
+            README.md, <block>.core
+            sysml/   the model files (<block>.json, <block>_interfaces.json;
+                     a design's library/ too)
+            ha/      HA 2's drawings (<stem>.layout.json): never model facts
+            gen/rtl/, gen/regs/, rtl/, regs/, vendor/   (decisions 19, 15)
+
+    The rule is in `core/files.py` (`block_folder`, `layout_file`,
+    `model_file_in`): a model file's block is the folder holding its
+    `sysml/`; its drawing is `ha/` + its path under `sysml/`. A model file
+    not under a `sysml/` folder is in the layout of before (its block is
+    its own folder, its drawing beside it), so old folders keep working
+    until they move. New designs (`ha new`, HA 2's Start box), new IPs
+    (Create IP, Copy IP, `ha new-ip`) use the new layout; `ha new` writes
+    `paths = ["sysml"]`. Moved on branch wrapped-ip: the IP trial's SPI
+    master. Not moved: the drone and wifi examples (the user's uncommitted
+    edits there), fpga_one (legacy, @HdlSource paths), `ws/ip` (the user's).
+
 ## Waiting on the user
 
 1. **Address map ownership** [S A6]: decided 2026-11-27 (decision 14).
@@ -397,9 +431,10 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     - **A shared library of port defs** that IP depends on (candidate 94),
       and **IP across designs**: the list of IP locations (git and svn),
       FuseSoC, who pins an IP's version.
-    - **`ha check-map` reading the entity** (names, directions, widths;
-      with GHDL) and proposing the map; the user found writing it by hand
-      "a pain and error prone" (a swapped pair compiles silently).
+    - **Proposing a wrapper's port map from the IP's entity** (names,
+      directions, widths): the user found writing the HDL map by hand "a
+      pain and error prone" (a swapped pair compiles silently); the same
+      holds for the wrapper's architecture. (`ha check-map` is retired.)
     - **SPI signal names**: the library's Spi4WireController names its
       signals from the target's view (sdi, sdo); `mosi` / `miso` would read
       the same from both ends (the user names pins from the device's view).
@@ -556,9 +591,10 @@ as friction shows.
       IP's folder); `ha scaffold` treats anything under `[ip] paths` as IP.
 - [ ] Candidate, not to build yet: HA 2 running `ha scaffold-ip` ([Scaffold]
       in IP mode); the user, 2026-12-06: keep HA an editor/viewer.
-- [ ] Revisit `UserIp`: with the architecture as the wrapper, is the HDL map
-      still needed? The action checks treat only VendorIp/UserIp/HardMacro as
-      IP, not an Rtl IP under `[ip] paths`.
+- [x] Revisit `UserIp` (2026-12-09, the user): the architecture is the
+      wrapper; the HDL map is retired. One layout for every wrapped IP.
+- [ ] The action checks treat only VendorIp/UserIp/HardMacro as IP, not an
+      Rtl IP under `[ip] paths`.
 - [x] A design using IP-mode IPs, generated and compiled end to end (drone,
       2026-12-06). PS now gets a wrapper (HardMacro :> VendorIp); REGFILE
       (RegisterFile, PeakRDL) still needs a core.

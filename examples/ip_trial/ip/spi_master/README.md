@@ -1,26 +1,35 @@
-# SPI_MASTER (user IP)
+# SPI_MASTER (wrapped IP)
 
-Existing IP that HA instantiates as it is. Made by `ha new-ip SPI_MASTER`.
-Everything HA needs to use it is in this folder:
+HDL we do not write (a vendor IP, a hard macro, or a user IP: the user is
+the vendor), behind the model's ports. The scaffolder writes the wrapper's
+entity from the model; the IP itself, its hookup and its register
+description are yours.
 
 | File | What it says | Who writes it |
 |---|---|---|
-| `spi_master.json` | The part def SPI_MASTER: its ports, typed by port defs (SysML) | HA 2 (the part def window) |
-| `spi_master.hdlmap.json` | The entity, and which entity port each model signal meets | An agent; check it with `ha check-map SPI_MASTER` |
-| `spi_master.core` | The IP's files and VHDL library (FuseSoC) | You (or an agent) |
-| `rtl/` | The IP's own HDL, untouched | It exists already |
+| `sysml/spi_master.json` | The part def SPI_MASTER: its ports (SysML) | HA 2 |
+| `gen/rtl/spi_master_ent.vhd` | The wrapper's entity: one VHDL port per model signal | The scaffolder, every run: do not edit |
+| `rtl/spi_master_rtl.vhd` | The wrapper's architecture: instantiates the IP | The scaffolder once (empty); then you |
+| `vendor/` | The IP itself: the vendor tool's output, or the user IP's HDL, untouched | You |
+| `regs/spi_master.rdl` | Its registers, if it has a bus port: `addrmap spi_master_regs` (SystemRDL) | The scaffolder once (an example); then you, from the IP's documentation |
+| `spi_master.core` | The wrapper's files, the IP's and the register description (FuseSoC) | The scaffolder once; then you |
+
+`gen/` is derived output: everything in it can be made again, and nobody
+edits it.
 
 ## To finish it
 
-1. Copy the IP's HDL into `rtl/` and list the files in `spi_master.core`.
-2. Fill in `spi_master.hdlmap.json`: the entity's name, and for each model
-   signal the entity port it meets. Only what differs needs a line:
-   - `"csb": "cs_n"`: a different name
-   - `"prefix": "s_axi_"` on a port: every signal not listed is prefix + name
-   - `{ "from": "s_axi_aresetn", "invert": true }`: through a `not`
-   - `{ "bits": "5 downto 0" }`: only these bits connect
-   - `{ "unused": true, "note": "why" }`: a model input the IP does not have
-   - `"open": { "irq": "why" }`: an entity output the model does not use
-3. `ha check-map SPI_MASTER`: the map as a table, and what is missing.
-4. `ha scaffold`: the design's VHDL instantiates the entity directly; then
-   compile it (the compiler checks names, directions and widths).
+1. Put the IP in `vendor/`: generate it in the vendor tool (e.g. its
+   `.xci`), or copy the user IP's HDL in.
+2. List it in `spi_master.core`, in a `vendor` fileset (the core shows how).
+3. In `rtl/spi_master_rtl.vhd`, instantiate the IP and connect its ports
+   to the entity's (renames, inversions, unused bits and open outputs are
+   written here).
+4. If it has a bus port, the scaffolder wrote an example
+   `regs/spi_master.rdl` and listed it in the core: replace the example
+   register with the registers the IP already has, from its documentation.
+   The memory map's `.rdl` files and documents place it. `ha regs`
+   never makes VHDL from it: the IP has its own register logic.
+5. After changing the ports in HA 2, scaffold again: the entity follows the
+   model; the architecture is not touched, and the compiler says what it
+   now lacks.

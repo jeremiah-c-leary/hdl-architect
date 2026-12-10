@@ -41,7 +41,7 @@ def make_project(tmp_path: Path, add) -> Path:
             f'\n[scaffold]\nworkspace = "../ws"\ntemplates = "{TEMPLATES}"\n'
             'project = "drone"\n'
         )
-    path = design / "top.json"
+    path = design / "sysml" / "top.json"
     doc = json.loads(path.read_text())
     add(doc["package"]["partDefs"])
     write_model_file(path, doc)
@@ -278,3 +278,27 @@ def test_a_new_leafs_entity_follows_the_model_and_its_architecture_stays(project
     scaffold_it(project)
     assert "entity leaf is" in entity.read_text()
     assert architecture.read_text() == "-- the designer's own\n"
+
+
+# ---------------------------------------------------------------- a wrapped IP
+
+
+def make_other_a_vendor_ip(part_defs: list) -> None:
+    add_memory_map(part_defs)
+    other = next(each for each in part_defs if each["name"] == "Other")
+    other["specializes"] = ["VendorIp"]
+
+
+def test_a_wrapped_ip_gets_an_example_rdl_and_it_is_placed(tmp_path):
+    """The user, 2026-12-09: a wrapped IP with a bus port gets an example
+    regs/<entity>.rdl, listed in its core, to fill in from the IP's
+    documentation; the memory map places it like any block's."""
+    project = make_project(tmp_path, make_other_a_vendor_ip)
+    folder = project / "ws" / "vendor_ip" / "other"
+    example = (folder / "regs" / "other.rdl").read_text()
+    assert "addrmap other_regs" in example
+    assert "EXAMPLE" in example
+    assert "regs/other.rdl" in (folder / "other.core").read_text()
+    assert not (folder / "regs" / "other.args").exists()  # never PeakRDL VHDL
+    text = (gen_of(project) / "regs" / "cpu_root.rdl").read_text()
+    assert ("other_regs", "m1", "0x90000000") in placed(text)
