@@ -815,6 +815,28 @@ def add_part(
     return Result({file}, data={"type": type_})
 
 
+def set_role(model: Model, def_name: str, role: str, is_role: bool) -> Result:
+    """Make a part def specialize `role` too (`:> Kind, Crossbar`), or not.
+    A role says what a part def does whatever its kind (Crossbar,
+    ClockDomainCrossing). The kind stays first: it says who owns the HDL."""
+    file, pkg, definition = model.part_def(def_name)
+    if role not in model.part_defs:
+        raise OpError(
+            "not_found", f"no part def {role} in the model (the library has one)"
+        )
+    generals = definition.get("specializes", [])
+    rest = [g for g in generals if short(g) != role]
+    if is_role:
+        kinds = [g for g in rest if short(g) in KINDS]
+        others = [g for g in rest if short(g) not in KINDS]
+        rest = kinds + [role] + others
+        model.ensure_part_import(pkg, role)
+    definition["specializes"] = rest
+    if not rest:
+        del definition["specializes"]
+    return Result({file})
+
+
 def new_part_def(name: str, kind: str) -> dict:
     """A new part def of `kind`; a block is born with clk and rst."""
     definition = {"name": name, "specializes": [kind]}

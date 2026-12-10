@@ -31,6 +31,7 @@ import * as menus from "./menus.js";
 import * as model from "./model.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
+import * as synchronous from "./synchronous.js";
 
 /** Kinds that are not offered: a part def is never just one of these, and
  * a UserIp is made by `ha new-ip`, in a folder of its own (the IP trial). */
@@ -82,6 +83,7 @@ function partDefRows(view, context) {
     settingRow("Description", descriptionCell(def)),
     settingRow("Kind", kindCell(def)),
     ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
+    ...crossingRows(def).map(([label, cell]) => settingRow(label, cell)),
     settingRow("Package", packageCell(def)),
   ];
 }
@@ -110,6 +112,7 @@ function readOnlyRows(def) {
     ["Description", dom.element("span", "", model.partDef(def).doc || "")],
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
     ...crossbarTextRows(def),
+    ...crossingTextRows(def),
     ["Package", packageCell(def)],
   ];
   return rows.map(([label, cell]) => settingRow(label, cell));
@@ -318,6 +321,54 @@ export function crossbarCell(def, id = "paCrossbar") {
     " its manager ports get memory map windows (right-click a part of it: Memory map windows…)",
   );
   return label;
+}
+
+// ------------------------------------------------------------------ Clock domain crossing
+
+const CROSSING = "Clock domain crossing";
+
+/** Clock domain crossing, read only: "yes" or "no", and its ports by clock. */
+export function crossingTextRows(def) {
+  if (!synchronous.canMarkCrossing()) return [];
+  const holder = dom.element("span");
+  holder.append(synchronous.isCrossing(def) ? "yes" : "no", crossingPorts(def));
+  return [[CROSSING, holder]];
+}
+
+/** True when the model has the ClockDomainCrossing part def. */
+export function hasCrossings() {
+  return synchronous.canMarkCrossing();
+}
+
+/** [Clock domain crossing] when the model has the part def; else nothing. */
+function crossingRows(def) {
+  if (!synchronous.canMarkCrossing()) return [];
+  return [[CROSSING, crossingCell(def)]];
+}
+
+/**
+ * ☑ it crosses clock domains on purpose (the user, 2026-12-10), and its
+ * ports by clock, worked out from their own settings, so you see what it
+ * crosses: "(asynchronous): rst · clk: rst_out".
+ */
+export function crossingCell(def, id = "paCrossing") {
+  const box = dom.element("input");
+  box.type = "checkbox";
+  box.id = id;
+  box.checked = synchronous.isCrossing(def);
+  box.onchange = () => synchronous.setCrossing(def, box.checked);
+  const label = dom.element("label", "pa-choice");
+  label.append(box, " it crosses clock domains on purpose", crossingPorts(def));
+  return label;
+}
+
+/** Its ports by clock; a ⚠ when it is marked but its ports are in one domain. */
+function crossingPorts(def) {
+  const text = synchronous.crossingText(def);
+  const line = dom.element("div", "hint-s", text ? `ports: ${text}` : "");
+  if (synchronous.isCrossing(def) && synchronous.domainCount(def) < 2)
+    line.append(dom.element("span", "", "  ⚠ its ports are all in one domain"));
+  return line;
 }
 
 // ------------------------------------------------------------------ Package

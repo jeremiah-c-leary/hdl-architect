@@ -70,21 +70,7 @@ export function canMarkCrossbars() {
 
 /** A part def that specializes Crossbar, directly or through other defs. */
 export function isCrossbar(defName) {
-  return partGenerals(defName).has(CROSSBAR);
-}
-
-function partGenerals(defName) {
-  const found = new Set();
-  const pending = [model.keyFor(defName)];
-  while (pending.length) {
-    const name = pending.pop();
-    const definition = model.partDef(name);
-    if (found.has(name) || !definition) continue;
-    found.add(name);
-    for (const general of definition.specializes || [])
-      pending.push(model.keyFor(general));
-  }
-  return found;
+  return model.partGenerals(defName).has(CROSSBAR);
 }
 
 // ------------------------------------------------------------------ ports

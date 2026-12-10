@@ -309,6 +309,12 @@ svg text {
 .comp-name {
   font-weight: 600;
 }
+/* "CDC": the part crosses clock domains on purpose (synchronous.js) */
+.comp-role {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
 .comp-type {
   fill: var(--muted);
   font-size: 11px;
