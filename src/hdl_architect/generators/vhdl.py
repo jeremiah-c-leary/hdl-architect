@@ -36,6 +36,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from dataclasses import dataclass
 import re
 import textwrap
 import sys
@@ -462,12 +463,164 @@ def skeleton(inst: Instance) -> list[str]:
         "simulates.",
         "",
     ]
+    out += clock_processes(hdl_ports(inst))
     for p in inst.ports:
         for hname, sig in p.hdl_names():
             if sig.direction == "out":
                 out.append(f"  {hname} <= {zero(sig)};")
     out += ["", "end architecture;", ""]
     return out
+
+
+# ----------------------------------------------------------------------
+# clock processes for a new leaf's architecture
+# ----------------------------------------------------------------------
+# A clocked process for each clock input, in a new leaf's architecture (the
+# user, 2026-12-10): written once with the skeleton, then the designer's; they
+# delete it if they don't want it.
+#
+# - One process per clock input (ClockIn). Clock outputs get none.
+# - Its reset: a reset input paired with the clock (`clock_port`) gives the
+#   synchronous form; otherwise an unpaired (asynchronous) reset input gives the
+#   asynchronous form; with neither, a plain clocked process.
+# - The reset's `active` says the level tested ("low" tests '0'); unset is
+#   taken as high, and the comment says so.
+# - The process drives nothing yet: the outputs keep their tie-offs.
+#
+#     -- clk: reset by rst (synchronous, active high).
+#     clk_process : process (clk)
+#     begin
+#       if rising_edge(clk) then
+#         if rst = '1' then
+#           -- TODO: reset values
+#         else
+#           -- TODO: logic
+#         end if;
+#       end if;
+#     end process clk_process;
+CLOCK_BASE_TYPE = "ClockOut"  # ClockIn is its conjugate: the base type is ClockOut
+RESET_BASE_TYPE = "ResetOut"
+
+
+@dataclass
+class Reset:
+    name: str  # its HDL name
+    synchronous: bool
+    level: str  # "1" or "0"
+    active_given: bool
+
+
+def clock_processes(ports: list[Port]) -> list[str]:
+    """The processes for a leaf's HDL ports (vhdl.hdl_ports), one per clock
+    input, each followed by a blank line."""
+    lines: list[str] = []
+    for clock in clock_or_reset_inputs(ports, CLOCK_BASE_TYPE):
+        lines += process_for(single_hdl_name(clock), reset_for(ports, clock)) + [""]
+    return lines
+
+
+def clock_or_reset_inputs(ports: list[Port], base_type: str) -> list[Port]:
+    return [port for port in ports if port.type == base_type and is_input(port)]
+
+
+def is_input(port: Port) -> bool:
+    return len(port.signals) == 1 and port.signals[0].direction == "in"
+
+
+def single_hdl_name(port: Port) -> str:
+    return port.hdl_names()[0][0]
+
+
+def reset_for(ports: list[Port], clock: Port) -> Reset | None:
+    """The reset paired with the clock; else an asynchronous one; else None."""
+    resets = clock_or_reset_inputs(ports, RESET_BASE_TYPE)
+    paired = [r for r in resets if is_synchronous(r) and pairs_with(r, clock)]
+    if paired:
+        return as_reset(paired[0], synchronous=True)
+    unpaired = [r for r in resets if not is_synchronous(r)]
+    if unpaired:
+        return as_reset(unpaired[0], synchronous=False)
+    return None
+
+
+def pairs_with(reset: Port, clock: Port) -> bool:
+    return reset.params.get("clock_port") == clock.name
+
+
+def is_synchronous(reset: Port) -> bool:
+    """Paired with a clock, and not said to be asynchronous."""
+    if not reset.params.get("clock_port"):
+        return False
+    return reset.params.get("synchronous") is not False
+
+
+def as_reset(port: Port, synchronous: bool) -> Reset:
+    active = str(port.params.get("active") or "").strip().lower()
+    return Reset(
+        name=single_hdl_name(port),
+        synchronous=synchronous,
+        level="0" if active == "low" else "1",
+        active_given=active in ("low", "high"),
+    )
+
+
+def process_for(clock: str, reset: Reset | None) -> list[str]:
+    if reset is None:
+        return plain_process(clock)
+    if reset.synchronous:
+        return synchronous_process(clock, reset)
+    return asynchronous_process(clock, reset)
+
+
+def process_comment(clock: str, reset: Reset | None) -> str:
+    if reset is None:
+        return f"  -- {clock}: no reset."
+    kind = "synchronous" if reset.synchronous else "asynchronous"
+    level = "high" if reset.level == "1" else "low"
+    given = "" if reset.active_given else "; the model doesn't say, so high"
+    return f"  -- {clock}: reset by {reset.name} ({kind}, active {level}{given})."
+
+
+def plain_process(clock: str) -> list[str]:
+    return [
+        process_comment(clock, None),
+        f"  {clock}_process : process ({clock})",
+        "  begin",
+        f"    if rising_edge({clock}) then",
+        "      -- TODO: logic",
+        "    end if;",
+        f"  end process {clock}_process;",
+    ]
+
+
+def synchronous_process(clock: str, reset: Reset) -> list[str]:
+    return [
+        process_comment(clock, reset),
+        f"  {clock}_process : process ({clock})",
+        "  begin",
+        f"    if rising_edge({clock}) then",
+        f"      if {reset.name} = '{reset.level}' then",
+        "        -- TODO: reset values",
+        "      else",
+        "        -- TODO: logic",
+        "      end if;",
+        "    end if;",
+        f"  end process {clock}_process;",
+    ]
+
+
+def asynchronous_process(clock: str, reset: Reset) -> list[str]:
+    return [
+        process_comment(clock, reset),
+        f"  {clock}_process : process ({clock}, {reset.name})",
+        "  begin",
+        f"    if {reset.name} = '{reset.level}' then",
+        "      -- TODO: reset values",
+        f"    elsif rising_edge({clock}) then",
+        "      -- TODO: logic",
+        "    end if;",
+        f"  end process {clock}_process;",
+    ]
 
 
 def package_stub(path: Path) -> list[str]:

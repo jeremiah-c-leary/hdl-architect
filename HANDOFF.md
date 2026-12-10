@@ -432,6 +432,15 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       them unassigned, and a port retyped as a clock, reset or SYSREF loses
       the metadata. Existing ports are assigned by hand (the user: no bulk
       tool for now; a candidate).
+    - A clock process in a new leaf (the user, 2026-12-10): the first
+      architecture of an Rtl or RegisterFile leaf (`ha scaffold`) or an Rtl
+      IP (`ha scaffold-ip`) gets one clocked process per clock input,
+      shaped by its reset: the reset paired with the clock gives the
+      synchronous form, else an unpaired reset the asynchronous form, else
+      none. `active` gives the level (unset: high, said in a comment). The
+      process drives nothing; the outputs keep their tie-offs. Wrapped IPs
+      get none. One reset per clock (a ⚠ for a second: to come with
+      `ActiveLevel`, an `enum def` for `active`).
     - Clock domain crossing parts (the user, 2026-12-10): a part def that
       crosses clock domains on purpose (a synchronizer, an async FIFO, a
       handshake) says so with a role, like Crossbar: `part def RSTSYNC :>

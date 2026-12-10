@@ -37,7 +37,12 @@ from hdl_architect.core.files import block_folder, read_model_files
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import register_maps, scaffold
-from hdl_architect.generators.vhdl import entity_block, entity_name, hdl_ports
+from hdl_architect.generators.vhdl import (
+    clock_processes,
+    entity_block,
+    entity_name,
+    hdl_ports,
+)
 
 RTL_TEMPLATE = "ip-rtl"
 VENDOR_TEMPLATE = "vendor-ip"
@@ -239,6 +244,8 @@ def write_architecture_once(ip: Instance, folder: Path) -> tuple[Path, str]:
         return path, "kept (yours)"
     path.parent.mkdir(exist_ok=True)
     path.write_text("\n".join(architecture_text(ip)))
+    if own_logic(ip):
+        return path, "created (a clock process: yours from now on)"
     return path, "created (empty: yours from now on)"
 
 
@@ -291,10 +298,19 @@ def architecture_text(ip: Instance) -> list[str]:
         "  -- HDL and connect it to the entity's ports:",
         *port_list_comment(ip),
         "",
+        *own_logic(ip),
         "end architecture rtl;",
         "",
     ]
     return header + IEEE + [""] + body
+
+
+def own_logic(ip: Instance) -> list[str]:
+    """A clocked process per clock input, for HDL we write (an Rtl IP); a
+    wrapped IP's architecture only wraps its HDL (the user, 2026-12-10)."""
+    if is_wrapped(ip):
+        return []
+    return clock_processes(hdl_ports(ip))
 
 
 def port_list_comment(ip: Instance) -> list[str]:
