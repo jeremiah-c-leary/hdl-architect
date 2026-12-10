@@ -36,15 +36,11 @@ import re
 from pathlib import Path, PurePosixPath
 
 from hdl_architect.core.files import model_file_in
-from hdl_architect.core.ops import KINDS, Model, OpError, Result, short
+from hdl_architect.core.ops import CLOCK_AND_RESET, KINDS, Model, OpError, Result, short
 
 USER_IP_KIND = "UserIp"
 NEW_HDL_KIND = "Rtl"
 NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
-CLOCK_AND_RESET = [
-    {"name": "clk", "type": "ClockIn"},
-    {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
-]
 KIND_PACKAGE = "PartKinds"
 CONTAINER_KINDS = {
     "SystemPart",
