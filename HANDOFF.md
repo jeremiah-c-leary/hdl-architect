@@ -432,6 +432,14 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       them unassigned, and a port retyped as a clock, reset or SYSREF loses
       the metadata. Existing ports are assigned by hand (the user: no bulk
       tool for now; a candidate).
+    - Clock domain crossing parts (the user, 2026-12-10): a part def that
+      crosses clock domains on purpose (a synchronizer, an async FIFO, a
+      handshake) says so with a role, like Crossbar: `part def RSTSYNC :>
+      Rtl, ClockDomainCrossing` (abstract, in PartKinds). Which ports cross
+      is what their clocks already say. HA 2: a checkbox on the [Part def]
+      tab and in the Package window, with the ports listed by clock; a
+      "CDC" badge on every part usage of it. For the CDC mode and check
+      still to come: a crossing at such a part is intended.
     - Born with a clock (the user, 2026-12-10): a new Subsystem,
       ComponentSubsystem, Rtl, RegisterFile, VendorIp, UserIp or HardMacro
       part def (Add part on a sheet, Create IP) starts with `clk : ClockIn`

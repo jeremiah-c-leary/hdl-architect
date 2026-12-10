@@ -8,6 +8,11 @@
 // Clock ports need nothing; a reset or SYSREF port says its clock with its
 // clock_port setting (nets.js). Any other port with neither is a problem.
 // The model change is an operation (core/synchronous_ops.py, via the server).
+//
+// A part def that crosses clock domains on purpose says so with a role
+// (the user, 2026-12-10), like Crossbar: `part def RstSync :> Rtl,
+// ClockDomainCrossing`. Which ports cross is what their clocks say.
+import * as model from "./model.js";
 import * as nets from "./nets.js";
 import * as store from "./store.js";
 
@@ -65,4 +70,69 @@ export function choiceOf(defName, port) {
 export function setSynchronousTo(defName, port, choice) {
   const clock = choice === ASYNCHRONOUS_CHOICE ? null : choice;
   return store.applyOp("set_synchronous_to", { def: defName, port, clock });
+}
+
+// ------------------------------------------------------------------ crossing
+
+const CLOCK_DOMAIN_CROSSING = "ClockDomainCrossing";
+
+/** True when the model has the ClockDomainCrossing part def (it can be marked). */
+export function canMarkCrossing() {
+  return model.partDef(CLOCK_DOMAIN_CROSSING) !== null;
+}
+
+/** A part def that specializes ClockDomainCrossing, directly or through others. */
+export function isCrossing(defName) {
+  return model.partGenerals(defName).has(CLOCK_DOMAIN_CROSSING);
+}
+
+export function setCrossing(defName, isOn) {
+  return store.applyOp("set_clock_domain_crossing", {
+    def: defName,
+    crossing: isOn,
+  });
+}
+
+/**
+ * Its ports by clock, from their own settings: "(asynchronous): rst ·
+ * clk: rst_out". Clock ports themselves are left out.
+ */
+export function crossingText(defName) {
+  const byClock = portsByClock(defName);
+  return [...byClock]
+    .map(([clock, ports]) => `${clock}: ${ports.join(", ")}`)
+    .join(" · ");
+}
+
+/** How many clock domains its ports are in ("(asynchronous)" counts as one). */
+export function domainCount(defName) {
+  return portsByClock(defName).size;
+}
+
+function portsByClock(defName) {
+  const byClock = new Map();
+  for (const port of model.portsOfDef(defName)) {
+    const clock = clockOfPort(defName, port);
+    if (clock === null) continue;
+    if (!byClock.has(clock)) byClock.set(clock, []);
+    byClock.get(clock).push(model.portId(port));
+  }
+  return byClock;
+}
+
+const NO_CLOCK_YET = "(no clock yet)";
+
+/** A port's clock as its row says it; null for a clock port. */
+function clockOfPort(defName, port) {
+  if (nets.pairable(port)) return pairedClockOf(port);
+  if (!needsClock(port)) return null;
+  return choiceOf(defName, port) || NO_CLOCK_YET;
+}
+
+/** A reset or SYSREF: its clock_port; an unpaired reset is asynchronous. */
+function pairedClockOf(port) {
+  const clock = nets.pairedClock(port);
+  if (clock) return clock;
+  if (nets.catOfUsage(port) === "reset") return ASYNCHRONOUS_CHOICE;
+  return NO_CLOCK_YET;
 }

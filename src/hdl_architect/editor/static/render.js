@@ -23,6 +23,7 @@ import * as problems from "./problems.js";
 import * as sidePanel from "./sidepanel.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
+import * as synchronous from "./synchronous.js";
 
 /** The sheet's sizes and spacings in pixels (state.js). */
 const SIZE = state.GEOMETRY;
@@ -480,6 +481,17 @@ function drawComponentNames(component) {
     y: component.place.y + 20,
     className: "comp-name on-kind",
     text: svg.trunc(component.part.name, 22),
+  });
+  drawCrossingBadge(component);
+}
+
+/** "CDC" under the name of a part that crosses clock domains on purpose. */
+function drawCrossingBadge(component) {
+  if (!synchronous.isCrossing(component.defName)) return;
+  centredText(component, {
+    y: component.place.y + 34,
+    className: "comp-role on-kind",
+    text: "CDC",
   });
 }
 

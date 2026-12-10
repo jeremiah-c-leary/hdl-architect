@@ -595,6 +595,21 @@ function findPart(defName, partName) {
   return partsOf(defName).find((part) => part.name === partName);
 }
 
+/** The part def and every part def it specializes, directly or through others. */
+export function partGenerals(defName) {
+  const found = new Set();
+  const pending = [keyFor(defName)];
+  while (pending.length) {
+    const name = pending.pop();
+    const definition = partDef(name);
+    if (found.has(name) || !definition) continue;
+    found.add(name);
+    for (const general of definition.specializes || [])
+      pending.push(keyFor(general));
+  }
+  return found;
+}
+
 /** The ports of a part def; none if there is no such part def. */
 export function portsOfDef(defName) {
   const definition = partDef(defName);

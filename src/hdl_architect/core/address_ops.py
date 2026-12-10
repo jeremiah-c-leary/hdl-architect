@@ -20,11 +20,11 @@ import re
 
 from hdl_architect.core.addresses import CROSSBAR_DEF, MANAGER, ROOT, WINDOW
 from hdl_architect.core.ops import (
-    KINDS,
     Model,
     OpError,
     Result,
     _port,
+    set_role,
     short,
 )
 
@@ -151,24 +151,8 @@ def set_window(connection: dict, base, size) -> None:
 
 
 def set_crossbar(model: Model, def_name: str, is_crossbar: bool) -> Result:
-    """Make a part def a crossbar (`:> Kind, Crossbar`), or not. The kind
-    stays first: it says who owns the HDL."""
-    file, pkg, definition = model.part_def(def_name)
-    if CROSSBAR_DEF not in model.part_defs:
-        raise OpError(
-            "not_found", f"no part def {CROSSBAR_DEF} in the model (FpgaLib has one)"
-        )
-    generals = definition.get("specializes", [])
-    rest = [g for g in generals if short(g) != CROSSBAR_DEF]
-    if is_crossbar:
-        kinds = [g for g in rest if short(g) in KINDS]
-        others = [g for g in rest if short(g) not in KINDS]
-        rest = kinds + [CROSSBAR_DEF] + others
-        model.ensure_part_import(pkg, CROSSBAR_DEF)
-    definition["specializes"] = rest
-    if not rest:
-        del definition["specializes"]
-    return Result({file})
+    """Make a part def a crossbar (`:> Kind, Crossbar`), or not."""
+    return set_role(model, def_name, CROSSBAR_DEF, is_crossbar)
 
 
 # ---------------------------------------------------------------- attributes

@@ -358,3 +358,32 @@ test("Port usages: a new port takes the part def's only clock", async () => {
   );
   await E(page, "closePartActions()");
 });
+
+test("Part def: a part def says it crosses clock domains; its ports by clock show, and the sheet marks it CDC (the user, 2026-12-10)", async () => {
+  const sheet = await E(page, `partType('${TOP}', 'CLK_RST_CTRL')`);
+  const def = await E(page, `partType('${sheet}', 'RST_SYNC')`);
+  await E(page, `openPartDef('${def}', 'partDef')`);
+  const row = setting("Clock domain crossing");
+  assert.match(
+    await E(page, `${row}.innerText`),
+    /ports: clk: rst_out · \(asynchronous\): rst/,
+  );
+  await page.click("#paCrossing");
+  await saved(page);
+  assert.deepEqual((await partDefOnDisk(def)).specializes, [
+    "Rtl",
+    "ClockDomainCrossing",
+  ]);
+  assert.equal(
+    await E(page, "document.getElementById('paCrossing').checked"),
+    true,
+  );
+  await E(page, "closePartActions()");
+  await E(page, `openSheet('${sheet}')`);
+  const badges = await E(
+    page,
+    "[...document.querySelectorAll('#canvas text.comp-role')].map((t) => t.textContent)",
+  );
+  assert.deepEqual(badges, ["CDC"]);
+  await E(page, `openSheet('${TOP}')`);
+});

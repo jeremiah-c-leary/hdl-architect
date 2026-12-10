@@ -135,3 +135,15 @@ def test_the_sysml_text_says_it(folder, tmp_path_factory):
     assert sysml.main(["--path", str(folder / "sysml"), "--out", str(out)]) == 0
     text = "\n".join(f.read_text() for f in out.rglob("*.sysml"))
     assert "@SynchronousTo" in text and 'clock = "clk"' in text
+
+
+def test_a_part_def_says_it_crosses_clock_domains_with_a_role(folder):
+    """The user, 2026-12-10: `part def X :> Rtl, ClockDomainCrossing`, like
+    Crossbar; unmarking removes it and leaves the kind."""
+    run(folder, "set_clock_domain_crossing", {"def": BLOCK, "crossing": True})
+    generals = ops.Model(read_model_files([folder])).part_def(BLOCK)[2]["specializes"]
+    assert generals[-1] == "ClockDomainCrossing"
+    assert generals[0] != "ClockDomainCrossing", "the kind stays first"
+    run(folder, "set_clock_domain_crossing", {"def": BLOCK, "crossing": False})
+    generals = ops.Model(read_model_files([folder])).part_def(BLOCK)[2]["specializes"]
+    assert "ClockDomainCrossing" not in generals

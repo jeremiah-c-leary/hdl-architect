@@ -20,7 +20,15 @@ port updates its ports; deleting it leaves them unassigned.
 
 from __future__ import annotations
 
-from hdl_architect.core.ops import GLOBAL, Model, OpError, Result, ident, short
+from hdl_architect.core.ops import (
+    GLOBAL,
+    Model,
+    OpError,
+    Result,
+    ident,
+    set_role,
+    short,
+)
 
 SYNCHRONOUS_TO = "SynchronousTo"
 ASYNCHRONOUS = "Asynchronous"
@@ -159,6 +167,16 @@ def forget_clock(owner: dict, clock: str) -> list[str]:
     return notes
 
 
+CLOCK_DOMAIN_CROSSING = "ClockDomainCrossing"
+
+
+def set_clock_domain_crossing(model: Model, def_name: str, is_crossing: bool) -> Result:
+    """Say a part def crosses clock domains on purpose (the user, 2026-12-10):
+    `part def RSTSYNC :> Rtl, ClockDomainCrossing`. Which ports cross is
+    what their clocks already say."""
+    return set_role(model, def_name, CLOCK_DOMAIN_CROSSING, is_crossing)
+
+
 def fit_to_type(usage: dict) -> None:
     """A port now typed as a clock, reset or SYSREF needs no clock metadata."""
     if not needs_clock(usage):
@@ -170,5 +188,10 @@ SYNCHRONOUS_OPERATIONS = {
         lambda m, a: set_synchronous_to(m, a["def"], a["port"], a.get("clock")),
         ["def", "port"],
         ["clock"],
+    ),
+    "set_clock_domain_crossing": (
+        lambda m, a: set_clock_domain_crossing(m, a["def"], bool(a["crossing"])),
+        ["def", "crossing"],
+        [],
     ),
 }

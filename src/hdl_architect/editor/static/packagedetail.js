@@ -94,6 +94,13 @@ function editableOptions(def) {
     lines.push(
       optionLine("Crossbar", generalTab.crossbarCell(def, "pkCrossbar")),
     );
+  if (generalTab.hasCrossings())
+    lines.push(
+      optionLine(
+        "Clock domain crossing",
+        generalTab.crossingCell(def, "pkCrossing"),
+      ),
+    );
   return lines;
 }
 
@@ -101,8 +108,11 @@ function readOnlyOptions(def, level) {
   const where = level === "IP" ? "  (changed in IP mode)" : "";
   const kind = dom.element("span", "", (model.kindOf(def) || "") + where);
   const lines = [optionLine("Kind", kind)];
-  for (const [label, cell] of generalTab.crossbarTextRows(def))
-    lines.push(optionLine(label, cell));
+  const roles = [
+    ...generalTab.crossbarTextRows(def),
+    ...generalTab.crossingTextRows(def),
+  ];
+  for (const [label, cell] of roles) lines.push(optionLine(label, cell));
   return lines;
 }
 
