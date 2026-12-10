@@ -4,10 +4,13 @@
 
 HA 2's Start box (POST /api/new-design) calls the same function. It writes:
 
-    ha.toml                 the settings: model paths, top
-    library/*.json          a copy of the standard library (kinds, port defs,
-                            metadata, devices); the design owns its copy
-    <top in snake case>.json  the FPGA part def, empty (and its device)
+    ha.toml                       the settings: model paths, top
+    sysml/library/*.json          a copy of the standard library (kinds, port
+                                  defs, metadata, devices); the design's own
+    sysml/<top in snake case>.json  the FPGA part def, empty (and its device)
+
+The model goes in sysml/ and HA 2's drawings in ha/ (core/files.py), as an
+IP's do: a block can move from a design to the IP folder as it is.
 
 It refuses a folder that already has a model or an ha.toml, so it never
 overwrites anything.
@@ -20,10 +23,11 @@ import re
 import shutil
 from pathlib import Path
 
-from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.files import MODEL_FOLDER, read_model_files
+from hdl_architect.core.files import write_model_file
 
 STANDARD_LIBRARY = Path(__file__).resolve().parent.parent / "library"
-LIBRARY_FOLDER = "library"
+LIBRARY_FOLDER = f"{MODEL_FOLDER}/library"
 SETTINGS_FILE = "ha.toml"
 SCHEMA_VERSION = "0.11"
 NAME_PATTERN = re.compile(r"^[A-Za-z](_?[A-Za-z0-9])*$")  # the schema's Name
@@ -49,13 +53,14 @@ def create_design(folder, top: str, device: str | None = None) -> list[str]:
     folder.mkdir(parents=True, exist_ok=True)
     written = copy_library(folder)
     (folder / SETTINGS_FILE).write_text(settings_text(top), encoding="utf-8")
-    write_model_file(folder / top_file_name(top), top_document(top, device))
-    return [SETTINGS_FILE] + written + [top_file_name(top)]
+    top_file = f"{MODEL_FOLDER}/{top_file_name(top)}"
+    write_model_file(folder / top_file, top_document(top, device))
+    return [SETTINGS_FILE] + written + [top_file]
 
 
 def copy_library(folder: Path) -> list[str]:
     target = folder / LIBRARY_FOLDER
-    target.mkdir(exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
     written = []
     for source in library_files():
         shutil.copyfile(source, target / source.name)
@@ -73,7 +78,7 @@ def settings_text(top: str) -> str:
         "(paths are relative to this file).\n"
         "\n"
         "[model]\n"
-        'paths = ["."]  # where the model files are\n'
+        'paths = ["sysml"]  # where the model files are\n'
         f'top = "{top}"  # the FPGA part def\n'
     )
 

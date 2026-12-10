@@ -42,7 +42,8 @@ from hdl_architect.core import model as core_model
 from hdl_architect.core import new_design
 from hdl_architect.core import ops as core_ops
 from hdl_architect.core.def_report import definitions_report, level_by_folders
-from hdl_architect.core.files import dump_model, write_model_file
+from hdl_architect.core.files import block_folder, dump_model, layout_file
+from hdl_architect.core.files import write_model_file
 
 ROOT = Path.cwd()  # file ids are shown relative to where the server was started
 STATIC = Path(__file__).resolve().parent / "static"
@@ -200,6 +201,7 @@ class Store:
             return [STALE], None
         text = dump_layout(layout)
         if not lf.is_file() or lf.read_text(encoding="utf-8") != text:
+            lf.parent.mkdir(parents=True, exist_ok=True)  # <block>/ha/
             tmp = lf.with_suffix(".tmp")
             tmp.write_text(text, encoding="utf-8")
             tmp.replace(lf)
@@ -422,18 +424,15 @@ def is_under(path: Path, folder: Path) -> bool:
 
 def ip_entry(fid: str, path: Path, root: Path) -> dict:
     """{file, folder, group}: group is the path between the IP folder (the
-    one holding the file) and the [ip] path, e.g. "xbar"; "" if none."""
-    ip_folder = path.resolve().parent
+    one holding its sysml/ folder) and the [ip] path, e.g. "xbar"; "" if
+    none."""
+    ip_folder = block_folder(path.resolve())
     group = ip_folder.parent.relative_to(root.resolve())
     return {
         "file": fid,
         "folder": file_id_of(ip_folder),
         "group": "" if str(group) == "." else str(group),
     }
-
-
-def layout_file(f: Path) -> Path:
-    return f.with_name(f.stem + ".layout.json")
 
 
 # ---------------------------------------------------------------- HTTP

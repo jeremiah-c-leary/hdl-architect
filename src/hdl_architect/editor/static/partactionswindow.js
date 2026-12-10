@@ -245,7 +245,16 @@ function titleText() {
 /** The IP's folder: where every edit in this window saves. */
 function ipFolderText() {
   const file = model.packageOf(shown.def).file;
-  return `saves in ${file.split("/").slice(0, -1).join("/")}/`;
+  return `saves in ${blockFolderOf(file)}/`;
+}
+
+/** The folder above sysml/ (the IP's own), or the file's folder in the
+ * layout of before (core/files.py has the same rule). */
+function blockFolderOf(file) {
+  const folders = file.split("/").slice(0, -1);
+  const modelFolder = folders.lastIndexOf("sysml");
+  if (modelFolder < 0) return folders.join("/");
+  return folders.slice(0, modelFolder).join("/");
 }
 
 // ------------------------------------------------------------------ the tabs

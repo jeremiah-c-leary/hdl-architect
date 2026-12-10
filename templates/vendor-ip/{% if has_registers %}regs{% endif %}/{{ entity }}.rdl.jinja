@@ -1,0 +1,25 @@
+// {{ entity }} registers (SystemRDL): an EXAMPLE, written once by the
+// scaffolder because {{ name }} has a bus port. Yours now.
+//
+// {{ name }} is a wrapped IP: its register logic is the IP's own, and this
+// file only DESCRIBES it, from the IP's documentation. Replace the example
+// register below with the IP's registers (names, offsets, fields, access).
+// The memory map's .rdl files place this addrmap at the IP's address window,
+// and the documents (e.g. `peakrdl html`) are made from it; `ha regs` never
+// makes VHDL from it.
+addrmap {{ entity }}_regs {
+    reg {
+        name = "EXAMPLE: replace me";
+        desc = "Not a register of the IP: an example of the form. Describe the IP's own registers instead.";
+        field {
+            desc = "A read-only field the IP drives (hw = w).";
+            sw = r;
+            hw = w;
+        } status[7:0];
+        field {
+            desc = "A field software writes and the IP reads (hw = r).";
+            sw = rw;
+            hw = r;
+        } enable[8:8] = 0;
+    } example @ 0x0;
+};

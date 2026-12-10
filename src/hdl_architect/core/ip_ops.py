@@ -10,9 +10,10 @@ is, never generates.
   HA 2; each port's port def is imported as the port is added).
 
 - create_ip: HA 2's IP mode (the user, 2026-12-04): a new IP in a folder of
-  its own, `<folder>/<name>/<name>.json`, with a clock and a reset. Its kind
+  its own, `<folder>/<name>/sysml/<name>.json`, with a clock and a reset. Its kind
   says how HA treats its HDL: Rtl (new HDL: HA writes the skeleton, the
-  names follow the model) or UserIp (the HDL exists: an HDL map joins it).
+  names follow the model) or UserIp (the HDL exists: a wrapper joins it to
+  the model's ports, as a vendor IP's does; the user, 2026-12-09).
   Either way it is IP because of where it lives. Every later edit saves in
   that file, as any part def's does.
 
@@ -23,8 +24,9 @@ is, never generates.
   are global; anything else its package defines (port defs, ...) is shared:
   the copy imports the original's package.
 
-The IP's other files (its FuseSoC core, its HDL map, the IP's own HDL) are
-not model files: `ha new-ip` (flow/user_ip.py) writes them around this.
+The IP's other files (its FuseSoC core, the wrapper, the IP's own HDL in
+vendor/) are not model files: `ha new-ip` and `ha scaffold-ip` write them
+around this.
 """
 
 from __future__ import annotations
@@ -33,6 +35,7 @@ import copy
 import re
 from pathlib import Path, PurePosixPath
 
+from hdl_architect.core.files import model_file_in
 from hdl_architect.core.ops import KINDS, Model, OpError, Result, short
 
 USER_IP_KIND = "UserIp"
@@ -100,7 +103,7 @@ def create_ip(model: Model, name: str, folder: str, has_hdl: bool) -> Result:
     """A new IP, `name`, in `<folder>/<name in snake case>/`."""
     check_ip_name(model, name)
     stem = folder_name(name)
-    file_id = str(PurePosixPath(folder) / stem / f"{stem}.json")
+    file_id = model_file_in(PurePosixPath(folder) / stem, stem)
     package = package_for(name)
     check_can_place(model, file_id, package)
     kind = USER_IP_KIND if has_hdl else NEW_HDL_KIND
@@ -131,7 +134,7 @@ def copy_ip(
     own = own_action_defs(model, definition, source_package)
     check_renames(definition, own, renames)
     stem = folder_name(target["name"])
-    file_id = str(PurePosixPath(target["folder"]) / stem / f"{stem}.json")
+    file_id = model_file_in(PurePosixPath(target["folder"]) / stem, stem)
     package = package_for(target["name"])
     check_can_place(model, file_id, package)
     copied = copied_definition(definition, target["name"], renames)
@@ -318,8 +321,8 @@ def package_doc(definition: dict) -> str:
     """What the package is, by its IP's kind (UserIp: existing HDL; else new)."""
     if USER_IP_KIND in definition.get("specializes", []):
         return (
-            f"{definition['name']}: existing IP, instantiated as it is (UserIp). "
-            "Its entity and port map are in the HDL map next to this file."
+            f"{definition['name']}: existing IP (UserIp), behind a wrapper. Its "
+            "HDL is in vendor/; the wrapper's architecture joins it to the ports."
         )
     return (
         f"{definition['name']}: IP whose HDL HA starts (an entity skeleton, "

@@ -42,7 +42,7 @@ def run(folder: Path, name: str, args: dict) -> ops.Result:
 
 
 def top_ports(folder: Path) -> dict:
-    doc = json.loads((folder / "drone_fpga.json").read_text())
+    doc = json.loads((folder / "sysml/drone_fpga.json").read_text())
     return {p["name"]: p for p in doc["package"]["partDefs"][0].get("ports", [])}
 
 
@@ -121,7 +121,7 @@ def test_new_port_excluded_from_hdl_imports_the_metadata(design):
         {"def": TOP, "name": "ddr", "type": "BitOut", "excludeFromHdl": True},
     )
     assert top_ports(design)["ddr"]["metadata"] == [{"type": "ExcludeFromHdl"}]
-    doc = json.loads((design / "drone_fpga.json").read_text())
+    doc = json.loads((design / "sysml/drone_fpga.json").read_text())
     assert {"name": "PartMetadata::*"} in doc["package"]["imports"]
     check_model([design])
 
@@ -186,8 +186,10 @@ def test_exclude_from_hdl_on_and_off(design):
 
 def test_add_interface_makes_the_design_package_and_a_family(design):
     result = run(design, "add_interface", DSHOT)
-    assert result.changed == [str(design / "drone_fpga_interfaces.json")]
-    package = json.loads((design / "drone_fpga_interfaces.json").read_text())["package"]
+    assert result.changed == [str(design / "sysml" / "drone_fpga_interfaces.json")]
+    package = json.loads((design / "sysml" / "drone_fpga_interfaces.json").read_text())[
+        "package"
+    ]
     assert package["name"] == "DroneFpgaInterfaces"
     family, driver, mirror = package["portDefs"]
     assert family == {
@@ -214,7 +216,9 @@ def test_add_interface_in_a_library_family_with_a_setting_and_a_vector(design):
         "settings": [{"name": "inverted", "type": "Boolean", "default": True}],
     }
     run(design, "add_interface", spec)
-    package = json.loads((design / "drone_fpga_interfaces.json").read_text())["package"]
+    package = json.loads((design / "sysml" / "drone_fpga_interfaces.json").read_text())[
+        "package"
+    ]
     driver = package["portDefs"][0]
     assert driver["specializes"] == ["UART"]
     assert driver["attributes"] == [
@@ -235,7 +239,9 @@ def test_add_interface_in_a_library_family_with_a_setting_and_a_vector(design):
 def test_a_second_interface_goes_in_the_same_package(design):
     run(design, "add_interface", DSHOT)
     run(design, "add_interface", {**DSHOT, "driver": "PwmOut", "mirror": "PwmIn"})
-    package = json.loads((design / "drone_fpga_interfaces.json").read_text())["package"]
+    package = json.loads((design / "sysml" / "drone_fpga_interfaces.json").read_text())[
+        "package"
+    ]
     assert [d["name"] for d in package["portDefs"]] == [
         "MotorControl",
         "DshotOut",
@@ -262,7 +268,7 @@ def test_bad_interfaces_are_refused(design, change, code):
     with pytest.raises(OpError) as caught:
         run(design, "add_interface", {**DSHOT, **change})
     assert caught.value.code == code
-    assert not (design / "drone_fpga_interfaces.json").exists()
+    assert not (design / "sysml" / "drone_fpga_interfaces.json").exists()
 
 
 # ---------------------------------------------------------------- the HDL
@@ -344,7 +350,7 @@ def test_instance_names_keep_acronyms_whole(name, instance):
 
 def test_check_refuses_a_setting_the_interface_does_not_have(design):
     run(design, "new_port", {"def": TOP, "name": "d", "type": "BitIn"})
-    path = design / "drone_fpga.json"
+    path = design / "sysml/drone_fpga.json"
     doc = json.loads(path.read_text())
     doc["package"]["partDefs"][0]["ports"][0]["redefines"] = {"actve": "low"}
     write_model_file(path, doc)

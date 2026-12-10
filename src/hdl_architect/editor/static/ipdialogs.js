@@ -4,7 +4,7 @@
 //   Name   [AXI4LITE_XBAR_1S2M]
 //   Group  [xbar          ]       (a folder under the IP folder; may be empty)
 //   (•) New HDL: HA writes the entity skeleton (Rtl)
-//   ( ) I have the HDL: it joins through an HDL map (UserIp)
+//   ( ) I have the HDL: a wrapper joins it to the ports (UserIp)
 //   Folder: ip/xbar/axi4lite_xbar_1s2m                    [Cancel] [Create]
 //
 // Load IP: the IP by group, type to narrow, ↑ ↓ and Enter.
@@ -93,7 +93,7 @@ function createBody(form) {
   body.push(
     radioLabel(
       form.haveHdl,
-      "I have the HDL: it joins through an HDL map (UserIp)",
+      "I have the HDL: a wrapper joins it to the ports (UserIp)",
     ),
   );
   body.push(form.folder, form.problem);

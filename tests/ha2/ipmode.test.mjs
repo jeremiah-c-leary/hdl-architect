@@ -19,8 +19,8 @@ import {
 
 const FIXTURE = join(HERE, "fixtures", "ip_mode");
 const TOP = "DroneFpga";
-const IP_FILE = join("ip", "xbar", "axi_xbar", "axi_xbar.json");
-const IP_LAYOUT = join("ip", "xbar", "axi_xbar", "axi_xbar.layout.json");
+const IP_FILE = join("ip", "xbar", "axi_xbar", "sysml", "axi_xbar.json");
+const IP_LAYOUT = join("ip", "xbar", "axi_xbar", "ha", "axi_xbar.layout.json");
 let server, page;
 
 before(async () => {
@@ -168,7 +168,13 @@ test("Copy IP: a new version, its own action def kept by name, sides kept", asyn
     "the copy",
   );
   await saved(page);
-  const copyFile = join("ip", "xbar", "axi_xbar_v2", "axi_xbar_v2.json");
+  const copyFile = join(
+    "ip",
+    "xbar",
+    "axi_xbar_v2",
+    "sysml",
+    "axi_xbar_v2.json",
+  );
   const copy = readModel(server.dir, copyFile).package;
   // each IP's action defs are its own (decision 17): same name, no clash
   assert.deepEqual(
@@ -183,6 +189,7 @@ test("Copy IP: a new version, its own action def kept by name, sides kept", asyn
     "ip",
     "xbar",
     "axi_xbar_v2",
+    "ha",
     "axi_xbar_v2.layout.json",
   );
   assert.equal(

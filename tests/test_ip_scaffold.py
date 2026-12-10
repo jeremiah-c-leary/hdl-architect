@@ -56,7 +56,7 @@ def create_ip(design: Path, ip_folder: Path) -> None:
 
 
 def use_ip_in_top(design: Path) -> None:
-    path = design / "drone_fpga.json"
+    path = design / "sysml/drone_fpga.json"
     doc = json.loads(path.read_text())
     package = doc["package"]
     package["imports"].append({"name": f"{IP}Ip::*"})
@@ -86,7 +86,7 @@ def ip_folder(project: Path) -> Path:
 
 
 def add_ip_port(project: Path, name: str) -> None:
-    path = ip_folder(project) / f"{ENTITY}.json"
+    path = ip_folder(project) / "sysml" / f"{ENTITY}.json"
     doc = json.loads(path.read_text())
     doc["package"]["partDefs"][0]["ports"].append({"name": name, "type": "ResetIn"})
     write_model_file(path, doc)
@@ -123,7 +123,9 @@ def test_a_design_part_def_is_not_an_ip(project, capsys):
     assert "is not an IP" in capsys.readouterr().err
 
 
-def test_a_user_ip_is_skipped(project, capsys):
+def test_a_user_ip_gets_the_wrapper_too(project):
+    """The user, 2026-12-09: one layout for vendor and user IP (the user is
+    the vendor): the IP's HDL in vendor/, joined to the ports by the wrapper."""
     design = project / "design"
     docs = read_model_files([design, project / "ip"])
     args = {"name": "SPI_OLD", "folder": str(project / "ip"), "hasHdl": True}
@@ -131,8 +133,11 @@ def test_a_user_ip_is_skipped(project, capsys):
     Path(result.data["file"]).parent.mkdir(parents=True)
     write_model_file(result.data["file"], docs[result.data["file"]])
     assert scaffold_ip(project, "SPI_OLD") == 0
-    assert "skipped: a UserIp IP" in capsys.readouterr().out
-    assert not list((project / "ip" / "spi_old").glob("*.core"))
+    folder = project / "ip" / "spi_old"
+    assert "(wrapped IP)" in (folder / "spi_old.core").read_text()
+    assert (folder / "gen" / "rtl" / "spi_old_ent.vhd").is_file()
+    assert (folder / "rtl" / "spi_old_rtl.vhd").is_file()
+    assert (folder / "vendor").is_dir()
 
 
 # ---------------------------------------------------------------- ha scaffold
@@ -173,7 +178,7 @@ def test_an_ip_whose_entity_is_out_of_date_is_reported(project, capsys):
 
 def add_hard_macro(project: Path, ports=("clk",)) -> None:
     """A design part def `PS : HardMacro`, a part `ps` of it in the top."""
-    path = project / "design" / "drone_fpga.json"
+    path = project / "design" / "sysml/drone_fpga.json"
     doc = json.loads(path.read_text())
     package = doc["package"]
     package["partDefs"] = [d for d in package["partDefs"] if d["name"] != "PS"]
@@ -223,13 +228,13 @@ def test_the_wrapper_s_entity_follows_the_model_and_the_rest_is_kept(project):
 
 
 def test_a_vendor_ip_in_ip_mode_gets_the_vendor_wrapper(project):
-    path = ip_folder(project) / f"{ENTITY}.json"
+    path = ip_folder(project) / "sysml" / f"{ENTITY}.json"
     doc = json.loads(path.read_text())
     doc["package"]["partDefs"][0]["specializes"] = ["VendorIp"]
     write_model_file(path, doc)
     assert scaffold_ip(project, IP) == 0
     core = (ip_folder(project) / f"{ENTITY}.core").read_text()
-    assert "(vendor IP wrapper)" in core
+    assert "(wrapped IP)" in core
     assert f"name: acme:ip:{ENTITY}:0.1.0" in core
 
 
@@ -238,7 +243,7 @@ def test_a_vendor_ip_in_ip_mode_gets_the_vendor_wrapper(project):
 
 def give_the_ip_a_bus_port(project: Path) -> None:
     """A subordinate port on a memory-mapped bus: the IP has registers."""
-    path = next(ip_folder(project).glob("*.json"))
+    path = next((ip_folder(project) / "sysml").glob("*.json"))
     doc = json.loads(path.read_text())
     part_def = doc["package"]["partDefs"][0]
     part_def.setdefault("ports", []).append(
@@ -280,3 +285,18 @@ def test_an_ip_made_before_gen_keeps_its_entity_in_rtl(project):
     assert scaffold_ip(project, IP) == 0
     assert "rst_b" in (folder / "rtl" / f"{ENTITY}_ent.vhd").read_text()
     assert not (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").exists()
+
+
+def test_a_vendor_ip_with_a_bus_port_gets_an_example_rdl(project):
+    """The user, 2026-12-09: the example is in its core from the start."""
+    path = ip_folder(project) / "sysml" / f"{ENTITY}.json"
+    doc = json.loads(path.read_text())
+    doc["package"]["partDefs"][0]["specializes"] = ["VendorIp"]
+    write_model_file(path, doc)
+    give_the_ip_a_bus_port(project)
+    assert scaffold_ip(project, IP) == 0
+    folder = ip_folder(project)
+    assert "EXAMPLE" in (folder / "regs" / f"{ENTITY}.rdl").read_text()
+    core = (folder / f"{ENTITY}.core").read_text()
+    assert f"regs/{ENTITY}.rdl" in core
+    assert "_regs.vhd" not in core  # its register logic is the IP's own

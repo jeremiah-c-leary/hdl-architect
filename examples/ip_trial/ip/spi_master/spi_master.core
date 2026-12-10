@@ -1,11 +1,17 @@
 CAPI=2:
 name: acme:ip:spi_master:0.1.0
-description: SPI_MASTER (UserIp). Existing IP, instantiated as it is; list its files.
+description: SPI_MASTER (wrapped IP). Written once by the scaffolder; yours now (add the IP's files).
 filesets:
+  vendor:
+    # the existing IP, untouched
+    files: [vendor/spi_master_axi.vhd]
+    file_type: vhdlSource-2008
+    logical_name: spi_master_lib
   rtl:
-    # The IP's HDL files, in compile order, e.g. rtl/spi_master.vhd
-    files: [rtl/spi_master_axi.vhd]
+    # The entity first, in gen/ (derived output, never edited): the scaffolder
+    # regenerates it from the model every run.
+    files: [gen/rtl/spi_master_ent.vhd, rtl/spi_master_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: spi_master_lib
 targets:
-  default: {filesets: [rtl]}
+  default: {filesets: [vendor, rtl], toplevel: spi_master}

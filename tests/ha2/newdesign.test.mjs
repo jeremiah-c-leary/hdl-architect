@@ -67,7 +67,7 @@ test("Create writes the design and opens the FPGA's sheet", async () => {
   assert.equal(await E(page, "editor.sheet"), "DroneGncFpga");
   assert.equal(await startBoxShown(page), false);
   const top = JSON.parse(
-    readFileSync(join(server.dir, "drone_gnc_fpga.json"), "utf-8"),
+    readFileSync(join(server.dir, "sysml", "drone_gnc_fpga.json"), "utf-8"),
   );
   const fpga = top.package.partDefs[0];
   assert.deepEqual(fpga.specializes, ["FpgaPart"]);
@@ -76,7 +76,7 @@ test("Create writes the design and opens the FPGA's sheet", async () => {
     readFileSync(join(server.dir, "ha.toml"), "utf-8"),
     /top = "DroneGncFpga"/,
   );
-  assert.ok(existsSync(join(server.dir, "library", "port_defs.json")));
+  assert.ok(existsSync(join(server.dir, "sysml", "library", "port_defs.json")));
   assert.deepEqual(page.errors, []);
 });
 

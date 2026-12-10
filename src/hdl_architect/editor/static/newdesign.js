@@ -81,11 +81,11 @@ function createsList(library) {
   list.append(createsRow("ha.toml", "the settings: model paths, top"));
   list.append(
     createsRow(
-      `library/ (${library.length} files)`,
+      `sysml/library/ (${library.length} files)`,
       "part kinds, interfaces, devices: your copy",
     ),
   );
-  list.append(createsRow("<name>.json", "the FPGA, empty"));
+  list.append(createsRow("sysml/<name>.json", "the FPGA, empty"));
   return list;
 }
 

@@ -1,6 +1,8 @@
 """User IP (the IP trial, 2026-12-04): core.ip_ops.make_user_ip moves a part
-def into its own package; the loader attaches its HDL map; core.hdl_map
-resolves it; the VHDL generator instantiates the existing entity through it."""
+def into its own package. Since 2026-12-09 (the user: one layout for vendor
+and user IP) a UserIp is a wrapped IP: `ha new-ip` writes the wrapper (the
+entity in gen/rtl/, the architecture in rtl/, the IP's HDL in vendor/), and
+its container instantiates the wrapper like any block. No HDL map."""
 
 from __future__ import annotations
 
@@ -9,15 +11,17 @@ from pathlib import Path
 
 import pytest
 
-from hdl_architect.core import hdl_map, ops
+from hdl_architect.core import ops
 from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.model import check_model, load_ir
 from hdl_architect.core.new_design import create_design
 from hdl_architect.core.ops import OpError
-from hdl_architect.generators.vhdl import hdl_ports, structural
+from hdl_architect.flow import user_ip
+from hdl_architect.generators.vhdl import structural
 
 TOP = "DroneFpga"
-IP_FILE = "ip/spi_master/spi_master.json"
+TEMPLATES = Path(__file__).resolve().parents[1] / "templates"
+IP_FILE = "ip/spi_master/sysml/spi_master.json"
 
 PORTS = [
     {"name": "clk", "type": "ClockIn"},
@@ -25,22 +29,12 @@ PORTS = [
     {"name": "imu", "type": "Spi4WireController"},
 ]
 
-MAP = {
-    "entity": "spi_master_axi",
-    "ports": {
-        "clk": {"clk": "s_axi_aclk"},
-        "rst": {"rst": {"from": "s_axi_aresetn", "invert": True}},
-        "imu": {"prefix": "spi_", "csb": "spi_cs_n"},
-    },
-    "open": {"irq": "no port for it yet"},
-}
-
 
 @pytest.fixture
 def design(tmp_path):
     """A top with clk, rst and imu, each bound to part `spi : SPI_MASTER`."""
     create_design(tmp_path, TOP)
-    path = tmp_path / "drone_fpga.json"
+    path = tmp_path / "sysml/drone_fpga.json"
     doc = json.loads(path.read_text())
     package = doc["package"]
     top = package["partDefs"][0]
@@ -72,10 +66,6 @@ def make_ip(folder: Path) -> ops.Result:
     return result
 
 
-def write_map(folder: Path, content: dict) -> None:
-    (folder / "ip/spi_master/spi_master.hdlmap.json").write_text(json.dumps(content))
-
-
 # ---------------------------------------------------------------- make_user_ip
 
 
@@ -84,7 +74,7 @@ def test_part_def_moves_to_its_own_package(design):
     ip_doc = json.loads((design / IP_FILE).read_text())
     assert ip_doc["package"]["name"] == "SpiMasterIp"
     assert ip_doc["package"]["partDefs"][0]["specializes"] == ["UserIp"]
-    design_doc = json.loads((design / "drone_fpga.json").read_text())
+    design_doc = json.loads((design / "sysml/drone_fpga.json").read_text())
     names = [d["name"] for d in design_doc["package"]["partDefs"]]
     assert names == [TOP]
     imports = [i["name"] for i in design_doc["package"]["imports"]]
@@ -102,75 +92,32 @@ def test_a_container_cannot_become_ip(design):
         )
 
 
-# ---------------------------------------------------------------- the map
+# ---------------------------------------------------------------- the wrapper
 
 
-def test_loader_attaches_the_map_and_skips_it_as_a_model_file(design):
+def test_new_ip_writes_the_wrapper_and_no_map(design):
+    pytest.importorskip("copier")
+    settings = {"paths": [design], "templates": TEMPLATES}
+    folder = design / "ip" / "spi_master"
+    assert user_ip.make_ip_folder("SPI_MASTER", folder, settings) == 0
+    assert (
+        "entity spi_master is"
+        in (folder / "gen" / "rtl" / "spi_master_ent.vhd").read_text()
+    )
+    assert (folder / "rtl" / "spi_master_rtl.vhd").is_file()
+    assert (folder / "vendor").is_dir()
+    core = (folder / "spi_master.core").read_text()
+    assert "[gen/rtl/spi_master_ent.vhd, rtl/spi_master_rtl.vhd]" in core
+    assert not list(folder.glob("*.hdlmap.json"))
+
+
+def test_its_container_instantiates_the_wrapper_by_the_models_names(design):
     make_ip(design)
-    write_map(design, MAP)
-    spi = load_ir([design], TOP).children[0]
-    assert spi.kind == "UserIp"
-    assert spi.metadata["HdlMap"]["entity"] == "spi_master_axi"
-
-
-def test_resolve_uses_names_prefix_and_invert(design):
-    make_ip(design)
-    write_map(design, MAP)
-    spi = load_ir([design], TOP).children[0]
-    mapped = hdl_map.resolve(spi, hdl_ports(spi))
-    entity_ports = {(r.port, r.signal): r.entity_port for r in mapped.rows}
-    assert mapped.problems == []
-    assert entity_ports[("imu", "csb")] == "spi_cs_n"
-    assert entity_ports[("imu", "sclk")] == "spi_sclk"
-    assert [r.invert for r in mapped.rows if r.port == "rst"] == [True]
-
-
-def test_blank_and_misspelled_entries_are_problems(design):
-    make_ip(design)
-    broken = json.loads(json.dumps(MAP))
-    broken["ports"]["imu"] = {"sclk": "", "cbs": "cs_n"}
-    write_map(design, broken)
-    spi = load_ir([design], TOP).children[0]
-    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
-    assert any("has no signal 'cbs'" in p for p in problems)
-    assert any("imu.sclk: no entity port" in p for p in problems)
-
-
-def test_an_unused_output_is_refused(design):
-    make_ip(design)
-    broken = json.loads(json.dumps(MAP))
-    broken["ports"]["imu"]["sdo"] = {"unused": True}
-    write_map(design, broken)
-    spi = load_ir([design], TOP).children[0]
-    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
-    assert problems == []  # sdo is an input to the controller: unused is fine
-    broken["ports"]["imu"]["sclk"] = {"unused": True}
-    write_map(design, broken)
-    spi = load_ir([design], TOP).children[0]
-    problems = hdl_map.resolve(spi, hdl_ports(spi)).problems
-    assert any("cannot be unused" in p for p in problems)
-
-
-# ---------------------------------------------------------------- the VHDL
-
-
-def test_container_instantiates_the_entity_through_the_map(design):
-    make_ip(design)
-    write_map(design, MAP)
     lines, problems = structural(load_ir([design], TOP))
     text = " ".join(" ".join(lines).split())  # alignment aside
     assert problems == []
-    assert "u_spi : entity work.spi_master_axi" in text
-    assert "s_axi_aresetn => not rst" in text
-    assert "spi_cs_n => imu_csb" in text
-    assert "irq => open -- no port for it yet" in text
-    assert "component" not in text
-
-
-def test_a_user_ip_without_a_map_is_a_problem(design):
-    make_ip(design)
-    _, problems = structural(load_ir([design], TOP))
-    assert any("UserIp with no HDL map" in p for p in problems)
+    assert "u_spi : spi_master" in text
+    assert "imu_csb => imu_csb" in text
 
 
 # ---------------------------------------------------------------- IP first
@@ -179,7 +126,7 @@ def test_a_user_ip_without_a_map_is_a_problem(design):
 def test_a_new_name_makes_an_empty_user_ip(design):
     docs = read_model_files([design])
     model = ops.Model(docs)
-    file_id = str(design / "ip/new_spi/new_spi.json")
+    file_id = str(design / "ip/new_spi/sysml/new_spi.json")
     result = ops.run(
         model,
         "make_user_ip",
@@ -200,7 +147,7 @@ def test_create_ip_makes_a_folder_with_a_clock_and_reset(design):
     result = ops.run(
         ops.Model(docs), "create_ip", {"name": "AxiXbar", "folder": folder}
     )
-    file_id = f"{folder}/axi_xbar/axi_xbar.json"
+    file_id = f"{folder}/axi_xbar/sysml/axi_xbar.json"
     assert result.data == {"file": file_id, "def": "AxiXbar"}
     package = docs[file_id]["package"]
     assert package["name"] == "AxiXbarIp"
@@ -259,7 +206,7 @@ def test_server_lists_ip_and_creates_its_folder(design):
         }
     )
     assert code == 200, answer
-    assert (ip_root / "xbar" / "axi_xbar" / "axi_xbar.json").is_file()
+    assert (ip_root / "xbar" / "axi_xbar" / "sysml" / "axi_xbar.json").is_file()
     listed = store.ip_list()
     assert [ip["group"] for ip in listed["ips"]] == ["xbar"]
     assert listed["ips"][0]["folder"].endswith("ip/xbar/axi_xbar")
@@ -296,7 +243,7 @@ def test_copy_ip_keeps_its_action_def_names_owned_by_the_copy(design):
     assert copied["actionDefs"] == [{"name": "Forward"}]
     assert "actionDefs" not in package
     assert [p["name"] for p in copied["ports"]] == ["clk", "rst"]
-    original = docs[f"{folder}/xbar_s1_m2/xbar_s1_m2.json"]["package"]
+    original = docs[f"{folder}/xbar_s1_m2/sysml/xbar_s1_m2.json"]["package"]
     assert original["partDefs"][0]["performs"][0]["type"] == "Forward"
     model.reindex()
     owned = model.action_defs.get("XBAR_S1_M3::Forward")

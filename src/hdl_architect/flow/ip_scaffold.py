@@ -9,17 +9,21 @@ the architecture. HA 2 stays an editor: this command writes the files.
 
 In the IP's folder (the folder of its model file, under [ip] paths):
 
-- `rtl/<entity>_ent.vhd`: the entity, from the model's ports. Regenerated every
-  run: the ports belong to the model.
+- `gen/rtl/<entity>_ent.vhd`: the entity, from the model's ports. Regenerated
+  every run: the ports belong to the model (an IP made before keeps
+  rtl/<entity>_ent.vhd).
 - `rtl/<entity>_rtl.vhd`: the architecture. Written once, empty; then the
   designer's.
-- `<entity>.core`, README: the team's `ip-rtl` Copier template, applied once;
-  then the designer's.
+- `<entity>.core`, README: the team's Copier template, applied once; then the
+  designer's.
 
-Rtl IPs and VendorIp IPs (a HardMacro is a VendorIp) are scaffolded, from the
-`ip-rtl` and `vendor-ip` templates. A UserIp is existing HDL joined through its HDL
-map (`ha new-ip`): nothing is written for it. A design's `ha scaffold` never
-writes in an IP's folder: it finds the core there and depends on it.
+Rtl IPs (new HDL) use the `ip-rtl` template. A wrapped IP, HDL we do not
+write, uses `vendor-ip` (the user, 2026-12-09: one layout for all of them):
+a VendorIp (a HardMacro is one) or a UserIp (the user is the vendor). Its IP
+goes in vendor/, its registers are described by hand in regs/<entity>.rdl,
+and the architecture is the wrapper that joins the IP to the model's ports.
+A design's `ha scaffold` never writes in an IP's folder: it finds the core
+there and depends on it.
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ import sys
 from pathlib import Path
 
 from hdl_architect.core import addresses, config
-from hdl_architect.core.files import read_model_files
+from hdl_architect.core.files import block_folder, read_model_files
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import register_maps, scaffold
@@ -106,15 +110,19 @@ def scaffold_ip(name: str, settings: dict) -> dict:
     template = template_for(ip)
     if template is None:
         return {"name": name, "folder": folder, "files": [], "skipped": ip.kind}
-    core_names = {"library": IP_LIBRARY}
-    registers = template == RTL_TEMPLATE and has_registers(settings, name)
-    if template == RTL_TEMPLATE:
-        core_names["has_registers"] = "true" if registers else "false"
+    registers = has_registers(settings, name)
+    core_names = {"library": IP_LIBRARY, "has_registers": as_answer(registers)}
     files = write_wrapper(ip, folder, settings["templates"] / template, core_names)
     _, core_was = files[0]
-    if registers and core_was == "created":  # a core of before does not list it
+    new_rtl_core = template == RTL_TEMPLATE and core_was == "created"
+    if registers and new_rtl_core:  # a wrapped IP's example came with its core
         files += write_rdl_once(ip, folder, settings["templates"])
     return {"name": name, "folder": folder, "files": files, "skipped": None}
+
+
+def as_answer(flag: bool) -> str:
+    """A Copier answer for a bool question."""
+    return "true" if flag else "false"
 
 
 def has_registers(settings: dict, name: str) -> bool:
@@ -140,13 +148,19 @@ def write_rdl_once(ip: Instance, folder: Path, templates: Path) -> list:
 
 
 def template_for(ip: Instance) -> str | None:
-    """Rtl: new HDL. A VendorIp (a HardMacro is one): a wrapper around the
-    vendor tool's output. Anything else (a UserIp: existing HDL) gets nothing."""
+    """Rtl: new HDL. A wrapped IP: a wrapper around HDL we do not write."""
     if ip.kind == "Rtl":
         return RTL_TEMPLATE
-    if ip.is_a("VendorIp"):
+    if is_wrapped(ip):
         return VENDOR_TEMPLATE
     return None
+
+
+def is_wrapped(inst: Instance) -> bool:
+    """HDL we do not write, behind a wrapper (the user, 2026-12-09): a VendorIp
+    (a HardMacro is one) or a UserIp. Its .rdl only describes the registers it
+    has; their logic is its own, never PeakRDL's."""
+    return inst.is_a("VendorIp") or inst.is_a("UserIp")
 
 
 def write_wrapper(ip: Instance, folder: Path, template: Path, core_names: dict) -> list:
@@ -167,7 +181,7 @@ def ip_folder(ip: Instance, ip_paths: list[str]) -> Path:
         raise ModelError(
             f"{ip.definition} is not an IP (its file is not under [ip] paths)"
         )
-    return model_file.parent
+    return block_folder(model_file)
 
 
 def is_under_any(path: Path, folders: list[str]) -> bool:
