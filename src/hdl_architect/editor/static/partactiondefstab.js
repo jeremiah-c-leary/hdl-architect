@@ -206,8 +206,9 @@ function headingText(defName, name) {
 }
 
 function descriptionLine(name) {
-  const field = dom.input(
-    "what it does, in one line",
+  const field = dom.growingText(
+    "pa-description",
+    "what it does, in a line or two",
     model.definition(name).doc || "",
   );
   field.onchange = () =>

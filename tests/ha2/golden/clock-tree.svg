@@ -378,6 +378,9 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .ipd-block { border: 2px solid #1d2430; border-radius: 4px; padding: 10px 16px; min-width: 160px; text-align: center; align-self: center; }
 .pa-general th { text-align: left; vertical-align: top; padding-right: 12px; }
 .pa-description { width: 40em; }
+textarea.grow { resize: none; overflow: hidden; font-family: inherit; font-size: inherit; line-height: 1.35; }
+#partActionsView input:not([type="checkbox"]):not([type="radio"]), #partActionsView textarea, #partActionsView select, #packageView input:not([type="checkbox"]):not([type="radio"]), #packageView textarea, #packageView select { background: #ffffff; color: #1d2430; border: 1px solid #6b7686; border-radius: 4px; padding: 3px 6px; }
+#partActionsView input:focus, #partActionsView textarea:focus, #packageView input:focus, #packageView textarea:focus { outline: 2px solid #2f6fde; outline-offset: 0px; }
 .pe-target { margin-bottom: 6px; }
 .pe-vendor &gt; summary { font-weight: bold; }
 .pe-family { margin-left: 16px; }

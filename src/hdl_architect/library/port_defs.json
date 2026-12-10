@@ -136,6 +136,27 @@
         "doc": "A discrete level, or its change: an enable, a status, an interrupt."
       },
       {
+        "name": "Assert",
+        "specializes": [
+          "Level"
+        ],
+        "doc": "A discrete signal becomes active (the user, 2026-12-10): driven to its active level, high or low as the port's `active` attribute says."
+      },
+      {
+        "name": "Deassert",
+        "specializes": [
+          "Level"
+        ],
+        "doc": "A discrete signal becomes inactive: driven back to its inactive level."
+      },
+      {
+        "name": "Pulse",
+        "specializes": [
+          "Level"
+        ],
+        "doc": "A discrete signal is active for a short time (a clock cycle or a set width), then inactive again: a strobe or a pulsed interrupt."
+      },
+      {
         "name": "AnalogValue",
         "doc": "An analog value."
       }
@@ -148,13 +169,28 @@
       },
       {
         "name": "Discrete",
-        "doc": "One signal, such as an interrupt, an alert or an enable.",
+        "doc": "One signal, such as an interrupt, an alert or an enable. Its items: `level` (any change), or which change: `assertion`, `deassertion`, `pulse`.",
         "isAbstract": true,
         "items": [
           {
             "name": "level",
             "direction": "out",
             "type": "Level"
+          },
+          {
+            "name": "assertion",
+            "direction": "out",
+            "type": "Assert"
+          },
+          {
+            "name": "deassertion",
+            "direction": "out",
+            "type": "Deassert"
+          },
+          {
+            "name": "pulse",
+            "direction": "out",
+            "type": "Pulse"
           }
         ]
       },
