@@ -409,6 +409,30 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
     master. Not moved: the drone and wifi examples (the user's uncommitted
     edits there), fpga_one (legacy, @HdlSource paths), `ws/ip` (the user's).
 
+21. **Every port says the clock it is synchronous to** (2026-12-10, the
+    user; groundwork for clock domain crossing). A port def cannot know its
+    clock, so the part def says it on each port usage: one of its own clock
+    ports, in or out (`@SynchronousTo { clock = "clk"; }`), or
+    `@Asynchronous` (an FPGA pin, a discrete from another board, an
+    interface clocked from outside such as an SPI target's sclk; an SPI
+    controller makes sclk from its input clock, so its port is synchronous
+    to that clock). Clock ports need nothing; a reset or SYSREF keeps its
+    `clock_port`. Both metadata defs are in the library's PartMetadata
+    (`core/synchronous_ops.py`, operation `set_synchronous_to`).
+    - A clock domain is not stored: it is found once the part is connected,
+      by following its clock port to the source (as the clock tree does). A
+      crossing is a connection whose ends resolve to different domains, or
+      where one is asynchronous. Related clocks (one PLL) are a later
+      question for the CDC check.
+    - HA 2's [Port usages] tab: the "Sampled by" column became "Synchronous
+      to", with a choice for every port; a port with none chosen is a ⚠
+      problem. A port added to a part def with exactly one clock port is
+      synchronous to it at once (a new part is born with a clock and a
+      reset); renaming a clock port updates its ports, deleting it leaves
+      them unassigned, and a port retyped as a clock, reset or SYSREF loses
+      the metadata. Existing ports are assigned by hand (the user: no bulk
+      tool for now; a candidate).
+
 ## Waiting on the user
 
 1. **Address map ownership** [S A6]: decided 2026-11-27 (decision 14).

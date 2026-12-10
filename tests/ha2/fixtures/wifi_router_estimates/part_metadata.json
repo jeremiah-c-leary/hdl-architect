@@ -30,6 +30,21 @@
             "type": "String"
           }
         ]
+      },
+      {
+        "name": "SynchronousTo",
+        "doc": "On a port: the part def's clock port (in or out) that the port's signals are synchronous to (the user, 2026-12-10). A local fact of the part def; the clock domain is found once the part is connected, by following that clock port to its source. Clock, reset and SYSREF ports do not use it (a reset or SYSREF says clock_port).",
+        "attributes": [
+          {
+            "name": "clock",
+            "type": "String",
+            "doc": "Name of a clock port of the same part def."
+          }
+        ]
+      },
+      {
+        "name": "Asynchronous",
+        "doc": "On a port: its signals are synchronous to none of the part def's clocks (an FPGA pin, a discrete from another board, an interface clocked from outside by a signal of its own, such as an SPI target's sclk; an SPI controller makes sclk from its input clock, so its port is synchronous to that clock). Where clock domain crossings start."
       }
     ]
   }

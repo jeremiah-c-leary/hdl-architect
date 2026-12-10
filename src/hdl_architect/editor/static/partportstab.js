@@ -2,13 +2,16 @@
 // each port [port usage] of the part def, in the part's order, and its port
 // def (the user, 2026-11-30: a flat list, "keep the order on the part"):
 //
-//   Port          Port def          Settings
-//   clk           ClockIn           frequency_hz = 50000000  a clock (net)  [Rename…] [Change…] [Properties…] [✕]
-//   rst           ResetIn           (defaults)               a reset (net)  ...
-//   timestamp1    TimeStampSource                                           [Rename…] [Change…] [✕]
+//   Port          Port def          Settings      Synchronous to
+//   clk           ClockIn           (defaults)    (a clock)        [Rename…] [Change…] [Properties…] [✕]
+//   rst           ResetIn           (defaults)    [clk ▾]          ...
+//   csr           Axi4LiteSubordinate             [clk ▾]          [Rename…] [Change…] [✕]
+//   ⚠ irq         BitOut                          [— choose — ▾]   ...
 //
-// Sampled by: for a reset or SYSREF port, which of the part def's clocks
-// samples it (a choice; "(asynchronous)" is none).
+// Synchronous to (the user, 2026-12-10; groundwork for clock domain
+// crossing): which of the part def's clock ports (in or out) each port is
+// synchronous to, or "(asynchronous)". A port with none chosen is a problem
+// (synchronous.js). A reset or SYSREF port chooses its clock_port, as before.
 // Settings: the values the port gives its port def's settings (set with
 // Properties…); "(defaults)" when it gives none; blank when its port def
 // has no settings. (The user, 2026-12-05: they belong to the port usage,
@@ -32,12 +35,13 @@ import * as portDialogs from "./portdialogs.js";
 import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
+import * as synchronous from "./synchronous.js";
 
-const HEADINGS = ["", "Port", "Port def", "Settings", "Sampled by", "", ""];
+const HEADINGS = ["", "Port", "Port def", "Settings", "Synchronous to", "", ""];
 
 /** The part def's ports, in its order: {port, name, type, note, problems}. */
 export function portRows(defName) {
-  return model.portsOfDef(defName).map(portRow);
+  return model.portsOfDef(defName).map((port) => portRow(defName, port));
 }
 
 /** How many ports have something to fix: no port def yet. */
@@ -45,15 +49,22 @@ export function problemCount(defName) {
   return portRows(defName).filter((row) => row.problems.length).length;
 }
 
-function portRow(port) {
+function portRow(defName, port) {
   return {
     port,
     name: model.portId(port),
     type: model.typeKey(port),
     settings: settingsText(port),
     note: portNote(port),
-    problems: port.type ? [] : ["no port def yet"],
+    problems: portProblems(defName, port),
   };
+}
+
+function portProblems(defName, port) {
+  const problems = port.type ? [] : ["no port def yet"];
+  const clockProblem = synchronous.clockProblem(defName, port);
+  if (clockProblem) problems.push(clockProblem);
+  return problems;
 }
 
 // ------------------------------------------------------------------ a port's settings
@@ -113,39 +124,72 @@ function table(defName, rows) {
   return made;
 }
 
+/** ⚠, with what is wrong as its tooltip. */
+function problemMark(row) {
+  const mark = dom.element("td", "pk-mark", row.problems.length ? "⚠" : "");
+  if (row.problems.length) mark.title = row.problems.join("; ");
+  return mark;
+}
+
 function tableRow(defName, row) {
   const made = dom.element(
     "tr",
     row.problems.length ? "pk-row pk-todo" : "pk-row",
   );
   made.dataset.port = row.name;
-  made.append(dom.element("td", "pk-mark", row.problems.length ? "⚠" : ""));
+  made.append(problemMark(row));
   made.append(dom.element("td", "", row.name));
   made.append(dom.element("td", "", row.type || "(no port def yet)"));
   made.append(dom.element("td", "pa-settings", row.settings));
-  made.append(sampledByCell(defName, row));
+  made.append(synchronousToCell(defName, row));
   made.append(dom.element("td", "pa-type", row.note));
   made.append(buttonsCell(defName, row));
   return made;
 }
 
-// ------------------------------------------------------------------ Sampled by
+// ------------------------------------------------------------------ Synchronous to
 
 /**
- * Which of the part def's clocks samples a reset or SYSREF port (the user,
- * 2026-12-06: moved here from the port's right-click menu); blank for any
- * other port. "(asynchronous)" is no clock.
+ * Which of the part def's clocks the port is synchronous to: a clock port
+ * is one; a reset or SYSREF port chooses its clock_port (the user,
+ * 2026-12-06: moved here from the port's right-click menu); any other port
+ * its @SynchronousTo (2026-12-10). "(asynchronous)" is no clock.
  */
-function sampledByCell(defName, row) {
+function synchronousToCell(defName, row) {
   const cell = dom.element("td", "pa-sampled-by");
-  if (!nets.pairable(row.port)) return cell;
-  const clocks = nets.clockPortsOf(defName).map((clock) => clock.name);
-  if (!clocks.length) {
-    cell.append(dom.element("span", "hint-s", "no clock port yet"));
-    return cell;
+  if (nets.catOfUsage(row.port) === "clock") {
+    cell.append(dom.element("span", "hint-s", "(a clock)"));
+  } else if (nets.pairable(row.port)) {
+    cell.append(...sampledBy(defName, row));
+  } else if (synchronous.needsClock(row.port)) {
+    cell.append(portClockSelect(defName, row));
   }
-  cell.append(clockSelect(defName, row, clocks));
   return cell;
+}
+
+/** A port's clock: "— choose —" until one is chosen. */
+function portClockSelect(defName, row) {
+  const select = dom.element("select");
+  select.dataset.synchronousTo = row.name;
+  const choice = synchronous.choiceOf(defName, row.port);
+  if (!choice) select.append(new Option("— choose —", ""));
+  const asynchronous = synchronous.ASYNCHRONOUS_CHOICE;
+  select.append(new Option(asynchronous, asynchronous));
+  for (const clock of synchronous.clockNames(defName)) {
+    select.append(new Option(clock, clock));
+  }
+  select.value = choice;
+  select.onchange = () =>
+    synchronous.setSynchronousTo(defName, row.name, select.value);
+  return select;
+}
+
+/** A reset or SYSREF port's clock_port. */
+function sampledBy(defName, row) {
+  const clocks = synchronous.clockNames(defName);
+  if (!clocks.length)
+    return [dom.element("span", "hint-s", "no clock port yet")];
+  return [clockSelect(defName, row, clocks)];
 }
 
 function clockSelect(defName, row, clocks) {

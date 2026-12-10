@@ -279,3 +279,82 @@ test("a part's port menu has no Sampled by (it is on Port usages)", async () => 
   );
   await E(page, "hideMenu()");
 });
+
+// ------------------------------------------------------------------ Synchronous to
+
+/** A part on the top whose def has one clock port and a port that needs one. */
+async function partWithOneClock() {
+  return E(
+    page,
+    `partsOf('${TOP}').map((part) => [part.name, partType('${TOP}', part.name)]).find(([, name]) => clockPortsOf(name).length === 1 && portsOfDef(name).some((port) => port.type && !catOfUsage(port)))`,
+  );
+}
+
+const portOnDisk = async (def, name) =>
+  (await partDefOnDisk(def)).ports.find((each) => each.name === name);
+
+test("Port usages: every port says the clock it is synchronous to (the user, 2026-12-10)", async () => {
+  const found = await partWithOneClock();
+  assert.ok(found, "a part with one clock port");
+  const [part, def] = found;
+  const port = await E(
+    page,
+    `portsOfDef('${def}').find((each) => each.type && !catOfUsage(each)).name`,
+  );
+  const clock = await E(page, `clockPortsOf('${def}')[0].name`);
+  await E(page, `openPartActions('${part}', '${def}', 'ports')`);
+  const row = `#paBody tr[data-port="${port}"]`;
+  assert.equal(
+    await E(page, `document.querySelector('${row} .pk-mark').textContent`),
+    "⚠",
+  );
+  await page.selectOption(`select[data-synchronous-to="${port}"]`, clock);
+  await saved(page);
+  assert.deepEqual((await portOnDisk(def, port)).metadata.at(-1), {
+    type: "SynchronousTo",
+    values: { clock },
+  });
+  assert.equal(
+    await E(page, `document.querySelector('${row} .pk-mark').textContent`),
+    "",
+  );
+  await page.selectOption(
+    `select[data-synchronous-to="${port}"]`,
+    "(asynchronous)",
+  );
+  await saved(page);
+  assert.equal(
+    (await portOnDisk(def, port)).metadata.at(-1).type,
+    "Asynchronous",
+  );
+  assert.match(
+    await E(
+      page,
+      `document.querySelector('#paBody tr[data-port="${clock}"]').innerText`,
+    ),
+    /\(a clock\)/,
+  );
+  await E(page, "closePartActions()");
+});
+
+test("Port usages: a new port takes the part def's only clock", async () => {
+  const [part, def] = await partWithOneClock();
+  const clock = await E(page, `clockPortsOf('${def}')[0].name`);
+  await E(
+    page,
+    `applyOp('add_port', { def: '${def}', name: 'irq_new', type: 'BitOut' })`,
+  );
+  await saved(page);
+  assert.deepEqual((await portOnDisk(def, "irq_new")).metadata, [
+    { type: "SynchronousTo", values: { clock } },
+  ]);
+  await E(page, `openPartActions('${part}', '${def}', 'ports')`);
+  assert.equal(
+    await E(
+      page,
+      `document.querySelector('select[data-synchronous-to="irq_new"]').value`,
+    ),
+    clock,
+  );
+  await E(page, "closePartActions()");
+});
