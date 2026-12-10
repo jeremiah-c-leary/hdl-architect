@@ -1792,6 +1792,36 @@ svg text {
 .pa-description {
   width: 40em;
 }
+/* A text box that grows to its text (dom.growingText). */
+textarea.grow {
+  resize: none;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: 1.35;
+}
+/* Fields you can type in look it (the user, 2026-12-10: a Description the
+ * colour of the window looked read only): the panel's colour, a clear
+ * border, the accent when focused. */
+#partActionsView input:not([type="checkbox"]):not([type="radio"]),
+#partActionsView textarea,
+#partActionsView select,
+#packageView input:not([type="checkbox"]):not([type="radio"]),
+#packageView textarea,
+#packageView select {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+#partActionsView input:focus,
+#partActionsView textarea:focus,
+#packageView input:focus,
+#packageView textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
 .pe-target {
   margin-bottom: 6px;
 }

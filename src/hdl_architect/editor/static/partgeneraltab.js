@@ -193,10 +193,11 @@ function ticked(name, isCurrent) {
 }
 
 function usageDescriptionCell(view) {
-  const field = dom.element("textarea", "pa-description");
-  field.rows = 2;
-  field.placeholder = "what this part does here, in a line or two";
-  field.value = usageOf(view).doc || "";
+  const field = dom.growingText(
+    "pa-description",
+    "what this part does here, in a line or two",
+    usageOf(view).doc || "",
+  );
   field.onchange = () => saveUsageDescription(view, field.value);
   return field;
 }
@@ -249,10 +250,11 @@ async function askAndRename(def, context) {
 // ------------------------------------------------------------------ Description
 
 function descriptionCell(def) {
-  const field = dom.element("textarea", "pa-description");
-  field.rows = 2;
-  field.placeholder = "what it is, in a line or two";
-  field.value = model.partDef(def).doc || "";
+  const field = dom.growingText(
+    "pa-description",
+    "what it is, in a line or two",
+    model.partDef(def).doc || "",
+  );
   field.onchange = () => saveDescription(def, field.value);
   return field;
 }

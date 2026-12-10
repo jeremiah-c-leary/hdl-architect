@@ -71,6 +71,27 @@ export function isIpPackage(sysmlPackage) {
 }
 
 /**
+ * An IP's group: the folders between its IP folder and its block folder
+ * ("Clock_Domain_Crossing" for ip/Clock_Domain_Crossing/rst_sync/sysml/
+ * rst_sync.json); "" when it has none or is not an IP.
+ */
+export function ipGroupOf(sysmlPackage) {
+  const folder = ipFolders.find((each) =>
+    sysmlPackage.file.startsWith(`${each}/`),
+  );
+  if (!folder) return "";
+  const inside = sysmlPackage.file.slice(folder.length + 1).split("/");
+  return inside.slice(0, blockDepth(inside) - 1).join("/");
+}
+
+/** How many folders deep the block folder is (the one holding sysml/). */
+function blockDepth(segments) {
+  const modelFolder = segments.lastIndexOf("sysml");
+  if (modelFolder >= 0) return modelFolder;
+  return segments.length - 1;
+}
+
+/**
  * Where a model file's definitions belong (the user, 2026-12-05): "Library"
  * (ships with HA), "IP", or "Design"; "" for none. The Shared level (a
  * team's library) is not built yet.
