@@ -73,20 +73,31 @@ def main(argv=None) -> int:
     settings = scaffold.load_settings(parse_args(argv))
     if isinstance(settings, int):
         return settings
-    tool = shutil.which("peakrdl")
-    if tool is None:
-        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
-        return 2
     try:
         design = load_design(settings)
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     blocks, problems = find_blocks(design)
-    for block in blocks:
-        problems += make_vhdl(tool, block, settings.workspace)
+    return build(blocks, problems, settings.workspace)
+
+
+def peakrdl() -> str | None:
+    """PeakRDL's command, if installed (the regs extra)."""
+    return shutil.which("peakrdl")
+
+
+def build(blocks: list[Block], problems: list[str], shown_from: Path) -> int:
+    """PeakRDL for each block, then every problem (found without PeakRDL,
+    e.g. an IP not built, even when it is not installed)."""
+    tool = peakrdl()
+    for block in blocks if tool else []:
+        problems += make_vhdl(tool, block, shown_from)
     for problem in problems:
         print(f"warning: {problem}")
+    if blocks and tool is None:
+        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
+        return 2
     return 1 if problems else 0
 
 
@@ -204,10 +215,6 @@ def type_name(inst: Instance) -> str:
 
 def main_ip(argv=None) -> int:
     args = parse_ip_args(argv)
-    tool = shutil.which("peakrdl")
-    if tool is None:
-        print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
-        return 2
     try:
         settings = ip_scaffold.load_settings(args.config)
         names = args.definitions or ip_scaffold.ip_part_defs(settings["ip_paths"])
@@ -216,11 +223,8 @@ def main_ip(argv=None) -> int:
         print(f"error: {error}", file=sys.stderr)
         return 1
     problems = [each for each in found if isinstance(each, str)]
-    for block in [each for each in found if isinstance(each, Block)]:
-        problems += make_vhdl(tool, block, Path.cwd())
-    for problem in problems:
-        print(f"warning: {problem}")
-    return 1 if problems else 0
+    blocks = [each for each in found if isinstance(each, Block)]
+    return build(blocks, problems, Path.cwd())
 
 
 def parse_ip_args(argv) -> argparse.Namespace:

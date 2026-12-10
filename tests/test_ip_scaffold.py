@@ -321,7 +321,14 @@ def ip_register_vhdl(project: Path) -> Path:
     return ip_folder(project) / "gen" / "rtl" / f"{ENTITY}_regs.vhd"
 
 
-def test_a_design_never_builds_an_ips_registers(project, capsys):
+@pytest.fixture(params=["with PeakRDL", "without PeakRDL"])
+def peakrdl_or_not(request, monkeypatch):
+    """An IP not built is said with or without PeakRDL installed (CI has none)."""
+    if request.param == "without PeakRDL":
+        monkeypatch.setattr(register_vhdl, "peakrdl", lambda: None)
+
+
+def test_a_design_never_builds_an_ips_registers(project, capsys, peakrdl_or_not):
     """The user, 2026-12-10: an IP comes built; the design only says so."""
     give_the_ip_registers(project)
     assert scaffold_ip(project, IP) == 0
@@ -349,5 +356,5 @@ def test_regs_ip_builds_it_in_its_own_folder(project, capsys):
 
 def test_regs_ip_skips_ips_without_registers(project):
     assert scaffold_ip(project, IP) == 0
-    assert register_vhdl.main_ip(["--config", ha_toml(project)]) in (0, 2)
+    assert register_vhdl.main_ip(["--config", ha_toml(project)]) == 0
     assert not (ip_folder(project) / "gen" / "rtl" / f"{ENTITY}_regs.vhd").exists()
