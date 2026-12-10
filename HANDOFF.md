@@ -377,6 +377,13 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       over, planned separately (the late-changes candidate). Not built: the
       CI gate, the SBOM entries, entities and architectures for a
       designer's own sub-blocks (a candidate).
+    - An IP comes built (the user, 2026-12-10): a design uses an IP and
+      never changes it. `ha regs` makes register VHDL for the design's own
+      blocks only and skips every IP (model file under `[ip] paths`);
+      `ha regs-ip [DEF ...]` builds an IP's, in its own `gen/rtl/`, as
+      `ha scaffold-ip` scaffolds it. A design's `ha scaffold` and `ha regs`
+      warn (non-zero exit) when an IP's core lists register VHDL that is
+      not there: "the IP is not built".
 
 20. **Block folders: the model in `sysml/`, the drawings in `ha/`**
     (2026-12-10, the user). One more folder per owner, for a design and an

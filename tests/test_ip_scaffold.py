@@ -7,6 +7,7 @@ depends on the IP's core and never writes in the IP's folder."""
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -15,7 +16,7 @@ from hdl_architect.core import ops
 from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.model import load_ir
 from hdl_architect.core.new_design import create_design
-from hdl_architect.flow import ip_scaffold, scaffold
+from hdl_architect.flow import ip_scaffold, register_vhdl, scaffold
 
 pytest.importorskip("copier")
 
@@ -300,3 +301,53 @@ def test_a_vendor_ip_with_a_bus_port_gets_an_example_rdl(project):
     core = (folder / f"{ENTITY}.core").read_text()
     assert f"regs/{ENTITY}.rdl" in core
     assert "_regs.vhd" not in core  # its register logic is the IP's own
+
+
+# ---------------------------------------------------------------- an IP comes built
+
+
+def give_the_ip_registers(project: Path) -> None:
+    """A bus port, and a reset that says its polarity (PeakRDL's reset)."""
+    give_the_ip_a_bus_port(project)
+    path = next((ip_folder(project) / "sysml").glob("*.json"))
+    doc = json.loads(path.read_text())
+    for port in doc["package"]["partDefs"][0]["ports"]:
+        if port["name"] == "rst":
+            port.setdefault("redefines", {})["active"] = "low"
+    write_model_file(path, doc)
+
+
+def ip_register_vhdl(project: Path) -> Path:
+    return ip_folder(project) / "gen" / "rtl" / f"{ENTITY}_regs.vhd"
+
+
+def test_a_design_never_builds_an_ips_registers(project, capsys):
+    """The user, 2026-12-10: an IP comes built; the design only says so."""
+    give_the_ip_registers(project)
+    assert scaffold_ip(project, IP) == 0
+    assert scaffold_design(project) != 0
+    assert "the IP is not built" in capsys.readouterr().out
+    assert register_vhdl.main(["--config", ha_toml(project)]) != 0
+    said = capsys.readouterr().out
+    assert f"run `ha regs-ip {IP}`" in said
+    assert not ip_register_vhdl(project).exists()
+
+
+def test_regs_ip_builds_it_in_its_own_folder(project, capsys):
+    if shutil.which("peakrdl") is None:
+        pytest.skip("PeakRDL is not installed")
+    give_the_ip_registers(project)
+    assert scaffold_ip(project, IP) == 0
+    assert register_vhdl.main_ip([IP, "--config", ha_toml(project)]) == 0
+    assert "rst_n : in std_logic" in ip_register_vhdl(project).read_text()
+    capsys.readouterr()
+    scaffold_design(project)  # (warns of the bus port left unconnected)
+    assert "not built" not in capsys.readouterr().out
+    assert register_vhdl.main(["--config", ha_toml(project)]) == 0
+    assert "warning" not in capsys.readouterr().out
+
+
+def test_regs_ip_skips_ips_without_registers(project):
+    assert scaffold_ip(project, IP) == 0
+    assert register_vhdl.main_ip(["--config", ha_toml(project)]) in (0, 2)
+    assert not (ip_folder(project) / "gen" / "rtl" / f"{ENTITY}_regs.vhd").exists()

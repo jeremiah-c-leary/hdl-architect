@@ -124,7 +124,37 @@ def ip_problems(inst: Instance, found, paths) -> list[str]:
             f"{inst.definition}: its entity is out of date with the model; run "
             f"`ha scaffold-ip {inst.definition}`"
         ]
-    return []
+    return ip_not_built(inst, found)
+
+
+# PeakRDL's files in a block's gen/rtl/ (`ha regs`, `ha regs-ip`)
+REGISTER_VHDL = ("reg_utils.vhd", "_regs_pkg.vhd", "_regs.vhd")
+
+
+def ip_not_built(inst: Instance, found: tuple[Path, dict]) -> list[str]:
+    """An IP comes built (the user, 2026-12-10): a design never makes its
+    register VHDL, so register VHDL its core lists but lacks is a problem."""
+    missing = missing_register_vhdl(*found)
+    if not missing:
+        return []
+    return [
+        f"{inst.definition}: the IP is not built (no {missing[0]}); run "
+        f"`ha regs-ip {inst.definition}`"
+    ]
+
+
+def missing_register_vhdl(core_file: Path, core: dict) -> list[str]:
+    """The register VHDL a core lists that is not there."""
+    names = [
+        file_name(each)
+        for fileset in core.get("filesets", {}).values()
+        for each in fileset.get("files", [])
+    ]
+    return [
+        name
+        for name in names
+        if name.endswith(REGISTER_VHDL) and not (core_file.parent / name).is_file()
+    ]
 
 
 def is_entity_current(inst: Instance, paths) -> bool:

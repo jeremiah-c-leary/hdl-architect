@@ -4,7 +4,7 @@ description: {{ name }} (IP). Written once by ha scaffold-ip; yours now (add you
 filesets:
   rtl:
     # gen/rtl/ is derived output, never edited: the entity (ha scaffold-ip,
-    # every run, from the model's ports) and the register block (ha regs).
+    # every run, from the model's ports) and the register block (ha regs-ip).
     files: [{% if has_registers %}gen/rtl/reg_utils.vhd, gen/rtl/{{ entity }}_regs_pkg.vhd, gen/rtl/{{ entity }}_regs.vhd, {% endif %}gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
