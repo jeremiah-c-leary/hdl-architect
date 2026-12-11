@@ -451,6 +451,21 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       outputs (the wire is the arc) and board parts' (HwPart) need none.
       Renaming the input updates its arcs; deleting it leaves them
       undecided, not sources.
+    - The CDC window (the user, 2026-12-10): [CDC] in the top bar, for
+      the whole FPGA. Its header: clocks, those not in a group, groups,
+      those without a justification, clock arcs set. Its [Clock groups]
+      tab lists every clock (an FPGA clock pin, each leaf part's clock
+      output at any depth), its frequency, where it traces to (Derived
+      from inside a part, the wire between parts, to a pin or a Source
+      clock) and its group. A clock group is an `attribute` of the FPGA's
+      part def typed by the library's `ClockGroup`: its doc the
+      justification, `clocks` its clocks' paths ("PS.sys_clk_100mhz";
+      `core/clock_group_ops.py`; SysON check in
+      `docs/history/schema-notes.md`). ⚠: a clock in no group, a group
+      without a justification, a group whose clocks have different roots
+      ("no common source"), a trace that stops (arc not set, input not
+      wired, a loop). Renaming a part or port renames its paths; deleting
+      it takes them out. [Crossings] comes next.
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,

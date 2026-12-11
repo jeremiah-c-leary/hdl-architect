@@ -1509,6 +1509,54 @@ svg text {
 #packageView[hidden] {
   display: none;
 }
+/* the CDC window (cdcwindow.js): above the Package window, below a part def's */
+#cdcView {
+  position: fixed;
+  inset: 40px 30px;
+  z-index: 5;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+#cdcView[hidden] {
+  display: none;
+}
+.cdc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  padding: 6px 12px;
+  color: var(--muted);
+}
+.cdc-stats .pk-todo {
+  color: #b45309;
+}
+.cdc-group .pk-table,
+.cdc-justification-line,
+.cdc-problem {
+  margin-left: 20px;
+}
+.cdc-groups {
+  padding: 0 12px;
+}
+.cdc-justification-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 4px;
+}
+.cdc-justification {
+  width: 40em;
+}
+.cdc-path {
+  font-family: ui-monospace, monospace;
+}
+.cdc-arc-link {
+  color: #b45309;
+}
 .pk-tabs {
   display: flex;
   gap: 4px;
@@ -1808,7 +1856,10 @@ textarea.grow {
 #partActionsView select,
 #packageView input:not([type="checkbox"]):not([type="radio"]),
 #packageView textarea,
-#packageView select {
+#packageView select,
+#cdcView input:not([type="checkbox"]):not([type="radio"]),
+#cdcView textarea,
+#cdcView select {
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--muted);
