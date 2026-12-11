@@ -1,30 +1,38 @@
 // HA 2: the Port usages tab of the part def window (partactionswindow.js):
-// each port [port usage] of the part def, in the part's order, and its port
-// def (the user, 2026-11-30: a flat list, "keep the order on the part"):
+// each port [port usage] of the part def, grouped by its port def (the
+// user, 2026-12-10, like the Perform actions tab), so each group has the
+// columns its port def needs and every setting is changed where it is
+// shown:
 //
-//   Port          Port def          Settings      Synchronous to
-//   clk           ClockIn           (defaults)    (a clock)        [Rename…] [Change…] [Properties…] [✕]
-//   rst           ResetIn           active [low ▾] [clk ▾]         ...
-//   csr           Axi4LiteSubordinate             [clk ▾]          [Rename…] [Change…] [✕]
-//   ⚠ irq         BitOut                          [— choose — ▾]   ...
+//   ClockIn                    a clock or reset (net) · 1 port
+//      Port      frequency_hz   duty_cycle
+//      ref_clk   [100000000]    [         ]                [Rename…] [Change…] [Properties…] [✕]
+//   ResetOut                   a clock or reset (net) · 1 port
+//      Port      active         Synchronous to
+//      sys_rst   [high ▾]       [ref_clk ▾]                ...
+//   BitOut                     1 port
+//      Port      active         Synchronous to
+//   ⚠  irq       [(unset) ▾]    [— choose — ▾]             ...
+//   [+ Port usage]
 //
+// The groups come in the order each port def first appears on the part
+// (the part's own order is unchanged); ports with no port def yet first.
+// Settings: one column for each of the port def's settings, edited in its
+// cell (portsettingcells.js; the user, 2026-12-10: "changeable where it
+// lives"); blank gives the port def's default. A reset's or SYSREF's
+// clock_port is not a column: Synchronous to shows it.
 // Synchronous to (the user, 2026-12-10; groundwork for clock domain
 // crossing): which of the part def's clock ports (in or out) each port is
 // synchronous to, or "(asynchronous)". A port with none chosen is a problem
 // (synchronous.js). A reset or SYSREF port chooses its clock_port, as before.
-// Settings: the values the port gives its port def's settings (set with
-// Properties…); "(defaults)" when it gives none; blank when its port def
-// has no settings. (The user, 2026-12-05: they belong to the port usage,
-// not the Port defs tab.) A setting typed by an enum def (a reset's
-// `active`) is a list here, saved when chosen (the user, 2026-12-10:
-// "changeable where it lives"); "(unset)" gives no value.
-//   [+ Port usage]
+// A group of clocks has no Synchronous to column.
 //
 // What a port carries is on the Port defs tab. Change… picks its port def
 // from a short list to narrow by typing (portdefchooser.js): this part's
 // port defs first, then the design's, then the library's. Rename… is the
-// sheet's rename: its wires, flows and clock pairings follow. Every change
-// is one operation, one undo step.
+// sheet's rename: its wires, flows and clock pairings follow. Properties…
+// has its description and "Exclude from the HDL" (and its settings again).
+// Every change is one operation, one undo step.
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
 import * as formDialog from "./formdialog.js";
@@ -34,14 +42,15 @@ import * as nets from "./nets.js";
 import * as chooser from "./portdefchooser.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portDialogs from "./portdialogs.js";
-import * as portItems from "./portitems.js";
+import * as settingCells from "./portsettingcells.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as synchronous from "./synchronous.js";
 
-const HEADINGS = ["", "Port", "Port def", "Settings", "Synchronous to", "", ""];
+/** A reset's or SYSREF's clock: the Synchronous to column, not a setting column. */
+const CLOCK_PORT = "clock_port";
 
-/** The part def's ports, in its order: {port, name, type, note, problems}. */
+/** The part def's ports, in its order: {port, name, type, problems}. */
 export function portRows(defName) {
   return model.portsOfDef(defName).map((port) => portRow(defName, port));
 }
@@ -56,8 +65,6 @@ function portRow(defName, port) {
     port,
     name: model.portId(port),
     type: model.typeKey(port),
-    settings: settingsText(port, enumSettings(port).length > 0),
-    note: portNote(port),
     problems: portProblems(defName, port),
   };
 }
@@ -71,88 +78,106 @@ function portProblems(defName, port) {
   return problems;
 }
 
-// ------------------------------------------------------------------ a port's settings
+// ------------------------------------------------------------------ groups by port def
 
 /**
- * "frequency_hz = 50000000, differential = true"; "(defaults)"; "" when its
- * port def has no settings. Not the enum def settings: those are lists.
+ * The ports by port def: {type, settings, synchronous, rows}, in the order
+ * each port def first appears; the ports with no port def yet first.
  */
-function settingsText(port, hasLists) {
-  const names = textSettingNames(port);
-  if (!names.length) return "";
-  const given = Object.entries(port.redefines || {}).filter(([name]) =>
-    names.includes(name),
-  );
-  if (!given.length) return hasLists ? "" : "(defaults)";
-  return given
-    .map(([name, value]) => `${name} = ${model.valueText(value)}`)
-    .join(", ");
-}
-
-/**
- * Its settings shown as text: not those an enum def types (lists), and not
- * a reset's or SYSREF's clock_port (the Synchronous to column says it; the
- * user, 2026-12-10).
- */
-function textSettingNames(port) {
-  const shownElsewhere = [
-    ...enumSettings(port).map((setting) => setting.name),
-    CLOCK_PORT,
+export function portGroups(defName) {
+  const groups = new Map();
+  for (const row of portRows(defName)) groupOf(groups, row).rows.push(row);
+  const all = [...groups.values()];
+  for (const group of all) group.synchronous = hasSynchronousTo(group);
+  return [
+    ...all.filter((group) => !group.type),
+    ...all.filter((group) => group.type),
   ];
-  return settingNames(port.type).filter(
-    (name) => !shownElsewhere.includes(name),
-  );
 }
 
-const CLOCK_PORT = "clock_port";
+function groupOf(groups, row) {
+  if (!groups.has(row.type)) groups.set(row.type, newGroup(row));
+  return groups.get(row.type);
+}
 
-/** Its settings typed by an enum def ({name, type, literals, ...}). */
-function enumSettings(port) {
+function newGroup(row) {
+  return { type: row.type, settings: settingsOf(row.port), rows: [] };
+}
+
+/** Its port def's settings, but not clock_port. */
+function settingsOf(port) {
   if (!port.type) return [];
-  return interfaces.settingsOf(port.type).filter((setting) => setting.literals);
+  return interfaces
+    .settingsOf(port.type)
+    .filter((setting) => setting.name !== CLOCK_PORT);
 }
 
-/** Its port def's settings (undirected attributes, its generals' too), kept on the driving role. */
-function settingNames(type) {
-  if (!type) return [];
-  const driver = model.portDef(portItems.drivingRole(type));
-  if (!driver) return [];
-  const all = [
-    ...(driver.attributes || []),
-    ...portItems.inheritedAttributes(driver),
-  ];
-  return all
-    .filter((attribute) => !attribute.direction)
-    .map((attribute) => attribute.name);
+/** Not a group of clocks: some port has a clock to choose. */
+function hasSynchronousTo(group) {
+  return group.rows.some(
+    (row) => nets.pairable(row.port) || synchronous.needsClock(row.port),
+  );
 }
 
-function portNote(port) {
-  if (!port.type) return "";
-  if (interfaces.isGlobalNet(port.type)) return "a clock or reset (net)";
-  return "";
-}
+// ------------------------------------------------------------------ the tab
 
-// ------------------------------------------------------------------ the table
-
-/** The Port usages tab: the table and + Port usage. */
+/** The Port usages tab: a group per port def, and + Port usage. */
 export function portsTable(defName) {
-  const holder = dom.element("div");
-  const rows = portRows(defName);
-  if (rows.length) holder.append(table(defName, rows));
-  else holder.append(dom.element("div", "hint-s pa-empty", "No ports yet."));
+  const holder = dom.element("div", "pa-ports");
+  settingCells.rememberFocus(holder);
+  const groups = portGroups(defName);
+  for (const group of groups) holder.append(groupBlock(defName, group));
+  if (!groups.length)
+    holder.append(dom.element("div", "hint-s pa-empty", "No ports yet."));
   holder.append(addPortButton(defName));
+  settingCells.focusBack(holder);
   return holder;
 }
 
-function table(defName, rows) {
+function groupBlock(defName, group) {
+  const block = dom.element("div", "pa-group pa-port-group");
+  block.dataset.portDef = group.type;
+  block.append(groupHeading(group), groupTable(defName, group));
+  return block;
+}
+
+/** ClockIn   a clock or reset (net) · 2 ports */
+function groupHeading(group) {
+  const heading = dom.element("div", "pa-heading pa-group-heading");
+  heading.append(dom.element("b", "", group.type || "(no port def yet)"));
+  heading.append(dom.element("span", "pa-kinds", headingNote(group)));
+  return heading;
+}
+
+function headingNote(group) {
+  const count = group.rows.length;
+  const ports = count === 1 ? "1 port" : `${count} ports`;
+  if (group.type && interfaces.isGlobalNet(group.type))
+    return `a clock or reset (net) · ${ports}`;
+  return ports;
+}
+
+function groupTable(defName, group) {
   const made = dom.element("table", "pk-table pa-ports-table");
   const head = dom.element("thead");
-  const headRow = dom.element("tr");
-  for (const text of HEADINGS) headRow.append(dom.element("th", "", text));
-  head.append(headRow);
+  head.append(headingRow(group));
   const body = dom.element("tbody");
-  for (const row of rows) body.append(tableRow(defName, row));
+  for (const row of group.rows) body.append(tableRow(defName, group, row));
   made.append(head, body);
+  return made;
+}
+
+/** ⚠, Port, a column per setting (its description as tooltip), Synchronous to, buttons. */
+function headingRow(group) {
+  const made = dom.element("tr");
+  made.append(dom.element("th", "", ""), dom.element("th", "", "Port"));
+  for (const setting of group.settings) {
+    const cell = dom.element("th", "", setting.name);
+    cell.title = setting.doc;
+    made.append(cell);
+  }
+  if (group.synchronous) made.append(dom.element("th", "", "Synchronous to"));
+  made.append(dom.element("th", "", ""));
   return made;
 }
 
@@ -163,70 +188,30 @@ function problemMark(row) {
   return mark;
 }
 
-function tableRow(defName, row) {
+function tableRow(defName, group, row) {
   const made = dom.element(
     "tr",
     row.problems.length ? "pk-row pk-todo" : "pk-row",
   );
   made.dataset.port = row.name;
-  made.append(problemMark(row));
-  made.append(dom.element("td", "", row.name));
-  made.append(dom.element("td", "", row.type || "(no port def yet)"));
-  made.append(settingsCell(defName, row));
-  made.append(synchronousToCell(defName, row));
-  made.append(dom.element("td", "pa-type", row.note));
+  made.append(problemMark(row), dom.element("td", "pa-port-name", row.name));
+  for (const setting of group.settings)
+    made.append(settingCells.settingCell(defName, row.port, setting));
+  if (group.synchronous) made.append(synchronousToCell(defName, row));
   made.append(buttonsCell(defName, row));
   return made;
-}
-
-// ------------------------------------------------------------------ Settings
-
-/** The settings as text, then a list for each enum def setting: active [low ▾]. */
-function settingsCell(defName, row) {
-  const cell = dom.element("td", "pa-settings");
-  if (row.settings)
-    cell.append(dom.element("span", "pa-settings-text", row.settings));
-  for (const setting of enumSettings(row.port))
-    cell.append(settingList(defName, row, setting));
-  return cell;
-}
-
-function settingList(defName, row, setting) {
-  const holder = dom.element("label", "pa-setting");
-  if (setting.doc) holder.title = setting.doc;
-  const values = row.port.redefines || {};
-  const current = values[setting.name] ?? null;
-  const select = portDialogs.literalPicker(setting, current);
-  select.dataset.setting = `${row.name}.${setting.name}`;
-  select.onchange = () =>
-    saveSetting(defName, row, { name: setting.name, value: select.value });
-  holder.append(`${setting.name} `, select);
-  return holder;
-}
-
-/** `chosen` = {name, value}: one operation, one undo step; "(unset)" removes the value. */
-function saveSetting(defName, row, chosen) {
-  if (chosen.value === portDialogs.KEEP_VALUE) return null;
-  return store.applyOp("set_port_properties", {
-    def: defName,
-    port: row.port.name,
-    settings: { [chosen.name]: chosen.value || null },
-  });
 }
 
 // ------------------------------------------------------------------ Synchronous to
 
 /**
- * Which of the part def's clocks the port is synchronous to: a clock port
- * is one; a reset or SYSREF port chooses its clock_port (the user,
+ * Which of the part def's clocks the port is synchronous to: a reset or SYSREF port chooses its clock_port (the user,
  * 2026-12-06: moved here from the port's right-click menu); any other port
  * its @SynchronousTo (2026-12-10). "(asynchronous)" is no clock.
  */
 function synchronousToCell(defName, row) {
   const cell = dom.element("td", "pa-sampled-by");
-  if (nets.catOfUsage(row.port) === "clock") {
-    cell.append(dom.element("span", "hint-s", "(a clock)"));
-  } else if (nets.pairable(row.port)) {
+  if (nets.pairable(row.port)) {
     cell.append(...sampledBy(defName, row));
   } else if (synchronous.needsClock(row.port)) {
     cell.append(portClockSelect(defName, row));
@@ -282,7 +267,7 @@ function buttonsCell(defName, row) {
     ),
     dom.button(
       "Properties…",
-      `${row.name}'s settings (a reset's active level, ...) and description`,
+      `${row.name}'s description, "Exclude from the HDL" and settings`,
       () => portDialogs.portProperties(defName, row.name),
     ),
     dom.button("✕", `Delete the port ${row.name} and its wires`, () =>

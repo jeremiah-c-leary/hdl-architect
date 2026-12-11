@@ -221,7 +221,7 @@ function settingRow(field) {
 }
 
 /** One setting's field: a checkbox for a Boolean, a list for an enum def's values, else a text box. */
-function settingField(setting, usage) {
+export function settingField(setting, usage) {
   const current = currentValue(setting, usage);
   if (setting.type === "Boolean")
     return { setting, input: checkbox(Boolean(current ?? setting.default)) };
@@ -281,11 +281,12 @@ function settingValues(form) {
 }
 
 /** A value that is none of its enum def's literals, left as it was. */
-function isKept(field) {
+export function isKept(field) {
   return field.input.value === KEEP_VALUE;
 }
 
-function fieldValue(field) {
+/** The field's value to save; null where the default applies. */
+export function fieldValue(field) {
   const { setting, input } = field;
   if (setting.type === "Boolean")
     return input.checked === Boolean(setting.default) ? null : input.checked;
@@ -295,7 +296,8 @@ function fieldValue(field) {
   return Number(text);
 }
 
-function settingProblems(field) {
+/** What is wrong with what is typed: a number setting that is not one. */
+export function settingProblems(field) {
   const { setting, input } = field;
   if (!isNumberSetting(setting)) return [];
   const text = input.value.trim();

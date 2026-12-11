@@ -1839,11 +1839,19 @@ textarea.grow {
   text-align: right;
 }
 
-/* Port usages: an enum def setting's list in the Settings column (active [low ▾]). */
+/* Port usages (partportstab.js): a group per port def, a cell per setting. */
+.pa-port-group .pa-ports-table {
+  margin-left: 20px;
+}
 .pa-setting {
   white-space: nowrap;
 }
-
-.pa-settings-text + .pa-setting {
-  margin-left: 0.5em;
+.pa-setting input:not([type="checkbox"]) {
+  width: 9em;
+  padding: 2px 4px;
+  font: inherit;
+}
+.pa-setting-bad {
+  border-color: #b91c1c;
+  background: #fef2f2;
 }

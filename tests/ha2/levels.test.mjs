@@ -323,14 +323,11 @@ test("the Ports tab shows the settings each port gives; Port defs no longer does
   await E(page, "openPartActions(null, 'SPI_MASTER', 'ports')");
   const settings = await E(
     page,
-    `Object.fromEntries([...document.querySelectorAll('#partActionsView tr[data-port]')]
-      .map((row) => [row.dataset.port, row.querySelector('.pa-settings-text')?.textContent ?? '']))`,
+    `Object.fromEntries([...document.querySelectorAll('#partActionsView [data-setting]')]
+      .map((field) => [field.dataset.setting, field.value]))`,
   );
-  assert.deepEqual(settings, {
-    clk: "frequency_hz = 50000000",
-    rst: "",
-    spi: "",
-  });
+  assert.equal(settings["clk.frequency_hz"], "50000000");
+  assert.ok(!Object.keys(settings).some((key) => key.startsWith("spi.")));
   const active = await E(
     page,
     `document.querySelector('#partActionsView select[data-setting="rst.active"]').value`,

@@ -209,7 +209,7 @@ test("The part def window: + Item def on Items, then a port def picks it (direct
   );
   const was = await E(
     page,
-    `document.querySelector('#paBody tr[data-port="${port}"] td:nth-child(3)').textContent`,
+    `document.querySelector('#paBody tr[data-port="${port}"]').closest('[data-port-def]').dataset.portDef`,
   );
   await changePortDef(port, "no port");
   await waitFor(

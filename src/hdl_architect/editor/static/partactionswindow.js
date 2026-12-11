@@ -338,7 +338,7 @@ const TAB_HINTS = {
   portDefs:
     "Everything about each port def [port def] this part's ports use, and new ones: its description, its items, its signals and its settings. Each change saves as you go.",
   ports:
-    "Each port [port usage] of this part def, in its order, and its port def. Change… picks one (this part's first, then the design's, then the library's; type to narrow). What it carries is on Port defs.",
+    "Each port [port usage] of this part def, grouped by its port def: a column for each of the port def's settings, changed in its cell (blank: the default). Change… picks another port def (this part's first, then the design's, then the library's; type to narrow). What it carries is on Port defs.",
   actionDefs:
     "What this part def can do [action def]: each one's items, with no ports. An action def has one breakdown wherever it is performed, so each level gets its own.",
   actions:
