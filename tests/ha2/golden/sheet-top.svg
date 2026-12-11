@@ -324,6 +324,28 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .cdc-justification-line { display: flex; align-items: flex-start; gap: 8px; margin-top: 4px; }
 .cdc-justification { width: 40em; }
 .cdc-path { font-family: ui-monospace, monospace; }
+.cdc-filter { display: flex; gap: 12px; align-items: center; margin: 6px 0px 8px; }
+.cdc-filter input { min-width: 260px; }
+.cdc-crossing-row { cursor: pointer; }
+.cdc-crossing-list .cdc-path { overflow-wrap: anywhere; }
+.cdc-crossing-list td:nth-child(2) { white-space: nowrap; }
+.cdc-crossing-row.cdc-open td { background: rgb(255, 244, 194); }
+.cdc-crossing { margin-top: 12px; }
+.cdc-legend { display: flex; gap: 16px; margin: 4px 0px; }
+.cdc-key-data { color: rgb(214, 39, 40); }
+.cdc-key-launch { color: rgb(31, 119, 180); }
+.cdc-key-capture { color: rgb(44, 160, 44); }
+.cdc-drawing-box { overflow: auto; max-height: 460px; border: 1px solid rgb(229, 231, 235); background: rgb(255, 255, 255); }
+.cdc-drawing .cdc-sheet { fill: rgb(248, 250, 252); stroke: rgb(148, 163, 184); }
+.cdc-drawing .cdc-leaf { fill: rgb(255, 255, 255); stroke: rgb(71, 85, 105); }
+.cdc-drawing .cdc-sheet-title, .cdc-drawing .cdc-leaf-title { font: 600 12px sans-serif; fill: rgb(31, 41, 55); }
+.cdc-drawing .cdc-port, .cdc-drawing .cdc-pin { font: 11px sans-serif; fill: rgb(55, 65, 81); }
+.cdc-drawing .cdc-pin { font-weight: 600; }
+.cdc-drawing .cdc-port-dot { fill: rgb(55, 65, 81); }
+.cdc-drawing .cdc-line { fill: none; stroke-width: 2; }
+.cdc-drawing .cdc-line-data { stroke-width: 2.5; }
+.cdc-facts { margin: 6px 0px; padding-left: 18px; }
+.cdc-review { display: flex; flex-direction: column; gap: 4px; }
 .cdc-arc-link { color: rgb(180, 83, 9); }
 .pk-tabs { display: flex; gap: 4px; padding: 8px 12px 0px; border-bottom: 1px solid #d8dde5; }
 .pk-tab { border-top-color: ; border-top-style: ; border-top-width: ; border-right-color: ; border-right-style: ; border-right-width: ; border-left-color: ; border-left-style: ; border-left-width: ; border-image-source: ; border-image-slice: ; border-image-width: ; border-image-outset: ; border-image-repeat: ; border-bottom-width: medium; border-bottom-style: none; border-bottom-color: currentcolor; border-radius: 6px 6px 0px 0px; padding: 4px 12px; background: none; }

@@ -20,6 +20,45 @@
             "doc": "Each clock in the group: a path from the FPGA, a clock pin (ps_ref_clk) or a part's clock output (PS.sys_clk_100mhz)."
           }
         ]
+      },
+      {
+        "name": "CdcStatus",
+        "doc": "A CDC review's verdict on a clock domain crossing (the user, 2026-12-11, the CDC window's [Crossings] tab). No review: still to review.",
+        "enumeratedValues": [
+          {
+            "name": "mitigated",
+            "doc": "Accepted: a mitigation on the path (a synchronizer, a FIFO, a CDC part) makes it safe."
+          },
+          {
+            "name": "notNeeded",
+            "doc": "Accepted: safe without a mitigation; the justification says why."
+          },
+          {
+            "name": "needsFix",
+            "doc": "Not safe yet: the design must change."
+          }
+        ]
+      },
+      {
+        "name": "CdcReview",
+        "doc": "The architect's review of one clock domain crossing (the user, 2026-12-11): an attribute usage of the FPGA's part def, its doc the justification. HA 2 finds the crossings; a crossing with no review is still to review.",
+        "attributes": [
+          {
+            "name": "launch",
+            "type": "String",
+            "doc": "Where the crossing starts: a path from the FPGA, a pin (GNSS_PPS) or a part's port (PS.gpio_out)."
+          },
+          {
+            "name": "capture",
+            "type": "String",
+            "doc": "Where it is captured: a path from the FPGA (EXTERNAL_SENSOR_SUBSYSTEM.GNSS_CTRL.GNSS_PPS), or an output pin."
+          },
+          {
+            "name": "status",
+            "type": "CdcStatus",
+            "doc": "The verdict."
+          }
+        ]
       }
     ],
     "metadataDefs": [

@@ -1,6 +1,7 @@
 // HA 2: the CDC window (the top bar's CDC; the user, 2026-12-10): clock
 // domain crossings for the whole FPGA, not one sheet. Its header has the
-// numbers; its tabs the work. This PR: Clock groups (Crossings comes next).
+// numbers; its tabs the work: Clock groups, then Crossings (2026-12-11,
+// cdccrossingstab.js).
 //
 //   CDC: DroneControlFPGA                                             [Close]
 //   Clocks 3 · ⚠ 3 not in a group · Groups 0 · 0 without a justification · ⚠ Clock arcs 0 of 2 set
@@ -19,6 +20,8 @@
 // "clock arc not set" opens that part def's Port usages. Each change is one
 // operation, one undo step (core/clock_group_ops.py).
 import * as clocks from "./cdcclocks.js";
+import * as crossings from "./cdccrossings.js";
+import * as crossingsTab from "./cdccrossingstab.js";
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
@@ -29,6 +32,11 @@ import * as store from "./store.js";
 import * as svg from "./svg.js";
 
 const NO_GROUP = "";
+const GROUPS_TAB = "clockGroups";
+const CROSSINGS_TAB = "crossings";
+
+/** The tab the window shows. */
+let currentTab = GROUPS_TAB;
 const COLUMNS = ["", "Clock", "Frequency", "Traces to", "Group"];
 
 // ------------------------------------------------------------------ open and close
@@ -76,19 +84,36 @@ function drawWindow() {
     body.append(dom.element("div", "hint-s pa-empty", "No FPGA sheet yet."));
     return;
   }
-  const view = {
+  const view = viewOf(top);
+  drawStatistics(view);
+  drawTabs(view);
+  body.append(tabBody(view));
+}
+
+function viewOf(top) {
+  return {
     top,
     rows: clocks.clockRows(top),
     groups: clocks.clockGroups(top),
+    crossings: crossings.crossingsOf(top),
   };
-  drawStatistics(top);
-  drawTabs(view);
-  body.append(groupsTab(view));
 }
 
-/** Clocks 3 · ⚠ 3 not in a group · Groups 1 · ⚠ 1 without a justification · Clock arcs 0 of 2 set */
-function drawStatistics(top) {
-  const numbers = clocks.statistics(top);
+function tabBody(view) {
+  if (currentTab === CROSSINGS_TAB)
+    return crossingsTab.crossingsTab(view.top, view.crossings, drawWindow);
+  return groupsTab(view);
+}
+
+/** Show a tab: "clockGroups" or "crossings". */
+export function showCdcTab(tab) {
+  currentTab = tab;
+  drawWindow();
+}
+
+/** Clocks 3 · ⚠ 3 not in a group · Groups 1 · ⚠ 1 without a justification · Clock arcs 0 of 2 set · Crossings 14 · ⚠ 14 to review · 0 need a fix */
+function drawStatistics(view) {
+  const numbers = clocks.statistics(view.top);
   const holder = svg.$("cdcStats");
   holder.append(statistic(`Clocks ${numbers.clocks}`, 0));
   holder.append(
@@ -105,6 +130,13 @@ function drawStatistics(top) {
   holder.append(
     statistic(`Clock arcs ${numbers.arcsSet} of ${numbers.arcs} set`, unset),
   );
+  drawCrossingNumbers(holder, crossings.crossingCounts(view.crossings));
+}
+
+function drawCrossingNumbers(holder, counts) {
+  holder.append(statistic(`Crossings ${counts.all}`, 0));
+  holder.append(statistic(`${counts.toReview} to review`, counts.toReview));
+  holder.append(statistic(`${counts.needsFix} need a fix`, counts.needsFix));
 }
 
 /** One number; ⚠ and amber when `problems` is not 0. */
@@ -114,14 +146,26 @@ function statistic(text, problems) {
   return made;
 }
 
-/** [Clock groups ⚠5]: its problems, counted. */
+/** [Clock groups ⚠5] [Crossings ⚠14]: each tab's problems, counted. */
 function drawTabs(view) {
-  const count = problemCount(view);
-  const label = `Clock groups ${count ? `⚠${count}` : "✓"}`;
-  const button = dom.element("button", "pk-tab pk-open", label);
-  button.dataset.tab = "clockGroups";
+  const row = svg.$("cdcTabs");
+  row.append(tabButton(GROUPS_TAB, "Clock groups", problemCount(view)));
+  const open = crossingsTab.openCount(view.crossings);
+  row.append(tabButton(CROSSINGS_TAB, "Crossings", open));
+}
+
+function tabButton(tab, text, count) {
+  const label = `${text} ${count ? `⚠${count}` : "✓"}`;
+  const isOn = tab === currentTab;
+  const button = dom.element(
+    "button",
+    isOn ? "pk-tab pk-open" : "pk-tab",
+    label,
+  );
+  button.dataset.tab = tab;
   button.classList.toggle("pk-todo", count > 0);
-  svg.$("cdcTabs").append(button);
+  button.onclick = () => showCdcTab(tab);
+  return button;
 }
 
 function problemCount(view) {
