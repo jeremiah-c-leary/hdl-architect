@@ -25,6 +25,9 @@
 // crossing): which of the part def's clock ports (in or out) each port is
 // synchronous to, or "(asynchronous)". A port with none chosen is a problem
 // (synchronous.js). A reset or SYSREF port chooses its clock_port, as before.
+// The FPGA's own ports may also choose a clock made inside it, by path
+// ("PS.sys_clk_100mhz"): it never reaches the FPGA's boundary (2026-12-11).
+// A port excluded from the HDL needs no clock: "(not in HDL)" (2026-12-11).
 // A group of clocks has no Synchronous to column.
 // Derived from (the user, 2026-12-10: its own column, not Synchronous to):
 // a clock output of a leaf part def chooses its clock arc, one of the part
@@ -50,6 +53,9 @@ import * as settingCells from "./portsettingcells.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 import * as synchronous from "./synchronous.js";
+
+/** A port excluded from the HDL needs no clock (the user, 2026-12-11). */
+const NOT_IN_HDL = "(not in HDL)";
 
 /** A reset's or SYSREF's clock: the Synchronous to column, not a setting column. */
 const CLOCK_PORT = "clock_port";
@@ -126,11 +132,18 @@ function markColumns(defName, group) {
   );
 }
 
-/** Not a group of clocks: some port has a clock to choose. */
+/** Not a group of clocks: some port has a clock to choose, or is not in the HDL. */
 function hasSynchronousTo(group) {
   return group.rows.some(
-    (row) => nets.pairable(row.port) || synchronous.needsClock(row.port),
+    (row) =>
+      nets.pairable(row.port) ||
+      synchronous.needsClock(row.port) ||
+      isDataNotInHdl(row.port),
   );
+}
+
+function isDataNotInHdl(port) {
+  return !nets.catOfUsage(port) && model.isExcludedFromHdl(port);
 }
 
 // ------------------------------------------------------------------ the tab
@@ -231,6 +244,8 @@ function synchronousToCell(defName, row) {
     cell.append(...sampledBy(defName, row));
   } else if (synchronous.needsClock(row.port)) {
     cell.append(portClockSelect(defName, row));
+  } else if (isDataNotInHdl(row.port)) {
+    cell.append(dom.element("span", "hint-s", NOT_IN_HDL));
   }
   return cell;
 }

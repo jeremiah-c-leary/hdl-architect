@@ -466,6 +466,15 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       ("no common source"), a trace that stops (arc not set, input not
       wired, a loop). Renaming a part or port renames its paths; deleting
       it takes them out. [Crossings] comes next.
+    - An FPGA pin's clock (the user, 2026-12-11): a clock made inside the
+      FPGA never reaches its boundary, so on the FPGA's own [Port usages]
+      Synchronous to also offers every clock made inside it, by path:
+      `@SynchronousTo { clock = "PS.sys_clk_100mhz"; }`. Renames of the
+      parts and port on the path follow; deleting one leaves the pin
+      unassigned. For [Crossings]: an output pin is checked against the
+      clock of what drives it, an input pin launches from its clock. A
+      port excluded from the HDL (a PS's DDR pins) needs no clock: no FPGA
+      logic launches or captures on it; its cell says "(not in HDL)".
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,

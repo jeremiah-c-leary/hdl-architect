@@ -22,6 +22,7 @@
 // Neither is a problem: the architect must decide (nothing is chosen for
 // them). A sheet's (a container's) clock outputs need none: the wire inside
 // is the arc; nor do a board part's (HwPart): CDC is about the FPGA.
+import * as cdcClocks from "./cdcclocks.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
 import * as store from "./store.js";
@@ -32,14 +33,24 @@ const ASYNCHRONOUS = "Asynchronous";
 /** The list's value for "(asynchronous)"; a clock's is its name. */
 export const ASYNCHRONOUS_CHOICE = "(asynchronous)";
 
-/** Every port but a clock, reset or SYSREF (an untyped port too). */
+/**
+ * Every port but a clock, reset or SYSREF (an untyped port too), and not
+ * one excluded from the HDL: no FPGA logic launches or captures on it (a
+ * PS's DDR pins; the user, 2026-12-11).
+ */
 export function needsClock(port) {
-  return !nets.catOfUsage(port);
+  return !nets.catOfUsage(port) && !model.isExcludedFromHdl(port);
 }
 
-/** The part def's clock ports, in or out, by name. */
+/**
+ * The clocks its ports may be synchronous to: the part def's clock ports,
+ * in or out, by name; for the FPGA, then every clock made inside it, by
+ * path (cdcclocks.js; the user, 2026-12-11).
+ */
 export function clockNames(defName) {
-  return nets.clockPortsOf(defName).map((clock) => clock.name);
+  const own = nets.clockPortsOf(defName).map((clock) => clock.name);
+  if (defName !== model.fpgaSheet()) return own;
+  return [...own, ...cdcClocks.innerClockPaths(defName)];
 }
 
 /** The clock it is synchronous to; null if it names none. */
@@ -64,7 +75,7 @@ export function clockProblem(defName, port) {
   const clock = synchronousTo(port);
   if (!clock) return "not synchronous to a clock yet";
   if (!clockNames(defName).includes(clock)) {
-    return `synchronous to ${clock}, which is not a clock port`;
+    return `synchronous to ${clock}, which is not a clock here`;
   }
   return null;
 }

@@ -21,6 +21,7 @@ groups. (Checked in SysON 2026-12-11: docs/history/schema-notes.md.)
 
 from __future__ import annotations
 
+from hdl_architect.core.synchronous_ops import SYNCHRONOUS_TO, clear_clock
 from hdl_architect.core.ops import (
     GLOBAL,
     NAME_RE,
@@ -192,6 +193,39 @@ def delete_clock_group(model: Model, def_name: str, name: str) -> Result:
     return Result({file})
 
 
+# ---------------------------------------------------------------- an FPGA pin's clock
+# (the user, 2026-12-11): a clock made inside the FPGA never reaches its
+# boundary, so a pin of the FPGA may be synchronous to any clock of the
+# FPGA, by path: `@SynchronousTo { clock = "PS.sys_clk_100mhz"; }`.
+
+
+def is_fpga_clock(model: Model, def_name: str, clock: str) -> bool:
+    """A clock path an FPGA pin may be synchronous to."""
+    from hdl_architect.core.def_refs import is_fpga
+
+    owner = model.part_def(def_name)[2]
+    return is_fpga(owner) and "." in clock and is_clock_path(model, def_name, clock)
+
+
+def pin_clocks_everywhere(model: Model):
+    """(file, FPGA, port, its @SynchronousTo) for each port of an FPGA
+    synchronous to a clock path."""
+    from hdl_architect.core.def_refs import is_fpga
+
+    for name, (file, _, owner) in model.part_defs.items():
+        if not is_fpga(owner):
+            continue
+        for usage in owner.get("ports", []):
+            for applied in usage.get("metadata", []):
+                if is_path_clock(applied):
+                    yield file, name, usage, applied
+
+
+def is_path_clock(applied: dict) -> bool:
+    clock = (applied.get("values") or {}).get("clock") or ""
+    return short(applied["type"]) == SYNCHRONOUS_TO and "." in clock
+
+
 # ---------------------------------------------------------------- with other edits
 
 
@@ -250,6 +284,12 @@ def edit_paths(model: Model, edit) -> set[str]:
         if edited != clocks:
             set_clocks(group, edited)
             changed.add(file)
+    for file, top, _, applied in pin_clocks_everywhere(model):
+        values = applied["values"]
+        edited = edit_one(model, top, values["clock"], edit)
+        if edited != values["clock"]:
+            values["clock"] = edited
+            changed.add(file)
     return changed
 
 
@@ -273,7 +313,21 @@ def forget_paths(
             set_clocks(group, kept)
             changed.add(file)
             notes.append(f"Clock group {group['name']}: {', '.join(gone)} left it.")
+    for file, top, usage in pins_on_a_deleted_clock(model, named, through):
+        clear_clock(usage)
+        changed.add(file)
+        notes.append(f"{top}.{ident(usage)} is no longer synchronous to a clock.")
     return changed, notes
+
+
+def pins_on_a_deleted_clock(model: Model, named: tuple[str, str], through: bool):
+    """(file, FPGA, port) for each FPGA port synchronous to a clock path that
+    names `named`. A list: the ports change after."""
+    found = []
+    for file, top, usage, applied in pin_clocks_everywhere(model):
+        if names_it(model, top, applied["values"]["clock"], named, through):
+            found.append((file, top, usage))
+    return found
 
 
 def names_it(
