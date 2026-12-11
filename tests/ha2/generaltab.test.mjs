@@ -327,12 +327,13 @@ test("Port usages: every port says the clock it is synchronous to (the user, 202
     (await portOnDisk(def, port)).metadata.at(-1).type,
     "Asynchronous",
   );
-  assert.match(
-    await E(
-      page,
-      `document.querySelector('#paBody tr[data-port="${clock}"]').innerText`,
-    ),
-    /\(a clock\)/,
+  const clockHeadings = await E(
+    page,
+    `[...document.querySelector('#paBody tr[data-port="${clock}"]').closest('table').querySelectorAll('th')].map((th) => th.textContent)`,
+  );
+  assert.ok(
+    !clockHeadings.includes("Synchronous to"),
+    "a group of clocks has no Synchronous to",
   );
   await E(page, "closePartActions()");
 });

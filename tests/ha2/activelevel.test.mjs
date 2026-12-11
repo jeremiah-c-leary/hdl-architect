@@ -160,14 +160,15 @@ test("Properties…: a value that is none of the literals is kept unless changed
   assert.equal(port.doc, "DAC reset.");
 });
 
-test("Port usages: active is a list in the Settings column, saved when chosen", async () => {
+test("Port usages: active is a list in its own column, saved when chosen", async () => {
   const [part, def, reset] = await partWithPairedReset();
   await E(page, `openPartActions('${part}', '${def}', 'ports')`);
-  const text = await E(
+  const headings = await E(
     page,
-    `document.querySelector('#paBody tr[data-port="${reset}"] .pa-settings').textContent`,
+    `[...document.querySelector('#paBody tr[data-port="${reset}"]').closest('table').querySelectorAll('th')].map((th) => th.textContent)`,
   );
-  assert.doesNotMatch(text, /clock_port/, "Synchronous to says the clock");
+  assert.ok(headings.includes("active"), headings.join(","));
+  assert.ok(!headings.includes("clock_port"), "Synchronous to says the clock");
   const list = `#paBody select[data-setting="${reset}.active"]`;
   await page.selectOption(list, "low");
   await saved(page);

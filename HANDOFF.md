@@ -448,6 +448,12 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       whatever its case; HA 2's [Properties…] shows a list and writes the
       literal. On [Port usages], a second reset paired with the same clock
       is a ⚠ on both.
+    - [Port usages] grouped by port def (the user, 2026-12-10, like
+      [Perform actions]): each group has a column per setting of its port
+      def, edited in its cell (lists, checkboxes, number boxes; blank is the
+      default), then Synchronous to (not for clocks). `clock_port` is not a
+      column. Candidates: hide the reset's `synchronous` (pairing writes
+      it), and Description and "In HDL" columns in place of [Properties…].
     - Clock domain crossing parts (the user, 2026-12-10): a part def that
       crosses clock domains on purpose (a synchronizer, an async FIFO, a
       handshake) says so with a role, like Crossbar: `part def RSTSYNC :>
