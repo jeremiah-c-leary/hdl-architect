@@ -4,7 +4,7 @@
 //
 //   Port          Port def          Settings      Synchronous to
 //   clk           ClockIn           (defaults)    (a clock)        [Rename…] [Change…] [Properties…] [✕]
-//   rst           ResetIn           (defaults)    [clk ▾]          ...
+//   rst           ResetIn           active [low ▾] [clk ▾]         ...
 //   csr           Axi4LiteSubordinate             [clk ▾]          [Rename…] [Change…] [✕]
 //   ⚠ irq         BitOut                          [— choose — ▾]   ...
 //
@@ -15,7 +15,9 @@
 // Settings: the values the port gives its port def's settings (set with
 // Properties…); "(defaults)" when it gives none; blank when its port def
 // has no settings. (The user, 2026-12-05: they belong to the port usage,
-// not the Port defs tab.)
+// not the Port defs tab.) A setting typed by an enum def (a reset's
+// `active`) is a list here, saved when chosen (the user, 2026-12-10:
+// "changeable where it lives"); "(unset)" gives no value.
 //   [+ Port usage]
 //
 // What a port carries is on the Port defs tab. Change… picks its port def
@@ -54,7 +56,7 @@ function portRow(defName, port) {
     port,
     name: model.portId(port),
     type: model.typeKey(port),
-    settings: settingsText(port),
+    settings: settingsText(port, enumSettings(port).length > 0),
     note: portNote(port),
     problems: portProblems(defName, port),
   };
@@ -71,17 +73,43 @@ function portProblems(defName, port) {
 
 // ------------------------------------------------------------------ a port's settings
 
-/** "frequency_hz = 50000000, active_low = false"; "(defaults)"; "" when its port def has no settings. */
-function settingsText(port) {
-  const names = settingNames(port.type);
+/**
+ * "frequency_hz = 50000000, differential = true"; "(defaults)"; "" when its
+ * port def has no settings. Not the enum def settings: those are lists.
+ */
+function settingsText(port, hasLists) {
+  const names = textSettingNames(port);
   if (!names.length) return "";
   const given = Object.entries(port.redefines || {}).filter(([name]) =>
     names.includes(name),
   );
-  if (!given.length) return "(defaults)";
+  if (!given.length) return hasLists ? "" : "(defaults)";
   return given
     .map(([name, value]) => `${name} = ${model.valueText(value)}`)
     .join(", ");
+}
+
+/**
+ * Its settings shown as text: not those an enum def types (lists), and not
+ * a reset's or SYSREF's clock_port (the Synchronous to column says it; the
+ * user, 2026-12-10).
+ */
+function textSettingNames(port) {
+  const shownElsewhere = [
+    ...enumSettings(port).map((setting) => setting.name),
+    CLOCK_PORT,
+  ];
+  return settingNames(port.type).filter(
+    (name) => !shownElsewhere.includes(name),
+  );
+}
+
+const CLOCK_PORT = "clock_port";
+
+/** Its settings typed by an enum def ({name, type, literals, ...}). */
+function enumSettings(port) {
+  if (!port.type) return [];
+  return interfaces.settingsOf(port.type).filter((setting) => setting.literals);
 }
 
 /** Its port def's settings (undirected attributes, its generals' too), kept on the driving role. */
@@ -144,11 +172,46 @@ function tableRow(defName, row) {
   made.append(problemMark(row));
   made.append(dom.element("td", "", row.name));
   made.append(dom.element("td", "", row.type || "(no port def yet)"));
-  made.append(dom.element("td", "pa-settings", row.settings));
+  made.append(settingsCell(defName, row));
   made.append(synchronousToCell(defName, row));
   made.append(dom.element("td", "pa-type", row.note));
   made.append(buttonsCell(defName, row));
   return made;
+}
+
+// ------------------------------------------------------------------ Settings
+
+/** The settings as text, then a list for each enum def setting: active [low ▾]. */
+function settingsCell(defName, row) {
+  const cell = dom.element("td", "pa-settings");
+  if (row.settings)
+    cell.append(dom.element("span", "pa-settings-text", row.settings));
+  for (const setting of enumSettings(row.port))
+    cell.append(settingList(defName, row, setting));
+  return cell;
+}
+
+function settingList(defName, row, setting) {
+  const holder = dom.element("label", "pa-setting");
+  if (setting.doc) holder.title = setting.doc;
+  const values = row.port.redefines || {};
+  const current = values[setting.name] ?? null;
+  const select = portDialogs.literalPicker(setting, current);
+  select.dataset.setting = `${row.name}.${setting.name}`;
+  select.onchange = () =>
+    saveSetting(defName, row, { name: setting.name, value: select.value });
+  holder.append(`${setting.name} `, select);
+  return holder;
+}
+
+/** `chosen` = {name, value}: one operation, one undo step; "(unset)" removes the value. */
+function saveSetting(defName, row, chosen) {
+  if (chosen.value === portDialogs.KEEP_VALUE) return null;
+  return store.applyOp("set_port_properties", {
+    def: defName,
+    port: row.port.name,
+    settings: { [chosen.name]: chosen.value || null },
+  });
 }
 
 // ------------------------------------------------------------------ Synchronous to

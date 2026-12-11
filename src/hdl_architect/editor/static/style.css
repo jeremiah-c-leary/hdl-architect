@@ -1838,3 +1838,12 @@ textarea.grow {
   width: 7em;
   text-align: right;
 }
+
+/* Port usages: an enum def setting's list in the Settings column (active [low ▾]). */
+.pa-setting {
+  white-space: nowrap;
+}
+
+.pa-settings-text + .pa-setting {
+  margin-left: 0.5em;
+}
