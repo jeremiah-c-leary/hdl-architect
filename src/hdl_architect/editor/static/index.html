@@ -30,6 +30,12 @@
         Clocks &amp; resets
       </button>
       <button
+        id="cdcBtn"
+        title="CDC: clock domain crossings in the whole FPGA, starting with its clock groups"
+      >
+        CDC
+      </button>
+      <button
         id="memoryMapBtn"
         class="mode"
         title="Memory map: the roots, their crossbars' windows, and what is left to set"
@@ -166,6 +172,20 @@
       <div class="pk-split">
         <div id="pkTree" class="pk-tree"></div>
         <div id="pkDetail" class="pk-detail-pane"></div>
+      </div>
+    </div>
+    <div id="cdcView" hidden>
+      <div class="ct-bar">
+        <b id="cdcTitle">CDC</b>
+        <span class="rv-spacer"></span>
+        <button id="cdcClose" title="Close (Esc)">Close</button>
+      </div>
+      <div id="cdcStats" class="cdc-stats"></div>
+      <div class="pk-tabs">
+        <span id="cdcTabs" class="pk-tab-row"></span>
+      </div>
+      <div class="ct-body">
+        <div id="cdcBody"></div>
       </div>
     </div>
     <div id="partActionsView" hidden>
