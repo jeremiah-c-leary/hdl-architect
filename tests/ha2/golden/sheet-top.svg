@@ -345,6 +345,8 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .cdc-drawing .cdc-line { fill: none; stroke-width: 2; }
 .cdc-drawing .cdc-line-data { stroke-width: 2.5; }
 .cdc-facts { margin: 6px 0px; padding-left: 18px; }
+.cdc-mitigation { display: inline-flex; gap: 6px; margin-left: 6px; }
+.cdc-mitigation input { min-width: 260px; }
 .cdc-review { display: flex; flex-direction: column; gap: 4px; }
 .cdc-arc-link { color: rgb(180, 83, 9); }
 .pk-tabs { display: flex; gap: 4px; padding: 8px 12px 0px; border-bottom: 1px solid #d8dde5; }

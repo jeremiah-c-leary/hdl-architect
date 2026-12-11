@@ -59,6 +59,32 @@
             "doc": "The verdict."
           }
         ]
+      },
+      {
+        "name": "CdcMitigation",
+        "doc": "How a part copes with a clock domain crossing into its asynchronous port (the user, 2026-12-11): said once on the port, for every crossing into it.",
+        "enumeratedValues": [
+          {
+            "name": "synchronizer",
+            "doc": "Flops in series in the capture clock."
+          },
+          {
+            "name": "oversampled",
+            "doc": "Sampled fast enough to find each bit (a UART receiver)."
+          },
+          {
+            "name": "handshake",
+            "doc": "A request and acknowledge between the clocks."
+          },
+          {
+            "name": "fifo",
+            "doc": "An asynchronous FIFO."
+          },
+          {
+            "name": "other",
+            "doc": "The reason says how."
+          }
+        ]
       }
     ],
     "metadataDefs": [
@@ -101,7 +127,21 @@
       },
       {
         "name": "Asynchronous",
-        "doc": "On a port: its signals are synchronous to none of the part def's clocks (an FPGA pin, a discrete from another board, an interface clocked from outside by a signal of its own, such as an SPI target's sclk; an SPI controller makes sclk from its input clock, so its port is synchronous to that clock). Where clock domain crossings start."
+        "doc": "On a port: its signals are synchronous to none of the part def's clocks (an FPGA pin, a discrete from another board, an interface clocked from outside by a signal of its own, such as an SPI target's sclk; an SPI controller makes sclk from its input clock, so its port is synchronous to that clock). Where clock domain crossings start.",
+        "attributes": [
+          {
+            "name": "mitigation",
+            "type": "CdcMitigation",
+            "multiplicity": "0..1",
+            "doc": "How the part copes with a crossing into this port; none: it does not say (each crossing is reviewed)."
+          },
+          {
+            "name": "reason",
+            "type": "String",
+            "multiplicity": "0..1",
+            "doc": "Why the mitigation makes the crossing safe: the justification of every crossing into this port."
+          }
+        ]
       },
       {
         "name": "DerivedFrom",

@@ -17,7 +17,9 @@
 import * as crossings from "./cdccrossings.js";
 import * as views from "./cdccrossingview.js";
 import * as dom from "./dom.js";
+import * as partActionsWindow from "./partactionswindow.js";
 import * as store from "./store.js";
+import * as synchronous from "./synchronous.js";
 
 const COLUMNS = [
   "",
@@ -138,7 +140,7 @@ function crossingRow(top, crossing) {
   made.hidden = !matchesText(made.dataset.search, shown.text);
   made.tabIndex = 0;
   made.append(markCell(crossing));
-  made.append(dom.element("td", "", crossings.STATUS_TEXT[crossing.status]));
+  made.append(dom.element("td", "", crossings.statusText(crossing)));
   made.append(...endCells(crossing.launch), ...endCells(crossing.capture));
   made.append(mitigationCell(crossing));
   made.onclick = () => redrawWith({ open: crossing.key });
@@ -247,11 +249,41 @@ function facts(crossing) {
   list.append(fact("Capture clock", clockLine(crossing.capture.clock)));
   if (crossing.via.length)
     list.append(fact("Through", crossing.via.join(" → ")));
-  const seen = crossing.mitigations.length
-    ? crossing.mitigations.map((each) => each.text).join("; ")
-    : "no mitigation";
-  list.append(fact("HA sees", seen));
+  list.append(seenFact(crossing));
   return list;
+}
+
+/**
+ * What HA sees, read only: a part's own mitigation is the part's fact, set
+ * on its Port usages (the user, 2026-12-11), so a link opens it there.
+ */
+function seenFact(crossing) {
+  const seen = crossing.mitigations.length
+    ? crossing.mitigations.map(seenText).join("; ")
+    : "no mitigation";
+  const item = fact("HA sees", seen);
+  if (copesHere(crossing)) item.append(" ", portUsagesLink(crossing));
+  return item;
+}
+
+function seenText(mitigation) {
+  return mitigation.reason
+    ? `${mitigation.text}: ${mitigation.reason}`
+    : mitigation.text;
+}
+
+/** [Change on PS's Port usages…] or [Say how on PS's Port usages…]. */
+function portUsagesLink(crossing) {
+  const defName = crossing.capture.defName;
+  const said = crossing.mitigations.some((each) => each.byPart);
+  const verb = said ? "Change" : "Say how";
+  const link = dom.button(
+    `${verb} on ${defName}'s Port usages…`,
+    `How ${defName} copes with crossings into ${crossing.capture.port.name} is set on its part def`,
+    () => partActionsWindow.openPartDef(defName, "ports"),
+  );
+  link.classList.add("cdc-arc-link");
+  return link;
 }
 
 function clockLine(clock) {
@@ -266,6 +298,12 @@ function fact(name, text) {
   return item;
 }
 
+/** The capture is a part's asynchronous port: it may say how the part copes. */
+function copesHere(crossing) {
+  const capture = crossing.capture;
+  return !capture.isPin && synchronous.isAsynchronous(capture.port);
+}
+
 /** Status and justification: saved on a change. */
 function reviewLine(top, crossing) {
   const line = dom.element("div", "cdc-review");
@@ -274,18 +312,33 @@ function reviewLine(top, crossing) {
   for (const [value, text] of Object.entries(crossings.STATUS_TEXT))
     select.append(new Option(text, value));
   select.value = crossing.status;
-  const field = dom.growingText(
-    "cdc-justification",
-    "why it is safe (the mitigation, or why none is needed), or what must change",
-    crossing.review.doc,
-  );
-  field.dataset.crossingDoc = crossing.key;
+  const field = justificationField(crossing);
   const save = () =>
     saveReview(top, crossing, { status: select.value, doc: field.value });
   select.onchange = save;
   field.onchange = save;
   line.append(labelled("Status", select), labelled("Justification", field));
+  if (crossing.review.byPart) line.append(overrideHint(crossing));
   return line;
+}
+
+/** Its own review's justification: empty when the part's port says it. */
+function justificationField(crossing) {
+  const field = dom.growingText(
+    "cdc-justification",
+    "why it is safe (the mitigation, or why none is needed), or what must change",
+    crossing.review.byPart ? "" : crossing.review.doc,
+  );
+  field.dataset.crossingDoc = crossing.key;
+  return field;
+}
+
+function overrideHint(crossing) {
+  return dom.element(
+    "div",
+    "hint-s",
+    `Mitigated by ${crossing.review.byPart}: its port says how, for every crossing into it. A status here overrides it for this crossing only; To review hands it back.`,
+  );
 }
 
 function labelled(text, control) {
