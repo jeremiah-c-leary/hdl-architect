@@ -1,7 +1,8 @@
 """Clock groups (the user, 2026-12-10, the CDC window): attribute usages of
 the FPGA's part def typed by the library's ClockGroup; the doc is the
 justification, `clocks` the paths of its clocks from the FPGA. Renames and
-deletes of parts and ports follow."""
+deletes of parts and ports follow. An FPGA pin may be synchronous to a clock
+made inside the FPGA, by the same paths (2026-12-11)."""
 
 from __future__ import annotations
 
@@ -42,6 +43,7 @@ def folder(tmp_path):
     top = next(d for d in package["partDefs"] if d["name"] == TOP)
     top.setdefault("parts", []).append({"name": "pll", "type": PLL})
     top.setdefault("ports", []).append({"name": PIN, "type": "ClockIn"})
+    top["ports"].append({"name": "status", "type": "BitOut"})
     write_model_file(path, doc)
     return tmp_path
 
@@ -145,3 +147,45 @@ def test_the_sysml_text_says_it(folder, tmp_path_factory):
     assert "attribute pll_clocks : ClockGroup {" in text
     assert 'attribute :>> clocks = ("pll.clk_100", "pll.clk_33");' in text
     assert "attribute def ClockGroup {" in text
+
+
+# ---------------------------------------------------------------- an FPGA pin's clock
+
+
+def pin_clock(folder) -> dict | None:
+    owner = ops.Model(read_model_files([folder])).part_def(TOP)[2]
+    status = next(u for u in owner["ports"] if u["name"] == "status")
+    return next(iter(status.get("metadata", [])), None)
+
+
+def sync(folder, def_name: str, port: str, clock: str) -> ops.Result:
+    return run(
+        folder, "set_synchronous_to", {"def": def_name, "port": port, "clock": clock}
+    )
+
+
+def test_an_fpga_pin_may_name_a_clock_made_inside(folder):
+    sync(folder, TOP, "status", "pll.clk_100")
+    assert pin_clock(folder) == {
+        "type": "SynchronousTo",
+        "values": {"clock": "pll.clk_100"},
+    }
+    check_model([folder])
+    with pytest.raises(ops.OpError, match="no clock port"):
+        sync(folder, TOP, "status", "pll.nothing")
+
+
+def test_only_the_fpga_names_a_clock_by_path(folder):
+    run(folder, "add_port", {"def": PLL, "name": "busy", "type": "BitOut"})
+    with pytest.raises(ops.OpError, match="no clock port"):
+        sync(folder, PLL, "busy", "pll.clk_100")
+
+
+def test_the_pin_follows_a_rename_and_forgets_a_delete(folder):
+    sync(folder, TOP, "status", "pll.clk_100")
+    run(folder, "rename_part", {"sheet": TOP, "old": "pll", "new": "main_pll"})
+    run(folder, "rename_port", {"def": PLL, "old": "clk_100", "new": "clk_fast"})
+    assert pin_clock(folder)["values"] == {"clock": "main_pll.clk_fast"}
+    result = run(folder, "delete_port", {"def": PLL, "port": "clk_fast"})
+    assert pin_clock(folder) is None
+    assert any("status is no longer synchronous" in note for note in result.notes)

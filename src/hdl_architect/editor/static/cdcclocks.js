@@ -33,10 +33,27 @@ const MAX_DEPTH = 12;
  * {path, freq, kind: "pin" | "output", defName, trace}.
  */
 export function clockRows(top) {
-  const rows = clockPins(top).map((port) => pinRow(top, port));
-  collectOutputs({ sheet: top, chain: [] }, rows);
+  const rows = clockList(top);
   for (const row of rows) row.trace = traceClock(row.start);
   return rows;
+}
+
+/** The FPGA's clocks, as clockRows, without where they come from. */
+function clockList(top) {
+  const rows = clockPins(top).map((port) => pinRow(top, port));
+  collectOutputs({ sheet: top, chain: [] }, rows);
+  return rows;
+}
+
+/**
+ * The paths of the clocks made inside the FPGA ("PS.sys_clk_100mhz"): what
+ * a pin of the FPGA may be synchronous to, besides its clock pins (the
+ * user, 2026-12-11: those clocks never reach the FPGA's boundary).
+ */
+export function innerClockPaths(top) {
+  return clockList(top)
+    .filter((row) => row.kind === "output")
+    .map((row) => row.path);
 }
 
 /** The FPGA's own clock inputs: where clocks come in from the board. */

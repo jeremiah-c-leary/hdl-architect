@@ -13,6 +13,11 @@ following the clock port to its source. Clock ports need nothing; a reset or
 SYSREF port says its clock with its `clock_port` setting, as before. Any
 other port with neither is unassigned: a problem HA 2 shows.
 
+The FPGA's own ports may also name a clock made inside it, by path from
+the FPGA (`@SynchronousTo { clock = "PS.sys_clk_100mhz"; }`): such a clock
+never reaches the FPGA's boundary (the user, 2026-12-11). The path follows
+renames of its parts and port; deleting one leaves the port unassigned.
+
 A port added to a part def with exactly one clock port is made synchronous
 to it at once (a new part is born with a clock and a reset). Renaming a clock
 port updates its ports; deleting it leaves them unassigned.
@@ -117,10 +122,21 @@ def set_synchronous_to(
             f"{def_name}.{port} is a clock, reset or SYSREF port: a reset or "
             "SYSREF says its clock with its clock_port setting.",
         )
-    if clock is not None and clock not in names_of(clock_ports(owner)):
+    if clock is not None and not is_clock_of(model, def_name, clock):
         raise OpError("not_a_clock", f"{def_name} has no clock port {clock}.")
     apply_clock(model, pkg, usage, clock)
     return Result({file})
+
+
+def is_clock_of(model: Model, def_name: str, clock: str) -> bool:
+    """One of the part def's clock ports; for the FPGA, also any clock made
+    inside it, by path ("PS.sys_clk_100mhz": the user, 2026-12-11)."""
+    from hdl_architect.core.clock_group_ops import is_fpga_clock
+
+    owner = model.part_def(def_name)[2]
+    if clock in names_of(clock_ports(owner)):
+        return True
+    return is_fpga_clock(model, def_name, clock)
 
 
 def port_usage(owner: dict, def_name: str, port: str) -> dict:

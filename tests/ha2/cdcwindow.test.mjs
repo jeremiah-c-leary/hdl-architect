@@ -1,21 +1,46 @@
 // The CDC window (the user, 2026-12-10): [CDC] opens it on the FPGA; its
 // Clock groups tab lists every clock, where it traces to, and its group.
 // [+ Clock group] asks only a name; a clock's Group list moves it; the
-// justification is typed later, a ⚠ until then.
+// justification is typed later, a ⚠ until then. A pin of the FPGA may be
+// synchronous to a clock made inside it, and one excluded from the HDL
+// needs no clock (2026-12-11).
 import assert from "node:assert/strict";
-import { readdirSync } from "node:fs";
+import { copyFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, openPage, readModel, saved, startServer } from "./harness.mjs";
+import {
+  E,
+  HERE,
+  openPage,
+  readModel,
+  saved,
+  startServer,
+} from "./harness.mjs";
 
 let server, page;
 before(async () => {
   server = await startServer();
+  useShippedMetadata();
   page = await openPage(server.url);
 });
 after(async () => {
   assert.deepEqual(page.errors, [], "no errors in the page");
   await server.stop();
 });
+
+/** HA's PartMetadata as it ships: the fixture's copy is older (no ExcludeFromHdl). */
+function useShippedMetadata() {
+  const shipped = join(
+    HERE,
+    "..",
+    "..",
+    "src",
+    "hdl_architect",
+    "library",
+    "part_metadata.json",
+  );
+  copyFileSync(shipped, join(server.dir, "part_metadata.json"));
+}
 
 function top() {
   return E(page, "fpgaSheet()");
@@ -142,4 +167,61 @@ test("a derived clock traces through its input's wire; an unset arc says so", as
   assert.match(await trace(), new RegExp(`^${part}\\.${input} ← `));
   assert.ok((await trace()).includes(driver.split(".")[0]));
   await page.click("#cdcClose");
+});
+
+test("an FPGA pin may be synchronous to a clock made inside the FPGA", async () => {
+  const [part] = await wiredLeaf();
+  const fpga = await top();
+  const pin = await E(
+    page,
+    `portsOfDef(fpgaSheet()).find((port) => port.type && !catOfUsage(port)).name`,
+  );
+  await E(page, `openPartDef('${fpga}', 'ports')`);
+  const list = `select[data-synchronous-to="${pin}"]`;
+  const options = await page
+    .locator(list)
+    .evaluate((select) => [...select.options].map((option) => option.value));
+  assert.ok(options.includes(`${part}.clk_gen`), options.join(","));
+  await page.selectOption(list, `${part}.clk_gen`);
+  await saved(page);
+  const onDisk = (await topOnDisk()).ports.find((port) => port.name === pin);
+  assert.deepEqual(onDisk.metadata.at(-1), {
+    type: "SynchronousTo",
+    values: { clock: `${part}.clk_gen` },
+  });
+  assert.equal(
+    await E(
+      page,
+      `document.querySelector('#paBody tr[data-port="${pin}"] .pk-mark').textContent`,
+    ),
+    "",
+  );
+  await E(page, "closePartActions()");
+});
+
+test("a port excluded from the HDL needs no clock", async () => {
+  const fpga = await top();
+  await E(
+    page,
+    `applyOp('add_port', { def: '${fpga}', name: 'ddr_pin', type: 'BitOut' })`,
+  );
+  await saved(page);
+  await E(page, `openPartDef('${fpga}', 'ports')`);
+  const row = '#paBody tr[data-port="ddr_pin"]';
+  const mark = () => E(page, `document.querySelector('${row} .pk-mark').title`);
+  assert.match(await mark(), /not synchronous to a clock yet/);
+  await E(
+    page,
+    `applyOp('set_port_properties', { def: '${fpga}', port: 'ddr_pin', excludeFromHdl: true })`,
+  );
+  await saved(page);
+  assert.equal(await mark(), "");
+  assert.equal(
+    await E(
+      page,
+      `document.querySelector('${row} .pa-sampled-by').textContent`,
+    ),
+    "(not in HDL)",
+  );
+  await E(page, "closePartActions()");
 });
