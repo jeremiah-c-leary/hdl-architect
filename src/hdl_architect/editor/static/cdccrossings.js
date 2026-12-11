@@ -16,12 +16,18 @@
 // itself: a leaf's clock output or an FPGA clock pin (as on the Clock
 // groups tab). Clock nets themselves are not crossings.
 //
-// What HA can see as a mitigation, and only as a claim to review: the
-// capture's part def is a ClockDomainCrossing part; its port is
-// asynchronous. When that port says how its part copes (a CdcMitigation
-// and its reason, portmitigation.js; the user, 2026-12-11), every crossing
-// into it is mitigated by the part, its reason the justification; a
-// crossing's own review still overrides it.
+// A ClockDomainCrossing part whose ports use two clocks has a crossing
+// inside it, one for each pair of its clocks (a wired input on one, a wired
+// output on the other; unwired, nothing crosses: the user, 2026-12-11):
+// "FIFO_1.wr_clk -> FIFO_1.rd_clk". A part with two clocks that
+// is not one is listed with a ⚠ (unmarkedParts).
+//
+// What HA can see as a mitigation is a claim, never a status: the architect
+// says every crossing is valid (the user, 2026-12-11). The claims: the
+// capture's part def is a ClockDomainCrossing part (its description says
+// how); its asynchronous port says how its part copes (a CdcMitigation and
+// its reason, portmitigation.js). A claim's text is offered as the
+// crossing's justification.
 import * as clocks from "./cdcclocks.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
@@ -54,13 +60,18 @@ export function crossingsOf(top) {
   const graph = connectionGraph(top);
   const groups = clocks.clockGroups(top);
   const reviews = reviewsOf(top);
-  const pairs = [...graph.sets.values()].flatMap((members) =>
-    pairsOf(members, graph),
-  );
-  return pairs
+  const found = [
+    ...wireCrossings(graph, groups),
+    ...insideCrossings(graph, groups),
+  ];
+  return found.map((crossing) => withReview(crossing, reviews));
+}
+
+function wireCrossings(graph, groups) {
+  return [...graph.sets.values()]
+    .flatMap((members) => pairsOf(members, graph))
     .map((pair) => crossingOf(pair, graph, groups))
-    .filter(Boolean)
-    .map((crossing) => withReview(crossing, reviews));
+    .filter(Boolean);
 }
 
 function crossingOf(pair, graph, groups) {
@@ -73,7 +84,24 @@ function crossingOf(pair, graph, groups) {
     capture,
     via: pair.via,
     mitigations: mitigationsOf(capture),
+    synchronized: synchronizedOf(capture, { graph, groups }),
   };
+}
+
+/**
+ * Where a CDC part synchronizes the crossing (an asynchronous data port of
+ * it): its clock port's end, its wired outputs on that clock and the ends
+ * that read them, for the drawing (the user, 2026-12-11); null otherwise,
+ * and for a reset (the reset tree shows where a reset goes).
+ */
+function synchronizedOf(capture, found) {
+  if (capture.isPin || !isSynchronizedHere(capture)) return null;
+  if (nets.catOfUsage(capture.port) === "reset") return null;
+  const leaf = { chain: capture.chain, defName: capture.defName };
+  const side = withSides(leaf, found).sides.find((each) => each.outputs.length);
+  if (!side) return null;
+  const reads = linksOf(side, side.outputs);
+  return { clock: side.end, outputs: side.outputs, reads };
 }
 
 /** In different groups, either asynchronous, or a clock not known. */
@@ -89,7 +117,12 @@ function crosses(launchClock, captureClock) {
  * "GNSS_PPS"); `sets` the paths joined by wires, by their root path.
  */
 function connectionGraph(top) {
-  const graph = { ends: new Map(), parent: new Map(), sets: new Map() };
+  const graph = {
+    ends: new Map(),
+    parent: new Map(),
+    sets: new Map(),
+    leaves: [],
+  };
   for (const level of sheetLevels(top)) addLevel(graph, level);
   for (const path of graph.parent.keys()) {
     const root = findRoot(graph, path);
@@ -140,6 +173,7 @@ function addPins(graph, top) {
 function addLeafEnds(graph, level, partName) {
   const defName = model.partType(level.sheet, partName);
   const chain = [...level.chain, partName];
+  graph.leaves.push({ chain, defName });
   for (const port of model.portsOfDef(defName)) {
     const path = [...chain, port.name].join(".");
     graph.ends.set(path, { path, chain, defName, port, isPin: false });
@@ -211,12 +245,15 @@ function drives(end) {
 function endWithClock(end, graph, groups) {
   const named = clockNamed(end);
   if (named.kind !== "sync") return { ...end, clock: named };
-  const path = clockPathOf(end, named.name, graph);
-  if (!path)
-    return { ...end, clock: unknownClock(`${named.name} is not connected`) };
-  const group = clocks.groupOf(groups, path);
-  const clock = { kind: "sync", path, group, domain: group || path };
-  return { ...end, clock };
+  return { ...end, clock: clockFrom(end, named.name, { graph, groups }) };
+}
+
+/** The clock that `end`'s clock port `name` leads to. */
+function clockFrom(end, name, found) {
+  const path = clockPathOf(end, name, found.graph);
+  if (!path) return unknownClock(`${name} is not connected`);
+  const group = clocks.groupOf(found.groups, path);
+  return { kind: "sync", path, group, domain: group || path };
 }
 
 /** What the port itself says: {kind: "sync", name} or its async or unknown clock. */
@@ -260,43 +297,215 @@ function isClockSource(end) {
     : synchronous.isClockOutput(end.port);
 }
 
-// ------------------------------------------------------------------ mitigations and reviews
+// ------------------------------------------------------------------ inside a part
 
 /**
- * What HA sees on the capture side that may make it safe (to be reviewed):
- * {short, text}.
+ * Every leaf part usage with its ports by clock: {chain, defName, sides},
+ * each side {end, inputs, outputs}: its clock port's end (with the clock it
+ * leads to) and the names of the data ports on that clock.
+ */
+function partsWithClocks(graph, groups) {
+  return graph.leaves.map((leaf) => withSides(leaf, { graph, groups }));
+}
+
+function withSides(leaf, found) {
+  const sides = new Map();
+  const ports = model.portsOfDef(leaf.defName).filter(isDataThrough);
+  for (const port of ports) {
+    const members = membersOf(found.graph, [...leaf.chain, port.name]);
+    if (members.length > 1) addToSide(sides, port, peersOf(found, members));
+  }
+  const made = [...sides.entries()].map((entry) => sideOf(leaf, entry, found));
+  return { ...leaf, sides: made };
+}
+
+/**
+ * A data port with a clock: on that clock's side, as an input or an
+ * output, with the ends that drive it (an input) or that it drives (an
+ * output).
+ */
+function addToSide(sides, port, peers) {
+  const named = clockNamed({ port });
+  if (named.kind !== "sync") return;
+  if (!sides.has(named.name))
+    sides.set(named.name, { inputs: [], outputs: [], peers: new Map() });
+  const side = sides.get(named.name);
+  const isOutput = drives({ port, isPin: false });
+  const list = isOutput ? side.outputs : side.inputs;
+  list.push(port.name);
+  const across = peers.filter((peer) => drives(peer) !== isOutput);
+  side.peers.set(port.name, across);
+}
+
+/**
+ * The paths wired together with the port at `names` (itself too): only
+ * itself when it is not wired (a crossing through an unwired port carries
+ * nothing). A wire to a subsystem's edge with nothing behind it yet counts.
+ */
+function membersOf(graph, names) {
+  const path = names.join(".");
+  if (!graph.parent.has(path)) return [path];
+  return graph.sets.get(findRoot(graph, path)) || [path];
+}
+
+/** The ends among `members` (parts' ports and pins), with their clocks, for the drawing. */
+function peersOf(found, members) {
+  const graph = found.graph;
+  return members
+    .filter((member) => graph.ends.has(member))
+    .map((member) => endWithClock(graph.ends.get(member), graph, found.groups));
+}
+
+/** Clocks, resets and SYSREF are not data through the part. */
+function isDataThrough(port) {
+  if (isClockEnd({ port }) || nets.pairable(port)) return false;
+  return !model.isExcludedFromHdl(port);
+}
+
+function sideOf(leaf, entry, found) {
+  const [name, ports] = entry;
+  const path = [...leaf.chain, name].join(".");
+  const end = found.graph.ends.get(path) || {
+    path,
+    chain: leaf.chain,
+    defName: leaf.defName,
+    port: { name },
+    isPin: false,
+  };
+  return { ...ports, end: { ...end, clock: clockFrom(end, name, found) } };
+}
+
+/**
+ * The crossings inside ClockDomainCrossing parts: one for each pair of its
+ * clocks with an input on the first and an output on the second.
+ */
+function insideCrossings(graph, groups) {
+  return partsWithClocks(graph, groups)
+    .filter((part) => synchronous.isCrossing(part.defName))
+    .flatMap((part) => insidePairs(part));
+}
+
+function insidePairs(part) {
+  const from = part.sides.filter((side) => side.inputs.length);
+  const onto = part.sides.filter((side) => side.outputs.length);
+  return from.flatMap((first) =>
+    onto
+      .filter((second) => isInsideCrossing(first, second))
+      .map((second) => insideCrossing(part, first, second)),
+  );
+}
+
+function isInsideCrossing(first, second) {
+  return second !== first && crosses(first.end.clock, second.end.clock);
+}
+
+/** "FIFO_1.wr_clk -> FIFO_1.rd_clk", its ports on each side. */
+function insideCrossing(part, first, second) {
+  const name = part.chain.join(".");
+  return {
+    key: `${first.end.path} -> ${second.end.path}`,
+    launch: first.end,
+    capture: second.end,
+    via: [],
+    inside: {
+      part: name,
+      inputs: first.inputs,
+      outputs: second.outputs,
+      feeds: linksOf(first, first.inputs),
+      reads: linksOf(second, second.outputs),
+    },
+    mitigations: [cdcPartClaim(name, part.defName)],
+  };
+}
+
+/** {port, end}: each end wired to one of `ports` on `side`, for the drawing. */
+function linksOf(side, ports) {
+  return ports.flatMap((port) =>
+    side.peers.get(port).map((end) => ({ port, end })),
+  );
+}
+
+/**
+ * Leaf part usages whose ports use clocks in different clock groups but whose
+ * part def is not a ClockDomainCrossing part: {part, defName, clocks}.
+ */
+export function unmarkedParts(top) {
+  const graph = connectionGraph(top);
+  const groups = clocks.clockGroups(top);
+  return partsWithClocks(graph, groups)
+    .filter((part) => !synchronous.isCrossing(part.defName))
+    .filter((part) => domainCount(part) > 1)
+    .map((part) => ({
+      part: part.chain.join("."),
+      defName: part.defName,
+      clocks: part.sides.map((side) => side.end.port.name),
+    }));
+}
+
+function domainCount(part) {
+  const domains = part.sides
+    .filter((side) => side.end.clock.kind === "sync")
+    .map((side) => side.end.clock.domain);
+  return new Set(domains).size;
+}
+
+// ------------------------------------------------------------------ claims and reviews
+
+/**
+ * What HA sees on the capture side that may make it safe, as claims for
+ * the architect to review: {short, text, reason, defName}.
  */
 function mitigationsOf(capture) {
   if (capture.isPin) return [];
   const found = [];
-  const part = capture.chain.join(".");
-  if (synchronous.isCrossing(capture.defName)) {
-    const text = `${part} is a ClockDomainCrossing part (${capture.defName})`;
-    found.push({ short: "▣ CDC part", text });
-  }
+  if (isSynchronizedHere(capture))
+    found.push(cdcPartClaim(capture.chain.join("."), capture.defName));
   const declared = declaredMitigation(capture);
   if (declared) found.push(declared);
   else if (synchronous.isAsynchronous(capture.port)) {
     const port = `${capture.defName}.${capture.port.name}`;
     const text = `${port} is asynchronous, but does not say how it copes`;
-    found.push({ short: "asynchronous port", text });
+    found.push({ short: "asynchronous port", text, reason: "" });
   }
   return found;
 }
 
 /**
+ * A CDC part's claim covers a wire into it only where its port is
+ * asynchronous (it synchronizes it); a port on one of its clocks takes
+ * that clock like any other part's.
+ */
+function isSynchronizedHere(capture) {
+  if (!synchronous.isCrossing(capture.defName)) return false;
+  return capture.clock.kind === "async";
+}
+
+/** The part is a ClockDomainCrossing part: its description says how. */
+function cdcPartClaim(part, defName) {
+  const definition = model.partDef(defName);
+  return {
+    short: "▣ CDC part",
+    text: `${part} is a ClockDomainCrossing part (${defName})`,
+    reason: ((definition && definition.doc) || "").trim(),
+    defName,
+  };
+}
+
+/**
  * The capture port's own mitigation (portmitigation.js): {short, text,
- * byPart, reason}; null when it says none.
+ * reason, defName, declared}; null when it says none.
  */
 function declaredMitigation(capture) {
+  if (synchronous.isCrossing(capture.defName)) return null;
   const said = portMitigation.mitigationOf(capture.port);
   if (!said || !said.kind) return null;
   const port = `${capture.defName}.${capture.port.name}`;
   return {
     short: `${said.kind} (by ${capture.defName})`,
     text: `${port} handles it (${said.kind})`,
-    byPart: capture.defName,
-    reason: said.reason,
+    reason: (said.reason || "").trim(),
+    defName: capture.defName,
+    declared: true,
   };
 }
 
@@ -331,37 +540,29 @@ function statusOf(value) {
 }
 
 /**
- * Its review: its own CdcReview with a status; else, when the capture port
- * says how its part copes, mitigated by that part (its reason the
- * justification); else to review (keeping a justification typed already).
+ * Its review: only the architect's own (a claim is never a status); and
+ * the claims' reasons, offered as its justification.
  */
 function withReview(crossing, reviews) {
-  const own = reviews.get(crossing.key);
-  const review = ownStatus(own) || partReview(crossing) || own || NO_REVIEW;
-  const made = { ...crossing, review, status: review.status };
+  const review = reviews.get(crossing.key) || NO_REVIEW;
+  const suggestion = suggestionOf(crossing);
+  const made = { ...crossing, review, status: review.status, suggestion };
   made.problems = problemsOf(made);
   return made;
 }
 
 const NO_REVIEW = { status: TO_REVIEW, doc: "" };
 
-/** Its own review, if it has a status: one with only a justification hands it back. */
-function ownStatus(review) {
-  return review && review.status !== TO_REVIEW ? review : null;
+/** The claims' reasons, one a line: "" when no claim gives one. */
+function suggestionOf(crossing) {
+  return crossing.mitigations
+    .map((each) => each.reason)
+    .filter(Boolean)
+    .join("\n");
 }
 
-function partReview(crossing) {
-  const declared = crossing.mitigations.find((each) => each.byPart);
-  if (!declared) return null;
-  return { status: "mitigated", doc: declared.reason, byPart: declared.byPart };
-}
-
-/** "Accepted: mitigated (by PS)" when the part's port says so. */
 export function statusText(crossing) {
-  const text = STATUS_TEXT[crossing.status];
-  return crossing.review.byPart
-    ? `${text} (by ${crossing.review.byPart})`
-    : text;
+  return STATUS_TEXT[crossing.status];
 }
 
 /** A clock not known; accepted without a justification. */
@@ -372,14 +573,8 @@ function problemsOf(crossing) {
       problems.push(`${end.path}: ${end.clock.why}`);
   }
   if (isAccepted(crossing.status) && !crossing.review.doc.trim())
-    problems.push(noJustification(crossing));
+    problems.push("accepted without a justification");
   return problems;
-}
-
-function noJustification(crossing) {
-  const part = crossing.review.byPart;
-  if (!part) return "accepted without a justification";
-  return `${part}.${crossing.capture.port.name} says how it copes, but not why: no reason yet`;
 }
 
 export function isAccepted(status) {

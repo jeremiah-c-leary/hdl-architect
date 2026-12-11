@@ -75,7 +75,7 @@ def test_an_asynchronous_port_says_how_its_part_copes(folder):
 
 
 def test_none_takes_the_values_out(folder):
-    mitigate(folder, "oversampled", "Sixteen samples a bit.")
+    mitigate(folder, "handshake", "A request and acknowledge.")
     mitigate(folder, None, "")
     assert metadata(folder, "irq") == [{"type": "Asynchronous"}]
 
@@ -107,3 +107,15 @@ def test_the_sysml_text_says_it(folder, tmp_path_factory):
     assert 'reason = "Two flops in clk.";' in text
     assert "enum def CdcMitigation {" in text
     assert "attribute mitigation : CdcMitigation[0..1] {" in text
+
+
+def test_a_cdc_part_says_it_once_ticking_it_moves_the_mitigation(folder):
+    """A ClockDomainCrossing part says how it copes in its description (the
+    user, 2026-12-11): ticking the role takes its ports' mitigations out,
+    with a note; it cannot be given one afterwards."""
+    mitigate(folder, "synchronizer", "Two flops.")
+    result = run(folder, "set_clock_domain_crossing", {"def": LEAF, "crossing": True})
+    assert metadata(folder, "irq") == [{"type": "Asynchronous"}]
+    assert any("irq: its CDC mitigation is removed" in note for note in result.notes)
+    with pytest.raises(ops.OpError, match="is a ClockDomainCrossing part"):
+        mitigate(folder, "synchronizer")

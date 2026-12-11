@@ -492,14 +492,39 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       FPGA pins without a clock (candidate).
     - A part says how it copes (the user, 2026-12-11): an asynchronous
       port's `@Asynchronous` may carry `mitigation : CdcMitigation`
-      (synchronizer, oversampled, handshake, fifo, other) and `reason`.
-      Every crossing into that port is then "Accepted: mitigated (by the
-      part)", its reason the justification (⚠ until there is one); a
-      crossing's own CdcReview with a status overrides it (To review hands it
-      back to the part). Set only next to "(asynchronous)" on the part
-      def's [Port usages]: a crossing shows it read only, with a link
-      there (the user: a crossing does not change the part). Choosing
+      (synchronizer, handshake, fifo, other; `oversampled` dropped: a UART
+      pin is synchronized before it is oversampled) and `reason`. It is a
+      claim, never a status: the architect always says a crossing is valid
+      (the user, 2026-12-11), so a crossing into that port stays To review
+      and the reason is offered as its justification (saved with the first
+      status the architect chooses). Set only next to "(asynchronous)" on
+      the part def's [Port usages]: a crossing shows it read only, with a
+      link there (the user: a crossing does not change the part). Choosing
       "(asynchronous)" again keeps it.
+    - CDC parts (the user, 2026-12-11): no CDC library and no method names
+      (the Accellera CDC 0.5 draft names none); the user writes each
+      synchronizer. A part def that specializes ClockDomainCrossing is the
+      claim, its description the method; its ports' clocks say the form: an
+      asynchronous input synchronized (RST_SYNC) is a crossing on the wire
+      into it; ports on two clocks (a FIFO) give a crossing inside each part
+      usage, one per pair of clocks with a wired input on the first and a
+      wired output on the second ("uart.clk -> uart.clk_b", listed
+      "(inside)"). Its drawing: the clocks' sources, the parts feeding its
+      inputs, the part (a dashed arrow inside, inputs to outputs) and the
+      parts reading its outputs, the clocks in lanes below the parts; clock
+      ports at the bottom of every box. A crossing into a CDC part's
+      asynchronous data port (a 2DFF) also draws what it synchronizes to:
+      its clock, its outputs and their readers (not a reset synchronizer:
+      the reset tree shows that). Both forms start To review. A CDC part
+      says how it copes once, in its description (the user, 2026-12-11):
+      ticking Clock domain crossing removes its ports' mitigations (a
+      note names each), its [Port usages] has no mitigation fields, and
+      set_port_mitigation refuses it; port mitigations are for parts whose
+      job is not CDC (the PS). A leaf part whose
+      ports use clocks in different clock groups but is not a
+      ClockDomainCrossing part is a ⚠ line above the list, with a link to
+      its [Part def] tab. Candidate: check a synchronizer resets to the
+      de-asserted level of what it synchronizes (ActiveLevel).
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,
@@ -520,8 +545,8 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       Rtl, ClockDomainCrossing` (abstract, in PartKinds). Which ports cross
       is what their clocks already say. HA 2: a checkbox on the [Part def]
       tab and in the Package window, with the ports listed by clock; a
-      "CDC" badge on every part usage of it. For the CDC mode and check
-      still to come: a crossing at such a part is intended.
+      "CDC" badge on every part usage of it. The CDC check shows it as a
+      claim; the architect still reviews every crossing (see CDC parts).
     - Born with a clock (the user, 2026-12-10): a new Subsystem,
       ComponentSubsystem, Rtl, RegisterFile, VendorIp, UserIp or HardMacro
       part def (Add part on a sheet, Create IP) starts with `clk : ClockIn`

@@ -16,13 +16,7 @@ import * as store from "./store.js";
 const ASYNCHRONOUS = "Asynchronous";
 
 /** The kinds, in the list's order. */
-export const MITIGATIONS = [
-  "synchronizer",
-  "oversampled",
-  "handshake",
-  "fifo",
-  "other",
-];
+export const MITIGATIONS = ["synchronizer", "handshake", "fifo", "other"];
 
 /** {kind, reason}: kind "" when the port does not say; null when it is not asynchronous. */
 export function mitigationOf(port) {

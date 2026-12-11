@@ -8,8 +8,14 @@
 //   ...
 //   GNSS_PPS -> EXTERNAL_SENSOR_SUBSYSTEM.GNSS_CTRL.GNSS_PPS
 //   [the boxes-in-boxes drawing: cdccrossingview.js]
-//   HA sees: no mitigation
+//   Claims: no mitigation
 //   Status [To review ▾]   Justification [why it is safe, or what must change]
+//
+// A crossing inside a ClockDomainCrossing part ("FIFO_1.wr_clk (inside)")
+// draws the parts that feed it and read it, and lists its ports by clock. Every crossing starts
+// To review: a claim (a CDC part, a port that says how it copes) only fills
+// in the justification; the architect accepts it (the user, 2026-12-11).
+// Parts with two clocks that are not CDC parts are listed above with a ⚠.
 //
 // A row opens its crossing below the list; the crossing stays open when the
 // filter no longer shows it (its status changed). Each change is one
@@ -40,8 +46,13 @@ const SHOW = {
 /** What the tab shows: its filter, the open crossing (by key), how to draw it again. */
 const shown = { show: "toReview", text: "", open: null, redraw: () => {} };
 
-/** The tab's body for FPGA `top`, with its crossings `found`; `redraw` draws the window again. */
-export function crossingsTab(top, found, redraw) {
+/**
+ * The tab's body for `view` ({top, crossings, unmarked}: cdcwindow.js);
+ * `redraw` draws the window again.
+ */
+export function crossingsTab(view, redraw) {
+  const top = view.top;
+  const found = view.crossings;
   shown.redraw = redraw;
   const holder = dom.element("div", "cdc-crossings");
   holder.append(
@@ -51,6 +62,7 @@ export function crossingsTab(top, found, redraw) {
       "Every connection whose two ends are in different clock groups, or asynchronous, is a crossing. Review each: its status and why [attribute : CdcReview on the FPGA's part def].",
     ),
   );
+  holder.append(...view.unmarked.map(unmarkedLine));
   holder.append(filterBar(top, found));
   holder.append(crossingTable(top, found));
   const open = found.find((each) => each.key === shown.open);
@@ -58,11 +70,36 @@ export function crossingsTab(top, found, redraw) {
   return holder;
 }
 
-/** The number on the tab: crossings not accepted, or with a problem. */
-export function openCount(found) {
-  return found.filter(
+/** The number on the tab: crossings not accepted or with a problem, and unmarked parts. */
+export function openCount(view) {
+  const open = view.crossings.filter(
     (each) => !crossings.isAccepted(each.status) || each.problems.length,
-  ).length;
+  );
+  return open.length + view.unmarked.length;
+}
+
+// ------------------------------------------------------------------ parts with two clocks
+
+/** ⚠ HOUSEKEEPING (Housekeeping) uses clk_a and clk_b, ... [Open Housekeeping…] */
+function unmarkedLine(found) {
+  const line = dom.element("div", "pk-problems cdc-unmarked");
+  line.dataset.unmarked = found.part;
+  const clocksText = found.clocks.join(" and ");
+  line.append(
+    `⚠ ${found.part} (${found.defName}) has ports on ${clocksText}, in different clock groups, but is not a ClockDomainCrossing part. `,
+    partDefLink(found.defName, "Mark it, or put a CDC part between", "partDef"),
+  );
+  return line;
+}
+
+/** [Open Def's Part def tab…]: where a part def says what it is. */
+function partDefLink(defName, title, tab) {
+  const names = { partDef: "Part def tab", ports: "Port usages" };
+  const link = dom.button(`Open ${defName}'s ${names[tab]}…`, title, () =>
+    partActionsWindow.openPartDef(defName, tab),
+  );
+  link.classList.add("cdc-arc-link");
+  return link;
 }
 
 // ------------------------------------------------------------------ the filter
@@ -141,7 +178,10 @@ function crossingRow(top, crossing) {
   made.tabIndex = 0;
   made.append(markCell(crossing));
   made.append(dom.element("td", "", crossings.statusText(crossing)));
-  made.append(...endCells(crossing.launch), ...endCells(crossing.capture));
+  made.append(
+    ...endCells(crossing.launch, crossing),
+    ...endCells(crossing.capture, crossing),
+  );
   made.append(mitigationCell(crossing));
   made.onclick = () => redrawWith({ open: crossing.key });
   made.onkeydown = (event) => {
@@ -184,11 +224,17 @@ function whyMarked(crossing) {
   return reasons.join("; ");
 }
 
-function endCells(end) {
+function endCells(end, crossing) {
   return [
-    dom.element("td", "cdc-path", end.isPin ? `${end.path} (pin)` : end.path),
+    dom.element("td", "cdc-path", endText(end, crossing)),
     dom.element("td", "", crossings.clockText(end.clock)),
   ];
+}
+
+/** "GNSS_PPS (pin)", "FIFO_1.wr_clk (inside)", or the port's path. */
+function endText(end, crossing) {
+  if (end.isPin) return `${end.path} (pin)`;
+  return crossing.inside ? `${end.path} (inside)` : end.path;
 }
 
 function searchText(crossing) {
@@ -203,10 +249,9 @@ function searchText(crossing) {
 function crossingDetail(top, crossing) {
   const holder = dom.element("div", "pa-group cdc-crossing");
   holder.dataset.openCrossing = crossing.key;
-  holder.append(detailHeading(crossing), legend());
-  const scroller = dom.element("div", "cdc-drawing-box");
-  scroller.append(views.crossingDrawing(top, crossing));
-  holder.append(scroller, facts(crossing), reviewLine(top, crossing));
+  holder.append(detailHeading(crossing), legend(crossing));
+  holder.append(drawingOf(top, crossing));
+  holder.append(facts(crossing), reviewLine(top, crossing));
   for (const problem of crossing.problems)
     holder.append(
       dom.element("div", "pk-problems cdc-problem", `⚠ ${problem}`),
@@ -214,15 +259,15 @@ function crossingDetail(top, crossing) {
   return holder;
 }
 
+function drawingOf(top, crossing) {
+  const scroller = dom.element("div", "cdc-drawing-box");
+  scroller.append(views.crossingDrawing(top, crossing));
+  return scroller;
+}
+
 function detailHeading(crossing) {
   const heading = dom.element("div", "pa-heading pa-group-heading");
-  heading.append(
-    dom.element(
-      "b",
-      "cdc-path",
-      `${crossing.launch.path} → ${crossing.capture.path}`,
-    ),
-  );
+  heading.append(dom.element("b", "cdc-path", headingText(crossing)));
   heading.append(
     dom.button("Close", "Close this crossing", () =>
       redrawWith({ open: null }),
@@ -231,10 +276,21 @@ function detailHeading(crossing) {
   return heading;
 }
 
-function legend() {
+/** "GNSS_PPS → ….GNSS_PPS", or "inside FIFO_1: wr_clk → rd_clk". */
+function headingText(crossing) {
+  const inside = crossing.inside;
+  if (!inside) return `${crossing.launch.path} → ${crossing.capture.path}`;
+  const clockNames = [crossing.launch, crossing.capture].map(
+    (end) => end.port.name,
+  );
+  return `inside ${inside.part}: ${clockNames.join(" → ")}`;
+}
+
+function legend(crossing) {
   const line = dom.element("div", "hint-s cdc-legend");
   line.append(
     dom.element("span", "cdc-key-data", "— data"),
+    ...insideKey(crossing),
     dom.element("span", "cdc-key-launch", "— launch clock"),
     dom.element("span", "cdc-key-capture", "— capture clock"),
     dom.element("span", "", "▣ a ClockDomainCrossing part"),
@@ -242,48 +298,78 @@ function legend() {
   return line;
 }
 
-/** Its clocks, the subsystem edges it passes, and what HA sees. */
+function insideKey(crossing) {
+  const text = insideKeyText(crossing);
+  return text ? [dom.element("span", "cdc-key-data", text)] : [];
+}
+
+function insideKeyText(crossing) {
+  if (crossing.inside) return "┅ the crossing inside the part";
+  if (crossing.synchronized) return "┅ synchronized inside the part";
+  return "";
+}
+
+/** Its clocks, its ports or the subsystem edges it passes, and the claims. */
 function facts(crossing) {
   const list = dom.element("ul", "cdc-facts");
   list.append(fact("Launch clock", clockLine(crossing.launch.clock)));
   list.append(fact("Capture clock", clockLine(crossing.capture.clock)));
+  if (crossing.inside) list.append(fact("Ports", portsText(crossing)));
+  if (crossing.synchronized)
+    list.append(fact("Synchronized to", synchronizedText(crossing)));
   if (crossing.via.length)
     list.append(fact("Through", crossing.via.join(" → ")));
-  list.append(seenFact(crossing));
+  list.append(claimsFact(crossing));
   return list;
 }
 
+/** "PS.sys_clk_100mhz (group SYS_CLK_100M), out on discrete_out" */
+function synchronizedText(crossing) {
+  const synchronized = crossing.synchronized;
+  const outputs = synchronized.outputs.join(", ");
+  return `${clockLine(synchronized.clock.clock)}, out on ${outputs}`;
+}
+
+/** "wr_en, wr_data (wr_clk) → rd_data, empty (rd_clk)" */
+function portsText(crossing) {
+  const inside = crossing.inside;
+  const from = `${inside.inputs.join(", ")} (${crossing.launch.port.name})`;
+  const onto = `${inside.outputs.join(", ")} (${crossing.capture.port.name})`;
+  return `${from} → ${onto}`;
+}
+
 /**
- * What HA sees, read only: a part's own mitigation is the part's fact, set
- * on its Port usages (the user, 2026-12-11), so a link opens it there.
+ * The claims, read only: a part's are the part's facts, set on its part def
+ * (the user, 2026-12-11), so a link opens it there.
  */
-function seenFact(crossing) {
+function claimsFact(crossing) {
   const seen = crossing.mitigations.length
     ? crossing.mitigations.map(seenText).join("; ")
     : "no mitigation";
-  const item = fact("HA sees", seen);
+  const item = fact("Claims", seen);
   if (copesHere(crossing)) item.append(" ", portUsagesLink(crossing));
+  else if (crossing.mitigations.some((each) => each.defName))
+    item.append(" ", partDefTabLink(crossing));
   return item;
+}
+
+/** [Open FIFO's Part def tab…]: its description says how it crosses. */
+function partDefTabLink(crossing) {
+  const defName = crossing.mitigations.find((each) => each.defName).defName;
+  return partDefLink(defName, `${defName}'s description says how`, "partDef");
 }
 
 function seenText(mitigation) {
   return mitigation.reason
-    ? `${mitigation.text}: ${mitigation.reason}`
+    ? `${mitigation.text}: "${mitigation.reason}"`
     : mitigation.text;
 }
 
-/** [Change on PS's Port usages…] or [Say how on PS's Port usages…]. */
+/** [Open PS's Port usages…]: how PS copes with crossings into the port. */
 function portUsagesLink(crossing) {
   const defName = crossing.capture.defName;
-  const said = crossing.mitigations.some((each) => each.byPart);
-  const verb = said ? "Change" : "Say how";
-  const link = dom.button(
-    `${verb} on ${defName}'s Port usages…`,
-    `How ${defName} copes with crossings into ${crossing.capture.port.name} is set on its part def`,
-    () => partActionsWindow.openPartDef(defName, "ports"),
-  );
-  link.classList.add("cdc-arc-link");
-  return link;
+  const title = `How ${defName} copes with crossings into ${crossing.capture.port.name} is set on its part def`;
+  return partDefLink(defName, title, "ports");
 }
 
 function clockLine(clock) {
@@ -301,7 +387,8 @@ function fact(name, text) {
 /** The capture is a part's asynchronous port: it may say how the part copes. */
 function copesHere(crossing) {
   const capture = crossing.capture;
-  return !capture.isPin && synchronous.isAsynchronous(capture.port);
+  if (capture.isPin || crossing.inside) return false;
+  return synchronous.isAsynchronous(capture.port);
 }
 
 /** Status and justification: saved on a change. */
@@ -318,26 +405,30 @@ function reviewLine(top, crossing) {
   select.onchange = save;
   field.onchange = save;
   line.append(labelled("Status", select), labelled("Justification", field));
-  if (crossing.review.byPart) line.append(overrideHint(crossing));
+  if (isOffered(crossing)) line.append(offeredHint());
   return line;
 }
 
-/** Its own review's justification: empty when the part's port says it. */
+/** Its review's justification; none yet: the claims' reasons, offered. */
 function justificationField(crossing) {
   const field = dom.growingText(
     "cdc-justification",
     "why it is safe (the mitigation, or why none is needed), or what must change",
-    crossing.review.byPart ? "" : crossing.review.doc,
+    crossing.review.doc || crossing.suggestion,
   );
   field.dataset.crossingDoc = crossing.key;
   return field;
 }
 
-function overrideHint(crossing) {
+function isOffered(crossing) {
+  return !crossing.review.doc && Boolean(crossing.suggestion);
+}
+
+function offeredHint() {
   return dom.element(
     "div",
     "hint-s",
-    `Mitigated by ${crossing.review.byPart}: its port says how, for every crossing into it. A status here overrides it for this crossing only; To review hands it back.`,
+    "The justification is filled in from the claims: it is saved, as you leave it, when you choose a status.",
   );
 }
 

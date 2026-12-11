@@ -62,15 +62,11 @@
       },
       {
         "name": "CdcMitigation",
-        "doc": "How a part copes with a clock domain crossing into its asynchronous port (the user, 2026-12-11): said once on the port, for every crossing into it.",
+        "doc": "How a part copes with a clock domain crossing into its asynchronous port (the user, 2026-12-11): said once on the port, for every crossing into it; a claim the architect still reviews.",
         "enumeratedValues": [
           {
             "name": "synchronizer",
             "doc": "Flops in series in the capture clock."
-          },
-          {
-            "name": "oversampled",
-            "doc": "Sampled fast enough to find each bit (a UART receiver)."
           },
           {
             "name": "handshake",
