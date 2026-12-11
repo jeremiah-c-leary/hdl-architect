@@ -446,4 +446,13 @@ whatever its case (`core.model.literal_name`); HA 2's Properties… shows it
 as its literal and writes the literal when saved. The core refuses a value
 that is not one of the enum def's literals (`interface_ops.enum_value`).
 
-SysON check: not done yet (SysON was not running on 2026-12-10).
+SysON check (2026-12-10, project `enum-def-check`, SysON v2026.11, deleted
+afterwards), inserted as text in the form `ha gen sysml` writes and read
+back with AQL: `PortDefs` with `enum def ActiveLevel { enum high { doc ... }
+enum low { doc ... } }` and `port def ResetOut { attribute active :
+ActiveLevel; ... }`; `DroneSys` (`private import PortDefs::*;`) with `part
+def PS { port sys_rst : ResetOut { attribute :>> active = ActiveLevel::low;
+} }`. `ActiveLevel` is an EnumerationDefinition whose `enumeratedValue`s are
+the EnumerationUsages `high` and `low`; the port's `active` redefines the
+`active` typed by `ActiveLevel`; its value is a FeatureReferenceExpression
+whose referent is that `low` literal itself.
