@@ -162,13 +162,17 @@ export function settingsOf(name) {
 const SETTING_TYPES = new Set(["Boolean", "Integer", "Real", "String"]);
 
 function isSetting(attribute) {
-  return !attribute.direction && SETTING_TYPES.has(shortName(attribute.type));
+  if (attribute.direction) return false;
+  const type = shortName(attribute.type);
+  return SETTING_TYPES.has(type) || model.enumLiterals(type) !== null;
 }
 
+/** {name, type, literals (an enum def's values, else null), default, doc}. */
 function settingOf(attribute) {
   return {
     name: attribute.name,
     type: shortName(attribute.type),
+    literals: model.enumLiterals(shortName(attribute.type)),
     default: attribute.default === undefined ? null : attribute.default,
     doc: attribute.doc || "",
   };

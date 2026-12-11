@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "0.14",
+  "schemaVersion": "0.15",
   "package": {
     "name": "PortDefs",
     "doc": "Signal types and port definitions. Every interface is a pair of port defs, one per role, named for the role (convention 6): ...Out/...In, ...Tx/...Rx, ...Controller/...Target. The two ports of a connect are the two roles of the same interface. Directed attributes are the signals; undirected ones are parameters. `differential`: the port's signals are differential pairs on the board. Families: each interface's driving role specializes an abstract port def that names its family (SPI, I2C, Discrete, ...); HA 2's menus group interfaces by family.",
@@ -38,6 +38,20 @@
           {
             "name": "size",
             "type": "Natural"
+          }
+        ]
+      },
+      {
+        "name": "ActiveLevel",
+        "doc": "The level at which a signal is asserted (a reset, an interrupt).",
+        "enumeratedValues": [
+          {
+            "name": "high",
+            "doc": "Asserted at '1'."
+          },
+          {
+            "name": "low",
+            "doc": "Asserted at '0'."
           }
         ]
       }
@@ -382,8 +396,8 @@
           },
           {
             "name": "active",
-            "type": "String",
-            "doc": "\"low\" or \"high\""
+            "type": "ActiveLevel",
+            "doc": "Unset: high."
           },
           {
             "name": "synchronous",
@@ -459,8 +473,8 @@
           },
           {
             "name": "active",
-            "type": "String",
-            "doc": "\"low\" or \"high\""
+            "type": "ActiveLevel",
+            "doc": "Unset: high."
           },
           {
             "name": "val",

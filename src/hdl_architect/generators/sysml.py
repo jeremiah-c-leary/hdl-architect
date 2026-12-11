@@ -97,6 +97,25 @@ def item(i: dict, indent: str) -> list[str]:
     )
 
 
+def attribute_def(d: dict, indent: str) -> list[str]:
+    """`attribute def`, or `enum def` when it lists its values (0.15)."""
+    if "enumeratedValues" not in d:
+        return definition("attribute def", d, d.get("attributes", []), indent)
+    head = definition("enum def", d, [], indent)
+    values = [line for v in d["enumeratedValues"] for line in enum_value(v, indent)]
+    if head[-1].endswith(";"):
+        return [head[-1][:-1] + " {"] + values + [f"{indent}}}"]
+    return head[:-1] + values + head[-1:]
+
+
+def enum_value(v: dict, indent: str) -> list[str]:
+    """`enum low;`, or with its doc in braces."""
+    line = f"{indent}{IND}enum {v['name']}"
+    if "doc" not in v:
+        return [line + ";"]
+    return [line + " {"] + doc(v["doc"], indent + IND * 2) + [f"{indent}{IND}}}"]
+
+
 def definition(
     keyword: str, d: dict, attrs: list[dict], indent: str, items: list[dict] = ()
 ) -> list[str]:
@@ -421,7 +440,7 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
     for imp in pkg.get("imports", []):
         lines.append(f"{IND}{imp.get('visibility', 'private')} import {imp['name']};")
     for ad in pkg.get("attributeDefs", []):
-        lines += [""] + definition("attribute def", ad, ad.get("attributes", []), IND)
+        lines += [""] + attribute_def(ad, IND)
     for it in pkg.get("itemDefs", []):
         lines += [""] + definition("item def", it, it.get("attributes", []), IND)
     for md in pkg.get("metadataDefs", []):
@@ -526,9 +545,7 @@ def nested_package(pkg: dict, indent: str) -> tuple[list[str], list[str]]:
 def nested_definitions(pkg: dict, indent: str) -> list[str]:
     lines = []
     for ad in pkg.get("attributeDefs", []):
-        lines += [""] + definition(
-            "attribute def", ad, ad.get("attributes", []), indent
-        )
+        lines += [""] + attribute_def(ad, indent)
     for it in pkg.get("itemDefs", []):
         lines += [""] + definition("item def", it, it.get("attributes", []), indent)
     for pd in pkg.get("partDefs", []):

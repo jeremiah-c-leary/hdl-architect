@@ -38,7 +38,13 @@ from pathlib import Path
 import yaml
 
 from hdl_architect.core import addresses
-from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
+from hdl_architect.core.model import (
+    Instance,
+    ModelError,
+    _JsonModel,
+    literal_name,
+    load_ir,
+)
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
 from hdl_architect.flow import scaffold
@@ -270,7 +276,7 @@ def reset_style(inst: Instance) -> str | None:
 def style_of(params: dict) -> str:
     """rst, rst_n, arst or arst_n."""
     name = "arst" if params.get("synchronous") is False else "rst"
-    if str(params.get("active")).lower() == "low":
+    if literal_name(params.get("active")) == "low":
         name += "_n"
     return name
 

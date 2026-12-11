@@ -134,6 +134,13 @@ _OPS = {
 }
 
 
+def literal_name(value) -> str:
+    """An enum value as its literal's name, in lowercase: "low" for
+    `ActiveLevel::low` (0.15), and for a string written before enum defs
+    ("Low"). "" when there is no value."""
+    return str(value or "").split("::")[-1].strip().lower()
+
+
 def _eval_width(expr: str, names: dict[str, object]) -> int:
     """Evaluate a width expression such as 'data_width / 8' against port parameters."""
 

@@ -64,6 +64,8 @@ function portProblems(defName, port) {
   const problems = port.type ? [] : ["no port def yet"];
   const clockProblem = synchronous.clockProblem(defName, port);
   if (clockProblem) problems.push(clockProblem);
+  const resetProblem = synchronous.resetProblem(defName, port);
+  if (resetProblem) problems.push(resetProblem);
   return problems;
 }
 
@@ -77,7 +79,9 @@ function settingsText(port) {
     names.includes(name),
   );
   if (!given.length) return "(defaults)";
-  return given.map(([name, value]) => `${name} = ${value}`).join(", ");
+  return given
+    .map(([name, value]) => `${name} = ${model.valueText(value)}`)
+    .join(", ");
 }
 
 /** Its port def's settings (undirected attributes, its generals' too), kept on the driving role. */

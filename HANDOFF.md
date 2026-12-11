@@ -439,8 +439,15 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       synchronous form, else an unpaired reset the asynchronous form, else
       none. `active` gives the level (unset: high, said in a comment). The
       process drives nothing; the outputs keep their tie-offs. Wrapped IPs
-      get none. One reset per clock (a ⚠ for a second: to come with
-      `ActiveLevel`, an `enum def` for `active`).
+      get none.
+    - One reset per clock, and `active` is an `ActiveLevel` (the user,
+      2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
+      library types `active` on ResetOut and BitOut (schema 0.15,
+      `docs/history/schema-notes.md`); a port says `:>> active =
+      ActiveLevel::low;`. A string written before ("High") still reads,
+      whatever its case; HA 2's [Properties…] shows a list and writes the
+      literal. On [Port usages], a second reset paired with the same clock
+      is a ⚠ on both.
     - Clock domain crossing parts (the user, 2026-12-10): a part def that
       crosses clock domains on purpose (a synchronizer, an async FIFO, a
       handshake) says so with a role, like Crossbar: `part def RSTSYNC :>

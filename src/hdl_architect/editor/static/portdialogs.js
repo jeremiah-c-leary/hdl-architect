@@ -220,16 +220,51 @@ function settingRow(field) {
   return row;
 }
 
-/** One setting's field: a checkbox for a Boolean, else a text box. */
+/** One setting's field: a checkbox for a Boolean, a list for an enum def's values, else a text box. */
 function settingField(setting, usage) {
   const current = currentValue(setting, usage);
   if (setting.type === "Boolean")
     return { setting, input: checkbox(Boolean(current ?? setting.default)) };
+  if (setting.literals)
+    return { setting, input: literalPicker(setting, current) };
   const placeholder = setting.default === null ? "" : String(setting.default);
   return {
     setting,
     input: dom.input(placeholder, current === null ? "" : String(current)),
   };
+}
+
+/**
+ * The enum def's values, and blank for its default. A value written before
+ * enum defs ("Low") is shown as its literal, whatever its case.
+ */
+function literalPicker(setting, current) {
+  const blank = setting.default === null ? "" : `(${setting.default})`;
+  const options = [
+    ["", blank],
+    ...setting.literals.map((name) => [name, name]),
+  ];
+  const chosen = literalOf(setting.literals, current);
+  if (chosen !== null) return dom.picker(options, chosen);
+  options.push([KEEP_VALUE, keptLabel(setting, current)]);
+  return dom.picker(options, KEEP_VALUE);
+}
+
+/**
+ * The list's choice for a value that is none of the literals ("rising
+ * edge"): it is kept as it is unless another is chosen.
+ */
+const KEEP_VALUE = "__keep__";
+
+function keptLabel(setting, current) {
+  return `${model.valueText(current)} (not ${setting.literals.join(" or ")})`;
+}
+
+/** The literal `current` names; "" for none; null for a value that is none of them. */
+function literalOf(literals, current) {
+  if (current === null) return "";
+  const wanted = model.valueText(current).toLowerCase();
+  return literals.find((name) => name.toLowerCase() === wanted) ?? null;
 }
 
 function currentValue(setting, usage) {
@@ -240,9 +275,14 @@ function currentValue(setting, usage) {
 /** {setting: value or null}: null where the default applies. */
 function settingValues(form) {
   const values = {};
-  for (const field of form.settings)
+  for (const field of form.settings.filter((each) => !isKept(each)))
     values[field.setting.name] = fieldValue(field);
   return values;
+}
+
+/** A value that is none of its enum def's literals, left as it was. */
+function isKept(field) {
+  return field.input.value === KEEP_VALUE;
 }
 
 function fieldValue(field) {
@@ -251,18 +291,23 @@ function fieldValue(field) {
     return input.checked === Boolean(setting.default) ? null : input.checked;
   const text = input.value.trim();
   if (!text) return null;
-  if (setting.type === "String") return text;
+  if (setting.type === "String" || setting.literals) return text;
   return Number(text);
 }
 
 function settingProblems(field) {
   const { setting, input } = field;
-  if (setting.type === "Boolean" || setting.type === "String") return [];
+  if (!isNumberSetting(setting)) return [];
   const text = input.value.trim();
   if (!text || isNumberOfType(text, setting.type)) return [];
   return [
     `${setting.name}: a number${setting.type === "Integer" ? ", whole" : ""}.`,
   ];
+}
+
+/** Integer or Real: typed as text, so it can be wrong. */
+function isNumberSetting(setting) {
+  return setting.type === "Integer" || setting.type === "Real";
 }
 
 function isNumberOfType(text, type) {
