@@ -475,6 +475,21 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       clock of what drives it, an input pin launches from its clock. A
       port excluded from the HDL (a PS's DDR pins) needs no clock: no FPGA
       logic launches or captures on it; its cell says "(not in HDL)".
+    - [Crossings] (the user, 2026-12-11), the CDC window's second tab: HA
+      finds every crossing (the wires of every sheet joined end to end, a
+      leaf's port or an FPGA pin to another; the driving end launches)
+      whose ends are in different clock groups, or either asynchronous
+      (async to async too), or a clock not known yet. Each row opens a
+      drawing: the FPGA, the subsystems on the way and the parts as boxes
+      in boxes, data in red, each clock unbroken from where it is made to
+      the part's clock port. HA shows what it sees as a mitigation (the
+      capture part is a ClockDomainCrossing part; its port is
+      asynchronous) as a claim only. The architect's review is an
+      `attribute : CdcReview` on the FPGA's part def (launch, capture,
+      status : CdcStatus; doc the justification); no review: to review.
+      Show [To review / Needs a fix / Accepted / All] and a text filter.
+      Not yet: `ha report cdc`, the Questa CDC Tcl, a header count of
+      FPGA pins without a clock (candidate).
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,

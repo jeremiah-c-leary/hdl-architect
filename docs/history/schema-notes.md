@@ -477,3 +477,29 @@ Documentation; its `clocks` is an AttributeUsage redefining
 `ClockGroup::clocks`, its value nested "," OperatorExpressions over the three
 LiteralStrings. (Written without the `attribute` keyword, `:>> clocks` is a
 ReferenceUsage instead, also valid.) An empty group loads too.
+
+## CDC reviews: no new construct (2026-12-11)
+
+The [Crossings] tab's review of one clock domain crossing (the user,
+2026-12-11) is the same pattern as a clock group: an attribute usage of the
+FPGA's part def, typed by a library attribute def, with an enum def for its
+status (enum defs since 0.15). HA finds the crossings; the model keeps only
+what the architect decided.
+
+| JSON | SysML |
+|---|---|
+| library `attributeDefs[]`: `{name: "CdcStatus", enumeratedValues: [mitigated, notNeeded, needsFix]}` | `enum def CdcStatus { enum mitigated; enum notNeeded; enum needsFix; }` |
+| library `attributeDefs[]`: `{name: "CdcReview", attributes: [launch : String, capture : String, status : CdcStatus]}` | `attribute def CdcReview { attribute launch : String; attribute capture : String; attribute status : CdcStatus; }` |
+| part def `attributes[]`: `{name, type: "CdcReview", doc, redefines: {launch, capture, status: {expr: "CdcStatus::needsFix"}}}` | `attribute X : CdcReview { doc /* why */ attribute :>> launch = "GNSS_PPS"; attribute :>> capture = "..."; attribute :>> status = CdcStatus::needsFix; }` |
+
+The name is made from the capture path (`SUB.ctrl.pps` -> `SUB_ctrl_pps`,
+then `_2`, ...) and never shown. No review: to review.
+
+SysON check (2026-12-11, project `cdcreview-check`, SysON v2026.11, deleted
+afterwards), inserted as text in the form `ha gen sysml` writes and read
+back with AQL: `CdcStatus` is an EnumerationDefinition with three
+EnumerationUsages; `CdcReview` an AttributeDefinition with three
+AttributeUsages; the review an AttributeUsage typed by `CdcReview`, its
+three values redefining `CdcReview`'s features, the status value a
+FeatureReferenceExpression whose referent is the `needsFix` literal, both
+LiteralStrings and the Documentation present.

@@ -1554,6 +1554,91 @@ svg text {
 .cdc-path {
   font-family: ui-monospace, monospace;
 }
+/* the Crossings tab (cdccrossingstab.js, cdccrossingview.js) */
+.cdc-filter {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 6px 0 8px;
+}
+.cdc-filter input {
+  min-width: 260px;
+}
+.cdc-crossing-row {
+  cursor: pointer;
+}
+.cdc-crossing-list .cdc-path {
+  overflow-wrap: anywhere;
+}
+.cdc-crossing-list td:nth-child(2) {
+  white-space: nowrap;
+}
+.cdc-crossing-row.cdc-open td {
+  background: #fff4c2;
+}
+.cdc-crossing {
+  margin-top: 12px;
+}
+.cdc-legend {
+  display: flex;
+  gap: 16px;
+  margin: 4px 0;
+}
+.cdc-key-data {
+  color: #d62728;
+}
+.cdc-key-launch {
+  color: #1f77b4;
+}
+.cdc-key-capture {
+  color: #2ca02c;
+}
+.cdc-drawing-box {
+  overflow: auto;
+  max-height: 460px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+.cdc-drawing .cdc-sheet {
+  fill: #f8fafc;
+  stroke: #94a3b8;
+}
+.cdc-drawing .cdc-leaf {
+  fill: #ffffff;
+  stroke: #475569;
+}
+.cdc-drawing .cdc-sheet-title,
+.cdc-drawing .cdc-leaf-title {
+  font: 600 12px sans-serif;
+  fill: #1f2937;
+}
+.cdc-drawing .cdc-port,
+.cdc-drawing .cdc-pin {
+  font: 11px sans-serif;
+  fill: #374151;
+}
+.cdc-drawing .cdc-pin {
+  font-weight: 600;
+}
+.cdc-drawing .cdc-port-dot {
+  fill: #374151;
+}
+.cdc-drawing .cdc-line {
+  fill: none;
+  stroke-width: 2;
+}
+.cdc-drawing .cdc-line-data {
+  stroke-width: 2.5;
+}
+.cdc-facts {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.cdc-review {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
 .cdc-arc-link {
   color: #b45309;
 }

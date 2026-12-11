@@ -16,11 +16,14 @@ clocks in it, each a path from the FPGA ("ps_ref_clk", a clock pin;
 A group is made with only its name; the justification comes later (HA 2
 shows a problem until then). A clock is in one group at most. Renaming a
 part or a port renames its paths; deleting it takes them out of their
-groups. (Checked in SysON 2026-12-11: docs/history/schema-notes.md.)
+groups. (Checked in SysON 2026-12-11: docs/history/schema-notes.md.) The
+same walks keep the FPGA pins' clock paths and the CDC reviews' paths
+(core/cdc_review_ops.py) up to date.
 """
 
 from __future__ import annotations
 
+from hdl_architect.core.cdc_review_ops import edit_review_paths, forget_reviews
 from hdl_architect.core.synchronous_ops import SYNCHRONOUS_TO, clear_clock
 from hdl_architect.core.ops import (
     GLOBAL,
@@ -290,7 +293,9 @@ def edit_paths(model: Model, edit) -> set[str]:
         if edited != values["clock"]:
             values["clock"] = edited
             changed.add(file)
-    return changed
+    return changed | edit_review_paths(
+        model, lambda top, path: edit_one(model, top, path, edit)
+    )
 
 
 def edit_one(model: Model, top: str, path: str, edit) -> str:
@@ -317,7 +322,10 @@ def forget_paths(
         clear_clock(usage)
         changed.add(file)
         notes.append(f"{top}.{ident(usage)} is no longer synchronous to a clock.")
-    return changed, notes
+    reviews_changed, review_notes = forget_reviews(
+        model, lambda top, path: names_it(model, top, path, named, through)
+    )
+    return changed | reviews_changed, notes + review_notes
 
 
 def pins_on_a_deleted_clock(model: Model, named: tuple[str, str], through: bool):
