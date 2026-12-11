@@ -96,12 +96,13 @@ function viewOf(top) {
     rows: clocks.clockRows(top),
     groups: clocks.clockGroups(top),
     crossings: crossings.crossingsOf(top),
+    unmarked: crossings.unmarkedParts(top),
   };
 }
 
 function tabBody(view) {
   if (currentTab === CROSSINGS_TAB)
-    return crossingsTab.crossingsTab(view.top, view.crossings, drawWindow);
+    return crossingsTab.crossingsTab(view, drawWindow);
   return groupsTab(view);
 }
 
@@ -150,7 +151,7 @@ function statistic(text, problems) {
 function drawTabs(view) {
   const row = svg.$("cdcTabs");
   row.append(tabButton(GROUPS_TAB, "Clock groups", problemCount(view)));
-  const open = crossingsTab.openCount(view.crossings);
+  const open = crossingsTab.openCount(view);
   row.append(tabButton(CROSSINGS_TAB, "Crossings", open));
 }
 

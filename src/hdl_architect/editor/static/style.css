@@ -1630,6 +1630,11 @@ svg text {
 .cdc-drawing .cdc-line-data {
   stroke-width: 2.5;
 }
+.cdc-drawing .cdc-inside-arrow {
+  fill: none;
+  stroke-width: 2;
+  stroke-dasharray: 6 4;
+}
 .cdc-facts {
   margin: 6px 0;
   padding-left: 18px;

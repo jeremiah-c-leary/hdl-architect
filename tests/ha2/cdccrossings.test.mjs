@@ -4,8 +4,11 @@
 // saved as a CdcReview on the FPGA's part def. Show [To review] hides it
 // once reviewed; the open crossing stays open. An asynchronous capture port
 // may say how its part copes (a mitigation and its reason, set on the part
-// def's Port usages; the crossing links there): every crossing into it is
-// then mitigated by the part; a review overrides it.
+// def's Port usages; the crossing links there): a claim, never a status; its
+// reason is offered as the justification (the architect always says a
+// crossing is valid: the user, 2026-12-11). A ClockDomainCrossing part with
+// two clocks has a crossing inside it; a part with two clocks that is not
+// one is listed with a ⚠.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { after, before, test } from "node:test";
@@ -141,7 +144,7 @@ function alertMetadata(defName) {
   return null;
 }
 
-test("the capture part says how it copes: mitigated by the part", async () => {
+test("a port that says how its part copes is a claim: still To review", async () => {
   const defName = await asynchronousAlert();
   await page.click("#cdcBtn");
   await page.click('#cdcTabs [data-tab="crossings"]');
@@ -159,10 +162,9 @@ test("the capture part says how it copes: mitigated by the part", async () => {
     "synchronizer",
   );
   await saved(page);
-  assert.match(
-    await page.locator(ALERT_ROW).innerText(),
-    new RegExp(`Accepted: mitigated \\(by ${defName}\\)`),
-  );
+  const row = await page.locator(ALERT_ROW).innerText();
+  assert.match(row, /To review/, "only the architect accepts a crossing");
+  assert.match(row, new RegExp(`synchronizer \\(by ${defName}\\)`));
   assert.equal(await page.locator(`${ALERT_ROW} .pk-mark`).textContent(), "⚠");
   await page.fill(
     '#paBody [data-mitigation-reason="temp_alert"]',
@@ -173,7 +175,12 @@ test("the capture part says how it copes: mitigated by the part", async () => {
   await E(page, "closePartActions()");
   assert.match(
     await page.locator(detail).innerText(),
-    /handles it \(synchronizer\): Two flops\./,
+    /handles it \(synchronizer\): "Two flops\."/,
+  );
+  assert.equal(
+    await page.locator(`[data-crossing-doc="${ALERT}"]`).inputValue(),
+    "Two flops.",
+    "the claim's reason is offered as the justification",
   );
   assert.deepEqual(alertMetadata(defName), [
     {
@@ -184,23 +191,23 @@ test("the capture part says how it copes: mitigated by the part", async () => {
       },
     },
   ]);
-  assert.equal(await page.locator(`${ALERT_ROW} .pk-mark`).textContent(), "");
 });
 
-test("a review overrides the part's mitigation; To review hands it back", async () => {
-  await page.selectOption(`[data-crossing-status="${ALERT}"]`, "needsFix");
-  await saved(page);
-  assert.match(await page.locator(ALERT_ROW).innerText(), /Needs a fix/);
-  await page.fill(`[data-crossing-doc="${ALERT}"]`, "Too short a pulse.");
-  await page.keyboard.press("Tab");
-  await saved(page);
-  await page.selectOption(`[data-crossing-status="${ALERT}"]`, "toReview");
+test("the architect accepts it: the offered justification is saved", async () => {
+  await page.selectOption(`[data-crossing-status="${ALERT}"]`, "mitigated");
   await saved(page);
   assert.match(
     await page.locator(ALERT_ROW).innerText(),
-    /Accepted: mitigated \(by /,
-    "To review hands it back to the part",
+    /Accepted: mitigated/,
   );
+  assert.equal(await page.locator(`${ALERT_ROW} .pk-mark`).textContent(), "");
+  const review = (await reviewsOnDisk()).find(
+    (each) => each.redefines.capture === "temp_if.temp_alert",
+  );
+  assert.equal(review.doc, "Two flops.");
+  await page.selectOption(`[data-crossing-status="${ALERT}"]`, "toReview");
+  await saved(page);
+  assert.match(await page.locator(ALERT_ROW).innerText(), /To review/);
   await page.click("#cdcClose");
 });
 
@@ -217,4 +224,108 @@ test("Port usages shows the mitigation next to (asynchronous)", async () => {
     "Two flops.",
   );
   await E(page, "closePartActions()");
+});
+
+const INSIDE = "uart.clk -> uart.clk_b";
+const INSIDE_ROW = `#cdcBody tr[data-crossing="${INSIDE}"]`;
+
+/** uart gets a second clock, clk_b (a new FPGA clock pin): processing on clk, status_uart on clk_b. */
+async function twoClockUart() {
+  const top = await E(page, "fpgaSheet()");
+  const steps = [
+    ["add_port", { def: top, name: "clk_b", type: "ClockIn" }],
+    ["add_port", { def: "Uart", name: "clk_b", type: "ClockIn" }],
+    ["assign_net", { sheet: top, end: "uart.clk_b", source: "clk_b" }],
+    ["set_synchronous_to", { def: "Uart", port: "processing", clock: "clk" }],
+    [
+      "set_synchronous_to",
+      { def: "Uart", port: "status_uart", clock: "clk_b" },
+    ],
+  ];
+  for (const [name, args] of steps) {
+    await E(page, `applyOp('${name}', ${JSON.stringify(args)})`);
+    await saved(page);
+  }
+}
+
+test("a part with two clocks that is not a CDC part is listed with a ⚠", async () => {
+  await twoClockUart();
+  await page.click("#cdcBtn");
+  await page.click('#cdcTabs [data-tab="crossings"]');
+  const line = '[data-unmarked="uart"]';
+  assert.match(
+    await page.locator(line).innerText(),
+    /uart \(Uart\) has ports on clk_b and clk, in different clock groups/,
+  );
+  assert.equal(await page.locator(INSIDE_ROW).count(), 0);
+  await page.click(`${line} .cdc-arc-link`);
+  await page.click("#paCrossing");
+  await saved(page);
+  await E(page, "closePartActions()");
+  assert.equal(await page.locator(line).count(), 0, "marked: no ⚠");
+});
+
+test("a CDC part with two clocks has a crossing inside it, drawn, to review", async () => {
+  await page.selectOption("[data-crossing-show]", "all");
+  const row = await page.locator(INSIDE_ROW).innerText();
+  assert.match(row, /To review/);
+  assert.match(row, /uart\.clk \(inside\)/);
+  assert.match(row, /▣ CDC part/);
+  await page.click(INSIDE_ROW);
+  const detail = `[data-open-crossing="${INSIDE}"]`;
+  const text = await page.locator(detail).innerText();
+  assert.match(text, /inside uart: clk → clk_b/);
+  assert.match(text, /Ports: processing \(clk\) → status_uart \(clk_b\)/);
+  const drawing = page.locator(`${detail} svg`);
+  assert.match(await drawing.textContent(), /▣ uart : Uart/);
+  assert.equal(
+    await drawing.locator(".cdc-inside-arrow").count(),
+    1,
+    "a dashed arrow inside the part, from its inputs to its outputs",
+  );
+  assert.equal(
+    await drawing.locator(".cdc-line-data").count(),
+    1,
+    "out to the status_uart pin; processing's subsystem has no part to draw yet",
+  );
+  const doc = await E(page, "partDef('Uart').doc");
+  assert.equal(
+    await page.locator(`[data-crossing-doc="${INSIDE}"]`).inputValue(),
+    doc,
+    "the part's description is offered as the justification",
+  );
+  await page.click("#cdcClose");
+});
+
+test("a crossing into a synchronizer draws what it synchronizes to; a reset synchronizer does not", async () => {
+  const defName = await E(page, "partType(fpgaSheet(), 'temp_if')");
+  const steps = [
+    ["set_clock_domain_crossing", { def: defName, crossing: true }],
+    ["set_synchronous_to", { def: defName, port: "temp_i2c", clock: "clk" }],
+  ];
+  for (const [name, args] of steps) {
+    await E(page, `applyOp('${name}', ${JSON.stringify(args)})`);
+    await saved(page);
+  }
+  await page.click("#cdcBtn");
+  await page.click('#cdcTabs [data-tab="crossings"]');
+  await page.selectOption("[data-crossing-show]", "all");
+  await page.click(ALERT_ROW);
+  const detail = `[data-open-crossing="${ALERT}"]`;
+  assert.match(
+    await page.locator(detail).innerText(),
+    /Synchronized to: .*, out on temp_i2c/,
+  );
+  const drawing = page.locator(`${detail} svg`);
+  assert.match(await drawing.textContent(), /temp_i2c/);
+  assert.equal(await drawing.locator(".cdc-inside-arrow").count(), 1);
+  await page.click(ROW);
+  assert.equal(
+    await page
+      .locator(`[data-open-crossing="${RESET}"] .cdc-inside-arrow`)
+      .count(),
+    0,
+    "the reset tree shows where a reset goes",
+  );
+  await page.click("#cdcClose");
 });

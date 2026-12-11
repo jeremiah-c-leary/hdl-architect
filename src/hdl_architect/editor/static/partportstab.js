@@ -241,13 +241,22 @@ function tableRow(defName, group, row) {
  * 2026-12-06: moved here from the port's right-click menu); any other port
  * its @SynchronousTo (2026-12-10). "(asynchronous)" is no clock.
  */
+/**
+ * An asynchronous port says how its part copes; not on a ClockDomainCrossing
+ * part, which says it once for itself (the user, 2026-12-11).
+ */
+function saysMitigationHere(defName, port) {
+  if (synchronous.isCrossing(defName)) return false;
+  return synchronous.isAsynchronous(port);
+}
+
 function synchronousToCell(defName, row) {
   const cell = dom.element("td", "pa-sampled-by");
   if (nets.pairable(row.port)) {
     cell.append(...sampledBy(defName, row));
   } else if (synchronous.needsClock(row.port)) {
     cell.append(portClockSelect(defName, row));
-    if (synchronous.isAsynchronous(row.port))
+    if (saysMitigationHere(defName, row.port))
       cell.append(portMitigation.mitigationFields(defName, row.port));
   } else if (isDataNotInHdl(row.port)) {
     cell.append(dom.element("span", "hint-s", NOT_IN_HDL));

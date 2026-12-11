@@ -513,7 +513,7 @@ enum def for the kind.
 
 | JSON | SysML |
 |---|---|
-| library `attributeDefs[]`: `{name: "CdcMitigation", enumeratedValues: [synchronizer, oversampled, handshake, fifo, other]}` | `enum def CdcMitigation { enum synchronizer; ... enum other; }` |
+| library `attributeDefs[]`: `{name: "CdcMitigation", enumeratedValues: [synchronizer, handshake, fifo, other]}` (`oversampled` dropped 2026-12-11: a UART pin is synchronized before it is oversampled) | `enum def CdcMitigation { enum synchronizer; ... enum other; }` |
 | `metadataDefs[]` Asynchronous: `attributes: [mitigation : CdcMitigation [0..1], reason : String [0..1]]` | `metadata def Asynchronous { attribute mitigation : CdcMitigation[0..1]; attribute reason : String[0..1]; }` |
 | port `metadata[]`: `{type: "Asynchronous", values: {mitigation: {expr: "CdcMitigation::synchronizer"}, reason: "..."}}` | `@Asynchronous { mitigation = CdcMitigation::synchronizer; reason = "..."; }` |
 

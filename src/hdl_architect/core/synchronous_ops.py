@@ -227,7 +227,7 @@ def clear_metadata(usage: dict, names: tuple[str, ...]) -> None:
 # `@Asynchronous { mitigation = CdcMitigation::synchronizer; reason = "..."; }`.
 
 CDC_MITIGATION = "CdcMitigation"
-MITIGATIONS = ("synchronizer", "oversampled", "handshake", "fifo", "other")
+MITIGATIONS = ("synchronizer", "handshake", "fifo", "other")
 
 
 def set_port_mitigation(
@@ -241,6 +241,12 @@ def set_port_mitigation(
     port `port`: a CdcMitigation literal (None: it does not say) and, if
     given, why ("" removes it)."""
     file, _, owner = model.part_def(def_name)
+    if is_crossing_part(model, def_name):
+        raise OpError(
+            "crossing_part",
+            f"{def_name} is a ClockDomainCrossing part: it says how it copes "
+            "with crossings in its description, not on its ports.",
+        )
     usage = port_usage(owner, def_name, port)
     applied = asynchronous_metadata(usage, def_name, port)
     check_mitigation(mitigation)
@@ -253,6 +259,17 @@ def set_port_mitigation(
         set_or_drop(values, "reason", reason.strip())
     set_or_drop(applied, "values", values)
     return Result({file})
+
+
+def is_crossing_part(model: Model, def_name: str, depth: int = 0) -> bool:
+    """It specializes ClockDomainCrossing, directly or through others."""
+    if short(def_name) == CLOCK_DOMAIN_CROSSING:
+        return True
+    if depth > 12 or short(def_name) not in model.part_defs:
+        return False
+    _, _, owner = model.part_def(short(def_name))
+    generals = owner.get("specializes", [])
+    return any(is_crossing_part(model, general, depth + 1) for general in generals)
 
 
 def asynchronous_metadata(usage: dict, def_name: str, port: str) -> dict:
@@ -332,8 +349,30 @@ CLOCK_DOMAIN_CROSSING = "ClockDomainCrossing"
 def set_clock_domain_crossing(model: Model, def_name: str, is_crossing: bool) -> Result:
     """Say a part def crosses clock domains on purpose (the user, 2026-12-10):
     `part def RSTSYNC :> Rtl, ClockDomainCrossing`. Which ports cross is
-    what their clocks already say."""
-    return set_role(model, def_name, CLOCK_DOMAIN_CROSSING, is_crossing)
+    what their clocks already say. The part now says how it copes, with its
+    description, so its ports' mitigations go (the user, 2026-12-11: one
+    place); a note names each."""
+    result = set_role(model, def_name, CLOCK_DOMAIN_CROSSING, is_crossing)
+    if not is_crossing:
+        return result
+    _, _, owner = model.part_def(def_name)
+    for usage in owner.get("ports", []):
+        if drop_mitigation(usage):
+            result.notes.append(
+                f"{def_name}.{ident(usage)}: its CDC mitigation is removed; "
+                "the part (a ClockDomainCrossing part) says how, in its description."
+            )
+    return result
+
+
+def drop_mitigation(usage: dict) -> bool:
+    """Take the mitigation and reason out of its @Asynchronous: True if it had any."""
+    for applied in usage.get("metadata", []):
+        if short(applied["type"]) != ASYNCHRONOUS or not applied.get("values"):
+            continue
+        applied.pop("values")
+        return True
+    return False
 
 
 def fit_to_type(usage: dict) -> None:

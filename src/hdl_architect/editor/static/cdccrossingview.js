@@ -15,6 +15,16 @@
 // Data in red, the launch clock in blue, the capture clock in green. A
 // ClockDomainCrossing part is marked ▣. Inputs on a box's left, outputs on
 // its right.
+//
+// A crossing into a CDC part's asynchronous data port (a 2DFF) also draws
+// what it synchronizes to: its clock, its outputs and the parts that read
+// them, the dashed arrow from the input to its outputs (the user,
+// 2026-12-11; not for a reset synchronizer: the reset tree shows that).
+//
+// A crossing inside a ClockDomainCrossing part (the user, 2026-12-11) draws
+// the clocks' sources, the parts that feed its inputs, the part itself and
+// the parts that read its outputs, left to right; inside the part a dashed
+// arrow runs from its inputs to its outputs: the crossing itself.
 import * as svg from "./svg.js";
 import * as synchronous from "./synchronous.js";
 import * as model from "./model.js";
@@ -28,6 +38,18 @@ const GAP = 56;
 const CHARACTER = 7;
 /** How far before its target each kind of line turns. */
 const TURN_BEFORE = { data: 14, captureClock: 26, launchClock: 38 };
+/** Room inside a CDC part's box for the dashed arrow. */
+const INSIDE_ROOM = 90;
+/**
+ * A crossing inside a part: each clock runs in its own lane below the
+ * parts, so it does not cross their boxes; how far below, and how far past
+ * its source it turns down.
+ */
+const CLOCK_LANES = {
+  launchClock: { below: 12, stub: 10 },
+  captureClock: { below: 26, stub: 20 },
+};
+const LANE_ROOM = 34;
 const COLORS = {
   data: "#d62728",
   launchClock: "#1f77b4",
@@ -38,25 +60,58 @@ const COLORS = {
 
 /** The drawing of `crossing` in FPGA `top`: an <svg>. */
 export function crossingDrawing(top, crossing) {
-  const tree = boxTree(top, crossing);
-  measure(tree.root);
-  tree.root.height += pinLaneHeight(tree.pins);
-  tree.margin = pinMargin(tree.pins);
-  place(tree.root, { x: tree.margin, y: 10 });
+  const tree = placedTree(top, crossing);
   const drawing = svg.el("svg", { class: "cdc-drawing" });
   const size = drawingSize(tree);
   drawing.setAttribute("width", size.width);
   drawing.setAttribute("height", size.height);
   drawBox(drawing, tree.root);
-  for (const line of linesOf(tree, crossing)) drawLine(drawing, line, size);
+  for (const line of linesFor(tree, crossing)) drawLine(drawing, line, size);
+  if (arrowPartOf(crossing)) drawInsideArrow(drawing, tree, crossing);
   return drawing;
+}
+
+/** The boxes, measured and placed; below the parts the clock lanes (inside) and the pins' lane. */
+function placedTree(top, crossing) {
+  const tree = boxTree(top, stepsFor(crossing));
+  const arrowPart = arrowPartOf(crossing);
+  if (arrowPart) boxAt(tree.root, arrowPart).inside = true;
+  measure(tree.root);
+  tree.lanesAt = tree.root.height;
+  if (arrowPart) tree.root.height += LANE_ROOM;
+  tree.root.height += pinLaneHeight(tree.pins);
+  tree.margin = pinMargin(tree.pins);
+  place(tree.root, { x: tree.margin, y: 10 });
+  return tree;
+}
+
+function stepsFor(crossing) {
+  if (crossing.inside) return insideSteps(crossing);
+  if (crossing.synchronized) return synchronizedSteps(crossing);
+  return stepsOf(crossing);
+}
+
+/** The part with the dashed arrow inside: its chain; none for a plain crossing. */
+function arrowPartOf(crossing) {
+  if (crossing.inside) return crossing.launch.chain;
+  if (crossing.synchronized) return crossing.capture.chain;
+  return null;
+}
+
+function linesFor(tree, crossing) {
+  const laneTop = tree.root.y + tree.lanesAt;
+  if (crossing.inside) return withLanes(insideLines(tree, crossing), laneTop);
+  const lines = linesOf(tree, crossing);
+  if (!crossing.synchronized) return lines;
+  const more = synchronizedLines(tree, crossing);
+  return withLanes([...lines, ...more], laneTop);
 }
 
 /**
  * The boxes: {root, leaves, pins}. Each leaf part's box keeps the ports it
  * draws ({name, side, role}); `pins` the FPGA's pins it draws.
  */
-function boxTree(top, crossing) {
+function boxTree(top, steps) {
   const root = {
     name: top,
     defName: top,
@@ -65,7 +120,7 @@ function boxTree(top, crossing) {
     isLeaf: false,
   };
   const tree = { root, pins: [] };
-  for (const step of stepsOf(crossing)) addStep(tree, step);
+  for (const step of steps) addStep(tree, step);
   return tree;
 }
 
@@ -186,7 +241,8 @@ function measure(box) {
 
 function measureLeaf(box) {
   const rows = Math.max(sideCount(box, "left"), sideCount(box, "right"), 1);
-  box.width = Math.max(LEAF_WIDTH, titleWidth(box), portsWidth(box));
+  const room = box.inside ? INSIDE_ROOM : 0;
+  box.width = Math.max(LEAF_WIDTH, titleWidth(box), portsWidth(box) + room);
   box.height = LEAF_HEAD + rows * PORT_STEP + 6;
 }
 
@@ -281,11 +337,23 @@ function drawPortNames(drawing, box) {
   }
 }
 
+/**
+ * Its place on its side: data ports first, clock ports at the bottom (the
+ * user, 2026-12-11), so clock lines from the lanes below do not cross data.
+ */
 function portPoint(box, port) {
   const onSide = box.ports.filter((each) => each.side === port.side);
-  const row = onSide.indexOf(port);
+  const ordered = [
+    ...onSide.filter((each) => !isClockPort(each)),
+    ...onSide.filter(isClockPort),
+  ];
+  const row = ordered.indexOf(port);
   const x = port.side === "right" ? box.x + box.width : box.x;
   return { x, y: box.y + LEAF_HEAD + row * PORT_STEP + PORT_STEP / 2 };
+}
+
+function isClockPort(port) {
+  return port.roles.some((role) => role.includes("Clock"));
 }
 
 /** The pins' lines run in a lane below the parts, one row each. */
@@ -344,8 +412,10 @@ function pointsByRole(tree) {
 function drawLine(drawing, line, size) {
   const from = outward(line.from);
   const target = outward(line.target);
-  const turn = target.x - TURN_BEFORE[line.kind];
-  const path = routeOf(from, { ...target, turn }, size);
+  const turn = turnOf(line, target);
+  const path = line.lane
+    ? laneRoute(from, { ...target, turn }, line.lane)
+    : routeOf(from, { ...target, turn }, size);
   svg.el(
     "path",
     {
@@ -357,6 +427,17 @@ function drawLine(drawing, line, size) {
   );
   for (const end of [line.from, line.target])
     if (end.pin) drawPin(drawing, end);
+}
+
+/**
+ * Where a line turns towards its target: just before it; a lane's line into
+ * a port on a box's right comes back to it from the right, close in, clear
+ * of the lines turning for the next box.
+ */
+function turnOf(line, target) {
+  const before = TURN_BEFORE[line.kind];
+  const fromRight = line.lane && target.side === "right";
+  return fromRight ? target.x + before / 2 : target.x - before;
 }
 
 /** A pin's line starts outside the FPGA's box, where its name is. */
@@ -396,4 +477,228 @@ function routeOf(from, target, size) {
   }
   const below = size.height - 20;
   return `M${startX},${from.y} H${startX + 14} V${below} H${endX - 14} V${target.y} H${endX}`;
+}
+
+// ------------------------------------------------------------------ a crossing inside a part
+
+/**
+ * What to draw for a crossing inside a CDC part, in drawing order (the
+ * boxes go left to right as they are first named): the clocks' sources,
+ * the parts that feed its inputs, the part, the parts that read its outputs.
+ */
+function insideSteps(crossing) {
+  const inside = crossing.inside;
+  const steps = [];
+  for (const [end, role] of [
+    [crossing.launch, "launchClock"],
+    [crossing.capture, "captureClock"],
+  ]) {
+    const source = clockSourceStep(end, role);
+    if (source) steps.push(source);
+  }
+  const launch = crossing.launch;
+  inside.feeds.forEach((link, index) =>
+    steps.push(...peerSteps(link.end, { role: "feed", index, launch })),
+  );
+  steps.push(...cdcPartSteps(crossing));
+  steps.push(...readSteps(inside.reads, crossing.capture));
+  return steps;
+}
+
+/** Each end that reads the part's outputs, with its clock port when on `clockEnd`'s clock. */
+function readSteps(reads, clockEnd) {
+  return reads.flatMap((link, index) =>
+    peerSteps(link.end, { role: "read", index, clockEnd }),
+  );
+}
+
+/**
+ * A part (or pin) wired to the CDC part: its port, and its clock port when
+ * its clock is the one on that side ("feed": launch, "read": capture).
+ */
+function peerSteps(end, spec) {
+  const side = spec.role === "feed" ? "right" : "left";
+  const step = dataStep(end, side);
+  const steps = [{ ...step, role: `${spec.role}-${spec.index}` }];
+  const sideEnd = spec.role === "feed" ? spec.launch : spec.clockEnd;
+  if (!isOnClockOf(end, sideEnd)) return steps;
+  const clock = clockInputStep(end, `${spec.role}-${spec.index}-clock`);
+  if (clock) steps.push(clock);
+  return steps;
+}
+
+function isOnClockOf(end, sideEnd) {
+  if (end.clock.kind !== "sync" || sideEnd.clock.kind !== "sync") return false;
+  return end.clock.path === sideEnd.clock.path;
+}
+
+/**
+ * The CDC part: the launch side on the left (its clock port, then its
+ * inputs), the capture side on the right (its clock port, then its
+ * outputs; the user, 2026-12-11).
+ */
+function cdcPartSteps(crossing) {
+  const chain = crossing.launch.chain;
+  const inside = crossing.inside;
+  const launchClock = crossing.launch.port.name;
+  const captureClock = crossing.capture.port.name;
+  return [
+    partStep(chain, [launchClock, "left"], "cdc-launchClock"),
+    ...inside.inputs.map((port) =>
+      partStep(chain, [port, "left"], `in-${port}`),
+    ),
+    partStep(chain, [captureClock, "right"], "cdc-captureClock"),
+    ...inside.outputs.map((port) =>
+      partStep(chain, [port, "right"], `out-${port}`),
+    ),
+  ];
+}
+
+/** `place`: [port name, side]. */
+function partStep(chain, place, role) {
+  const [port, side] = place;
+  return { chain, port, side, role };
+}
+
+/** Data from each feed and to each read; each clock to the CDC part and its side's parts. */
+function insideLines(tree, crossing) {
+  const points = pointsByRole(tree);
+  const inside = crossing.inside;
+  const lines = [
+    ...dataLines(points, inside),
+    ...clockLines(points, "launchClock", rolesOf(inside.feeds, "feed")),
+    ...clockLines(points, "captureClock", rolesOf(inside.reads, "read")),
+  ];
+  return lines.filter((line) => line.from && line.target);
+}
+
+function dataLines(points, inside) {
+  const feeds = inside.feeds.map((link, index) => ({
+    from: points[`feed-${index}`],
+    target: points[`in-${link.port}`],
+    kind: "data",
+  }));
+  const reads = inside.reads.map((link, index) => ({
+    from: points[`out-${link.port}`],
+    target: points[`read-${index}`],
+    kind: "data",
+  }));
+  return [...feeds, ...reads];
+}
+
+function rolesOf(links, role) {
+  return links.map((link, index) => `${role}-${index}-clock-to`);
+}
+
+function clockLines(points, kind, targetRoles) {
+  const from = points[`${kind}-from`];
+  const targets = [`cdc-${kind}`, ...targetRoles];
+  return targets.map((role) => ({ from, target: points[role], kind }));
+}
+
+/** Dashed, inside the CDC part: from its inputs to its outputs. */
+function drawInsideArrow(drawing, tree, crossing) {
+  const points = pointsByRole(tree);
+  const box = boxAt(tree.root, arrowPartOf(crossing));
+  const ends = arrowEnds(crossing);
+  const ins = ends.inputs.map((role) => points[role]);
+  const outs = ends.outputs.map((port) => points[`out-${port}`]);
+  const span = arrowSpan(box);
+  const heights = [...ins, ...outs].map((point) => point.y);
+  const parts = [
+    ...ins.map((point) => `M${span.start},${point.y} H${span.middle}`),
+    `M${span.middle},${Math.min(...heights)} V${Math.max(...heights)}`,
+    ...outs.map((point) => `M${span.middle},${point.y} H${span.end}`),
+  ];
+  const attributes = { d: parts.join(" "), class: "cdc-inside-arrow" };
+  svg.el("path", { ...attributes, stroke: COLORS.data }, drawing);
+  for (const point of outs) drawArrowHead(drawing, { x: span.end, y: point.y });
+}
+
+/** {inputs: point roles, outputs: port names} of the dashed arrow. */
+function arrowEnds(crossing) {
+  if (crossing.inside) {
+    const inputs = crossing.inside.inputs.map((port) => `in-${port}`);
+    return { inputs, outputs: crossing.inside.outputs };
+  }
+  return { inputs: ["data-left"], outputs: crossing.synchronized.outputs };
+}
+
+/** Between the box's port names: {start, middle, end}. */
+function arrowSpan(box) {
+  const longest = (side) =>
+    Math.max(
+      0,
+      ...box.ports
+        .filter((port) => port.side === side)
+        .map((port) => port.name.length),
+    );
+  const start = box.x + 14 + longest("left") * CHARACTER;
+  const end = box.x + box.width - 14 - longest("right") * CHARACTER;
+  return { start, middle: (start + end) / 2, end };
+}
+
+function drawArrowHead(drawing, point) {
+  const corners = [
+    `${point.x},${point.y}`,
+    `${point.x - 7},${point.y - 4}`,
+    `${point.x - 7},${point.y + 4}`,
+  ];
+  svg.el(
+    "polygon",
+    { points: corners.join(" "), fill: COLORS.data, class: "cdc-inside-head" },
+    drawing,
+  );
+}
+
+/** The clock lines get their lane: {y, stub}, below the parts (from `laneTop`). */
+function withLanes(lines, laneTop) {
+  return lines.map((line) => {
+    const lane = CLOCK_LANES[line.kind];
+    if (!lane) return line;
+    return { ...line, lane: { y: laneTop + lane.below, stub: lane.stub } };
+  });
+}
+
+/** Out of its source, down to its lane, across, and up just before its target. */
+function laneRoute(from, target, lane) {
+  const down = from.x + lane.stub;
+  return `M${from.x},${from.y} H${down} V${lane.y} H${target.turn} V${target.y} H${target.x}`;
+}
+
+// ------------------------------------------------------------------ what a synchronizer feeds
+
+/**
+ * A crossing into a synchronizer: its clock's source first (on the left),
+ * the crossing as ever, then the synchronizer's clock port and outputs and
+ * the parts that read them.
+ */
+function synchronizedSteps(crossing) {
+  const synchronized = crossing.synchronized;
+  const chain = crossing.capture.chain;
+  const source = clockSourceStep(synchronized.clock, "captureClock");
+  const clockPort = synchronized.clock.port.name;
+  return [
+    ...(source ? [source] : []),
+    ...stepsOf(crossing),
+    partStep(chain, [clockPort, "left"], "cdc-captureClock"),
+    ...synchronized.outputs.map((port) =>
+      partStep(chain, [port, "right"], `out-${port}`),
+    ),
+    ...readSteps(synchronized.reads, synchronized.clock),
+  ];
+}
+
+/** Its outputs to their readers; its clock to it and to them. */
+function synchronizedLines(tree, crossing) {
+  const points = pointsByRole(tree);
+  const synchronized = crossing.synchronized;
+  const reads = synchronized.reads.map((link, index) => ({
+    from: points[`out-${link.port}`],
+    target: points[`read-${index}`],
+    kind: "data",
+  }));
+  const roles = rolesOf(synchronized.reads, "read");
+  const clocksDrawn = clockLines(points, "captureClock", roles);
+  return [...reads, ...clocksDrawn].filter((line) => line.from && line.target);
 }

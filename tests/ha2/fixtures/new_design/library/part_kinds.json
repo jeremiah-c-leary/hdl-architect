@@ -62,7 +62,7 @@
       },
       {
         "name": "ClockDomainCrossing",
-        "doc": "Not a kind: what a clock domain crossing part does, whatever its kind (`part def RstSync :> Rtl, ClockDomainCrossing`): it crosses clock domains on purpose (a synchronizer, an asynchronous FIFO, a handshake). Which ports cross is what their clocks say (SynchronousTo, Asynchronous, a reset's clock_port); the CDC check accepts a crossing at such a part (the user, 2026-12-10).",
+        "doc": "Not a kind: what a clock domain crossing part does, whatever its kind (`part def RstSync :> Rtl, ClockDomainCrossing`): it crosses clock domains on purpose (a synchronizer, an asynchronous FIFO, a handshake). Which ports cross is what their clocks say (SynchronousTo, Asynchronous, a reset's clock_port); the CDC check shows this as a claim only: the architect still reviews every crossing (the user, 2026-12-11). A part whose ports use two clocks gets a crossing inside it, one per pair of its clocks.",
         "isAbstract": true
       }
     ]
