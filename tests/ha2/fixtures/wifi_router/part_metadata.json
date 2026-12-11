@@ -8,6 +8,20 @@
         "name": "ScalarValues::*"
       }
     ],
+    "attributeDefs": [
+      {
+        "name": "ClockGroup",
+        "doc": "Clocks of the FPGA the architect says are synchronous to each other (the user, 2026-12-10, the CDC window): an attribute usage of the FPGA's part def, its doc the justification (why they are synchronous: one source, integer ratios, ...). A clock is in one group at most; every clock is in one.",
+        "attributes": [
+          {
+            "name": "clocks",
+            "type": "String",
+            "multiplicity": "0..*",
+            "doc": "Each clock in the group: a path from the FPGA, a clock pin (ps_ref_clk) or a part's clock output (PS.sys_clk_100mhz)."
+          }
+        ]
+      }
+    ],
     "metadataDefs": [
       {
         "name": "Datasheet",

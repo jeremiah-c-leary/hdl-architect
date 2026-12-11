@@ -552,12 +552,13 @@ def rename_port(model: Model, def_name: str, old: str, new: str) -> Result:
     file, _, owner, usage = _port(model, def_name, old)
     if new == old:
         return Result([])
+    from hdl_architect.core.clock_group_ops import follow_port_rename
     from hdl_architect.core.synchronous_ops import rename_clock
 
     _check_name(owner, new)
     usage["shortName" if "shortName" in usage else "name"] = new
     rename_clock(owner, old, new)  # its ports' @SynchronousTo follow
-    changed = {file}
+    changed = {file} | follow_port_rename(model, def_name, old, new)
     for fid, d, part in _sheets_using(model, def_name):
         for wires in _wire_lists(d):
             for w in wires:
@@ -596,13 +597,15 @@ def _rename_in_flows(owner: dict, old: str, new: str) -> None:
 def delete_port(model: Model, def_name: str, port: str) -> Result:
     """Delete a port, every wire to it (on each sheet that uses the def and on
     its own sheet), and any clock pairing that names it."""
+    from hdl_architect.core.clock_group_ops import forget_port
     from hdl_architect.core.synchronous_ops import forget_clock
 
     file, _, owner, usage = _port(model, def_name, port)
     owner["ports"].remove(usage)
     if not owner["ports"]:
         del owner["ports"]
-    changed, removed, notes = {file}, 0, []
+    changed, notes = forget_port(model, def_name, port)  # its clock groups
+    changed, removed = changed | {file}, 0
     places = [
         (fid, d, {f"{part}.{port}"}) for fid, d, part in _sheets_using(model, def_name)
     ]
@@ -859,6 +862,9 @@ def rename_part(model: Model, sheet_name: str, old: str, new: str) -> Result:
     if new == old:
         return Result([])
     _check_part_name(sheet, new)
+    from hdl_architect.core.clock_group_ops import follow_part_rename
+
+    changed = {file} | follow_part_rename(model, sheet_name, old, new)
     part["name"] = new
     for wires in _wire_lists(sheet):
         for w in wires:
@@ -867,13 +873,17 @@ def rename_part(model: Model, sheet_name: str, old: str, new: str) -> Result:
         a["from"], a["to"] = _rename_ref(a["from"], old, new), _rename_ref(
             a["to"], old, new
         )
-    return Result({file})
+    return Result(changed)
 
 
 def delete_part(model: Model, sheet_name: str, name: str) -> Result:
     """Delete a part and every wire and allocation on its sheet that refers to it."""
+    from hdl_architect.core.clock_group_ops import forget_part
+
     file, _, sheet = model.part_def(sheet_name)
-    sheet["parts"].remove(_part(sheet, name))
+    part = _part(sheet, name)
+    changed, notes = forget_part(model, sheet_name, name)  # its clock groups
+    sheet["parts"].remove(part)
     hit = lambda e: e == name or e.startswith(name + ".")  # noqa: E731
     removed = 0
     for k in ("connections", "bindings"):
@@ -888,8 +898,9 @@ def delete_part(model: Model, sheet_name: str, name: str) -> Result:
     for k in ("connections", "bindings", "allocations", "parts"):
         if k in sheet and not sheet[k]:
             del sheet[k]
-    notes = [f"Removed {removed} wire(s) to {name}."] if removed else []
-    return Result({file}, notes)
+    if removed:
+        notes.insert(0, f"Removed {removed} wire(s) to {name}.")
+    return Result(changed | {file}, notes)
 
 
 def rename_def(model: Model, old: str, new: str) -> Result:
@@ -1576,6 +1587,7 @@ def operations() -> dict:
     from hdl_architect.core.interface_ops import INTERFACE_OPERATIONS
     from hdl_architect.core.ip_ops import IP_OPERATIONS
     from hdl_architect.core.synchronous_ops import SYNCHRONOUS_OPERATIONS
+    from hdl_architect.core.clock_group_ops import CLOCK_GROUP_OPERATIONS
 
     return {
         **OPERATIONS,
@@ -1590,6 +1602,7 @@ def operations() -> dict:
         **IP_OPERATIONS,
         **DEFINITION_OPERATIONS,
         **SYNCHRONOUS_OPERATIONS,
+        **CLOCK_GROUP_OPERATIONS,
     }
 
 

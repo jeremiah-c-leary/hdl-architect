@@ -44,6 +44,8 @@ import * as actionsWindow from "./actionswindow.js";
 import * as actionProperties from "./actionproperties.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as packageWindow from "./packagewindow.js";
+import * as cdcWindow from "./cdcwindow.js";
+import * as cdcClocks from "./cdcclocks.js";
 import * as portItems from "./portitems.js";
 import * as interfaceItems from "./interfaceitems.js";
 import * as sequenceView from "./sequenceview.js";
@@ -103,6 +105,8 @@ window.ha2 = Object.assign(
   actionProperties,
   partActionsWindow,
   packageWindow,
+  cdcWindow,
+  cdcClocks,
   portItems,
   interfaceItems,
   sequenceView,

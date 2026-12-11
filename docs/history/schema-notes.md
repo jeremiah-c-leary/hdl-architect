@@ -456,3 +456,24 @@ def PS { port sys_rst : ResetOut { attribute :>> active = ActiveLevel::low;
 the EnumerationUsages `high` and `low`; the port's `active` redefines the
 `active` typed by `ActiveLevel`; its value is a FeatureReferenceExpression
 whose referent is that `low` literal itself.
+
+## Clock groups: no new construct (2026-12-11)
+
+The CDC window's clock groups (the user, 2026-12-10) use what the schema
+has: an attribute usage of the FPGA's part def, typed by the library's
+`attribute def ClockGroup` (in `PartMetadata`), its doc the justification,
+its `clocks` (a String list, `[0..*]`) the paths of its clocks from the FPGA.
+
+| JSON | SysML |
+|---|---|
+| part def `attributes[]`: `{name, type: "ClockGroup", doc, redefines: {clocks: [..]}}` | `attribute ps_clocks : ClockGroup { doc /* why */ attribute :>> clocks = ("ps_ref_clk", "PS.sys_clk_100mhz"); }` |
+| a group with no clocks yet | `attribute ps_clocks : ClockGroup;` (a SysML list has one item at least, so no value) |
+
+SysON check (2026-12-11, project `clockgroup-check`, SysON v2026.11, deleted
+afterwards), inserted as text in the form `ha gen sysml` writes and read
+back with AQL: `ClockGroup` is an AttributeDefinition with an AttributeUsage
+`clocks`; `ps_clocks` is an AttributeUsage typed by `ClockGroup` with its
+Documentation; its `clocks` is an AttributeUsage redefining
+`ClockGroup::clocks`, its value nested "," OperatorExpressions over the three
+LiteralStrings. (Written without the `attribute` keyword, `:>> clocks` is a
+ReferenceUsage instead, also valid.) An empty group loads too.
