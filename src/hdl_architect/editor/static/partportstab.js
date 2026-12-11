@@ -26,6 +26,10 @@
 // synchronous to, or "(asynchronous)". A port with none chosen is a problem
 // (synchronous.js). A reset or SYSREF port chooses its clock_port, as before.
 // A group of clocks has no Synchronous to column.
+// Derived from (the user, 2026-12-10: its own column, not Synchronous to):
+// a clock output of a leaf part def chooses its clock arc, one of the part
+// def's clock inputs or "Source clock"; a ⚠ until the architect says
+// (synchronous.js).
 //
 // What a port carries is on the Port defs tab. Change… picks its port def
 // from a short list to narrow by typing (portdefchooser.js): this part's
@@ -75,20 +79,22 @@ function portProblems(defName, port) {
   if (clockProblem) problems.push(clockProblem);
   const resetProblem = synchronous.resetProblem(defName, port);
   if (resetProblem) problems.push(resetProblem);
+  const arcProblem = synchronous.arcProblem(defName, port);
+  if (arcProblem) problems.push(arcProblem);
   return problems;
 }
 
 // ------------------------------------------------------------------ groups by port def
 
 /**
- * The ports by port def: {type, settings, synchronous, rows}, in the order
+ * The ports by port def: {type, settings, synchronous, arcs, rows}, in the order
  * each port def first appears; the ports with no port def yet first.
  */
 export function portGroups(defName) {
   const groups = new Map();
   for (const row of portRows(defName)) groupOf(groups, row).rows.push(row);
   const all = [...groups.values()];
-  for (const group of all) group.synchronous = hasSynchronousTo(group);
+  for (const group of all) markColumns(defName, group);
   return [
     ...all.filter((group) => !group.type),
     ...all.filter((group) => group.type),
@@ -110,6 +116,14 @@ function settingsOf(port) {
   return interfaces
     .settingsOf(port.type)
     .filter((setting) => setting.name !== CLOCK_PORT);
+}
+
+/** Which of Synchronous to and Derived from the group shows. */
+function markColumns(defName, group) {
+  group.synchronous = hasSynchronousTo(group);
+  group.arcs = group.rows.some((row) =>
+    synchronous.needsArc(defName, row.port),
+  );
 }
 
 /** Not a group of clocks: some port has a clock to choose. */
@@ -177,6 +191,7 @@ function headingRow(group) {
     made.append(cell);
   }
   if (group.synchronous) made.append(dom.element("th", "", "Synchronous to"));
+  if (group.arcs) made.append(dom.element("th", "", "Derived from"));
   made.append(dom.element("th", "", ""));
   return made;
 }
@@ -198,6 +213,7 @@ function tableRow(defName, group, row) {
   for (const setting of group.settings)
     made.append(settingCells.settingCell(defName, row.port, setting));
   if (group.synchronous) made.append(synchronousToCell(defName, row));
+  if (group.arcs) made.append(derivedFromCell(defName, row));
   made.append(buttonsCell(defName, row));
   return made;
 }
@@ -217,6 +233,31 @@ function synchronousToCell(defName, row) {
     cell.append(portClockSelect(defName, row));
   }
   return cell;
+}
+
+// ------------------------------------------------------------------ Derived from
+
+function derivedFromCell(defName, row) {
+  const cell = dom.element("td", "pa-derived-from");
+  if (synchronous.needsArc(defName, row.port))
+    cell.append(arcSelect(defName, row));
+  return cell;
+}
+
+/** A clock output's arc: "— choose —" until the architect decides. */
+function arcSelect(defName, row) {
+  const select = dom.element("select");
+  select.dataset.clockArc = row.name;
+  const choice = synchronous.arcChoiceOf(defName, row.port);
+  if (!choice) select.append(new Option("— choose —", ""));
+  for (const input of synchronous.clockInputNames(defName))
+    select.append(new Option(input, input));
+  const source = synchronous.SOURCE_CHOICE;
+  select.append(new Option(source, source));
+  select.value = choice;
+  select.onchange = () =>
+    synchronous.setClockArc(defName, row.name, select.value);
+  return select;
 }
 
 /** A port's clock: "— choose —" until one is chosen. */

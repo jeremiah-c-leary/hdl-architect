@@ -12,6 +12,16 @@
 // A part def that crosses clock domains on purpose says so with a role
 // (the user, 2026-12-10), like Crossbar: `part def RstSync :> Rtl,
 // ClockDomainCrossing`. Which ports cross is what their clocks say.
+//
+// Clock arcs (the user, 2026-12-10): every clock output of a leaf part def
+// says the clock input it is derived from, or that a clock starts there.
+//
+//   port clk_100 : ClockOut { @DerivedFrom { clock = "refclk"; } }
+//   port sys_clk : ClockOut { @ClockSource; }
+//
+// Neither is a problem: the architect must decide (nothing is chosen for
+// them). A sheet's (a container's) clock outputs need none: the wire inside
+// is the arc; nor do a board part's (HwPart): CDC is about the FPGA.
 import * as model from "./model.js";
 import * as nets from "./nets.js";
 import * as store from "./store.js";
@@ -92,6 +102,69 @@ export function choiceOf(defName, port) {
 export function setSynchronousTo(defName, port, choice) {
   const clock = choice === ASYNCHRONOUS_CHOICE ? null : choice;
   return store.applyOp("set_synchronous_to", { def: defName, port, clock });
+}
+
+// ------------------------------------------------------------------ clock arcs
+
+const DERIVED_FROM = "DerivedFrom";
+const CLOCK_SOURCE = "ClockSource";
+
+/** The list's value for a clock that starts here (@ClockSource); an input's is its name. */
+export const SOURCE_CHOICE = "Source clock";
+
+/** A ClockOut port (a ClockIn written `conjugated` counts too). */
+export function isClockOutput(port) {
+  const known = port.type && nets.GLOBAL_DEFS[model.typeKey(port)];
+  if (!known || known[0] !== "clock") return false;
+  const direction = known[1];
+  return port.conjugated ? direction === "in" : direction === "out";
+}
+
+/**
+ * A clock output of a leaf part def in the FPGA: the architect must say its
+ * arc. Not a sheet's (its wire inside is the arc), nor a board part's (an
+ * HwPart, outside the FPGA: its clocks come in at the FPGA's pins).
+ */
+export function needsArc(defName, port) {
+  if (!isClockOutput(port) || model.isSheet(defName)) return false;
+  return model.kindOf(defName) !== BOARD_KIND;
+}
+
+const BOARD_KIND = "HwPart";
+
+/** The part def's clock inputs, by name: what an output may derive from. */
+export function clockInputNames(defName) {
+  return nets
+    .clockPortsOf(defName)
+    .filter((clock) => !isClockOutput(clock))
+    .map((clock) => clock.name);
+}
+
+/** The input it is derived from; null if it names none. */
+export function derivedFrom(port) {
+  const found = appliedMetadata(port, DERIVED_FROM);
+  return found && found.values ? found.values.clock : null;
+}
+
+/** Its choice in the list: an input's name, SOURCE_CHOICE, or "" (not decided). */
+export function arcChoiceOf(defName, port) {
+  if (appliedMetadata(port, CLOCK_SOURCE)) return SOURCE_CHOICE;
+  const input = derivedFrom(port);
+  return clockInputNames(defName).includes(input) ? input : "";
+}
+
+/** What is wrong with its clock arc, or null. */
+export function arcProblem(defName, port) {
+  if (!needsArc(defName, port) || arcChoiceOf(defName, port)) return null;
+  const input = derivedFrom(port);
+  if (input) return `derived from ${input}, which is not a clock input`;
+  return "clock arc not defined: derived from which clock input, or a source clock?";
+}
+
+/** Make the clock output derived from `choice` (an input's name or SOURCE_CHOICE). */
+export function setClockArc(defName, port, choice) {
+  const source = choice === SOURCE_CHOICE ? null : choice;
+  return store.applyOp("set_clock_arc", { def: defName, port, source });
 }
 
 // ------------------------------------------------------------------ crossing

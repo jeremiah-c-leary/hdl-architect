@@ -16,6 +16,17 @@ other port with neither is unassigned: a problem HA 2 shows.
 A port added to a part def with exactly one clock port is made synchronous
 to it at once (a new part is born with a clock and a reset). Renaming a clock
 port updates its ports; deleting it leaves them unassigned.
+
+Clock arcs (the user, 2026-12-10, for the CDC window's clock groups): a
+clock output of a part def that makes clocks says the clock input it is
+derived from, or that a clock starts there:
+
+    port clk_100 : ClockOut { @DerivedFrom { clock = "refclk"; } }
+    port sys_clk : ClockOut { @ClockSource; }
+
+The architect must say one or the other for every clock output of a leaf
+part def (HA 2 shows a problem until then); nothing is chosen for them.
+Renaming a clock input updates its arcs; deleting it leaves them undecided.
 """
 
 from __future__ import annotations
@@ -33,6 +44,9 @@ from hdl_architect.core.ops import (
 SYNCHRONOUS_TO = "SynchronousTo"
 ASYNCHRONOUS = "Asynchronous"
 CLOCK_METADATA = (SYNCHRONOUS_TO, ASYNCHRONOUS)
+DERIVED_FROM = "DerivedFrom"
+CLOCK_SOURCE = "ClockSource"
+ARC_METADATA = (DERIVED_FROM, CLOCK_SOURCE)
 
 
 # ---------------------------------------------------------------- reading
@@ -62,6 +76,29 @@ def synchronous_to(usage: dict) -> str | None:
 
 def is_asynchronous(usage: dict) -> bool:
     return any(short(m["type"]) == ASYNCHRONOUS for m in usage.get("metadata", []))
+
+
+def is_clock_output(usage: dict) -> bool:
+    """A ClockOut port (a ClockIn written `conjugated` counts too)."""
+    category, direction = GLOBAL.get(short(usage.get("type")), ("", ""))
+    if category != "clock":
+        return False
+    if usage.get("conjugated"):
+        return direction == "in"
+    return direction == "out"
+
+
+def clock_inputs(owner: dict) -> list[dict]:
+    """The part def's clock inputs: what its clock outputs may derive from."""
+    return [usage for usage in clock_ports(owner) if not is_clock_output(usage)]
+
+
+def derived_from(usage: dict) -> str | None:
+    """The clock input a clock output is derived from; None if it names none."""
+    for applied in usage.get("metadata", []):
+        if short(applied["type"]) == DERIVED_FROM:
+            return applied.get("values", {}).get("clock")
+    return None
 
 
 # ---------------------------------------------------------------- the operation
@@ -128,6 +165,43 @@ def clear_clock(usage: dict) -> None:
         usage.pop("metadata", None)
 
 
+def set_clock_arc(model: Model, def_name: str, port: str, source: str | None) -> Result:
+    """Say what clock output `port` is derived from: clock input `source` of
+    the same part def (@DerivedFrom), or None: a clock starts here
+    (@ClockSource)."""
+    file, pkg, owner = model.part_def(def_name)
+    usage = port_usage(owner, def_name, port)
+    if not is_clock_output(usage):
+        raise OpError("not_a_clock_output", f"{def_name}.{port} is not a clock output.")
+    if source is not None and source not in names_of(clock_inputs(owner)):
+        raise OpError("not_a_clock", f"{def_name} has no clock input {source}.")
+    applied = arc_metadata(source)
+    from hdl_architect.core.interface_ops import ensure_metadata_import
+
+    ensure_metadata_import(model, pkg, short(applied["type"]))
+    usage["metadata"] = without(usage, ARC_METADATA) + [applied]
+    return Result({file})
+
+
+def arc_metadata(source: str | None) -> dict:
+    if source is None:
+        return {"type": CLOCK_SOURCE}
+    return {"type": DERIVED_FROM, "values": {"clock": source}}
+
+
+def without(usage: dict, names: tuple[str, ...]) -> list[dict]:
+    """Its metadata other than `names`."""
+    return [m for m in usage.get("metadata", []) if short(m["type"]) not in names]
+
+
+def clear_metadata(usage: dict, names: tuple[str, ...]) -> None:
+    kept = without(usage, names)
+    if kept:
+        usage["metadata"] = kept
+    else:
+        usage.pop("metadata", None)
+
+
 # ---------------------------------------------------------------- with other edits
 
 
@@ -149,12 +223,15 @@ def has_metadata_def(model: Model, name: str) -> bool:
 
 
 def rename_clock(owner: dict, old: str, new: str) -> None:
-    """A clock port renamed: its ports follow."""
+    """A clock port renamed: its ports and its clock arcs follow."""
     for usage in owner.get("ports", []):
         for applied in usage.get("metadata", []):
             values = applied.get("values", {})
-            if short(applied["type"]) == SYNCHRONOUS_TO and values.get("clock") == old:
+            if short(applied["type"]) in NAMES_A_CLOCK and values.get("clock") == old:
                 values["clock"] = new
+
+
+NAMES_A_CLOCK = (SYNCHRONOUS_TO, DERIVED_FROM)
 
 
 def forget_clock(owner: dict, clock: str) -> list[str]:
@@ -164,6 +241,9 @@ def forget_clock(owner: dict, clock: str) -> list[str]:
         if synchronous_to(usage) == clock:
             clear_clock(usage)
             notes.append(f"{ident(usage)} is no longer synchronous to a clock.")
+        if derived_from(usage) == clock:
+            clear_metadata(usage, ARC_METADATA)
+            notes.append(f"{ident(usage)}: its clock arc is no longer defined.")
     return notes
 
 
@@ -178,9 +258,12 @@ def set_clock_domain_crossing(model: Model, def_name: str, is_crossing: bool) ->
 
 
 def fit_to_type(usage: dict) -> None:
-    """A port now typed as a clock, reset or SYSREF needs no clock metadata."""
+    """A port now typed as a clock, reset or SYSREF needs no clock metadata;
+    only a clock output has a clock arc."""
     if not needs_clock(usage):
         clear_clock(usage)
+    if not is_clock_output(usage):
+        clear_metadata(usage, ARC_METADATA)
 
 
 SYNCHRONOUS_OPERATIONS = {
@@ -188,6 +271,11 @@ SYNCHRONOUS_OPERATIONS = {
         lambda m, a: set_synchronous_to(m, a["def"], a["port"], a.get("clock")),
         ["def", "port"],
         ["clock"],
+    ),
+    "set_clock_arc": (
+        lambda m, a: set_clock_arc(m, a["def"], a["port"], a.get("source")),
+        ["def", "port"],
+        ["source"],
     ),
     "set_clock_domain_crossing": (
         lambda m, a: set_clock_domain_crossing(m, a["def"], bool(a["crossing"])),

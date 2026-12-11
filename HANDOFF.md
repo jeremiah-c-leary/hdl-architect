@@ -440,6 +440,17 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       none. `active` gives the level (unset: high, said in a comment). The
       process drives nothing; the outputs keep their tie-offs. Wrapped IPs
       get none.
+    - Clock arcs (the user, 2026-12-10, for the CDC window's clock
+      groups): every clock output of a leaf part def in the FPGA says the
+      clock input it is derived from, `@DerivedFrom { clock = "refclk"; }`
+      (a PLL), or that a clock starts there, `@ClockSource` (an oscillator,
+      a processing system's own clocks). The architect must decide, in
+      [Port usages]' Derived from column of the ClockOut group (its own
+      column: being derived from is not being synchronous to); until then
+      a ⚠, counted on the tab. Sheets' clock
+      outputs (the wire is the arc) and board parts' (HwPart) need none.
+      Renaming the input updates its arcs; deleting it leaves them
+      undecided, not sources.
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,
