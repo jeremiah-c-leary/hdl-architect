@@ -49,6 +49,21 @@
       {
         "name": "Asynchronous",
         "doc": "On a port: its signals are synchronous to none of the part def's clocks (an FPGA pin, a discrete from another board, an interface clocked from outside by a signal of its own, such as an SPI target's sclk; an SPI controller makes sclk from its input clock, so its port is synchronous to that clock). Where clock domain crossings start."
+      },
+      {
+        "name": "DerivedFrom",
+        "doc": "On a clock output (ClockOut) of a part def that makes clocks (a PLL, an MMCM): the clock input of the same part def it is derived from, a clock arc (the user, 2026-12-10). A clock's source is found by following wires and arcs back to a root. Every clock output of a leaf part def says this or @ClockSource.",
+        "attributes": [
+          {
+            "name": "clock",
+            "type": "String",
+            "doc": "Name of a clock input of the same part def."
+          }
+        ]
+      },
+      {
+        "name": "ClockSource",
+        "doc": "On a clock output (ClockOut) of a leaf part def: derived from none of the part def's clock inputs; a clock starts here (an oscillator, a processor system's own clocks). The architect says it, as for @DerivedFrom: an output with neither is not yet decided."
       }
     ]
   }
