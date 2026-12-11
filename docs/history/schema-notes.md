@@ -503,3 +503,25 @@ AttributeUsages; the review an AttributeUsage typed by `CdcReview`, its
 three values redefining `CdcReview`'s features, the status value a
 FeatureReferenceExpression whose referent is the `needsFix` literal, both
 LiteralStrings and the Documentation present.
+
+## A part's CDC mitigation: no new construct (2026-12-11)
+
+An asynchronous port may say how its part copes with every crossing into
+it (the user, 2026-12-11; option 2 of five: on the port, a kind and a
+reason). Two attributes on the existing `metadata def Asynchronous`, and an
+enum def for the kind.
+
+| JSON | SysML |
+|---|---|
+| library `attributeDefs[]`: `{name: "CdcMitigation", enumeratedValues: [synchronizer, oversampled, handshake, fifo, other]}` | `enum def CdcMitigation { enum synchronizer; ... enum other; }` |
+| `metadataDefs[]` Asynchronous: `attributes: [mitigation : CdcMitigation [0..1], reason : String [0..1]]` | `metadata def Asynchronous { attribute mitigation : CdcMitigation[0..1]; attribute reason : String[0..1]; }` |
+| port `metadata[]`: `{type: "Asynchronous", values: {mitigation: {expr: "CdcMitigation::synchronizer"}, reason: "..."}}` | `@Asynchronous { mitigation = CdcMitigation::synchronizer; reason = "..."; }` |
+
+SysON check (2026-12-11, project `cdcmitigation-check`, SysON v2026.11,
+deleted afterwards), inserted as text in the form `ha gen sysml` writes and
+read back with AQL: `CdcMitigation` an EnumerationDefinition with five
+EnumerationUsages; `Asynchronous` a MetadataDefinition; three MetadataUsages
+typed by it, each annotating its PortUsage; their values redefine
+`mitigation` and `reason`; the enum values FeatureReferenceExpressions whose
+referents are the `synchronizer` and `oversampled` literals; the reason a
+LiteralString. A bare `@Asynchronous;` still loads.

@@ -490,6 +490,16 @@ From the spike (2026-11-22) and [S] section A, confirmed by the user:
       Show [To review / Needs a fix / Accepted / All] and a text filter.
       Not yet: `ha report cdc`, the Questa CDC Tcl, a header count of
       FPGA pins without a clock (candidate).
+    - A part says how it copes (the user, 2026-12-11): an asynchronous
+      port's `@Asynchronous` may carry `mitigation : CdcMitigation`
+      (synchronizer, oversampled, handshake, fifo, other) and `reason`.
+      Every crossing into that port is then "Accepted: mitigated (by the
+      part)", its reason the justification (⚠ until there is one); a
+      crossing's own CdcReview with a status overrides it (To review hands it
+      back to the part). Set only next to "(asynchronous)" on the part
+      def's [Port usages]: a crossing shows it read only, with a link
+      there (the user: a crossing does not change the part). Choosing
+      "(asynchronous)" again keeps it.
     - One reset per clock, and `active` is an `ActiveLevel` (the user,
       2026-12-10): `enum def ActiveLevel { enum high; enum low; }` in the
       library types `active` on ResetOut and BitOut (schema 0.15,

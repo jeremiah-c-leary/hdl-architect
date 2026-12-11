@@ -17,11 +17,15 @@
 // groups tab). Clock nets themselves are not crossings.
 //
 // What HA can see as a mitigation, and only as a claim to review: the
-// capture's part def is a ClockDomainCrossing part; its port is asynchronous
-// (the part says it copes).
+// capture's part def is a ClockDomainCrossing part; its port is
+// asynchronous. When that port says how its part copes (a CdcMitigation
+// and its reason, portmitigation.js; the user, 2026-12-11), every crossing
+// into it is mitigated by the part, its reason the justification; a
+// crossing's own review still overrides it.
 import * as clocks from "./cdcclocks.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
+import * as portMitigation from "./portmitigation.js";
 import * as synchronous from "./synchronous.js";
 
 const BOARD_KIND = "HwPart";
@@ -270,12 +274,30 @@ function mitigationsOf(capture) {
     const text = `${part} is a ClockDomainCrossing part (${capture.defName})`;
     found.push({ short: "▣ CDC part", text });
   }
-  if (synchronous.isAsynchronous(capture.port)) {
+  const declared = declaredMitigation(capture);
+  if (declared) found.push(declared);
+  else if (synchronous.isAsynchronous(capture.port)) {
     const port = `${capture.defName}.${capture.port.name}`;
-    const text = `${port} is asynchronous: the part says it copes`;
+    const text = `${port} is asynchronous, but does not say how it copes`;
     found.push({ short: "asynchronous port", text });
   }
   return found;
+}
+
+/**
+ * The capture port's own mitigation (portmitigation.js): {short, text,
+ * byPart, reason}; null when it says none.
+ */
+function declaredMitigation(capture) {
+  const said = portMitigation.mitigationOf(capture.port);
+  if (!said || !said.kind) return null;
+  const port = `${capture.defName}.${capture.port.name}`;
+  return {
+    short: `${said.kind} (by ${capture.defName})`,
+    text: `${port} handles it (${said.kind})`,
+    byPart: capture.defName,
+    reason: said.reason,
+  };
 }
 
 /** The FPGA's CDC reviews, by key: {status, doc}. */
@@ -308,11 +330,38 @@ function statusOf(value) {
   return text ? String(text).split("::").at(-1) : TO_REVIEW;
 }
 
+/**
+ * Its review: its own CdcReview with a status; else, when the capture port
+ * says how its part copes, mitigated by that part (its reason the
+ * justification); else to review (keeping a justification typed already).
+ */
 function withReview(crossing, reviews) {
-  const review = reviews.get(crossing.key) || { status: TO_REVIEW, doc: "" };
+  const own = reviews.get(crossing.key);
+  const review = ownStatus(own) || partReview(crossing) || own || NO_REVIEW;
   const made = { ...crossing, review, status: review.status };
   made.problems = problemsOf(made);
   return made;
+}
+
+const NO_REVIEW = { status: TO_REVIEW, doc: "" };
+
+/** Its own review, if it has a status: one with only a justification hands it back. */
+function ownStatus(review) {
+  return review && review.status !== TO_REVIEW ? review : null;
+}
+
+function partReview(crossing) {
+  const declared = crossing.mitigations.find((each) => each.byPart);
+  if (!declared) return null;
+  return { status: "mitigated", doc: declared.reason, byPart: declared.byPart };
+}
+
+/** "Accepted: mitigated (by PS)" when the part's port says so. */
+export function statusText(crossing) {
+  const text = STATUS_TEXT[crossing.status];
+  return crossing.review.byPart
+    ? `${text} (by ${crossing.review.byPart})`
+    : text;
 }
 
 /** A clock not known; accepted without a justification. */
@@ -323,8 +372,14 @@ function problemsOf(crossing) {
       problems.push(`${end.path}: ${end.clock.why}`);
   }
   if (isAccepted(crossing.status) && !crossing.review.doc.trim())
-    problems.push("accepted without a justification");
+    problems.push(noJustification(crossing));
   return problems;
+}
+
+function noJustification(crossing) {
+  const part = crossing.review.byPart;
+  if (!part) return "accepted without a justification";
+  return `${part}.${crossing.capture.port.name} says how it copes, but not why: no reason yet`;
 }
 
 export function isAccepted(status) {

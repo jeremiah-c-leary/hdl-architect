@@ -151,9 +151,12 @@ def names_of(usages: list[dict]) -> list[str]:
 
 
 def apply_clock(model: Model, pkg: dict, usage: dict, clock: str | None) -> None:
-    """Replace its clock metadata with @SynchronousTo (or @Asynchronous)."""
+    """Replace its clock metadata with @SynchronousTo (or @Asynchronous; one
+    already there stays, with its mitigation)."""
     from hdl_architect.core.interface_ops import ensure_metadata_import
 
+    if clock is None and is_asynchronous(usage):
+        return
     applied = synchronous_metadata(clock)
     ensure_metadata_import(model, pkg, short(applied["type"]))
     usage["metadata"] = without_clock(usage) + [applied]
@@ -216,6 +219,66 @@ def clear_metadata(usage: dict, names: tuple[str, ...]) -> None:
         usage["metadata"] = kept
     else:
         usage.pop("metadata", None)
+
+
+# ---------------------------------------------------------------- a mitigation
+# (the user, 2026-12-11): an asynchronous port may say how its part copes
+# with the crossing into it, once for every crossing into it:
+# `@Asynchronous { mitigation = CdcMitigation::synchronizer; reason = "..."; }`.
+
+CDC_MITIGATION = "CdcMitigation"
+MITIGATIONS = ("synchronizer", "oversampled", "handshake", "fifo", "other")
+
+
+def set_port_mitigation(
+    model: Model,
+    def_name: str,
+    port: str,
+    mitigation: str | None,
+    reason: str | None = None,
+) -> Result:
+    """How part def `def_name` copes with a crossing into its asynchronous
+    port `port`: a CdcMitigation literal (None: it does not say) and, if
+    given, why ("" removes it)."""
+    file, _, owner = model.part_def(def_name)
+    usage = port_usage(owner, def_name, port)
+    applied = asynchronous_metadata(usage, def_name, port)
+    check_mitigation(mitigation)
+    values = dict(applied.get("values") or {})
+    if mitigation is None:
+        values.pop("mitigation", None)
+    else:
+        values["mitigation"] = {"expr": f"{CDC_MITIGATION}::{mitigation}"}
+    if reason is not None:
+        set_or_drop(values, "reason", reason.strip())
+    set_or_drop(applied, "values", values)
+    return Result({file})
+
+
+def asynchronous_metadata(usage: dict, def_name: str, port: str) -> dict:
+    for applied in usage.get("metadata", []):
+        if short(applied["type"]) == ASYNCHRONOUS:
+            return applied
+    raise OpError(
+        "not_asynchronous",
+        f"{def_name}.{port} is not asynchronous: only an asynchronous port "
+        "says how its part copes with a crossing.",
+    )
+
+
+def check_mitigation(mitigation: str | None) -> None:
+    if mitigation is not None and mitigation not in MITIGATIONS:
+        raise OpError(
+            "bad_value",
+            f"{mitigation!r} is not a CDC mitigation ({', '.join(MITIGATIONS)})",
+        )
+
+
+def set_or_drop(holder: dict, key: str, value) -> None:
+    if value:
+        holder[key] = value
+    else:
+        holder.pop(key, None)
 
 
 # ---------------------------------------------------------------- with other edits
@@ -292,6 +355,13 @@ SYNCHRONOUS_OPERATIONS = {
         lambda m, a: set_clock_arc(m, a["def"], a["port"], a.get("source")),
         ["def", "port"],
         ["source"],
+    ),
+    "set_port_mitigation": (
+        lambda m, a: set_port_mitigation(
+            m, a["def"], a["port"], a.get("mitigation"), a.get("reason")
+        ),
+        ["def", "port"],
+        ["mitigation", "reason"],
     ),
     "set_clock_domain_crossing": (
         lambda m, a: set_clock_domain_crossing(m, a["def"], bool(a["crossing"])),

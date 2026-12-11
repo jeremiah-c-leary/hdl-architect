@@ -28,6 +28,8 @@
 // The FPGA's own ports may also choose a clock made inside it, by path
 // ("PS.sys_clk_100mhz"): it never reaches the FPGA's boundary (2026-12-11).
 // A port excluded from the HDL needs no clock: "(not in HDL)" (2026-12-11).
+// An asynchronous port may say how its part copes with crossings into it:
+// a mitigation and its reason (portmitigation.js; 2026-12-11).
 // A group of clocks has no Synchronous to column.
 // Derived from (the user, 2026-12-10: its own column, not Synchronous to):
 // a clock output of a leaf part def chooses its clock arc, one of the part
@@ -46,6 +48,7 @@ import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
+import * as portMitigation from "./portmitigation.js";
 import * as chooser from "./portdefchooser.js";
 import * as portDefsTab from "./partportdefstab.js";
 import * as portDialogs from "./portdialogs.js";
@@ -244,6 +247,8 @@ function synchronousToCell(defName, row) {
     cell.append(...sampledBy(defName, row));
   } else if (synchronous.needsClock(row.port)) {
     cell.append(portClockSelect(defName, row));
+    if (synchronous.isAsynchronous(row.port))
+      cell.append(portMitigation.mitigationFields(defName, row.port));
   } else if (isDataNotInHdl(row.port)) {
     cell.append(dom.element("span", "hint-s", NOT_IN_HDL));
   }

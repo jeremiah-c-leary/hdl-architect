@@ -1634,6 +1634,14 @@ svg text {
   margin: 6px 0;
   padding-left: 18px;
 }
+.cdc-mitigation {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 6px;
+}
+.cdc-mitigation input {
+  min-width: 260px;
+}
 .cdc-review {
   display: flex;
   flex-direction: column;
