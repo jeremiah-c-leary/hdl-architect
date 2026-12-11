@@ -89,12 +89,10 @@ test('Properties…: active is a list; an old "low" shows as low; Save writes th
     expr: "ActiveLevel::high",
   });
   await E(page, `openPartActions('${part}', '${def}', 'ports')`);
-  assert.match(
-    await E(
-      page,
-      `document.querySelector('#paBody tr[data-port="${reset}"]').innerText`,
-    ),
-    /active = high/,
+  const list = `#paBody select[data-setting="${reset}.active"]`;
+  assert.equal(
+    await E(page, `document.querySelector('${list}').value`),
+    "high",
   );
   await E(page, "closePartActions()");
 });
@@ -160,4 +158,29 @@ test("Properties…: a value that is none of the literals is kept unless changed
   const port = await portOnDisk("DacInterface", "dac_reset");
   assert.equal(port.redefines.active, "rising edge");
   assert.equal(port.doc, "DAC reset.");
+});
+
+test("Port usages: active is a list in the Settings column, saved when chosen", async () => {
+  const [part, def, reset] = await partWithPairedReset();
+  await E(page, `openPartActions('${part}', '${def}', 'ports')`);
+  const text = await E(
+    page,
+    `document.querySelector('#paBody tr[data-port="${reset}"] .pa-settings').textContent`,
+  );
+  assert.doesNotMatch(text, /clock_port/, "Synchronous to says the clock");
+  const list = `#paBody select[data-setting="${reset}.active"]`;
+  await page.selectOption(list, "low");
+  await saved(page);
+  assert.deepEqual((await portOnDisk(def, reset)).redefines.active, {
+    expr: "ActiveLevel::low",
+  });
+  assert.equal(await E(page, `document.querySelector('${list}').value`), "low");
+  await page.selectOption(list, "");
+  await saved(page);
+  assert.equal((await portOnDisk(def, reset)).redefines.active, undefined);
+  assert.equal(
+    await E(page, `document.querySelector('${list}').selectedOptions[0].text`),
+    "(unset)",
+  );
+  await E(page, "closePartActions()");
 });

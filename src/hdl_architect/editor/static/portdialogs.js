@@ -238,8 +238,8 @@ function settingField(setting, usage) {
  * The enum def's values, and blank for its default. A value written before
  * enum defs ("Low") is shown as its literal, whatever its case.
  */
-function literalPicker(setting, current) {
-  const blank = setting.default === null ? "" : `(${setting.default})`;
+export function literalPicker(setting, current) {
+  const blank = setting.default === null ? "(unset)" : `(${setting.default})`;
   const options = [
     ["", blank],
     ...setting.literals.map((name) => [name, name]),
@@ -254,7 +254,7 @@ function literalPicker(setting, current) {
  * The list's choice for a value that is none of the literals ("rising
  * edge"): it is kept as it is unless another is chosen.
  */
-const KEEP_VALUE = "__keep__";
+export const KEEP_VALUE = "__keep__";
 
 function keptLabel(setting, current) {
   return `${model.valueText(current)} (not ${setting.literals.join(" or ")})`;
