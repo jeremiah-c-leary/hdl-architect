@@ -42,7 +42,14 @@ import textwrap
 import sys
 from pathlib import Path
 
-from hdl_architect.core.model import Instance, ModelError, Port, Signal, load_ir
+from hdl_architect.core.model import (
+    Instance,
+    ModelError,
+    Port,
+    Signal,
+    literal_name,
+    load_ir,
+)
 
 CONTAINERS = ("Subsystem", "ComponentSubsystem", "Fpga")
 GENERIC_TYPES = {
@@ -555,7 +562,7 @@ def is_synchronous(reset: Port) -> bool:
 
 
 def as_reset(port: Port, synchronous: bool) -> Reset:
-    active = str(port.params.get("active") or "").strip().lower()
+    active = literal_name(port.params.get("active"))
     return Reset(
         name=single_hdl_name(port),
         synchronous=synchronous,

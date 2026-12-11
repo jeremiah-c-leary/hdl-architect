@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 from pathlib import PurePath
 
+from hdl_architect.core.model import literal_name
 from hdl_architect.core.ops import (
     GLOBAL,
     Model,
@@ -106,7 +107,7 @@ def apply_settings(model: Model, usage: dict, settings: dict, where: str) -> Non
         if value is None:
             values.pop(name, None)
         else:
-            values[name] = checked_value(value, known[name], f"{where}.{name}")
+            values[name] = setting_value(model, value, known[name], f"{where}.{name}")
     if values:
         usage["redefines"] = values
     else:
@@ -114,15 +115,51 @@ def apply_settings(model: Model, usage: dict, settings: dict, where: str) -> Non
 
 
 def setting_types(model: Model, usage: dict) -> dict[str, str]:
-    """{setting: type} of a port's interface: its undirected scalar attributes."""
+    """{setting: type} of a port's interface: its undirected attributes of a
+    scalar type or an enum def."""
     if "type" not in usage:
         raise OpError("no_interface", f"{ident(usage)} has no interface yet")
     base = driving_role(model, short(usage["type"]))
     return {
         a["name"]: short(a["type"])
         for a in all_attributes(model, base)
-        if "direction" not in a and short(a["type"]) in SETTING_TYPES
+        if "direction" not in a and is_setting_type(model, short(a["type"]))
     }
+
+
+def is_setting_type(model: Model, type_name: str) -> bool:
+    return type_name in SETTING_TYPES or enum_literals(model, type_name) is not None
+
+
+def enum_literals(model: Model, type_name: str) -> list[str] | None:
+    """The values of enum def `type_name` (0.15); None if it is not one."""
+    place = model.attribute_defs.get(type_name)
+    if place is None:
+        return None
+    return [value["name"] for value in place[2].get("enumeratedValues", [])] or None
+
+
+def setting_value(model: Model, value, type_name: str, where: str):
+    """`value` as a value of `type_name`, a scalar type or an enum def."""
+    literals = enum_literals(model, type_name)
+    if literals is None:
+        return checked_value(value, type_name, where)
+    return enum_value(value, type_name, literals, where)
+
+
+def enum_value(value, type_name: str, literals: list[str], where: str) -> dict:
+    """`{"expr": "ActiveLevel::low"}` for "low", "Low", "ActiveLevel::low" or
+    that expression itself."""
+    text = value["expr"] if isinstance(value, dict) else value
+    wanted = literal_name(text) if isinstance(text, str) else ""
+    for literal in literals:
+        if literal.lower() == wanted:
+            return {"expr": f"{type_name}::{literal}"}
+    raise OpError(
+        "bad_value",
+        f"{where}: {value!r} is not one of {type_name}'s values "
+        f"({', '.join(literals)})",
+    )
 
 
 def all_attributes(model: Model, definition: dict, seen=None) -> list[dict]:
@@ -677,7 +714,8 @@ def check_port_values(port: dict, types: dict, where: str) -> None:
             raise OpError(
                 "in_use", f"{where} sets {name} = {value}: remove that value first"
             )
-        checked_value(value, types[name], f"{where}.{name}")
+        if types[name] in SETTING_TYPES:  # an enum def's value is checked when set
+            checked_value(value, types[name], f"{where}.{name}")
 
 
 def specialize_interface(model: Model, top: str, spec: dict) -> Result:

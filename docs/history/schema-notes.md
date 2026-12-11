@@ -426,3 +426,24 @@ from commandWrite.spiWrite to spi.transfer; port spi : Spi4WireController;
 `Item`); the flow's ends are `spiWrite` and the `transfer` declared in
 `SPI`, through `Spi4WireController`. SysON does not check a flow's item
 types itself, so the rule above is HA's.
+
+## Version 0.15: enum defs (2026-12-10)
+
+A reset's or a discrete's `active` was a String ("low" or "high"), and the
+user's models said it in several ways ("High", "high"). The user: "We
+should always use SysML to define attributes." SysML has the construct: an
+`enum def`, a kind of attribute def (EnumerationDefinition specializes
+AttributeDefinition), whose values are its `enum` literals.
+
+| JSON | SysML |
+|---|---|
+| attribute def with `enumeratedValues[]` (0.15) | `enum def ActiveLevel { enum high; enum low; }` |
+| a value `{"expr": "ActiveLevel::low"}` (an Expression, as before) | `attribute :>> active = ActiveLevel::low;` |
+
+HA's library has `ActiveLevel` and types `active` on ResetOut and BitOut
+with it. A value written before 0.15 (a string) still loads and reads,
+whatever its case (`core.model.literal_name`); HA 2's Properties… shows it
+as its literal and writes the literal when saved. The core refuses a value
+that is not one of the enum def's literals (`interface_ops.enum_value`).
+
+SysON check: not done yet (SysON was not running on 2026-12-10).

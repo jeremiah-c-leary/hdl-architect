@@ -59,6 +59,28 @@ export function clockProblem(defName, port) {
   return null;
 }
 
+/**
+ * One reset per clock (the user, 2026-12-10): when a reset shares its clock
+ * with another, what is wrong; else null.
+ */
+export function resetProblem(defName, port) {
+  if (nets.catOfUsage(port) !== "reset") return null;
+  const clock = nets.pairedClock(port);
+  if (!clock) return null;
+  const resets = resetsOn(defName, clock);
+  if (resets.length < 2) return null;
+  return `${clock} has more than one reset: ${resets.join(", ")}`;
+}
+
+/** The names of the reset ports paired with `clock`. */
+function resetsOn(defName, clock) {
+  return model
+    .portsOfDef(defName)
+    .filter((other) => nets.catOfUsage(other) === "reset")
+    .filter((other) => nets.pairedClock(other) === clock)
+    .map((other) => model.portId(other));
+}
+
 /** Its choice in the list: a clock's name, ASYNCHRONOUS_CHOICE, or "" (none yet). */
 export function choiceOf(defName, port) {
   if (isAsynchronous(port)) return ASYNCHRONOUS_CHOICE;

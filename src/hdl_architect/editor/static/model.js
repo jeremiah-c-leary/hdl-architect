@@ -417,6 +417,26 @@ export function portDef(name) {
   return definitionInCollection(name, "portDefs");
 }
 
+/**
+ * The values of the enum def with this name (`enum def ActiveLevel { enum
+ * high; enum low; }`, schema 0.15), by name; null if it is not an enum def.
+ */
+export function enumLiterals(name) {
+  const definition = definitionInCollection(name, "attributeDefs");
+  if (!definition || !definition.enumeratedValues) return null;
+  return definition.enumeratedValues.map((value) => value.name);
+}
+
+/**
+ * A value as a person reads it: an enum literal by its name (`low` for
+ * `ActiveLevel::low`), anything else as written.
+ */
+export function valueText(value) {
+  if (value && typeof value === "object" && value.expr)
+    return value.expr.split("::").pop();
+  return String(value);
+}
+
 /** The package a definition is in; null if there is no such definition. */
 export function packageOf(name, context) {
   const entry = entryFor(name, context);

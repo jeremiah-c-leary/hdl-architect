@@ -88,7 +88,7 @@ def test_new_port_with_settings_and_doc(design):
     )
     port = top_ports(design)["imu_drdy"]
     assert port["type"] == "BitIn"
-    assert port["redefines"] == {"active": "high"}
+    assert port["redefines"] == {"active": {"expr": "ActiveLevel::high"}}
     assert port["doc"] == "IMU data ready."
     check_model([design])
 
@@ -134,10 +134,10 @@ def test_settings_are_checked_and_none_removes_one(design):
     run(
         design,
         "set_port_properties",
-        {"def": TOP, "port": "d", "settings": {"active": "low", "differential": True}},
+        {"def": TOP, "port": "d", "settings": {"active": "Low", "differential": True}},
     )
     assert top_ports(design)["d"]["redefines"] == {
-        "active": "low",
+        "active": {"expr": "ActiveLevel::low"},
         "differential": True,
     }
     run(

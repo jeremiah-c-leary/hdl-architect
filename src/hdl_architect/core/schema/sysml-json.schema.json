@@ -22,7 +22,8 @@
         "0.11",
         "0.12",
         "0.13",
-        "0.14"
+        "0.14",
+        "0.15"
       ]
     },
     "package": {
@@ -234,7 +235,7 @@
       }
     },
     "AttributeDef": {
-      "description": "SysML `attribute def`: a value type (Logic, LogicVector, Analog), or a record of values (a device family's resources, a device).",
+      "description": "SysML `attribute def`: a value type (Logic, LogicVector, Analog), or a record of values (a device family's resources, a device). With `enumeratedValues` (0.15) it is an `enum def` (SysML's EnumerationDefinition is a kind of AttributeDefinition): `enum def ActiveLevel { enum high; enum low; }`. A value of an attribute typed by one names its literal as an Expression: `{\"expr\": \"ActiveLevel::low\"}`.",
       "type": "object",
       "required": [
         "name"
@@ -267,6 +268,26 @@
         "redefines": {
           "description": "`attribute :>> name = value;` for inherited attributes; a nested object gives values for that attribute's own features (`:>> capacity { :>> lut = 274080; }`).",
           "$ref": "#/$defs/Values"
+        },
+        "enumeratedValues": {
+          "description": "`enum high;` ...: the values of an enum def (0.15), in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "$ref": "#/$defs/Name"
+              },
+              "doc": {
+                "$ref": "#/$defs/Doc"
+              }
+            }
+          }
         }
       }
     },

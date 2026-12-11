@@ -110,13 +110,19 @@ test("Discrete ▸ BitIn: the New port window, with the settings", async () => {
   await page.waitForSelector("dialog[open]");
   assert.equal(await field("Name").inputValue(), "discrete");
   await field("Name").fill("IMU_DRDY");
-  await field("active").fill("high");
+  await page
+    .locator("dialog[open] label:has(select)")
+    .filter({ hasText: /^active/ })
+    .locator("select")
+    .selectOption("high");
   await field("Description").fill("IMU data ready.");
   await pressDialogButton("Add port");
   await saved(page);
   const port = topPorts().find((each) => each.name === "IMU_DRDY");
   assert.equal(port.type, "BitIn");
-  assert.deepEqual(port.redefines, { active: "high" });
+  assert.deepEqual(port.redefines, {
+    active: { expr: "ActiveLevel::high" },
+  });
   assert.equal(port.doc, "IMU data ready.");
   assert.equal(
     await E(page, `sheetLayout('${TOP}').edge.IMU_DRDY.side`),
@@ -150,7 +156,11 @@ test("Properties…: exclude from the HDL; the port is drawn dashed", async () =
   await saved(page);
   const port = topPorts().find((each) => each.name === "IMU_DRDY");
   assert.deepEqual(port.metadata, [{ type: "ExcludeFromHdl" }]);
-  assert.deepEqual(port.redefines, { active: "high" }, "the settings stay");
+  assert.deepEqual(
+    port.redefines,
+    { active: { expr: "ActiveLevel::high" } },
+    "the settings stay",
+  );
   assert.ok(
     await E(page, "document.querySelector('.edge-port.excluded') !== null"),
   );
