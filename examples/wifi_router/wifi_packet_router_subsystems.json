@@ -18,6 +18,9 @@
       },
       {
         "name": "WifiPacketRouterBehavior::*"
+      },
+      {
+        "name": "WifiPacketRouterFpgaSys::*"
       }
     ],
     "partDefs": [
@@ -35,17 +38,13 @@
           {
             "name": "sendFrame",
             "type": "SendFrame"
+          },
+          {
+            "name": "requestRxEthFrame",
+            "type": "RequestRxEthFrame"
           }
         ],
         "flows": [
-          {
-            "from": "eth_rgmii.rxFrame",
-            "to": "receiveFrame.ethFrame"
-          },
-          {
-            "from": "receiveFrame.cmd",
-            "to": "cmd.cmd"
-          },
           {
             "from": "cmd.response",
             "to": "sendFrame.response"
@@ -53,6 +52,22 @@
           {
             "from": "sendFrame.ethFrame",
             "to": "eth_rgmii.txFrame"
+          },
+          {
+            "from": "cmd.axi4LiteRead",
+            "to": "requestRxEthFrame.axi4LiteRead"
+          },
+          {
+            "from": "requestRxEthFrame.rxFrame",
+            "to": "cmd.rxFrame"
+          },
+          {
+            "from": "receiveFrame.ethRxInterrupt",
+            "to": "Control.ethRxInterrupt"
+          },
+          {
+            "from": "eth_rgmii.rxFrame",
+            "to": "receiveFrame.ethFrame"
           }
         ],
         "ports": [
@@ -89,7 +104,8 @@
             }
           },
           {
-            "name": "cmd",
+            "name": "CSR",
+            "shortName": "cmd",
             "type": "Axi4LiteSubordinate",
             "doc": "Commands to processing.",
             "items": [
@@ -102,6 +118,16 @@
                 "name": "response",
                 "direction": "in",
                 "type": "Response"
+              },
+              {
+                "name": "axi4LiteRead",
+                "direction": "in",
+                "type": "Axi4LiteRead"
+              },
+              {
+                "name": "rxFrame",
+                "direction": "out",
+                "type": "EthFrame"
               }
             ]
           },
@@ -112,6 +138,23 @@
           {
             "name": "rst",
             "type": "ResetIn"
+          },
+          {
+            "name": "Interrupt",
+            "shortName": "Control",
+            "type": "BitOut",
+            "items": [
+              {
+                "name": "Interrupt",
+                "direction": "out",
+                "type": "Command"
+              },
+              {
+                "name": "ethRxInterrupt",
+                "direction": "out",
+                "type": "EthRxInterrupt"
+              }
+            ]
           }
         ]
       },
@@ -249,6 +292,10 @@
           {
             "name": "readSensor",
             "type": "ReadSensor"
+          },
+          {
+            "name": "returnCurrentTemp",
+            "type": "ReturnCurrentTemp"
           }
         ],
         "flows": [
@@ -259,6 +306,14 @@
           {
             "from": "readSensor.temperature",
             "to": "temp_read.temperature"
+          },
+          {
+            "from": "temp_read.temp_read",
+            "to": "returnCurrentTemp.temp_read"
+          },
+          {
+            "from": "returnCurrentTemp.temp_read_2",
+            "to": "temp_read.temp_read_2"
           }
         ],
         "ports": [
@@ -273,7 +328,8 @@
             "doc": "FPGA pin."
           },
           {
-            "name": "temp_read",
+            "name": "CSR",
+            "shortName": "temp_read",
             "type": "Axi4LiteSubordinate",
             "doc": "Requests from processing.",
             "items": [
@@ -286,6 +342,14 @@
                 "name": "temperature",
                 "direction": "out",
                 "type": "Temperature"
+              },
+              {
+                "name": "temp_read",
+                "direction": "in"
+              },
+              {
+                "name": "temp_read_2",
+                "direction": "out"
               }
             ]
           },
@@ -412,6 +476,36 @@
           {
             "name": "rst",
             "type": "ResetIn"
+          }
+        ]
+      }
+    ],
+    "actionDefs": [
+      {
+        "name": "RequestRxEthFrame",
+        "parameters": [
+          {
+            "name": "axi4LiteRead",
+            "direction": "in",
+            "type": "Axi4LiteRead"
+          },
+          {
+            "name": "rxFrame",
+            "direction": "out",
+            "type": "EthFrame"
+          }
+        ]
+      },
+      {
+        "name": "ReturnCurrentTemp",
+        "parameters": [
+          {
+            "name": "temp_read",
+            "direction": "in"
+          },
+          {
+            "name": "temp_read_2",
+            "direction": "out"
           }
         ]
       }

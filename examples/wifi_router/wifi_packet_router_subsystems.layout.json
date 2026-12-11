@@ -37,7 +37,7 @@
     },
     "DacInterface": {
       "Control": {
-        "offset": 123,
+        "offset": 168,
         "side": "right"
       },
       "clk": {
@@ -78,12 +78,16 @@
       }
     },
     "Ethernet": {
+      "Control": {
+        "offset": 127,
+        "side": "left"
+      },
       "clk": {
         "offset": 76,
         "side": "left"
       },
       "cmd": {
-        "offset": 53,
+        "offset": 51,
         "side": "left"
       },
       "eth_mdio": {
@@ -143,7 +147,7 @@
         "side": "right"
       },
       "temp_read": {
-        "offset": 52,
+        "offset": 50,
         "side": "left"
       }
     },
@@ -153,7 +157,7 @@
         "side": "left"
       },
       "processing": {
-        "offset": 51,
+        "offset": 50,
         "side": "left"
       },
       "rst": {

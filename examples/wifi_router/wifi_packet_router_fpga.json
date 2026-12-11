@@ -23,6 +23,14 @@
         "name": "WifiPacketRouterInterfaces::*"
       }
     ],
+    "itemDefs": [
+      {
+        "name": "EthRxInterrupt"
+      },
+      {
+        "name": "Axi4LiteRead"
+      }
+    ],
     "partDefs": [
       {
         "name": "WifiPacketRouterFpga",
@@ -359,33 +367,51 @@
               "CLK_RST_CTRL.rst_out",
               "CLK_GEN_CTRL.rst"
             ]
+          },
+          {
+            "ends": [
+              "Control.ethernet_2",
+              "ethernet.Control"
+            ]
           }
         ],
         "performs": [
           {
             "name": "readTemperature",
             "type": "ReadTemperature"
+          },
+          {
+            "name": "readTheTemp",
+            "type": "readTheTemp"
           }
         ],
         "allocations": [
           {
-            "from": "readTemperature.receiveFrame",
+            "from": "readTheTemp.receiveFrame",
             "to": "ethernet"
           },
           {
-            "from": "readTemperature.decodeCommand",
-            "to": "processing"
+            "from": "readTheTemp.getRxEthFrame",
+            "to": "Control"
           },
           {
-            "from": "readTemperature.readSensor",
+            "from": "readTheTemp.requestRxEthFrame",
+            "to": "ethernet"
+          },
+          {
+            "from": "readTheTemp.requestTemp",
+            "to": "Control"
+          },
+          {
+            "from": "readTheTemp.returnCurrentTemp",
             "to": "temp_if"
           },
           {
-            "from": "readTemperature.buildResponse",
-            "to": "processing"
+            "from": "readTheTemp.forwardTempEthPacket",
+            "to": "Control"
           },
           {
-            "from": "readTemperature.sendFrame",
+            "from": "readTheTemp.sendFrame",
             "to": "ethernet"
           }
         ],
@@ -397,6 +423,14 @@
           {
             "from": "readTemperature.rspFrame",
             "to": "eth_rgmii.rspFrame"
+          },
+          {
+            "from": "eth_rgmii.rxFrame",
+            "to": "readTheTemp.rxFrame"
+          },
+          {
+            "from": "readTheTemp.txFrame",
+            "to": "eth_rgmii.txFrame"
           }
         ],
         "ports": [
@@ -501,6 +535,16 @@
                 "name": "rspFrame",
                 "direction": "out",
                 "type": "EthFrame"
+              },
+              {
+                "name": "rxFrame",
+                "direction": "in",
+                "type": "EthFrame"
+              },
+              {
+                "name": "txFrame",
+                "direction": "out",
+                "type": "EthFrame"
               }
             ]
           },
@@ -540,6 +584,50 @@
         "specializes": [
           "Subsystem"
         ],
+        "performs": [
+          {
+            "name": "getRxEthFrame",
+            "type": "GetRxEthFrame"
+          },
+          {
+            "name": "readTemperature",
+            "type": "ReadTemperature"
+          },
+          {
+            "name": "requestTemp",
+            "type": "RequestTemp"
+          },
+          {
+            "name": "forwardTempEthPacket",
+            "type": "ForwardTempEthPacket"
+          }
+        ],
+        "flows": [
+          {
+            "from": "getRxEthFrame.axi4LiteRead",
+            "to": "ethernet.axi4LiteRead"
+          },
+          {
+            "from": "ethernet_2.ethRxInterrupt",
+            "to": "getRxEthFrame.ethRxInterrupt"
+          },
+          {
+            "from": "ethernet.ethernet",
+            "to": "requestTemp.ethernet"
+          },
+          {
+            "from": "requestTemp.temp_if",
+            "to": "temp_if.temp_if"
+          },
+          {
+            "from": "temp_if.temp_if_2",
+            "to": "forwardTempEthPacket.temp_if"
+          },
+          {
+            "from": "forwardTempEthPacket.ethernet",
+            "to": "ethernet.ethernet_2"
+          }
+        ],
         "ports": [
           {
             "name": "UART CSR",
@@ -549,7 +637,22 @@
           {
             "name": "ETH CSR",
             "shortName": "ethernet",
-            "type": "Axi4LiteManager"
+            "type": "Axi4LiteManager",
+            "items": [
+              {
+                "name": "axi4LiteRead",
+                "direction": "out",
+                "type": "Axi4LiteRead"
+              },
+              {
+                "name": "ethernet",
+                "direction": "in"
+              },
+              {
+                "name": "ethernet_2",
+                "direction": "out"
+              }
+            ]
           },
           {
             "name": "ADC_CSR",
@@ -559,7 +662,17 @@
           {
             "name": "TEMP_CSR",
             "shortName": "temp_if",
-            "type": "Axi4LiteManager"
+            "type": "Axi4LiteManager",
+            "items": [
+              {
+                "name": "temp_if",
+                "direction": "out"
+              },
+              {
+                "name": "temp_if_2",
+                "direction": "in"
+              }
+            ]
           },
           {
             "name": "DAC_CSR",
@@ -588,6 +701,18 @@
             "name": "CLK_GEN_CTRL_CSR",
             "shortName": "CLK_GEN_CTRL",
             "type": "Axi4LiteManager"
+          },
+          {
+            "name": "ETH_INT",
+            "shortName": "ethernet_2",
+            "type": "BitIn",
+            "items": [
+              {
+                "name": "ethRxInterrupt",
+                "direction": "in",
+                "type": "EthRxInterrupt"
+              }
+            ]
           }
         ]
       },
@@ -728,6 +853,140 @@
             "name": "CSR",
             "shortName": "Control",
             "type": "Axi4LiteSubordinate"
+          }
+        ]
+      }
+    ],
+    "actionDefs": [
+      {
+        "name": "GetRxEthFrame",
+        "parameters": [
+          {
+            "name": "ethRxInterrupt",
+            "direction": "in",
+            "type": "EthRxInterrupt"
+          },
+          {
+            "name": "axi4LiteRead",
+            "direction": "out",
+            "type": "Axi4LiteRead"
+          }
+        ]
+      },
+      {
+        "name": "readTheTemp",
+        "parameters": [
+          {
+            "name": "rxFrame",
+            "direction": "in",
+            "type": "EthFrame"
+          },
+          {
+            "name": "txFrame",
+            "direction": "out",
+            "type": "EthFrame"
+          }
+        ],
+        "actions": [
+          {
+            "name": "receiveFrame",
+            "type": "ReceiveFrame"
+          },
+          {
+            "name": "getRxEthFrame",
+            "type": "GetRxEthFrame"
+          },
+          {
+            "name": "requestRxEthFrame",
+            "type": "RequestRxEthFrame"
+          },
+          {
+            "name": "requestTemp",
+            "type": "RequestTemp"
+          },
+          {
+            "name": "returnCurrentTemp",
+            "type": "ReturnCurrentTemp"
+          },
+          {
+            "name": "forwardTempEthPacket",
+            "type": "ForwardTempEthPacket"
+          },
+          {
+            "name": "sendFrame",
+            "type": "SendFrame"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "receiveFrame.ethFrame",
+              "rxFrame"
+            ]
+          },
+          {
+            "ends": [
+              "sendFrame.ethFrame",
+              "txFrame"
+            ]
+          }
+        ],
+        "flows": [
+          {
+            "from": "receiveFrame.ethRxInterrupt",
+            "to": "getRxEthFrame.ethRxInterrupt",
+            "succession": true
+          },
+          {
+            "from": "getRxEthFrame.axi4LiteRead",
+            "to": "requestRxEthFrame.axi4LiteRead",
+            "succession": true
+          },
+          {
+            "from": "requestRxEthFrame.rxFrame",
+            "to": "requestTemp.ethernet",
+            "succession": true
+          },
+          {
+            "from": "requestTemp.temp_if",
+            "to": "returnCurrentTemp.temp_read",
+            "succession": true
+          },
+          {
+            "from": "returnCurrentTemp.temp_read_2",
+            "to": "forwardTempEthPacket.temp_if",
+            "succession": true
+          },
+          {
+            "from": "forwardTempEthPacket.ethernet",
+            "to": "sendFrame.response",
+            "succession": true
+          }
+        ]
+      },
+      {
+        "name": "RequestTemp",
+        "parameters": [
+          {
+            "name": "ethernet",
+            "direction": "in"
+          },
+          {
+            "name": "temp_if",
+            "direction": "out"
+          }
+        ]
+      },
+      {
+        "name": "ForwardTempEthPacket",
+        "parameters": [
+          {
+            "name": "temp_if",
+            "direction": "in"
+          },
+          {
+            "name": "ethernet",
+            "direction": "out"
           }
         ]
       }

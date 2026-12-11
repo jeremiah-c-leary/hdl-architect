@@ -3,6 +3,14 @@
   "package": {
     "name": "WifiPacketRouterBehavior",
     "doc": "The Wi-Fi packet router FPGA's behaviour: what it does, as actions and the items that flow between them. The FPGA part def performs these and allocates each step to a subsystem; a flow between steps in different subsystems is an interface. Each step is an action def of its own, so the part that does it can perform it: the part says which of its ports each item enters and leaves by.",
+    "imports": [
+      {
+        "name": "WifiPacketRouterFpgaSys::*"
+      },
+      {
+        "name": "WifiPacketRouterSubsystems::*"
+      }
+    ],
     "itemDefs": [
       {
         "name": "EthFrame",
@@ -40,69 +48,6 @@
             "direction": "out",
             "type": "EthFrame"
           }
-        ],
-        "actions": [
-          {
-            "name": "receiveFrame",
-            "type": "ReceiveFrame",
-            "doc": "Receive the command frame."
-          },
-          {
-            "name": "decodeCommand",
-            "type": "DecodeCommand",
-            "doc": "Decode the command: it asks for the temperature."
-          },
-          {
-            "name": "readSensor",
-            "type": "ReadSensor",
-            "doc": "Read the TMP117's temperature register over I2C."
-          },
-          {
-            "name": "buildResponse",
-            "type": "BuildResponse",
-            "doc": "Build the response from the reading."
-          },
-          {
-            "name": "sendFrame",
-            "type": "SendFrame",
-            "doc": "Put the response in a frame and send it."
-          }
-        ],
-        "bindings": [
-          {
-            "ends": [
-              "receiveFrame.ethFrame",
-              "cmdFrame"
-            ]
-          },
-          {
-            "ends": [
-              "sendFrame.ethFrame",
-              "rspFrame"
-            ]
-          }
-        ],
-        "flows": [
-          {
-            "from": "receiveFrame.cmd",
-            "to": "decodeCommand.cmd",
-            "succession": true
-          },
-          {
-            "from": "decodeCommand.request",
-            "to": "readSensor.request",
-            "succession": true
-          },
-          {
-            "from": "readSensor.temperature",
-            "to": "buildResponse.temperature",
-            "succession": true
-          },
-          {
-            "from": "buildResponse.response",
-            "to": "sendFrame.response",
-            "succession": true
-          }
         ]
       },
       {
@@ -115,9 +60,9 @@
             "type": "EthFrame"
           },
           {
-            "name": "cmd",
+            "name": "ethRxInterrupt",
             "direction": "out",
-            "type": "Command"
+            "type": "EthRxInterrupt"
           }
         ]
       },
