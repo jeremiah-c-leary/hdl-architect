@@ -3,7 +3,7 @@
   "ports": {
     "CLKGENCTRL": {
       "Control": {
-        "offset": 118.546875,
+        "offset": 116.546875,
         "side": "left"
       },
       "clk": {
@@ -57,7 +57,7 @@
         "side": "right"
       },
       "adc_if": {
-        "offset": 186,
+        "offset": 188,
         "side": "left"
       },
       "clk": {
@@ -69,7 +69,7 @@
         "side": "right"
       },
       "dac_if": {
-        "offset": 457,
+        "offset": 504,
         "side": "left"
       },
       "dac_irq": {
@@ -80,8 +80,12 @@
         "offset": 335,
         "side": "right"
       },
+      "ethernet_2": {
+        "offset": 411,
+        "side": "right"
+      },
       "processing": {
-        "offset": 312,
+        "offset": 314,
         "side": "left"
       },
       "rst": {
@@ -151,6 +155,56 @@
         }
       }
     },
+    "Control": {
+      "columns": 3,
+      "edge": {
+        "CLK_GEN_CTRL": {
+          "side": "left",
+          "y": 284
+        },
+        "adc_if": {
+          "side": "left",
+          "y": 130
+        },
+        "clk": {
+          "side": "left",
+          "y": 240
+        },
+        "dac_if": {
+          "side": "left",
+          "y": 174
+        },
+        "dac_irq": {
+          "side": "left",
+          "y": 218
+        },
+        "ethernet": {
+          "side": "left",
+          "y": 108
+        },
+        "ethernet_2": {
+          "side": "left",
+          "y": 306
+        },
+        "processing": {
+          "side": "left",
+          "y": 196
+        },
+        "rst": {
+          "side": "left",
+          "y": 262
+        },
+        "temp_if": {
+          "side": "left",
+          "y": 152
+        },
+        "uart": {
+          "side": "left",
+          "y": 86
+        }
+      },
+      "parts": {}
+    },
     "WifiPacketRouterFpga": {
       "columns": 4,
       "edge": {
@@ -168,7 +222,7 @@
         },
         "dac_irq": {
           "side": "right",
-          "y": 150
+          "y": 148
         },
         "dac_jesd": {
           "side": "left",
@@ -208,7 +262,7 @@
         },
         "status_uart": {
           "side": "right",
-          "y": 781
+          "y": 780
         },
         "sys_clock": {
           "side": "left",
@@ -241,7 +295,7 @@
         "Control": {
           "col": 2,
           "h": 753,
-          "y": 100
+          "y": 98
         },
         "adc_if": {
           "col": 0,
@@ -250,12 +304,12 @@
         },
         "dac_if": {
           "col": 0,
-          "h": 242,
+          "h": 234,
           "y": 434
         },
         "ethernet": {
           "col": 3,
-          "h": 188,
+          "h": 173,
           "y": 382
         },
         "processing": {
