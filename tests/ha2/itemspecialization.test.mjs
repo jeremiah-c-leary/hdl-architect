@@ -106,7 +106,7 @@ test("Perform actions sends the SpiWrite by spi's write", async () => {
   await E(page, "closePartActions()");
 });
 
-test("a second SpiRead is named by the user, never _2; both names shown", async () => {
+test("a second SpiRead is named by the user, never _2; every name shown in its own column", async () => {
   await E(page, "openPartActions('SPI_MASTER', 'SPI_MASTER', 'actionDefs')");
   for (const name of ["", "payload"]) {
     await E(
@@ -128,14 +128,13 @@ test("a second SpiRead is named by the user, never _2; both names shown", async 
     master.actionDefs[0].parameters.map((item) => item.name),
     ["spiWrite", "spiRead", "payload"],
   );
-  const shown = await E(
-    page,
-    "[...document.querySelectorAll('[data-action-def=CommandWrite] tbody tr td:nth-child(2)')].map((cell) => cell.textContent)",
-  );
-  assert.deepEqual(shown, [
-    "SpiWrite",
-    "SpiRead  as spiRead",
-    "SpiRead  as payload",
-  ]);
+  // The item def, then the name in its own column (the user, 2026-12-12).
+  const column = (number) =>
+    E(
+      page,
+      `[...document.querySelectorAll('[data-action-def=CommandWrite] tbody tr td:nth-child(${number})')].map((cell) => cell.textContent)`,
+    );
+  assert.deepEqual(await column(2), ["SpiWrite", "SpiRead", "SpiRead"]);
+  assert.deepEqual(await column(3), ["spiWrite", "spiRead", "payload"]);
   await E(page, "closePartActions()");
 });

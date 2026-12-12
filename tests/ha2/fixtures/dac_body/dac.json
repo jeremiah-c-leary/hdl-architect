@@ -1,0 +1,127 @@
+{
+  "schemaVersion": "0.15",
+  "package": {
+    "name": "DacSys",
+    "doc": "A small FPGA around a DAC controller, to try a leaf action def's steps on (the user's DAC tune, 2026-12-11).",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "itemDefs": [
+      {
+        "name": "DacSpiWrite",
+        "specializes": [
+          "SpiWrite"
+        ],
+        "doc": "A write to one of the DAC's registers.",
+        "attributes": [
+          {
+            "name": "address",
+            "type": "ScalarValues::Integer"
+          },
+          {
+            "name": "data",
+            "type": "ScalarValues::Integer"
+          }
+        ]
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "DacController",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "prepare_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "start_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "transmit",
+            "type": "BitOut"
+          },
+          {
+            "name": "dac_spi",
+            "type": "Spi4WireController"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "TuneDac"
+          }
+        ],
+        "performs": [
+          {
+            "name": "tuneDac",
+            "type": "TuneDac"
+          }
+        ]
+      },
+      {
+        "name": "DacFpga",
+        "specializes": [
+          "FpgaPart"
+        ],
+        "ports": [
+          {
+            "name": "prepare_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "start_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "transmit",
+            "type": "BitOut"
+          },
+          {
+            "name": "dac_spi",
+            "type": "Spi4WireController"
+          }
+        ],
+        "parts": [
+          {
+            "name": "DAC_CTRL",
+            "type": "DacController"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "prepare_tune",
+              "DAC_CTRL.prepare_tune"
+            ]
+          },
+          {
+            "ends": [
+              "start_tune",
+              "DAC_CTRL.start_tune"
+            ]
+          },
+          {
+            "ends": [
+              "transmit",
+              "DAC_CTRL.transmit"
+            ]
+          },
+          {
+            "ends": [
+              "dac_spi",
+              "DAC_CTRL.dac_spi"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

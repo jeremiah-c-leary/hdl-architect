@@ -77,7 +77,12 @@ async function redrawIfOpen() {
   if (!isOpen()) return;
   await refresh();
   drawWindow();
-  focusSelected();
+  if (isUncovered()) focusSelected();
+}
+
+/** No part def window over it: then the keyboard is the Package window's (a save must not take it from the window on top). */
+function isUncovered() {
+  return svg.$("partActionsView").hidden;
 }
 
 // ------------------------------------------------------------------ the data

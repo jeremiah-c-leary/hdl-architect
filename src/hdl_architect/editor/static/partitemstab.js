@@ -108,8 +108,7 @@ function carriedItems(port) {
 }
 
 function actionItems(perform) {
-  const definition = model.definition(model.typeKey(perform));
-  return (definition && definition.parameters) || [];
+  return everyItemOf(model.definition(model.typeKey(perform)));
 }
 
 function designItemDefs() {
@@ -143,7 +142,9 @@ function problemsOf(name, level, inIp) {
       "an IP uses a design's definition: other designs using this IP won't have it",
     );
   if (isUnused(name))
-    problems.push("nothing carries it yet: pick it for a port on Ports");
+    problems.push(
+      "nothing uses it yet: give it to a port def (Port defs) or an action def's item (Action defs)",
+    );
   return problems;
 }
 
@@ -164,10 +165,16 @@ function isUsedByAnAction(itemDef) {
   return model
     .actionDefNames()
     .some((name) =>
-      (model.definition(name).parameters || []).some(
+      everyItemOf(model.definition(name)).some(
         (item) => model.typeKey(item) === itemDef,
       ),
     );
+}
+
+/** An action def's in and out items, and its own (schema 0.16), which its steps send. */
+function everyItemOf(definition) {
+  if (!definition) return [];
+  return [...(definition.parameters || []), ...(definition.items || [])];
 }
 
 // ------------------------------------------------------------------ the table

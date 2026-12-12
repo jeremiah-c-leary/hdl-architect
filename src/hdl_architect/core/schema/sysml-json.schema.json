@@ -23,7 +23,8 @@
         "0.12",
         "0.13",
         "0.14",
-        "0.15"
+        "0.15",
+        "0.16"
       ]
     },
     "package": {
@@ -905,7 +906,7 @@
       }
     },
     "ActionDef": {
-      "description": "SysML `action def`: a behaviour. Body order in the generated text: doc, comments, parameters, actions (steps), bindings, flows.",
+      "description": "SysML `action def`: a behaviour. Body order in the generated text: doc, comments, parameters, items, actions (steps), bindings, flows, then the body's steps (0.16).",
       "type": "object",
       "required": [
         "name"
@@ -930,6 +931,13 @@
             "$ref": "#/$defs/Item"
           }
         },
+        "items": {
+          "description": "The action's own items (0.16), with no direction: `item tuneMode : SpiWrite { attribute :>> address = 15; }`. What its steps send.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActionItem"
+          }
+        },
         "actions": {
           "type": "array",
           "items": {
@@ -947,6 +955,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/Flow"
+          }
+        },
+        "steps": {
+          "description": "The body (0.16): steps one after another, as `first start; then ...; then done;`. A leaf's steps accept and send on its part def's ports.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
           }
         }
       }
@@ -994,6 +1009,120 @@
       "type": "string",
       "pattern": "^[^'\\\\\\n\\r]+$",
       "minLength": 1
+    },
+    "ActionItem": {
+      "description": "SysML `item` usage owned by an action, with no direction (0.16): `item name : ItemDef { attribute :>> a = 1; }`. Values are literals: the file stores decimal.",
+      "type": "object",
+      "required": [
+        "name",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Name"
+        },
+        "type": {
+          "$ref": "#/$defs/QualifiedName"
+        },
+        "doc": {
+          "$ref": "#/$defs/Doc"
+        },
+        "values": {
+          "$ref": "#/$defs/Values"
+        }
+      }
+    },
+    "Step": {
+      "description": "One step of an action def's body (0.16), unnamed, in order (`then`).",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/AcceptStep"
+        },
+        {
+          "$ref": "#/$defs/SendStep"
+        },
+        {
+          "$ref": "#/$defs/ForkStep"
+        },
+        {
+          "$ref": "#/$defs/LoopStep"
+        }
+      ]
+    },
+    "AcceptStep": {
+      "description": "SysML accept action: `then accept : Assert via prepare_tune;` waits until an item of this item def arrives on the port.",
+      "type": "object",
+      "required": [
+        "accept",
+        "via"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "accept": {
+          "$ref": "#/$defs/QualifiedName"
+        },
+        "via": {
+          "$ref": "#/$defs/FeatureChain"
+        }
+      }
+    },
+    "SendStep": {
+      "description": "SysML send action: `then send tuneMode via dac_spi;` puts out one of the action's items on the port.",
+      "type": "object",
+      "required": [
+        "send",
+        "via"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "send": {
+          "$ref": "#/$defs/Name"
+        },
+        "via": {
+          "$ref": "#/$defs/FeatureChain"
+        }
+      }
+    },
+    "ForkStep": {
+      "description": "SysML fork and join nodes around steps that run together: `then fork f; then a; then b; ... join j;`. The text names the nodes and branches (from the steps); the file does not.",
+      "type": "object",
+      "required": [
+        "fork"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fork": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/AcceptStep"
+              },
+              {
+                "$ref": "#/$defs/SendStep"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "LoopStep": {
+      "description": "SysML loop action (`loop { ... }`, a while loop with no condition): its steps run again after the last one.",
+      "type": "object",
+      "required": [
+        "loop"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "loop": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Step"
+          }
+        }
+      }
     }
   }
 }

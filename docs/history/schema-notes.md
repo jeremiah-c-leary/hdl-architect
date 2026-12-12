@@ -525,3 +525,44 @@ typed by it, each annotating its PortUsage; their values redefine
 `mitigation` and `reason`; the enum values FeatureReferenceExpressions whose
 referents are the `synchronizer` and `oversampled` literals; the reason a
 LiteralString. A bare `@Asynchronous;` still loads.
+
+## Version 0.16: a leaf action def's body (2026-12-12)
+
+An action def listed only its items; nothing said in what order a leaf
+does things. The user's DAC tune, in Gherkin: When prepare_tune is
+asserted, Then three SPI writes, When start_tune asserts, Then a write,
+When it deasserts, Then a write And transmit deasserts (Then → Then is
+one after another; Then → And is together). Decided with the user: the
+standard SysML idiom, where a leaf's steps accept and send on its own
+ports; the action waits (its first step accepts) and repeats; values live
+on named items; steps have no names.
+
+| JSON | SysML |
+|---|---|
+| action def `items[]`: `{"name", "type", "values"?}` (no direction) | `item tuneMode : SpiWrite { attribute :>> address = 15; }` |
+| `steps[]`, in order | `first start; then ...; then done;` |
+| `{"accept": "Assert", "via": "prepare_tune"}` | `then accept : Assert via prepare_tune;` |
+| `{"send": "tuneMode", "via": "dac_spi"}` | `then send tuneMode via dac_spi;` |
+| `{"fork": [step, step]}` | `then fork fork1; then a; then b; action a ...; first a then join1; ... join join1;` |
+| `{"loop": [steps]}` | `then loop { first start; ...; then done; }` |
+
+The text needs names for a fork's nodes and branches; the file has none:
+`ha gen sysml` makes them (`fork1`, `join1`, `sendStopWrite`). Values are
+numbers (decimal) in the file: SysON read `0xA4` as 0 and a name `xA4`;
+HA shows and takes hex. `send new SpiWrite(15, 4)` (values in the step)
+does not load in SysON, so values go on a named item.
+
+SysON check (2026-12-12, project `tunedac-016-check`, SysON v2026.11,
+deleted afterwards), on the exact text `ha gen sysml` writes for the DAC
+tune: TuneDac holds the six ItemUsages (values as LiteralIntegers, frequency
+address 164, data 22134) and a WhileLoopActionUsage whose body action has
+successions start → accept → send ×3 → accept → send → accept → fork1 →
+{sendStopWrite, sendTransmitOff} → join1 → done; each send's payload is its
+item and its sender the PortUsage; each accept's payload is typed by its
+item def and its receiver is the port.
+
+HA's core (`core/action_body.py`) takes and gives the steps as the file
+holds them: SysML, not HA's words (the user, 2026-12-12: "make the core
+speak SysML"). HA 2 reads them as the user's Gherkin (When, Then, And,
+Repeat) in the browser. Renaming an item, a port or an item def follows
+into the steps.
