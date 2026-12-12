@@ -277,7 +277,7 @@ def every_step(steps: list) -> list[dict]:
             found += every_step(step["loop"])
         elif "fork" in step:
             found += every_step(step["fork"])
-        else:
+        elif "accept" in step or "send" in step:  # not a scenario's step (0.17)
             found.append(step)
     return found
 

@@ -20,6 +20,12 @@ The model (examples/wifi_router shows it):
   between steps on two parts travels on the wire between their ports; an item
   of the action itself enters or leaves at the sheet's edge, on a wire from
   the sheet's port to the step's part.
+- A leaf whose action def has steps of its own (0.16: `accept : Assert via
+  prepare_tune;`, `send tuneMode via dac_spi;`) says its ports there: its
+  items are read from its accepts and sends, not from flows. A composed
+  action def whose order is given (0.17: `first a then b;`) passes an item
+  from one step to the next wherever the first sends on a port wired to a
+  port the next accepts it on: the flows are found, not drawn.
 - A step is "to break down" when its part is a roll-up block (with parts, or
   of a roll-up kind) and the step's action def has no steps yet: the design
   is described one level at a time.
@@ -82,6 +88,7 @@ class ItemFlow:
     source_end: End | None = None
     target_end: End | None = None
     wired: bool | None = None
+    found: bool = False  # found from steps' ports and wires (0.17), not drawn
 
 
 @dataclass
@@ -154,7 +161,10 @@ class ActionWalk:
         return self.model.resolve(name, "actionDefs", context).definition
 
     def items_of(self, owner: dict, perform_name: str, action: dict) -> list[ItemPort]:
-        """The action's items, each with the port of `owner` it uses."""
+        """The action's items, each with the port of `owner` it uses: from
+        its steps when it has a body (0.16), else from `owner`'s flows."""
+        if has_body(action):
+            return self.body_items(owner, action)
         items = [
             item_port(owner, perform_name, parameter)
             for parameter in action.get("parameters", [])
@@ -171,6 +181,56 @@ class ActionWalk:
                 f"{owner['name']}: port {item.port} does not carry "
                 f"{item.direction} item {item.port_item}"
             )
+
+    def body_items(self, owner: dict, action: dict) -> list[ItemPort]:
+        """One item per accept and per send, with the port it names (once each)."""
+        items: list[ItemPort] = []
+        for step in body_steps_of(action.get("steps", [])):
+            made = self.body_item(owner, action, step)
+            if all(vars(made) != vars(other) for other in items):
+                items.append(made)
+        for item in items:
+            self.check_item_port(owner, action["name"], item)
+        return items
+
+    def body_item(self, owner: dict, action: dict, step: dict) -> ItemPort:
+        if "accept" in step:
+            type_ = step["accept"]
+            made = ItemPort(unqualified(type_), type_, "in", step["via"])
+        else:
+            type_ = own_item_type(action, step["send"])
+            made = ItemPort(step["send"], type_, "out", step["via"])
+        made.port_item = self.carrying_item(owner, made)
+        return made
+
+    def carrying_item(self, owner: dict, item: ItemPort) -> str | None:
+        """The port's own item the action's item travels as (a SpiWrite as a
+        SpiTransfer); None if the port carries no such item that way."""
+        port = next(
+            (u for u in owner.get("ports", []) if ident_of(u) == item.port), None
+        )
+        if port is None:
+            return None
+        line = self.item_line(item.item_type)
+        for declared in port_items(loader_port_defs(self.model), port):
+            if declared["direction"] == item.direction and (
+                unqualified(declared.get("type")) in line
+            ):
+                return declared["name"]
+        return None
+
+    def item_line(self, type_: str | None) -> list[str]:
+        """An item def and those it specializes, nearest first (bare names)."""
+        line, pending = [], [type_] if type_ else []
+        while pending:
+            name = unqualified(pending.pop(0))
+            if name in line:
+                continue
+            line.append(name)
+            entry = self.model.defs.get(name)
+            if entry is not None and entry[0] == "itemDefs":
+                pending += entry[1].get("specializes", [])
+        return line
 
     # ------------------------------------------------------------ its steps
 
@@ -250,10 +310,74 @@ class ActionWalk:
         flows = [
             self.step_flow(owner, flow, by_name) for flow in action.get("flows", [])
         ]
+        if is_ordered(action):
+            flows += self.found_flows(owner, action, by_name)
         for binding in action.get("bindings", []):
             flows.append(
                 self.edge_flow(owner, (perform_name, action), binding, by_name)
             )
+        return flows
+
+    def found_flows(self, owner: dict, action: dict, by_name: dict) -> list[ItemFlow]:
+        """The flows the order and the wires give (0.17): from each step to
+        the next, and between a step and the sheet's own ports."""
+        order = [
+            by_name[s["action"]] for s in action["steps"] if s["action"] in by_name
+        ]
+        flows = []
+        for index, step in enumerate(order):
+            if index == 0:
+                flows += self.from_sheet(owner, step)
+            if index + 1 < len(order):
+                flows += self.hand_off(owner, step, order[index + 1])
+            flows += self.to_sheet(owner, step)
+        return flows
+
+    def hand_off(self, owner: dict, first: Step, then: Step) -> list[ItemFlow]:
+        """What `first` sends that `then` accepts, over a wire between them."""
+        found = [
+            wired_flow((first, out), (then, inn))
+            for out in step_items(first, "out")
+            for inn in step_items(then, "in")
+            if has_wire(owner, (first.part, out.port), (then.part, inn.port))
+            and self.fits(out, inn)
+        ]
+        if not found and first.part and then.part:
+            self.problem(handoff_text(owner, first, then))
+        return found
+
+    def fits(self, out: ItemPort, inn: ItemPort) -> bool:
+        """The item sent is the one accepted, or a kind of it (either way)."""
+        return unqualified(inn.item_type) in self.item_line(out.item_type) or (
+            unqualified(out.item_type) in self.item_line(inn.item_type)
+        )
+
+    def from_sheet(self, owner: dict, step: Step) -> list[ItemFlow]:
+        """The first step's accepts that come in by a wire from the sheet's port."""
+        flows = []
+        for inn in step_items(step, "in"):
+            sheet_port = sheet_port_at(owner, (step.part, inn.port))
+            if sheet_port:
+                made = ItemFlow(None, sheet_port, step.name, inn.item, inn.item_type)
+                made.source_end, made.target_end = (None, sheet_port), (
+                    step.part,
+                    inn.port,
+                )
+                made.wired = made.found = True
+                flows.append(made)
+        return flows
+
+    def to_sheet(self, owner: dict, step: Step) -> list[ItemFlow]:
+        """A step's sends that leave by a wire to the sheet's own port."""
+        flows = []
+        for out in step_items(step, "out"):
+            sheet_port = sheet_port_at(owner, (step.part, out.port))
+            if sheet_port:
+                made = ItemFlow(step.name, out.item, None, sheet_port, out.item_type)
+                made.source_end = (step.part, out.port)
+                made.target_end = (None, sheet_port)
+                made.wired = made.found = True
+                flows.append(made)
         return flows
 
     def step_flow(self, owner: dict, flow: dict, by_name: dict) -> ItemFlow:
@@ -314,6 +438,92 @@ class ActionWalk:
                 f"{owner['name']}: {action_item}: no wire from the sheet's "
                 f"{sheet_end[1]} to {end_text(part_end)}"
             )
+
+
+def has_body(action: dict) -> bool:
+    """Whether an action def says its ports in steps of its own (0.16)."""
+    return bool(body_steps_of(action.get("steps", [])))
+
+
+def is_ordered(action: dict) -> bool:
+    """Whether a composed action def gives its order as steps (0.17)."""
+    steps = action.get("steps", [])
+    return bool(steps) and all("action" in step for step in steps)
+
+
+def body_steps_of(steps: list) -> list[dict]:
+    """Every accept and send, inside loops and forks too, in order."""
+    found = []
+    for step in steps:
+        if "loop" in step:
+            found += body_steps_of(step["loop"])
+        elif "fork" in step:
+            found += body_steps_of(step["fork"])
+        elif "accept" in step or "send" in step:
+            found.append(step)
+    return found
+
+
+def own_item_type(action: dict, name: str) -> str | None:
+    item = next((i for i in action.get("items", []) if i["name"] == name), None)
+    return item.get("type") if item else None
+
+
+def ident_of(port: dict) -> str:
+    return port.get("shortName") or port["name"]
+
+
+def step_items(step: Step, direction: str) -> list[ItemPort]:
+    return [i for i in step.items if i.direction == direction and i.port]
+
+
+def wired_flow(source: tuple, target: tuple) -> ItemFlow:
+    """A flow found between two steps' items, over a wire."""
+    (first, out), (then, inn) = source, target
+    made = ItemFlow(first.name, out.item, then.name, inn.item, out.item_type)
+    made.source_end, made.target_end = (first.part, out.port), (then.part, inn.port)
+    made.wired = made.found = True
+    return made
+
+
+def sheet_port_at(owner: dict, end: tuple) -> str | None:
+    """The sheet's own port wired to a part's port, if one is."""
+    here = end_text(end)
+    for wire in owner.get("connections", []) + owner.get("bindings", []):
+        ends = wire["ends"]
+        if here in ends:
+            other = ends[1] if ends[0] == here else ends[0]
+            if "." not in other:
+                return other
+    return None
+
+
+def handoff_text(owner: dict, first: Step, then: Step) -> str:
+    """Why nothing passes from one step to the next."""
+    sends = step_items(first, "out")
+    if not sends:
+        return (
+            f"{owner['name']}: {first.name} sends nothing, "
+            f"so nothing reaches {then.name}"
+        )
+    out = sends[0]
+    far = far_ends(owner, (first.part, out.port))
+    where = ", ".join(far) if far else "no wire"
+    return (
+        f"{owner['name']}: {first.part} sends {unqualified(out.item_type)} on "
+        f"{out.port}, which goes to {where}, not to what {then.part} "
+        f"({then.name}) accepts"
+    )
+
+
+def far_ends(owner: dict, end: tuple) -> list[str]:
+    here = end_text(end)
+    found = []
+    for wire in owner.get("connections", []) + owner.get("bindings", []):
+        ends = wire["ends"]
+        if here in ends:
+            found.append(ends[1] if ends[0] == here else ends[0])
+    return found
 
 
 def reversed_flow(flow: ItemFlow) -> ItemFlow:
@@ -562,6 +772,7 @@ def flow_as_dict(flow: ItemFlow) -> dict:
         "sourceEnd": optional_end_text(flow.source_end),
         "targetEnd": optional_end_text(flow.target_end),
         "wired": flow.wired,
+        "found": flow.found,
     }
 
 

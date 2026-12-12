@@ -566,3 +566,27 @@ holds them: SysML, not HA's words (the user, 2026-12-12: "make the core
 speak SysML"). HA 2 reads them as the user's Gherkin (When, Then, And,
 Repeat) in the browser. Renaming an item, a port or an item def follows
 into the steps.
+
+## Version 0.17: a scenario's order without item flows (2026-12-12)
+
+The user asked to "build the walk on Steps first": once a leaf's action def
+says its ports in steps of its own (0.16), a scenario need not link items
+from one step to the next, nor tie each item to a port on the part def
+([Perform actions]). The walk stores only the steps, their allocations, and
+their order; the core finds what passes between them from the leaves'
+accepts and sends and the wires (`core/actions.py`, a flow's `found`).
+
+| JSON | SysML |
+|---|---|
+| `"steps": [{"action": "kickTune"}, {"action": "tuneDac"}]` on a composed action def (ActionStep) | `first start then kickTune; first kickTune then tuneDac; first tuneDac then done;` |
+
+SysON check (v2026.11, project walkcheck-017, deleted): with the actions
+declared (`action kickTune : Sequencer::KickTune;`), `first start; then
+kickTune; then tuneDac;` does NOT chain: a `then` that only names an action
+is a succession from `start` (both `then`s resolved start → kickTune and
+start → tuneDac). Naming both ends, `first a then b;`, resolves exactly:
+start → sendW → takeW → done, each step typed by its leaf's action def. So
+the printer writes the order that way.
+
+Not yet: an action continued (a step reached a second time), forks in a
+scenario, either/or (decided: not now; one path per scenario, like Gherkin).

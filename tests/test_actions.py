@@ -279,6 +279,7 @@ def test_the_report_as_json_for_ha2():
         "sourceEnd": "ethernet.cmd",
         "targetEnd": "processing.Control",
         "wired": False,
+        "found": False,  # drawn, not found from steps' ports (0.17)
     }
     assert action["flows"][4]["sourceEnd"] == "eth_rgmii"  # the sheet's own port
     assert as_json["problems"] == MISSING_WIRES

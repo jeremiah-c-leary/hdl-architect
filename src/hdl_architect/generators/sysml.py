@@ -420,7 +420,9 @@ def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     ]
     if tail:
         body += [""] + tail
-    if d.get("steps"):
+    if d.get("steps") and is_scenario_order(d["steps"]):
+        body += [""] + scenario_order(d["steps"], i2)
+    elif d.get("steps"):
         body += [""] + body_steps(d["steps"], i2, ForkNames())
     return (
         [f"{indent}action def {d['name']};"]
@@ -472,6 +474,21 @@ def branch_base(step: dict) -> str:
 
 def upper_first(text: str) -> str:
     return text[:1].upper() + text[1:]
+
+
+def is_scenario_order(steps: list[dict]) -> bool:
+    """A composed action def's order: its own actions, by name (0.17)."""
+    return all("action" in step for step in steps)
+
+
+def scenario_order(steps: list[dict], indent: str) -> list[str]:
+    """`first start then a; first a then b; first b then done;`: a `then`
+    that only names an action does not chain from the one before (SysON
+    check, 2026-12-12), so each succession says both ends."""
+    names = ["start", *(step["action"] for step in steps), "done"]
+    return [
+        f"{indent}first {first} then {then};" for first, then in zip(names, names[1:])
+    ]
 
 
 def body_steps(steps: list[dict], indent: str, names: ForkNames) -> list[str]:
