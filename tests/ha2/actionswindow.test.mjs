@@ -1,7 +1,7 @@
 // The Actions window and the actions banner (actionswindow.js,
 // actionsbanner.js): the sheet's scenarios, filed in groups (packages in the
-// file's package, schema 0.12), all from the keyboard as the walkthrough of
-// 2026-11-29 has it. On a copy of the Wi-Fi fixture, with three new
+// sheet's own package, `<sheet>Scenarios`, in the file's package, schema
+// 0.12), all from the keyboard as the walkthrough of 2026-11-29 has it. On a copy of the Wi-Fi fixture, with three new
 // scenarios; its ReadTemperature is in the behaviour's file, so it is listed
 // but not filed.
 import assert from "node:assert/strict";
@@ -34,10 +34,13 @@ after(async () => {
 
 const press = (key) => page.keyboard.press(key);
 
-/** The file's package as on disk: [name, [action defs], [groups...]]. */
-function outlineOnDisk() {
+/** A sheet's own package as on disk: [name, [action defs], [groups...]]. */
+function outlineOnDisk(sheet = TOP) {
   const doc = readModel(server.dir, FILE);
-  return { version: doc.schemaVersion, tree: outline(doc.package) };
+  const own = (doc.package.packages || []).find(
+    (each) => each.name === `${sheet}Scenarios`,
+  );
+  return { version: doc.schemaVersion, tree: own ? outline(own) : null };
 }
 
 function outline(sysmlPackage) {
@@ -86,7 +89,7 @@ async function settledTo(expected, what) {
   );
 }
 
-const PACKAGE = "WifiPacketRouterFpgaSys";
+const PACKAGE = "WifiPacketRouterFpgaScenarios";
 
 test("Actions… opens the window; + Action makes three scenarios, not walked", async () => {
   await E(page, "document.getElementById('scenariosModeBtn').click()");
@@ -117,7 +120,7 @@ test("Actions… opens the window; + Action makes three scenarios, not walked", 
   assert.equal(await selectedRow(), "PPS asserts", "the new one is selected");
 });
 
-test("Enter makes a group: 1.0, a package in the file's package (0.12)", async () => {
+test("Enter makes a group: 1.0, a package in the sheet's own package (0.12)", async () => {
   await selectRow("Software arms motors");
   await answerPrompt("Status and control");
   await press("Enter");
@@ -283,18 +286,66 @@ test("Ctrl+Enter opens an action: the banner shows its group, name and views", a
   assert.match(await banner(), /No scenario open/);
 });
 
-test("Delete on a group moves what it holds up a level", async () => {
+const SUBSYSTEM = "CLKRSTCTRL"; // a second sheet, in the FPGA's file
+
+const noteText = () => E(page, "document.getElementById('avNote').textContent");
+
+test("a subsystem's sheet has its own groups; it may copy the FPGA's, empty", async () => {
+  await E(page, `openSheet('${SUBSYSTEM}')`);
   await E(page, "openActionsWindow()");
+  assert.deepEqual(await shownRows(), [], "none of the FPGA's groups here");
+  assert.match(await noteText(), /This sheet has no groups yet/);
+  await page.click(`#avNote [data-copy-groups="${TOP}"]`);
+  await saved(page);
+  await waitFor(
+    async () =>
+      JSON.stringify(outlineOnDisk(SUBSYSTEM).tree) ===
+      JSON.stringify([
+        `${SUBSYSTEM}Scenarios`,
+        [],
+        [["Status and control", [], [["External indicators", [], []]]]],
+      ]),
+    "the FPGA's groups, copied empty",
+  );
+  assert.deepEqual(await shownRows(), [
+    "1.0Status and control",
+    "1.1External indicators",
+  ]);
+  assert.equal(await noteText(), "", "no note once it has groups");
   await selectRow("1.0Status and control");
   await E(page, "window.confirm = () => true");
   await press("Delete");
+  await saved(page);
+  await waitFor(
+    async () =>
+      JSON.stringify(outlineOnDisk(SUBSYSTEM).tree) ===
+      JSON.stringify([`${SUBSYSTEM}Scenarios`, [], []]),
+    "the copy's group deleted",
+  );
+  assert.deepEqual(
+    outlineOnDisk().tree[2].map((group) => group[0]),
+    ["Status and control"],
+    "the FPGA's own groups stay",
+  );
+  await press("Escape");
+  await E(page, `openSheet('${TOP}')`);
+});
+
+test("Delete on a group deletes everything under it, after saying what", async () => {
+  await E(page, "openActionsWindow()");
+  await selectRow("1.0Status and control");
+  await E(
+    page,
+    "window.confirm = (question) => { window.lastQuestion = question; return true; }",
+  );
+  await press("Delete");
   await settledTo(
-    [
-      PACKAGE,
-      ["Software_arms_motors", "Software_enables_buzzer", "PPS_asserts"],
-      [["External indicators", [], []]],
-    ],
-    "the group gone, its actions and group up a level",
+    [PACKAGE, ["Software_arms_motors"], []],
+    "the group gone, with its group and scenarios",
+  );
+  assert.match(
+    await E(page, "window.lastQuestion"),
+    /^Delete 1\.0 Status and control, its 1 group and 2 scenarios\?/,
   );
   await press("Escape");
   assert.equal(
