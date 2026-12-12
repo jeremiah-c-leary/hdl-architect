@@ -66,6 +66,13 @@ test("a row opens its drawing; a review is saved and hides it", async () => {
   await page.keyboard.press("Enter");
   const detail = `[data-open-crossing="${RESET}"]`;
   await page.waitForSelector(`${detail} svg .cdc-line-data`);
+  const titles = await page
+    .locator(`${detail} svg .cdc-sheet-title`)
+    .allTextContents();
+  assert.ok(
+    titles.includes("CLK_RST_CTRL"),
+    `a subsystem's box shows its part usage name only: ${titles}`,
+  );
   assert.match(
     await page.locator(detail).innerText(),
     /▣ a ClockDomainCrossing part/,
@@ -277,7 +284,12 @@ test("a CDC part with two clocks has a crossing inside it, drawn, to review", as
   assert.match(text, /inside uart: clk → clk_b/);
   assert.match(text, /Ports: processing \(clk\) → status_uart \(clk_b\)/);
   const drawing = page.locator(`${detail} svg`);
-  assert.match(await drawing.textContent(), /▣ uart : Uart/);
+  assert.match(await drawing.textContent(), /▣ uart/);
+  assert.doesNotMatch(
+    await drawing.textContent(),
+    /uart : Uart/,
+    "a part's box shows its part usage name only",
+  );
   assert.equal(
     await drawing.locator(".cdc-inside-arrow").count(),
     1,
@@ -327,5 +339,74 @@ test("a crossing into a synchronizer draws what it synchronizes to; a reset sync
     0,
     "the reset tree shows where a reset goes",
   );
+  await page.click("#cdcClose");
+});
+
+/** The corners of a drawn line: [{x, y}, ...] from its M, L, H and V steps. */
+function cornersOf(path) {
+  const corners = [];
+  let at = { x: 0, y: 0 };
+  for (const [, step, numbers] of path.matchAll(/([MLHV])([-\d.,]+)/g)) {
+    const values = numbers.split(",").map(Number);
+    if (step === "H") at = { ...at, x: values[0] };
+    else if (step === "V") at = { ...at, y: values[0] };
+    else at = { x: values[0], y: values[1] };
+    corners.push(at);
+  }
+  return corners;
+}
+
+/** True when the upright piece crosses the box's top or bottom edge. */
+function crossesTopOrBottom(piece, box) {
+  const [first, second] = piece;
+  if (first.x !== second.x) return false;
+  if (first.x <= box.x || first.x >= box.x + box.width) return false;
+  const low = Math.min(first.y, second.y);
+  const high = Math.max(first.y, second.y);
+  return [box.y, box.y + box.height].some((edge) => low < edge && high > edge);
+}
+
+/** Each line's pieces that go into or out of a box through its top or bottom. */
+async function linesThroughTopOrBottom(drawing) {
+  const shapes = await drawing.evaluate((element) => ({
+    boxes: [...element.querySelectorAll("rect")].map((rect) => ({
+      x: Number(rect.getAttribute("x")),
+      y: Number(rect.getAttribute("y")),
+      width: Number(rect.getAttribute("width")),
+      height: Number(rect.getAttribute("height")),
+    })),
+    paths: [...element.querySelectorAll("path.cdc-line")].map((path) =>
+      path.getAttribute("d"),
+    ),
+  }));
+  const wrong = [];
+  for (const path of shapes.paths) {
+    const corners = cornersOf(path);
+    const pieces = corners
+      .slice(1)
+      .map((corner, index) => [corners[index], corner]);
+    if (
+      pieces.some((piece) =>
+        shapes.boxes.some((box) => crossesTopOrBottom(piece, box)),
+      )
+    )
+      wrong.push(path);
+  }
+  return wrong;
+}
+
+test("lines go into and out of boxes only through their sides, and stay inside the FPGA", async () => {
+  await page.click("#cdcBtn");
+  await page.click('#cdcTabs [data-tab="crossings"]');
+  await page.selectOption("[data-crossing-show]", "all");
+  const keys = await page
+    .locator("#cdcBody tr[data-crossing]")
+    .evaluateAll((rows) => rows.map((row) => row.dataset.crossing));
+  for (const key of keys) {
+    await page.click(`#cdcBody tr[data-crossing="${key}"]`);
+    const drawing = page.locator(`[data-open-crossing="${key}"] svg`);
+    await drawing.waitFor();
+    assert.deepEqual(await linesThroughTopOrBottom(drawing), [], key);
+  }
   await page.click("#cdcClose");
 });
