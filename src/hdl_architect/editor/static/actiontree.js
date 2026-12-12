@@ -1,24 +1,64 @@
 // HA 2: the open sheet's scenarios, filed in groups (core/action_groups.py,
-// schema 0.12). A group is a SysML package inside the file's package; an
-// action is shown where its action def is filed. The numbers (1.0, 1.1,
-// 1.3.2) come from the groups' order: they are not in the model.
+// schema 0.12). A group is a SysML package inside the sheet's own package,
+// `<sheet>Scenarios`, in the file's package (the user, 2026-12-12: each
+// sheet its own outline); an action is shown where its action def is filed.
+// The numbers (1.0, 1.1, 1.3.2) come from the groups' order: they are not
+// in the model.
 //
-// A node is {name, path, number, depth, groups, actions}; the file's package
-// itself is the root (path [], no number). An action is {perform, actionDef,
-// readable, fixed}: fixed when its action def is in another file, so it
-// cannot be filed here (it is listed with the root's).
+// A node is {name, path, number, depth, groups, actions}; the sheet's own
+// package is the root (path [], no number). An action is {perform,
+// actionDef, readable, fixed}: fixed when its action def is in another file,
+// so it cannot be filed here (it is listed with the root's).
 import * as model from "./model.js";
+
+/** A sheet's own package for its groups: `<sheet>Scenarios`. */
+const SHEET_PACKAGE_SUFFIX = "Scenarios";
 
 /** The tree of the sheet's actions; null if the sheet is no part def. */
 export function actionTree(sheet) {
   const definition = model.partDef(sheet);
   if (!definition) return null;
   const unfiled = performsByDef(definition);
-  const root = nodeOf(model.packageOf(sheet).model.package, rootPlace());
+  const own = sheetPackage(sheet) || { name: sheetPackageName(sheet) };
+  const root = nodeOf(own, rootPlace());
   root.groups = groupsOf(root, unfiled);
   root.actions = actionsIn(root.sysmlPackage, unfiled);
-  root.actions.push(...fixedActions(unfiled));
+  root.actions.push(...leftActions(sheet, unfiled));
   return root;
+}
+
+export function sheetPackageName(sheet) {
+  return `${model.unqualifiedName(sheet)}${SHEET_PACKAGE_SUFFIX}`;
+}
+
+/** The sheet's own package in its file's package; null if it has none yet. */
+function sheetPackage(sheet) {
+  const name = sheetPackageName(sheet);
+  return packagesOfFile(sheet).find((each) => each.name === name) || null;
+}
+
+function packagesOfFile(sheet) {
+  return model.packageOf(sheet).model.package.packages || [];
+}
+
+/** True when the sheet has groups of its own. */
+export function hasGroups(sheet) {
+  const own = sheetPackage(sheet);
+  return Boolean(own && (own.packages || []).length);
+}
+
+/**
+ * Groups made straight in the file's package, before each sheet had a
+ * package of its own: shared by every sheet in the file.
+ */
+export function sharedGroups(sheet) {
+  return packagesOfFile(sheet).filter((each) => !isSheetPackage(each));
+}
+
+function isSheetPackage(sysmlPackage) {
+  const name = sysmlPackage.name;
+  if (!name.endsWith(SHEET_PACKAGE_SUFFIX)) return false;
+  return Boolean(model.partDef(name.slice(0, -SHEET_PACKAGE_SUFFIX.length)));
 }
 
 function rootPlace() {
@@ -76,16 +116,26 @@ function actionsIn(sysmlPackage, unfiled) {
   return filed;
 }
 
-/** What is left: performs of action defs in other files. */
-function fixedActions(unfiled) {
-  const fixed = [];
+/**
+ * What is left, not grouped: the sheet's own (anywhere in its file: they
+ * can be filed here), then those of action defs in other files (fixed).
+ */
+function leftActions(sheet, unfiled) {
+  const left = [];
   for (const [actionDef, performs] of unfiled)
     for (const perform of performs) {
       const entry = actionEntry(perform, actionDef);
-      entry.fixed = true;
-      fixed.push(entry);
+      entry.fixed = !isInFileOf(actionDef, sheet);
+      left.push(entry);
     }
-  return fixed;
+  return [
+    ...left.filter((entry) => !entry.fixed),
+    ...left.filter((entry) => entry.fixed),
+  ];
+}
+
+function isInFileOf(actionDef, sheet) {
+  return model.packageOf(actionDef) === model.packageOf(sheet);
 }
 
 function actionEntry(perform, actionDef) {

@@ -15,6 +15,7 @@
 // Alt+↑↓ move (an action walks through the outline, into and out of groups),
 // F2 renames a group or opens an action's Properties…, Delete deletes.
 // Every change is one operation, one undo step.
+import * as actionGroupsNote from "./actiongroupsnote.js";
 import * as actionProperties from "./actionproperties.js";
 import * as actionStatus from "./actionstatus.js";
 import * as actionTree from "./actiontree.js";
@@ -153,12 +154,24 @@ function drawTree() {
   svg.$("avTitle").textContent = `Scenarios of ${state.editor.sheet}`;
   const body = svg.$("avTree");
   body.innerHTML = "";
+  drawNote();
   if (!tree) return;
   shown = { tree, rows: rowsOf(tree) };
   svg.$("avSummary").textContent = summaryOfNode(tree);
   body.append(headingRow(), ...shown.rows.map(rowElement));
   if (!shown.rows.length) body.append(emptyNote());
   markSelected();
+}
+
+/** Where the sheet's groups come from: copy another sheet's, or take the file's shared ones. */
+function drawNote() {
+  const holder = svg.$("avNote");
+  holder.innerHTML = "";
+  const note = actionGroupsNote.groupsNote(
+    state.editor.sheet,
+    (operation, args) => change(operation, args),
+  );
+  if (note) holder.append(note);
 }
 
 function summaryOfNode(node) {
@@ -453,10 +466,25 @@ function deleteRow(row) {
   else deleteAction(row);
 }
 
+/** Delete on a group: it goes with everything under it (the user, 2026-12-12). */
 function deleteGroup(row) {
-  const question = `Delete group ${row.node.number} ${row.node.name}? What it holds moves up a level; no scenario is deleted.`;
-  if (!confirm(question)) return;
+  if (!confirm(deleteGroupQuestion(row.node))) return;
   change("delete_action_group", { group: row.node.path });
+}
+
+/** "Delete 1.1 External Indicators, its 4 groups and 8 scenarios?" */
+function deleteGroupQuestion(node) {
+  const groups = actionTree.allGroups(node).length;
+  const scenarios = actionTree.allActions(node).length;
+  const parts = [];
+  if (groups) parts.push(counted(groups, "group"));
+  if (scenarios) parts.push(counted(scenarios, "scenario"));
+  const under = parts.length ? `, its ${parts.join(" and ")}` : "";
+  return `Delete ${node.number} ${node.name}${under}? A scenario's action def stays if something else uses it.`;
+}
+
+function counted(count, noun) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 function deleteAction(row) {

@@ -1400,6 +1400,16 @@ svg text {
 .av-fixed {
   color: var(--muted);
 }
+.av-note {
+  padding: 6px 8px;
+}
+.av-note-shared {
+  color: #8a4b00;
+  font-weight: 600;
+}
+.av-note button {
+  margin: 0 4px;
+}
 .av-empty {
   padding: 12px;
 }

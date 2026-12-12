@@ -5,19 +5,32 @@ A scenario is an action the sheet performs (`perform action
 software_arms_motors : Software_arms_motors;`), described by its composed
 action def. The user's outline (1.0 Status and control, 1.1 External
 indicators, ...) is a filing of those action defs, not a breakdown: nobody
-performs "1.0". So a group is a SysML package inside the file's package
-(schema 0.12), and filing an action moves its action def there:
+performs "1.0". So a group is a SysML package (schema 0.12), and filing an
+action moves its action def there.
+
+Each sheet files in a package of its own, `<sheet>Scenarios`, inside the
+file's package (the user, 2026-12-12: "each subsystem should be allowed to
+define their own hierarchy of scenarios"), so a subsystem in the FPGA's file
+does not see the FPGA's groups:
 
     package DroneControlFPGASys {
-        package 'Status and control' {
-            package 'External indicators' {
-                action def Software_enables_buzzer;
+        package DroneControlFPGAScenarios {
+            package 'Status and control' {
+                package 'External indicators' {
+                    action def Software_enables_buzzer;
+                }
             }
         }
+        package EXTERNALCOMMUNICATIONSUBSYSTEMScenarios { ... }
         part def DroneControlFPGA {
             perform action software_enables_buzzer : Software_enables_buzzer;
         }
     }
+
+A sheet with no groups may copy another sheet's groups, once, empty (the
+user: "remove what they do not want instead of possibly recreating the same
+structure"). Groups made before this, straight in the file's package, are
+shared by every sheet in the file; a sheet can take them as its own.
 
 The perform usage stays on the part def (a feature cannot move to a
 package). The numbers (1.0, 1.1, 1.3.2) come from the packages' order and are
@@ -43,6 +56,8 @@ from hdl_architect.core.ops import (
 
 # The schema version that has packages inside packages.
 GROUPS_SCHEMA_VERSION = "0.12"
+# A sheet's own package for its groups: `<sheet>Scenarios`.
+SHEET_PACKAGE_SUFFIX = "Scenarios"
 # What a group may hold, moved up a level when the group is deleted.
 GROUP_CONTENTS = ("attributeDefs", "itemDefs", "partDefs", "actionDefs", "packages")
 UNREADABLE = re.compile(r"['\\\n\r]")
@@ -50,25 +65,48 @@ UNREADABLE = re.compile(r"['\\\n\r]")
 
 @dataclass
 class Filing:
-    """The sheet whose actions are filed, and its file's package."""
+    """The sheet whose actions are filed, its file's package and the name
+    of the sheet's own package for its groups."""
 
     file: str
-    root: dict  # the file's package
+    package: dict  # the file's package
     owner: dict  # the sheet's part def
+    name: str  # the sheet's package: `<sheet>Scenarios`
 
 
 def filing_of(model: Model, sheet: str) -> Filing:
     file, _, owner = model.part_def(sheet)
-    return Filing(file, model.docs[file]["package"], owner)
+    return Filing(
+        file, model.docs[file]["package"], owner, sheet_package_name(owner["name"])
+    )
+
+
+def sheet_package_name(sheet: str) -> str:
+    return f"{short(sheet)}{SHEET_PACKAGE_SUFFIX}"
+
+
+def sheet_package(filing: Filing, make: bool = False) -> dict | None:
+    """The sheet's own package; made (last in the file's package) if asked."""
+    for inner in filing.package.get("packages", []):
+        if inner["name"] == filing.name:
+            return inner
+    if not make:
+        return None
+    made = {"name": filing.name}
+    filing.package.setdefault("packages", []).append(made)
+    return made
 
 
 # ---------------------------------------------------------------- finding groups
 
 
-def group_at(filing: Filing, path: list) -> dict:
-    """The package at a path of group names; [] is the file's package."""
+def group_at(filing: Filing, path: list, make: bool = False) -> dict:
+    """The package at a path of group names; [] is the sheet's own package
+    (made if `make`)."""
     check_path(path)
-    package = filing.root
+    package = sheet_package(filing, make)
+    if package is None:
+        raise OpError("not_found", f"{filing.owner['name']} has no groups")
     for name in path:
         package = child_group(package, name)
     return package
@@ -112,7 +150,7 @@ def add_action_group(model: Model, sheet: str, where: dict) -> Result:
     """A new group in `where["parent"]` ([] for the top level), named
     `where["name"]`, at `where["index"]` among its groups (else last)."""
     filing = filing_of(model, sheet)
-    parent = group_at(filing, where["parent"])
+    parent = group_at(filing, where["parent"], make=not where["parent"])
     name = checked_group_name(where["name"])
     check_free(parent, name)
     groups = parent.setdefault("packages", [])
@@ -168,36 +206,61 @@ def rename_action_group(model: Model, sheet: str, path: list, name: str) -> Resu
 
 
 def delete_action_group(model: Model, sheet: str, path: list) -> Result:
-    """The group goes; what it holds moves up a level, in its place: no
-    action is deleted."""
+    """The group goes with everything under it (the user, 2026-12-12): its
+    groups, and the scenarios filed in them, as Delete on a scenario does:
+    the sheet no longer performs it, and its action def goes unless
+    something else performs it or has a step of it (then it moves up a
+    level, kept). Anything else a group holds moves up a level too."""
     filing = filing_of(model, sheet)
     parent, group = parent_and_group(filing, path)
-    check_no_clash(parent, group)
-    at = parent["packages"].index(group)
+    doomed = all_in(group, "actionDefs")
+    notes = []
+    for perform in performs_of(model, filing, doomed):
+        notes += action_ops.delete_perform(model, sheet, perform).notes
+    kept = [d for d in doomed if is_used_outside(model, d, doomed)]
     parent["packages"].remove(group)
-    for key in GROUP_CONTENTS:
-        moved = group.get(key, [])
-        if key == "packages":
-            parent["packages"][at:at] = moved
-        elif moved:
-            parent.setdefault(key, []).extend(moved)
     action_ops.drop_if_empty(parent, "packages")
+    move_up(parent, "actionDefs", kept)
+    for key in ("attributeDefs", "itemDefs", "partDefs"):
+        move_up(parent, key, all_in(group, key))
     model.reindex()
-    return Result([])
+    gone = len(doomed) - len(kept)
+    notes.append(f"Deleted group {group['name']} and {gone} action def(s) in it.")
+    notes += [f"{d['name']} is used elsewhere: kept, a level up." for d in kept]
+    return Result([], notes)
 
 
-def check_no_clash(parent: dict, group: dict) -> None:
-    """The group's own groups move up: none may share a name there."""
-    taken = {
-        inner["name"] for inner in parent.get("packages", []) if inner is not group
-    }
-    for inner in group.get("packages", []):
-        if inner["name"] in taken:
-            raise OpError(
-                "exists",
-                f"{parent['name']} already has a group {inner['name']}: rename "
-                "one first",
-            )
+def all_in(group: dict, key: str) -> list[dict]:
+    """What a group and its groups hold under `key`."""
+    inner = [each for g in group.get("packages", []) for each in all_in(g, key)]
+    return group.get(key, []) + inner
+
+
+def performs_of(model: Model, filing: Filing, definitions: list[dict]) -> list[str]:
+    """The sheet's perform usages of these action defs."""
+    return [
+        perform["name"]
+        for perform in filing.owner.get("performs", [])
+        if any(model.means(perform["type"], d, filing.owner) for d in definitions)
+    ]
+
+
+def is_used_outside(model: Model, definition: dict, doomed: list[dict]) -> bool:
+    """Whether a part def performs it, or an action def that stays has a step
+    of it."""
+    for _, _, owner in model.part_defs.values():
+        if performs_it(model, owner, definition):
+            return True
+    for _, _, action in model.action_defs.values():
+        if all(action is not d for d in doomed):
+            if has_step_of(model, action, definition):
+                return True
+    return False
+
+
+def move_up(parent: dict, key: str, moved: list[dict]) -> None:
+    if moved:
+        parent.setdefault(key, []).extend(moved)
 
 
 def move_action_group(model: Model, sheet: str, path: list, to: dict) -> Result:
@@ -228,14 +291,14 @@ def file_action(model: Model, sheet: str, perform: str, to: dict) -> Result:
     last): its action def moves to that package."""
     filing = filing_of(model, sheet)
     definition = performed_def(model, filing, perform)
-    home = home_of(filing.root, definition) or owned_by(filing.owner, definition)
+    home = home_of(filing.package, definition) or owned_by(filing.owner, definition)
     if home is None:
         raise OpError(
             "other_file",
             f"{definition['name']} is in another file: only the sheet's own "
             "actions can be filed",
         )
-    target = group_at(filing, to["group"])
+    target = group_at(filing, to["group"], make=True)
     home["actionDefs"].remove(definition)
     action_ops.drop_if_empty(home, "actionDefs")
     insert_action(target, definition, sheet_actions_position(filing, target, to))
@@ -315,16 +378,18 @@ def add_action(model: Model, sheet: str, spec: dict) -> Result:
     `Software_arms_motors`), filed in group `spec["group"]` ([] or absent:
     not grouped)."""
     filing = filing_of(model, sheet)
-    target = group_at(filing, spec.get("group") or [])
+    group = spec.get("group") or []
+    if group:
+        group_at(filing, group)  # refused before anything changes
     action_name = identifier_of(spec["name"])
     added = action_ops.add_perform(model, sheet, action_name, owned=False)
     definition = model.action_defs[action_name][2]
-    if target is not filing.root:
-        filing.root["actionDefs"].remove(definition)
-        action_ops.drop_if_empty(filing.root, "actionDefs")
-        insert_action(target, definition, len(target.get("actionDefs", [])))
-        uses_groups(model, filing)
-        model.reindex()
+    target = group_at(filing, group, make=True)
+    filing.package["actionDefs"].remove(definition)
+    action_ops.drop_if_empty(filing.package, "actionDefs")
+    insert_action(target, definition, len(target.get("actionDefs", [])))
+    uses_groups(model, filing)
+    model.reindex()
     return Result([], added.notes, data={"perform": added.data["name"]})
 
 
@@ -347,6 +412,75 @@ def set_action_properties(
         file_action(model, sheet, perform, {"group": properties["group"]})
     model.reindex()
     return Result([], notes, data={"action": definition["name"]})
+
+
+# -------------------------------------------------------- another sheet's groups
+
+
+def copy_action_groups(model: Model, sheet: str, source: str) -> Result:
+    """The sheet, with no groups yet, gets a copy of `source`'s groups:
+    their names and order, empty. From then on each sheet's are its own."""
+    filing = filing_of(model, sheet)
+    own = sheet_package(filing)
+    if own is not None and own.get("packages"):
+        raise OpError("has_groups", f"{sheet} has groups already")
+    origin = sheet_package(filing_of(model, source))
+    if origin is None or not origin.get("packages"):
+        raise OpError("no_groups", f"{source} has no groups to copy")
+    target = sheet_package(filing, make=True)
+    target["packages"] = [empty_copy(group) for group in origin["packages"]]
+    uses_groups(model, filing)
+    model.reindex()
+    return Result([], [f"Copied {source}'s groups to {sheet}."])
+
+
+def empty_copy(group: dict) -> dict:
+    """A group's name and its groups, without what is filed in them."""
+    copied = {"name": group["name"]}
+    inner = [empty_copy(each) for each in group.get("packages", [])]
+    if inner:
+        copied["packages"] = inner
+    return copied
+
+
+def shared_groups(model: Model, filing: Filing) -> list[dict]:
+    """Groups made straight in the file's package (before each sheet had
+    its own): shared by every sheet in the file."""
+    return [
+        group
+        for group in filing.package.get("packages", [])
+        if not is_sheet_package(model, group)
+    ]
+
+
+def is_sheet_package(model: Model, package: dict) -> bool:
+    name = package["name"]
+    if not name.endswith(SHEET_PACKAGE_SUFFIX):
+        return False
+    return name[: -len(SHEET_PACKAGE_SUFFIX)] in model.part_defs
+
+
+def take_shared_groups(model: Model, sheet: str) -> Result:
+    """The file's shared groups, and what is filed in them, become the
+    sheet's own (after any it has)."""
+    filing = filing_of(model, sheet)
+    shared = shared_groups(model, filing)
+    if not shared:
+        raise OpError("no_groups", "this file has no shared groups")
+    target = sheet_package(filing, make=True)
+    taken = {group["name"] for group in target.get("packages", [])}
+    clash = [group["name"] for group in shared if group["name"] in taken]
+    if clash:
+        raise OpError(
+            "exists",
+            f"{sheet} already has a group {clash[0]}: rename one first",
+        )
+    for group in shared:
+        filing.package["packages"].remove(group)
+    target.setdefault("packages", []).extend(shared)
+    model.reindex()
+    names = ", ".join(group["name"] for group in shared)
+    return Result([], [f"{sheet} now files in: {names}."])
 
 
 def identifier_of(text: str) -> str:
@@ -418,6 +552,16 @@ GROUP_OPERATIONS = {
         ),
         ["sheet", "perform"],
         ["name", "doc", "group"],
+    ),
+    "copy_action_groups": (
+        lambda m, a: copy_action_groups(m, a["sheet"], a["source"]),
+        ["sheet", "source"],
+        [],
+    ),
+    "take_shared_groups": (
+        lambda m, a: take_shared_groups(m, a["sheet"]),
+        ["sheet"],
+        [],
     ),
 }
 

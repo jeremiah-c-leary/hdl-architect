@@ -95,12 +95,13 @@ function actionDef(name) {
   return undefined;
 }
 
-/** A package's action defs, and its part defs' own. */
+/** A package's action defs, its part defs' own and its packages' (a sheet's scenarios). */
 function actionDefsIn(sysmlPackage) {
   const owned = (sysmlPackage.partDefs || []).flatMap(
     (part) => part.actionDefs || [],
   );
-  return [...(sysmlPackage.actionDefs || []), ...owned];
+  const inner = (sysmlPackage.packages || []).flatMap(actionDefsIn);
+  return [...(sysmlPackage.actionDefs || []), ...owned, ...inner];
 }
 
 function isModelFile(file) {
