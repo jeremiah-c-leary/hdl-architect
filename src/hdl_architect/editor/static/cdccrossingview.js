@@ -16,6 +16,12 @@
 // ClockDomainCrossing part is marked ▣. Inputs on a box's left, outputs on
 // its right.
 //
+// A line goes into and out of a box only through its left or right side,
+// and never leaves the smallest box that holds both its ends (the user,
+// 2026-12-11): it turns in the gap before the outermost box it enters; a
+// line that must go back, or would cut through another box, runs in a lane
+// at the bottom of that smallest box.
+//
 // A crossing into a CDC part's asynchronous data port (a 2DFF) also draws
 // what it synchronizes to: its clock, its outputs and the parts that read
 // them, the dashed arrow from the input to its outputs (the user,
@@ -36,20 +42,15 @@ const PAD = 14;
 const HEAD = 22;
 const GAP = 56;
 const CHARACTER = 7;
-/** How far before its target each kind of line turns. */
+/** How far before the box it enters each kind of line turns. */
 const TURN_BEFORE = { data: 14, captureClock: 26, launchClock: 38 };
+/** How far past the box it leaves each kind of line turns down to its lane. */
+const EXIT_AFTER = { data: 8, captureClock: 14, launchClock: 20 };
+/** A box's lanes, below its children: each kind of line in its own. */
+const LANE_BELOW = { data: 10, captureClock: 18, launchClock: 26 };
+const LANE_ROOM = 28;
 /** Room inside a CDC part's box for the dashed arrow. */
 const INSIDE_ROOM = 90;
-/**
- * A crossing inside a part: each clock runs in its own lane below the
- * parts, so it does not cross their boxes; how far below, and how far past
- * its source it turns down.
- */
-const CLOCK_LANES = {
-  launchClock: { below: 12, stub: 10 },
-  captureClock: { below: 26, stub: 20 },
-};
-const LANE_ROOM = 34;
 const COLORS = {
   data: "#d62728",
   launchClock: "#1f77b4",
@@ -61,28 +62,52 @@ const COLORS = {
 /** The drawing of `crossing` in FPGA `top`: an <svg>. */
 export function crossingDrawing(top, crossing) {
   const tree = placedTree(top, crossing);
+  const routes = routedLines(tree, crossing);
   const drawing = svg.el("svg", { class: "cdc-drawing" });
   const size = drawingSize(tree);
   drawing.setAttribute("width", size.width);
   drawing.setAttribute("height", size.height);
   drawBox(drawing, tree.root);
-  for (const line of linesFor(tree, crossing)) drawLine(drawing, line, size);
+  for (const route of routes) drawLine(drawing, route);
   if (arrowPartOf(crossing)) drawInsideArrow(drawing, tree, crossing);
   return drawing;
 }
 
-/** The boxes, measured and placed; below the parts the clock lanes (inside) and the pins' lane. */
+/** The boxes, measured and placed; below the parts the pins' lane. */
 function placedTree(top, crossing) {
   const tree = boxTree(top, stepsFor(crossing));
   const arrowPart = arrowPartOf(crossing);
   if (arrowPart) boxAt(tree.root, arrowPart).inside = true;
-  measure(tree.root);
-  tree.lanesAt = tree.root.height;
-  if (arrowPart) tree.root.height += LANE_ROOM;
-  tree.root.height += pinLaneHeight(tree.pins);
   tree.margin = pinMargin(tree.pins);
-  place(tree.root, { x: tree.margin, y: 10 });
+  layOut(tree);
   return tree;
+}
+
+function layOut(tree) {
+  measure(tree.root);
+  tree.root.height += pinLaneHeight(tree.pins);
+  place(tree.root, { x: tree.margin, y: 10 });
+}
+
+/**
+ * Every line, routed; a box a line needs a lane in gets the room for it
+ * and the boxes are placed again (which can move other lines).
+ */
+function routedLines(tree, crossing) {
+  let routes = linesFor(tree, crossing).map((line) => routeOf(tree, line));
+  while (addLaneRoom(routes)) {
+    layOut(tree);
+    routes = linesFor(tree, crossing).map((line) => routeOf(tree, line));
+  }
+  return routes;
+}
+
+/** True when a box got room for lanes it did not have. */
+function addLaneRoom(routes) {
+  const boxes = routes.map((route) => route.laneBox).filter(Boolean);
+  const without = boxes.filter((box) => !box.laneRoom);
+  for (const box of without) box.laneRoom = LANE_ROOM;
+  return without.length > 0;
 }
 
 function stepsFor(crossing) {
@@ -99,12 +124,10 @@ function arrowPartOf(crossing) {
 }
 
 function linesFor(tree, crossing) {
-  const laneTop = tree.root.y + tree.lanesAt;
-  if (crossing.inside) return withLanes(insideLines(tree, crossing), laneTop);
+  if (crossing.inside) return insideLines(tree, crossing);
   const lines = linesOf(tree, crossing);
   if (!crossing.synchronized) return lines;
-  const more = synchronizedLines(tree, crossing);
-  return withLanes([...lines, ...more], laneTop);
+  return [...lines, ...synchronizedLines(tree, crossing)];
 }
 
 /**
@@ -236,7 +259,7 @@ function measure(box) {
     inner + GAP * (box.children.length - 1) + 2 * PAD + 2 * GAP,
     titleWidth(box),
   );
-  box.height = HEAD + Math.max(0, ...heights) + 2 * PAD;
+  box.height = HEAD + Math.max(0, ...heights) + 2 * PAD + (box.laneRoom || 0);
 }
 
 function measureLeaf(box) {
@@ -267,8 +290,9 @@ function portsWidth(box) {
   return (longest("left") + longest("right")) * CHARACTER + 40;
 }
 
+/** Every box shows its part usage name only (the user, 2026-12-11). */
 function titleOf(box) {
-  return box.name === box.defName ? box.name : `${box.name} : ${box.defName}`;
+  return box.name;
 }
 
 function place(box, corner) {
@@ -358,6 +382,7 @@ function isClockPort(port) {
 
 /** The pins' lines run in a lane below the parts, one row each. */
 function pinLaneHeight(pins) {
+  if (!pins.length) return 0;
   return pins.length * PORT_STEP + PAD;
 }
 
@@ -391,16 +416,17 @@ function dataPointFor(points, crossing, role) {
   return role === "launchClock" ? points["data-right"] : points["data-left"];
 }
 
+/** Each role's point: {x, y, side, chain} (a pin's: {x, y, side, pin}). */
 function pointsByRole(tree) {
   const points = {};
-  const visit = (box) => {
+  const visit = (box, chain) => {
     for (const port of box.ports) {
-      for (const role of port.roles)
-        points[role] = { ...portPoint(box, port), side: port.side };
+      const point = { ...portPoint(box, port), side: port.side, chain };
+      for (const role of port.roles) points[role] = point;
     }
-    box.children.forEach(visit);
+    for (const child of box.children) visit(child, [...chain, child.name]);
   };
-  visit(tree.root);
+  visit(tree.root, []);
   for (const pin of tree.pins) {
     const point = pinPoint(tree.root, tree.pins, pin);
     for (const role of pin.roles)
@@ -409,42 +435,31 @@ function pointsByRole(tree) {
   return points;
 }
 
-function drawLine(drawing, line, size) {
-  const from = outward(line.from);
-  const target = outward(line.target);
-  const turn = turnOf(line, target);
-  const path = line.lane
-    ? laneRoute(from, { ...target, turn }, line.lane)
-    : routeOf(from, { ...target, turn }, size);
+function drawLine(drawing, route) {
   svg.el(
     "path",
     {
-      d: path,
-      class: `cdc-line cdc-line-${line.kind}`,
-      stroke: COLORS[line.kind],
+      d: pathOf(route.points),
+      class: `cdc-line cdc-line-${route.kind}`,
+      stroke: COLORS[route.kind],
     },
     drawing,
   );
-  for (const end of [line.from, line.target])
+  for (const end of [route.from, route.target])
     if (end.pin) drawPin(drawing, end);
 }
 
-/**
- * Where a line turns towards its target: just before it; a lane's line into
- * a port on a box's right comes back to it from the right, close in, clear
- * of the lines turning for the next box.
- */
-function turnOf(line, target) {
-  const before = TURN_BEFORE[line.kind];
-  const fromRight = line.lane && target.side === "right";
-  return fromRight ? target.x + before / 2 : target.x - before;
+function pathOf(points) {
+  const [first, ...rest] = points;
+  const steps = rest.map((point) => `L${point.x},${point.y}`);
+  return [`M${first.x},${first.y}`, ...steps].join(" ");
 }
 
 /** A pin's line starts outside the FPGA's box, where its name is. */
 function outward(point) {
   if (!point.pin) return point;
   const shift = point.side === "left" ? -GAP : GAP;
-  return { ...point, x: point.x + shift, inner: point.x };
+  return { ...point, x: point.x + shift };
 }
 
 function drawPin(drawing, point) {
@@ -464,19 +479,156 @@ function drawPin(drawing, point) {
   );
 }
 
+// ------------------------------------------------------------------ routes
+
 /**
- * Right-angled: across, then up or down just before the target (each kind
- * of line at its own distance, so they do not overlap), then in; round
- * below everything when it must go back.
+ * The line with its `points`: across, then up or down in the gap before
+ * the outermost box it enters, then in; when that would go back or cut
+ * through another box, out past the box it leaves, down to its lane in the
+ * smallest box holding both ends (`laneBox`), across, and up into the gap.
  */
-function routeOf(from, target, size) {
-  const startX = from.x;
-  const endX = target.x;
-  if (target.turn > startX + 4) {
-    return `M${startX},${from.y} H${target.turn} V${target.y} H${endX}`;
-  }
-  const below = size.height - 20;
-  return `M${startX},${from.y} H${startX + 14} V${below} H${endX - 14} V${target.y} H${endX}`;
+function routeOf(tree, line) {
+  const way = wayOf(tree, line);
+  const straight = straightPoints(line, way);
+  if (way.turn > way.leaves + 4 && isClear(tree, line, straight))
+    return { ...line, points: straight };
+  const laneBox = boxAt(tree.root, way.shared);
+  return { ...line, points: lanePoints(line, way, laneBox), laneBox };
+}
+
+/**
+ * {shared: the chain of the smallest box holding both ends, leaves: the
+ * x where the line leaves its outermost box, turn: the x it turns at
+ * before entering the target's}.
+ */
+function wayOf(tree, line) {
+  const shared = sharedChain(line.from, line.target);
+  return {
+    shared,
+    leaves: leavingX(tree, line.from, shared),
+    turn: turnX(tree, line, shared),
+  };
+}
+
+/** The chain both ends are inside, short of either end's own box. */
+function sharedChain(from, target) {
+  if (from.pin || target.pin) return [];
+  const most = Math.min(from.chain.length, target.chain.length) - 1;
+  let depth = 0;
+  while (depth < most && from.chain[depth] === target.chain[depth]) depth += 1;
+  return from.chain.slice(0, depth);
+}
+
+/** The outermost box an end's line goes through, inside `shared`; none for a pin. */
+function outermostBox(tree, end, shared) {
+  if (end.pin) return null;
+  return boxAt(tree.root, end.chain.slice(0, shared.length + 1));
+}
+
+function leavingX(tree, from, shared) {
+  const box = outermostBox(tree, from, shared);
+  if (!box) return from.x;
+  return from.side === "right" ? box.x + box.width : box.x;
+}
+
+/**
+ * Before the outermost box the line enters; into a port on a box's right,
+ * just past that box, so the line comes back to it from the right; to a
+ * pin, just inside the FPGA's box.
+ */
+function turnX(tree, line, shared) {
+  const before = TURN_BEFORE[line.kind];
+  const box = outermostBox(tree, line.target, shared);
+  if (!box) return line.target.x - before;
+  if (line.target.side === "right") return box.x + box.width + before / 2;
+  return box.x - before;
+}
+
+function straightPoints(line, way) {
+  const from = outward(line.from);
+  const target = outward(line.target);
+  return [
+    from,
+    { x: way.turn, y: from.y },
+    { x: way.turn, y: target.y },
+    target,
+  ];
+}
+
+function lanePoints(line, way, laneBox) {
+  const from = outward(line.from);
+  const target = outward(line.target);
+  const out = way.leaves + EXIT_AFTER[line.kind];
+  const lane = laneTop(laneBox) + LANE_BELOW[line.kind];
+  return [
+    from,
+    { x: out, y: from.y },
+    { x: out, y: lane },
+    { x: way.turn, y: lane },
+    { x: way.turn, y: target.y },
+    target,
+  ];
+}
+
+/** Just below the box's children. */
+function laneTop(box) {
+  const heights = box.children.map((child) => child.height);
+  return box.y + HEAD + PAD + Math.max(0, ...heights);
+}
+
+/**
+ * True when each piece of the line crosses only the boxes it may: the
+ * first only those it leaves, the last only those it enters, the ones
+ * between (the turn) only those holding both ends.
+ */
+function isClear(tree, line, points) {
+  const segments = points
+    .slice(1)
+    .map((point, index) => [points[index], point]);
+  const allowed = allowedBoxes(tree, line);
+  return segments.every((segment, index) => {
+    const may = pieceAllowed(allowed, index, segments.length);
+    const others = allBoxes(tree.root).filter((box) => !may.has(box));
+    return !others.some((box) => isAcross(segment, box));
+  });
+}
+
+/** {leaving, entering, shared}: sets of boxes. */
+function allowedBoxes(tree, line) {
+  const shared = sharedChain(line.from, line.target);
+  return {
+    leaving: new Set(boxesAlong(tree, line.from)),
+    entering: new Set(boxesAlong(tree, line.target)),
+    shared: new Set(boxesAlong(tree, { chain: shared })),
+  };
+}
+
+function pieceAllowed(allowed, index, count) {
+  if (index === 0) return allowed.leaving;
+  if (index === count - 1) return allowed.entering;
+  return allowed.shared;
+}
+
+/** The boxes around an end, the FPGA's first. */
+function boxesAlong(tree, end) {
+  const chain = end.pin ? [] : end.chain;
+  return [0, ...chain.map((name, index) => index + 1)].map((depth) =>
+    boxAt(tree.root, chain.slice(0, depth)),
+  );
+}
+
+function allBoxes(box) {
+  return [box, ...box.children.flatMap(allBoxes)];
+}
+
+/** True when the (level or upright) segment goes into the box. */
+function isAcross(segment, box) {
+  const [first, second] = segment;
+  const spanX = [Math.min(first.x, second.x), Math.max(first.x, second.x)];
+  const spanY = [Math.min(first.y, second.y), Math.max(first.y, second.y)];
+  const acrossX = spanX[0] < box.x + box.width && spanX[1] > box.x;
+  const acrossY = spanY[0] < box.y + box.height && spanY[1] > box.y;
+  return acrossX && acrossY;
 }
 
 // ------------------------------------------------------------------ a crossing inside a part
@@ -649,21 +801,6 @@ function drawArrowHead(drawing, point) {
     { points: corners.join(" "), fill: COLORS.data, class: "cdc-inside-head" },
     drawing,
   );
-}
-
-/** The clock lines get their lane: {y, stub}, below the parts (from `laneTop`). */
-function withLanes(lines, laneTop) {
-  return lines.map((line) => {
-    const lane = CLOCK_LANES[line.kind];
-    if (!lane) return line;
-    return { ...line, lane: { y: laneTop + lane.below, stub: lane.stub } };
-  });
-}
-
-/** Out of its source, down to its lane, across, and up just before its target. */
-function laneRoute(from, target, lane) {
-  const down = from.x + lane.stub;
-  return `M${from.x},${from.y} H${down} V${lane.y} H${target.turn} V${target.y} H${target.x}`;
 }
 
 // ------------------------------------------------------------------ what a synchronizer feeds
