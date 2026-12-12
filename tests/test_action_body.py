@@ -234,3 +234,29 @@ def test_an_action_def_of_no_part_def_has_no_body(dac):
     dac.doc["package"]["actionDefs"] = [{"name": "Loose"}]
     dac.model.reindex()
     assert dac.refused("add_body_item", action="Loose", type="Assert") == "not_owned"
+
+
+def test_a_copy_has_everything_but_the_name_and_is_performed_under_its_name(dac):
+    # The user, 2026-12-12: the crossbar forwards to each manager in an action
+    # def of its own: copy, change the port; the perform follows by itself.
+    tuned(dac)
+    dac.run("copy_action_def", **{"def": DAC, "action": ACTION, "name": "TuneDacFast"})
+    owner = dac.doc["package"]["partDefs"][0]
+    original, made = owner["actionDefs"]
+    assert made["name"] == "TuneDacFast"
+    assert {**made, "name": ACTION} == original
+    made["steps"][0]["loop"][0]["via"] = "start_tune"
+    assert original["steps"] == STEPS, "a copy, not the same steps"
+    assert owner["performs"] == [
+        {"name": "tuneDac", "type": ACTION},
+        {"name": "tuneDacFast", "type": "TuneDacFast"},
+    ]
+    dac.saved()
+    assert (
+        dac.refused("copy_action_def", **{"def": DAC, "action": ACTION, "name": ACTION})
+        == "exists"
+    )
+    assert (
+        dac.refused("copy_action_def", **{"def": DAC, "action": ACTION, "name": "9x"})
+        != ""
+    )

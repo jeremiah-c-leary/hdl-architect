@@ -2,7 +2,7 @@
 // before Perform actions (the user, 2026-12-01: "I think we need an action
 // def and a perform action tab"): what the part def can do.
 //
-//   TuneDac   action def · performed here as tuneDac                  [Rename…] [✕]
+//   TuneDac   action def · performed here as tuneDac          [Copy…] [Rename…] [✕]
 //      Description  [Tunes the DAC: set-up writes, then the tune write ]
 //      Items it gets and gives
 //                Direction  Item def      Item
@@ -260,13 +260,21 @@ function groupHeading(defName, name) {
       dom.element("span", "pk-problems", `⚠ ${problems.join("; ")}`),
     );
   heading.append(dom.element("span", "pa-used", ""));
-  heading.append(
+  heading.append(...headingButtons(defName, name, shownName));
+  return heading;
+}
+
+/** Copy…, Rename…, ✕. */
+function headingButtons(defName, name, shownName) {
+  return [
+    dom.button("Copy…", `Copy ${shownName} under a new name`, () =>
+      copyActionDef(defName, name),
+    ),
     dom.button("Rename…", `Rename ${shownName}`, () => renameActionDef(name)),
     dom.button("✕", `Delete ${shownName} from ${defName}`, () =>
       deleteActionDef(defName, name),
     ),
-  );
-  return heading;
+  ];
 }
 
 /** "action def · performed here as a, b · also performed by X · broken down: 2 steps". */
@@ -810,6 +818,49 @@ function isNewInPartDef(defName, name) {
 
 function isFreeName(name) {
   return state.NAME_RE.test(name) && !model.isDefined(name);
+}
+
+/**
+ * Copy…: the action def again under a new name, owned by this part def, with
+ * its items, values and steps (the user, 2026-12-12: a crossbar's
+ * ForwardWriteM0 copied for M1, its port changed). It is performed under its
+ * own name with no question asked ("there doesn't seem to be a decision I
+ * need to make there"): forwardWriteM1 moves to it if it performed the
+ * original, else a new perform is made. The name's ending (M0) is selected
+ * to type over.
+ */
+async function copyActionDef(defName, name) {
+  const shownName = model.nameFrom(name, defName);
+  const field = dom.input("a new name", shownName);
+  const asked = formDialog.askInDialog(copyDialog(defName, shownName, field));
+  selectEnding(field);
+  if ((await asked) !== "ok") return;
+  store.applyOp("copy_action_def", {
+    def: defName,
+    action: name,
+    name: field.value.trim(),
+  });
+}
+
+function copyDialog(defName, shownName, field) {
+  return {
+    title: `Copy ${shownName}`,
+    hint: "It copies the description, the items it gets and gives, its internal items with their values, and its steps. It is performed under its own name (ForwardWriteM1: forwardWriteM1); a perform of this one by that name moves to the copy.",
+    body: [formDialog.labelled("New action def", field)],
+    canSave: () =>
+      field.value.trim() !== shownName &&
+      isNewInPartDef(defName, field.value.trim()),
+    focus: field,
+    okText: "Copy",
+    className: "pa-dialog",
+  };
+}
+
+/** Select a name's ending to type over: ForwardWrite[M0], Step[2]; else put the cursor at the end. */
+function selectEnding(field) {
+  const ending = /[A-Z]?\d+$/.exec(field.value);
+  const start = ending ? ending.index : field.value.length;
+  field.setSelectionRange(start, field.value.length);
 }
 
 async function renameActionDef(name) {
