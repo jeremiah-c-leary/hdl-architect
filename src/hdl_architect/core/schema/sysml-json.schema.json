@@ -24,7 +24,8 @@
         "0.13",
         "0.14",
         "0.15",
-        "0.16"
+        "0.16",
+        "0.17"
       ]
     },
     "package": {
@@ -1034,7 +1035,7 @@
       }
     },
     "Step": {
-      "description": "One step of an action def's body (0.16), unnamed, in order (`then`).",
+      "description": "One step of an action def's body (0.16), unnamed, in order (`then`); or, in a composed action def (a scenario, 0.17), one of its actions, by name.",
       "oneOf": [
         {
           "$ref": "#/$defs/AcceptStep"
@@ -1047,6 +1048,9 @@
         },
         {
           "$ref": "#/$defs/LoopStep"
+        },
+        {
+          "$ref": "#/$defs/ActionStep"
         }
       ]
     },
@@ -1121,6 +1125,19 @@
           "items": {
             "$ref": "#/$defs/Step"
           }
+        }
+      }
+    },
+    "ActionStep": {
+      "description": "SysML succession to one of the action def's own actions (0.17): `then readSensor;` \u2014 the walk's order when its steps' leaves say their ports in steps of their own (no item flows between them).",
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/Name"
         }
       }
     }

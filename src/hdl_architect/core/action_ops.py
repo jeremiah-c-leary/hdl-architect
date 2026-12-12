@@ -525,6 +525,7 @@ def delete_step(model: Model, sheet: str, perform: str, step: str) -> Result:
     found = performance(model, sheet, perform)
     found.action["actions"].remove(find_step(found.action, step))
     drop_if_empty(found.action, "actions")
+    remove_from_order(found.action, step)
     notes = remove_step_ends(found.action, step, set())
     for _, owner, its_perform in performers_of(model, found.action):
         ref = f"{its_perform['name']}.{step}"
@@ -549,7 +550,17 @@ def move_step(model: Model, sheet: str, perform: str, step: str, index: int) -> 
         raise OpError("bad_request", f"index must be 0 to {len(steps) - 1}")
     steps.remove(the_step)
     steps.insert(index, the_step)
+    if found.action.get("steps"):  # the order (0.17) follows the list
+        found.action["steps"] = [{"action": each["name"]} for each in steps]
     return Result([])
+
+
+def remove_from_order(action: dict, step: str) -> None:
+    """A deleted step leaves the composed action's order (0.17)."""
+    if not action.get("steps"):
+        return
+    action["steps"] = [s for s in action["steps"] if s.get("action") != step]
+    drop_if_empty(action, "steps")
 
 
 # ---------------------------------------------------------------- an action's items

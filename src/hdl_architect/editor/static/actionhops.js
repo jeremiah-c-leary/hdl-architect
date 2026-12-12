@@ -89,6 +89,7 @@ function savedHop(action, flow) {
     source: savedEnd(flow.source, flow.sourceItem, flow.sourceEnd),
     target: savedEnd(flow.target, flow.targetItem, flow.targetEnd),
     item: savedItem(action, flow),
+    found: flow.found,
   };
 }
 
@@ -222,9 +223,18 @@ function endArgs(end) {
 
 // ------------------------------------------------------------------ choosing a hop's item
 
+/** The hop's item: a list to choose it, or, when the steps' ports and the wire give it (0.17), what they give. */
 function itemPart(hop) {
+  if (hop.found) return foundItem(hop);
   if (formFor === hop.key) return itemForm(hop);
   return itemPicker(hop);
+}
+
+function foundItem(hop) {
+  const shown = dom.element("span", "at-found", itemLabel(hop.item));
+  shown.title =
+    "Found from the two steps' ports and the wire between them: change a step's Steps or the wiring to change it.";
+  return shown;
 }
 
 function itemPicker(hop) {

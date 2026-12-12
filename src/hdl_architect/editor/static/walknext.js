@@ -4,8 +4,13 @@
 // walk on the sheet (actionwalk.js) and the Steps table's + Action
 // (actionstable.js: the user, 2026-11-29, "filter the part usage to match
 // what is possible").
+//
+// A part whose action def has steps of its own (0.16) says its ports there
+// (the user, 2026-12-12): it comes in by its first When's port and leaves by
+// each of its Thens' ports; the part def's flows say nothing about it.
 import * as actionHops from "./actionhops.js";
 import * as model from "./model.js";
+import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 
 const EGRESS = "out";
@@ -111,14 +116,65 @@ export function choicesAt(defName, port, arriving) {
   if (!definition) return [];
   const flows = definition.flows || [];
   const performs = definition.performs || [];
-  const byItem = performs.filter((perform) =>
-    comesInBy(flows, perform.name, `${port}.${arriving}`),
-  );
-  const byPort = performs.filter((perform) =>
-    comesInBy(flows, perform.name, port),
-  );
+  const into = { flows, defName, port, arriving };
+  const byItem = performs.filter((perform) => takesItem(perform, into));
+  const byPort = performs.filter((perform) => takesAtPort(perform, into));
   const taking = arriving && byItem.length ? byItem : byPort;
   return taking.flatMap((perform) => exitsOf(defName, flows, perform));
+}
+
+/** It takes the item arriving at the port (`into`: the flows, the part def, the port, the item): its first When's, or the flows say so. */
+function takesItem(perform, into) {
+  const first = firstAccept(bodyOf(into.defName, perform));
+  if (!first)
+    return comesInBy(into.flows, perform.name, `${into.port}.${into.arriving}`);
+  return first.via === into.port && fitsArriving(into, first.accept);
+}
+
+/** It takes something in by the port: its first When's, or the part def's flows say so. */
+function takesAtPort(perform, into) {
+  const first = firstAccept(bodyOf(into.defName, perform));
+  if (!first) return comesInBy(into.flows, perform.name, into.port);
+  return first.via === into.port;
+}
+
+/** The perform's action def (read in part def `defName`), if it has steps of its own (0.16); else null. */
+function bodyOf(defName, perform) {
+  const action = model.actionDef(perform.type, defName);
+  if (!action || !portSteps(action.steps || []).length) return null;
+  return action;
+}
+
+/** Its accepts and sends, inside loops and forks too, in order. */
+function portSteps(steps) {
+  return steps.flatMap((step) => {
+    if (step.loop) return portSteps(step.loop);
+    if (step.fork) return portSteps(step.fork);
+    return step.accept || step.send ? [step] : [];
+  });
+}
+
+/** The body's first accept (a When); null if none. */
+function firstAccept(action) {
+  if (!action) return null;
+  return portSteps(action.steps).find((step) => step.accept) || null;
+}
+
+/** The port's item arriving (by its name there) is the item def the When takes, or a kind of it. */
+function fitsArriving(into, acceptDef) {
+  if (!into.arriving) return true;
+  const port = model
+    .portsOfDef(into.defName)
+    .find((each) => model.portId(each) === into.port);
+  const item = port
+    ? portItems.portItems(port).find((each) => each.name === into.arriving)
+    : null;
+  if (!item) return true;
+  const arrivingDef = model.typeKey(item);
+  return (
+    model.travelsAs(arrivingDef, acceptDef) ||
+    model.travelsAs(acceptDef, arrivingDef)
+  );
 }
 
 /** `flow from port.item to perform.item;`: by the port (`csr`), or that item of it (`csr.write`). */
@@ -130,18 +186,32 @@ function comesInBy(flows, performName, end) {
   );
 }
 
-/** The ports the perform's items leave by: `flow from perform.item to port.item;`. */
+/** The ports the perform's items leave by: its Thens' (0.16), else `flow from perform.item to port.item;`. */
 function exitsOf(defName, flows, perform) {
   const actionDef = model.typeKey(perform);
   const performedAs = perform.name;
   const ports = new Set(model.portsOfDef(defName).map(model.portId));
-  const exits = flows
-    .filter((flow) => head(flow.from) === perform.name)
-    .map((flow) => head(flow.to))
-    .filter((port) => ports.has(port));
+  const exits = exitPorts(defName, flows, perform).filter((port) =>
+    ports.has(port),
+  );
   const unique = [...new Set(exits)];
   if (!unique.length) return [{ actionDef, performedAs, exit: null }];
   return unique.map((exit) => ({ actionDef, performedAs, exit }));
+}
+
+function exitPorts(defName, flows, perform) {
+  const action = bodyOf(defName, perform);
+  if (action) return sendPorts(action);
+  return flows
+    .filter((flow) => head(flow.from) === perform.name)
+    .map((flow) => head(flow.to));
+}
+
+/** The ports its Thens and Ands send on, in order. */
+function sendPorts(action) {
+  return portSteps(action.steps)
+    .filter((step) => step.send)
+    .map((step) => step.via);
 }
 
 function head(ref) {

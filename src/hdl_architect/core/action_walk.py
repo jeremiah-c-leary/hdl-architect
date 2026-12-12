@@ -20,6 +20,12 @@ allocated to the one picked.
 
 (The table's operations, set_action_end and set_hop, set one line or one hop
 at a time; this adds a whole action whose lines the part def says.)
+
+A part whose action def has steps of its own (0.16) says its ports there,
+so the walk links no items (the user, 2026-12-12): it adds the action and
+its place in the order (`first a then b;`, the composed action def's steps,
+0.17), and the core finds what passes from one to the next over the wires
+(core.actions).
 """
 
 from __future__ import annotations
@@ -35,7 +41,8 @@ from hdl_architect.core.action_links import (
     placed_actions,
     sheet_port_wired_to,
 )
-from hdl_architect.core.actions import allocated_part, has_wire
+from hdl_architect.core.action_body import version_of
+from hdl_architect.core.actions import allocated_part, has_body, has_wire
 from hdl_architect.core.ops import Model, OpError, Result
 
 
@@ -76,6 +83,9 @@ def walk_step(model: Model, walk: Walk) -> Result:
     step = {"name": name, "part": walk.at[0], "action": walk.action}
     step["perform"] = walk.performed_as
     notes = action_ops.add_step(model, walk.sheet, walk.perform, step).notes
+    if has_body(step_action_def(model, found, name)):
+        add_to_order(model, found, name)
+        return Result([], notes, {"step": name})
     if not starts_at_part:
         ingress = line_via(model, found, (name, INGRESS, walk.at[1]))
         notes += feed(model, found, (walk.came_from, ingress))
@@ -83,6 +93,29 @@ def walk_step(model: Model, walk: Walk) -> Result:
         egress = line_via(model, found, (name, EGRESS, walk.exit))
         notes += leave_to_sheet(model, found, egress)
     return Result([], notes, {"step": name})
+
+
+ORDER_SCHEMA_VERSION = "0.17"
+
+
+def step_action_def(model: Model, found, name: str) -> dict:
+    """The action def of the composed action's step `name`."""
+    step = next(a for a in found.action["actions"] if a["name"] == name)
+    return action_ops.action_def(model, step["type"], found.action)[2]
+
+
+def add_to_order(model: Model, found, name: str) -> None:
+    """The step comes last in the composed action's order (0.17). Its
+    earlier steps, walked before there was an order, come first as listed."""
+    order = found.action.setdefault("steps", [])
+    if not order:
+        order += [
+            {"action": a["name"]} for a in found.action["actions"] if a["name"] != name
+        ]
+    order.append({"action": name})
+    doc = model.docs[found.action_file]
+    if version_of(doc["schemaVersion"]) < version_of(ORDER_SCHEMA_VERSION):
+        doc["schemaVersion"] = ORDER_SCHEMA_VERSION
 
 
 def check_wired(found, walk: Walk) -> None:
