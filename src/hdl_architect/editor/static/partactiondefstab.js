@@ -1,21 +1,31 @@
 // HA 2: the Action defs tab of the part def window (partactionswindow.js),
 // before Perform actions (the user, 2026-12-01: "I think we need an action
-// def and a perform action tab"): what the part def can do, with no ports.
+// def and a perform action tab"): what the part def can do.
 //
-//   WriteImuControlRegister   action def · performed here as writeImuControlRegister   [Rename…] [✕]
-//      Description  [writes the IMU control subsystem's registers            ]
-//      Items     Direction  Item def
-//                in         RegisterWrite                                     [✕]
-//                in         SpiTransfer  as command                           [✕]
-//                in         SpiTransfer  as payload                           [✕]
-//                [in ▾]     [choose… ▾]                                       [✕]
+//   TuneDac   action def · performed here as tuneDac                  [Rename…] [✕]
+//      Description  [Tunes the DAC: set-up writes, then the tune write ]
+//      Items it gets and gives
+//                Direction  Item def      Item
 //                [+ Item]
+//      Internal items
+//                Item def     Item           Values
+//                DacSpiWrite  [tuneMode   ]  address [0x0F] data [0x04]    [✕]
+//                Deassert     [transmitOff]                                [✕]
+//                [+ Item]
+//      Steps     [✓] Repeat … When … Then … And …  (partactionsteps.js)
 //
-// An item is named after its item def (RegisterWrite: registerWrite) and
-// the name is not shown; a second item of one item def is named by the user
-// ("as command"), never `_2` (the user, 2026-12-05: "do not add _2"). A name
-// is shown whenever it is not the one its item def gives, or its item def
-// has two items here.
+// Two sections, not a "—" direction (the user, 2026-12-12: "setting the
+// direction to dash was knowledge I didn't have"): the items it gets and
+// gives (in, out: what it is handed, what it hands back), and, on an action
+// def this part def owns, its internal items (schema 0.16: its own, with
+// values, which its steps send). Each row reads left to right: the item
+// def, then the name, then the values (the user, 2026-12-12). Names are
+// shown in their own column (a clash of item names was hidden when they
+// were not). A new in/out item is named after its item def
+// (RegisterWrite: registerWrite); a second of one item def is named by the
+// user, never `_2` (the user, 2026-12-05). A new internal item is named
+// after its item def too (spiWrite, spiWrite2), its name selected to type
+// over. Values show and take hex (0x0F); the file keeps them as numbers.
 //
 // + Item's item def is chosen from what this part def's ports carry that
 // way, each with its ports ("RegisterWrite  (csr)"), so the choices narrow
@@ -31,6 +41,7 @@
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
 import * as model from "./model.js";
+import * as partActionSteps from "./partactionsteps.js";
 import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -39,7 +50,10 @@ const DIRECTIONS = [
   ["in", "in"],
   ["out", "out"],
 ];
-const HEADINGS = ["Direction", "Item def", ""];
+/** A draft's direction for an internal item (no direction: `item name : ItemDef;`). */
+const OWN = "own";
+const GIVEN_HEADINGS = ["Direction", "Item def", "Item", ""];
+const INTERNAL_HEADINGS = ["Item def", "Item", "Values", ""];
 /** The item def picker's choice that lists every item def. */
 const OTHER_ITEM_DEFS = "*other*";
 /** A specialization's indent under its general in the item def choices (spaces an <option> keeps). */
@@ -54,6 +68,7 @@ let performIt = () => {};
 
 export function clearDrafts() {
   drafts.clear();
+  partActionSteps.clearStepDrafts();
 }
 
 // ------------------------------------------------------------------ which action defs
@@ -75,13 +90,19 @@ export function actionDefNamesOf(defName) {
 
 /** How many action defs have something to fix. */
 export function problemCount(defName) {
-  return actionDefNamesOf(defName).filter((name) => problemsOf(name).length)
-    .length;
+  return actionDefNamesOf(defName).filter(
+    (name) => problemsOf(defName, name).length,
+  ).length;
 }
 
 function performsOf(defName) {
   const definition = model.partDef(defName);
   return (definition && definition.performs) || [];
+}
+
+/** Whether the part def owns the action def: then it has own items and steps. */
+function isOwned(defName, name) {
+  return ownedActionDefs(defName).includes(name);
 }
 
 /** The action defs the part def owns, by the names lists show them under. */
@@ -125,17 +146,31 @@ function stepUsers(actionDef) {
     );
 }
 
+/** The items it gets and gives (in, out). */
 function itemsOf(name) {
   const definition = model.definition(name);
   return (definition && definition.parameters) || [];
 }
 
-function problemsOf(name) {
-  const items = itemsOf(name);
-  if (!items.length) return ["gets and gives nothing yet"];
-  return items
+/** Its own items (schema 0.16), which its steps send. */
+function ownItemsOf(name) {
+  const definition = model.definition(name);
+  return (definition && definition.items) || [];
+}
+
+function problemsOf(defName, name) {
+  if (isEmpty(name)) return ["gets and gives nothing yet"];
+  const untyped = itemsOf(name)
     .filter((item) => !item.type)
     .map((item) => `${item.name} has no item def`);
+  if (!isOwned(defName, name)) return untyped;
+  return [...untyped, ...partActionSteps.stepProblems(defName, name)];
+}
+
+/** No items of any kind, and no steps. */
+function isEmpty(name) {
+  const steps = model.definition(name).steps || [];
+  return !itemsOf(name).length && !ownItemsOf(name).length && !steps.length;
 }
 
 // ------------------------------------------------------------------ the tab
@@ -155,14 +190,63 @@ function groupBlock(defName, name) {
   const block = dom.element("div", "pa-group pd-group");
   block.dataset.actionDef = name;
   block.append(groupHeading(defName, name), descriptionLine(name));
-  const items = dom.element("div", "pd-section");
-  items.append(
-    dom.element("div", "pd-section-title", "Items"),
-    itemsTable(defName, name),
-    addItemButton(name),
+  block.append(givenSection(defName, name));
+  if (!isOwned(defName, name)) return block;
+  block.append(
+    internalSection(defName, name),
+    partActionSteps.stepsSection(defName, name, { redraw: () => redraw() }),
   );
-  block.append(items);
   return block;
+}
+
+/** The items it gets and gives: in and out (what it is handed, what it hands back). */
+function givenSection(defName, name) {
+  const section = dom.element("div", "pd-section");
+  const rows = itemsOf(name).map((item) => itemRow(name, item));
+  const draftRows = draftsOfKind(name, isGivenDraft).map((draft) =>
+    draftRow(defName, name, draft),
+  );
+  section.append(
+    dom.element("div", "pd-section-title", "Items it gets and gives"),
+    tableOf(GIVEN_HEADINGS, [...rows, ...draftRows]),
+    addItemButton(name, {
+      direction: "in",
+      role: "newDirection",
+      button: "addGivenItem",
+    }),
+  );
+  return section;
+}
+
+/** Its internal items (schema 0.16): its own, with values, which its steps send. */
+function internalSection(defName, name) {
+  const section = dom.element("div", "pd-section");
+  const rows = ownItemsOf(name).map((item) => ownItemRow(name, item));
+  const draftRows = draftsOfKind(name, isInternalDraft).map((draft) =>
+    internalDraftRow(defName, name, draft),
+  );
+  section.append(
+    dom.element("div", "pd-section-title", "Internal items"),
+    tableOf(INTERNAL_HEADINGS, [...rows, ...draftRows]),
+    addItemButton(name, {
+      direction: OWN,
+      role: "newInternalItemDef",
+      button: "addInternalItem",
+    }),
+  );
+  return section;
+}
+
+function draftsOfKind(name, isKind) {
+  return (drafts.get(name) || []).filter(isKind);
+}
+
+function isGivenDraft(draft) {
+  return draft.direction !== OWN;
+}
+
+function isInternalDraft(draft) {
+  return draft.direction === OWN;
 }
 
 function groupHeading(defName, name) {
@@ -170,7 +254,7 @@ function groupHeading(defName, name) {
   const shownName = model.nameFrom(name, defName);
   heading.append(dom.element("b", "", shownName));
   heading.append(dom.element("span", "pa-kinds", headingText(defName, name)));
-  const problems = problemsOf(name);
+  const problems = problemsOf(defName, name);
   if (problems.length)
     heading.append(
       dom.element("span", "pk-problems", `⚠ ${problems.join("; ")}`),
@@ -218,16 +302,14 @@ function descriptionLine(name) {
 
 // ------------------------------------------------------------------ items
 
-function itemsTable(defName, name) {
+function tableOf(headings, rows) {
   const table = dom.element("table", "pa-table");
   const head = dom.element("thead");
   const headRow = dom.element("tr");
-  for (const text of HEADINGS) headRow.append(dom.element("th", "", text));
+  for (const text of headings) headRow.append(dom.element("th", "", text));
   head.append(headRow);
   const body = dom.element("tbody");
-  for (const item of itemsOf(name)) body.append(itemRow(name, item));
-  for (const draft of drafts.get(name) || [])
-    body.append(draftRow(defName, name, draft));
+  body.append(...rows);
   table.append(head, body);
   return table;
 }
@@ -236,7 +318,8 @@ function itemRow(name, item) {
   const row = dom.element("tr", item.type ? "pa-row" : "pa-row pk-todo");
   row.dataset.item = item.name;
   row.append(dom.element("td", "", item.direction));
-  row.append(dom.element("td", "", itemDefLabel(item, itemsOf(name))));
+  row.append(dom.element("td", "", model.typeKey(item) || "⚠ none"));
+  row.append(dom.element("td", "pa-item-name", item.name));
   const action = dom.element("td");
   action.append(
     dom.button("✕", `Remove ${item.name} from ${name}`, () =>
@@ -260,7 +343,18 @@ function draftRow(defName, name, draft) {
   const itemDef = itemDefPicker(defName, draft);
   itemDef.dataset.role = `${name}|newItemDef`;
   itemDef.onchange = () => pickItemDef(name, draft, itemDef.value);
-  row.append(cellOf(direction), cellOf(itemDef));
+  row.append(cellOf(direction), cellOf(itemDef), dom.element("td"));
+  row.append(cellOf(discardButton(name, draft)));
+  return row;
+}
+
+/** + Item's row under Internal items: the item def, which saves it (named after it, the name selected to type over). */
+function internalDraftRow(defName, name, draft) {
+  const row = dom.element("tr", "pa-row pa-draft");
+  const itemDef = itemDefPicker(defName, draft);
+  itemDef.dataset.role = `${name}|newInternalItemDef`;
+  itemDef.onchange = () => pickItemDef(name, draft, itemDef.value);
+  row.append(cellOf(itemDef), dom.element("td"), dom.element("td"));
   row.append(cellOf(discardButton(name, draft)));
   return row;
 }
@@ -280,10 +374,11 @@ function discardButton(name, draft) {
 
 /** What the part def's ports carry that way, then Other item defs…; every item def once asked for, or if they carry nothing. */
 function itemDefPicker(defName, draft) {
-  const carried = portItems.itemDefsCarried(defName, draft.direction);
+  const way = carriedWay(draft.direction);
+  const carried = portItems.itemDefsCarried(defName, way);
   if (draft.everyItemDef || !carried.size) return everyItemDefPicker();
   const carriedGroup = {
-    label: `Carried ${draft.direction} by its ports`,
+    label: `Carried ${way} by its ports`,
     names: [],
     extra: carriedChoices(carried),
   };
@@ -293,6 +388,11 @@ function itemDefPicker(defName, draft) {
     extra: [[OTHER_ITEM_DEFS, "Other item defs…"]],
   };
   return dom.groupedPicker([carriedGroup, otherGroup], "");
+}
+
+/** The way its ports carry an item: an own item is sent, so out. */
+function carriedWay(direction) {
+  return direction === OWN ? "out" : direction;
 }
 
 /** [item def, "RegisterWrite  (csr, s1)"]: each with the ports that carry it, then, indented, those that specialize it (SpiWrite under SpiTransfer). */
@@ -344,17 +444,22 @@ function everyItemDefPicker() {
   );
 }
 
-function addItemButton(name) {
+/** + Item: a new row of the section's kind (`kind`: {direction, role to focus, the button's own role}). */
+function addItemButton(name, kind) {
   const holder = dom.element("div", "pa-add");
-  holder.append(
-    dom.button("+ Item", `An item ${name} gets or gives`, () => {
-      const list = drafts.get(name) || [];
-      list.push({ direction: "in" });
-      drafts.set(name, list);
-      redraw();
-      focusRole(`${name}|newDirection`);
-    }),
-  );
+  const title =
+    kind.direction === OWN
+      ? `An item of ${name}'s own, which its steps send`
+      : `An item ${name} gets or gives`;
+  const made = dom.button("+ Item", title, () => {
+    const list = drafts.get(name) || [];
+    list.push({ direction: kind.direction });
+    drafts.set(name, list);
+    redraw();
+    focusRole(`${name}|${kind.role}`);
+  });
+  made.dataset.role = `${name}|${kind.button}`;
+  holder.append(made);
   return holder;
 }
 
@@ -366,6 +471,10 @@ function discardDraft(name, draft) {
 /** The item, named after its item def (RegisterWrite: registerWrite); if that name is taken, the user names it. */
 async function addItem(name, draft, itemDef) {
   if (!itemDef) return;
+  if (draft.direction === OWN) {
+    addOwnItem(name, draft, itemDef);
+    return;
+  }
   let itemName = defaultItemName(itemDef);
   if (isTakenItemName(name, itemName))
     itemName = await askItemName(name, itemDef);
@@ -377,6 +486,21 @@ async function addItem(name, draft, itemDef) {
     direction: draft.direction,
     type: itemDef,
   });
+}
+
+/** An own item, named after its item def; its name selected to type over. */
+async function addOwnItem(name, draft, itemDef) {
+  discardDraft(name, draft);
+  const result = await store.applyOp("add_body_item", {
+    action: name,
+    type: itemDef,
+  });
+  if (!result) return;
+  redraw();
+  const field = roleElement(`${name}|item|${result.data.name}`);
+  if (!field) return;
+  field.focus();
+  field.select();
 }
 
 /** registerWrite for RegisterWrite. */
@@ -432,10 +556,110 @@ function removeItem(name, item) {
 }
 
 function focusRole(role) {
-  const element = document.querySelector(
-    `#paBody [data-role="${CSS.escape(role)}"]`,
-  );
+  const element = roleElement(role);
   if (element) element.focus();
+}
+
+function roleElement(role) {
+  return document.querySelector(`#paBody [data-role="${CSS.escape(role)}"]`);
+}
+
+// ------------------------------------------------------------------ own items
+
+/** An internal item: its item def, its name to edit, its values. */
+function ownItemRow(name, item) {
+  const row = dom.element("tr", "pa-row");
+  row.dataset.item = item.name;
+  row.append(dom.element("td", "", model.typeKey(item)));
+  row.append(cellOf(nameField(name, item)), valuesCell(name, item));
+  const remove = dom.button("✕", `Remove ${item.name} from ${name}`, () =>
+    removeOwnItem(name, item),
+  );
+  remove.tabIndex = -1; // Tab goes from the last value to the next row's name (the user, 2026-12-12)
+  row.append(cellOf(remove));
+  return row;
+}
+
+function nameField(name, item) {
+  const field = dom.input("name", item.name);
+  field.className = "pa-item-field";
+  field.dataset.role = `${name}|item|${item.name}`;
+  field.onchange = () => renameOwnItem(name, item, field);
+  return field;
+}
+
+function renameOwnItem(name, item, field) {
+  const wanted = field.value.trim();
+  if (!state.NAME_RE.test(wanted)) {
+    field.value = item.name;
+    return;
+  }
+  store.applyOp("set_body_item", {
+    action: name,
+    item: item.name,
+    name: wanted,
+  });
+}
+
+/** "address [0x0F] data [0x04]": a field for each attribute of its item def. */
+function valuesCell(name, item) {
+  const cell = dom.element("td", "pa-values");
+  for (const attribute of attributeNames(model.typeKey(item)))
+    cell.append(valueField(name, item, attribute));
+  return cell;
+}
+
+/** The attributes of an item def and of those it specializes. */
+function attributeNames(itemDef) {
+  return model
+    .itemDefLine(itemDef)
+    .flatMap((each) => (model.definition(each) || {}).attributes || [])
+    .map((attribute) => attribute.name);
+}
+
+function valueField(name, item, attribute) {
+  const holder = dom.element("label", "pa-value", `${attribute} `);
+  const value = (item.values || {})[attribute];
+  const field = dom.input("0x…", value === undefined ? "" : asHex(value));
+  field.dataset.role = `${name}|value|${item.name}|${attribute}`;
+  field.onchange = () => setValue(name, item, { attribute, field });
+  holder.append(field);
+  return holder;
+}
+
+/** 15 -> "0x0F": hex, an even number of digits. */
+export function asHex(value) {
+  const digits = value.toString(16).toUpperCase();
+  return `0x${digits.length % 2 ? "0" + digits : digits}`;
+}
+
+/** "0x0F" or "15" -> 15; "" -> null (no value); anything else -> NaN. */
+export function fromText(text) {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+  if (/^0x[0-9a-f]+$/i.test(trimmed)) return parseInt(trimmed.slice(2), 16);
+  if (/^[0-9]+$/.test(trimmed)) return parseInt(trimmed, 10);
+  return Number.NaN;
+}
+
+function setValue(name, item, change) {
+  const number = fromText(change.field.value);
+  if (Number.isNaN(number)) {
+    change.field.classList.add("at-missing");
+    change.field.title = "a number: 0x0F or 15";
+    return;
+  }
+  store.applyOp("set_body_item", {
+    action: name,
+    item: item.name,
+    values: { [change.attribute]: number },
+  });
+}
+
+function removeOwnItem(name, item) {
+  const question = `Remove ${item.name} from ${name}? The steps that send it go too.`;
+  if (!confirm(question)) return;
+  store.applyOp("delete_body_item", { action: name, item: item.name });
 }
 
 // ------------------------------------------------------------------ + Action def, Rename…, ✕

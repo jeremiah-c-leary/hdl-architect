@@ -257,6 +257,18 @@ def _references(d: dict):
         yield m["type"], f"{d['name']} @{m['type']}"
     for a in d.get("actions", []):
         yield from _usage_references(d, a)
+    for step in _accept_steps(d.get("steps", [])):  # a leaf's body (0.16)
+        yield step["accept"], f"{d['name']}: accept via {step['via']}"
+
+
+def _accept_steps(steps: list) -> list[dict]:
+    """The accept steps of a body, inside loops and forks too."""
+    found = []
+    for step in steps:
+        if "accept" in step:
+            found.append(step)
+        found += _accept_steps(step.get("loop", []) + step.get("fork", []))
+    return found
 
 
 def _usage_references(d: dict, u: dict):

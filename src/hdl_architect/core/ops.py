@@ -582,6 +582,9 @@ def rename_port(model: Model, def_name: str, old: str, new: str) -> Result:
         if (u.get("redefines") or {}).get("clock_port") == old:
             u["redefines"]["clock_port"] = new
     _rename_in_flows(owner, old, new)
+    from hdl_architect.core.action_body import on_port_rename
+
+    on_port_rename(owner, old, new)  # its action defs' steps (0.16)
     return Result(changed)
 
 
@@ -633,6 +636,9 @@ def delete_port(model: Model, def_name: str, port: str) -> Result:
     if removed:
         notes.insert(0, f"Removed {removed} wire(s) to {def_name}.{port}.")
     notes += _remove_from_flows(owner, port)
+    from hdl_architect.core.action_body import on_port_delete
+
+    notes += on_port_delete(owner, port)  # its action defs' steps (0.16)
     return Result(changed, notes)
 
 
@@ -1576,6 +1582,7 @@ def operations() -> dict:
     (address_ops), the interfaces' (interface_ops) and user IP's (ip_ops).
     They build on this
     module, so they are imported here, when first needed."""
+    from hdl_architect.core.action_body import BODY_OPERATIONS
     from hdl_architect.core.action_groups import GROUP_OPERATIONS
     from hdl_architect.core.action_hops import HOP_OPERATIONS
     from hdl_architect.core.part_actions import PART_ACTION_OPERATIONS
@@ -1593,6 +1600,7 @@ def operations() -> dict:
     return {
         **OPERATIONS,
         **ACTION_OPERATIONS,
+        **BODY_OPERATIONS,
         **LINK_OPERATIONS,
         **HOP_OPERATIONS,
         **WALK_OPERATIONS,

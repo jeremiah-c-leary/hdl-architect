@@ -123,9 +123,19 @@ def definition_sites(fid: str, definition: dict, kind: str, root: dict) -> list[
         site(usage, "type", (usage_kind,))
         for usage, usage_kind in typed_usages(definition)
     ]
+    sites += [site(step, "accept", ("itemDefs",)) for step in accepts(definition)]
     for owned in definition.get("actionDefs", []) if kind == "partDefs" else []:
         sites += definition_sites(fid, owned, "actionDefs", root)
     return sites
+
+
+def accepts(definition: dict) -> list[dict]:
+    """An action def's accept steps (0.16): each names an item def."""
+    from hdl_architect.core.action_body import every_step
+
+    return [
+        step for step in every_step(definition.get("steps", [])) if "accept" in step
+    ]
 
 
 def typed_usages(holder: dict) -> list[tuple[dict, str]]:

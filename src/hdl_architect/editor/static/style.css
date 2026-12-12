@@ -2014,3 +2014,38 @@ textarea.grow {
   border-color: #b91c1c;
   background: #fef2f2;
 }
+
+/* A leaf action def's own items and steps (partactiondefstab.js, partactionsteps.js) */
+.pa-item-field {
+  width: 9em;
+}
+.pa-value {
+  margin-right: 8px;
+  white-space: nowrap;
+}
+.pa-value input {
+  width: 6em;
+  font-family: monospace;
+}
+.ps-repeat {
+  display: block;
+  margin: 2px 0 4px;
+}
+.ps-kind {
+  font-weight: 600;
+  width: 3.5em;
+  cursor: pointer;
+}
+.ps-kind:focus {
+  outline: none;
+}
+.ps-item select,
+.ps-port select {
+  margin: 0 4px;
+}
+.ps-lines tr.cur {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.ps-buttons {
+  white-space: nowrap;
+}

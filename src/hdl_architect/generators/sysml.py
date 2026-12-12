@@ -401,6 +401,7 @@ def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     for c in d.get("comments", []):
         body += comment(c, i2)
     body += [line for p in d.get("parameters", []) for line in item(p, i2)]
+    body += [line for i in d.get("items", []) for line in action_item(i, i2)]
     for a in d.get("actions", []):
         head = f"{i2}action {a['name']}" + (
             f" : {def_ref(a['type'], owner)}" if "type" in a else ""
@@ -419,11 +420,93 @@ def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     ]
     if tail:
         body += [""] + tail
+    if d.get("steps"):
+        body += [""] + body_steps(d["steps"], i2, ForkNames())
     return (
         [f"{indent}action def {d['name']};"]
         if not body
         else [f"{indent}action def {d['name']} {{"] + body + [f"{indent}}}"]
     )
+
+
+def action_item(i: dict, indent: str) -> list[str]:
+    """`item tuneMode : SpiWrite { attribute :>> address = 15; }` (0.16)."""
+    inner = (doc(i["doc"], indent + IND) if "doc" in i else []) + redefinitions(
+        i.get("values", {}), indent + IND
+    )
+    head = f"{indent}item {i['name']} : {i['type']}"
+    if not inner:
+        return [head + ";"]
+    return [head + " {"] + inner + [f"{indent}}}"]
+
+
+class ForkNames:
+    """Names the text needs and the file does not have (0.16): a fork's and
+    join's nodes, and its branches, made from what the branch does."""
+
+    def __init__(self) -> None:
+        self.used: set[str] = set()
+        self.forks = 0
+
+    def fork_and_join(self) -> tuple[str, str]:
+        self.forks += 1
+        return f"fork{self.forks}", f"join{self.forks}"
+
+    def branch(self, step: dict) -> str:
+        base = branch_base(step)
+        name, count = base, 1
+        while name in self.used:
+            count += 1
+            name = f"{base}{count}"
+        self.used.add(name)
+        return name
+
+
+def branch_base(step: dict) -> str:
+    """`send stopWrite` → sendStopWrite; `accept : Assert via start_tune` →
+    acceptAssert."""
+    if "send" in step:
+        return "send" + upper_first(step["send"])
+    return "accept" + upper_first(step["accept"].split("::")[-1])
+
+
+def upper_first(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
+def body_steps(steps: list[dict], indent: str, names: ForkNames) -> list[str]:
+    """`first start; then ...; then done;`: the steps one after another."""
+    lines = [f"{indent}first start;"]
+    for step in steps:
+        lines += step_lines(step, indent, names)
+    return lines + [f"{indent}then done;"]
+
+
+def step_lines(step: dict, indent: str, names: ForkNames) -> list[str]:
+    if "loop" in step:
+        inner = body_steps(step["loop"], indent + IND, names)
+        return [f"{indent}then loop {{"] + inner + [f"{indent}}}"]
+    if "fork" in step:
+        return fork_lines(step["fork"], indent, names)
+    return [f"{indent}then {single_step(step)};"]
+
+
+def single_step(step: dict) -> str:
+    """`send tuneMode via dac_spi` or `accept : Assert via prepare_tune`."""
+    if "send" in step:
+        return f"send {step['send']} via {step['via']}"
+    return f"accept : {step['accept']} via {step['via']}"
+
+
+def fork_lines(branches: list[dict], indent: str, names: ForkNames) -> list[str]:
+    """`then fork f; then a; then b;`, the branches, then `join j;` after both."""
+    fork, join = names.fork_and_join()
+    named = [(names.branch(step), step) for step in branches]
+    lines = [f"{indent}then fork {fork};"]
+    lines += [f"{indent}{IND}then {name};" for name, _ in named]
+    lines += [f"{indent}action {name} {single_step(step)};" for name, step in named]
+    lines += [f"{indent}first {name} then {join};" for name, _ in named]
+    return lines + [f"{indent}join {join};"]
 
 
 def package(pkg: dict) -> tuple[list[str], list[str]]:

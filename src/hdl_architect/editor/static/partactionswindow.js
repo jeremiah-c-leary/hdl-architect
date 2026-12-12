@@ -168,6 +168,7 @@ window.addEventListener(state.MODEL_SAVED_EVENT, () => {
 // ------------------------------------------------------------------ drawing
 
 function drawWindow() {
+  const focused = focusedField();
   svg.$("paTitle").textContent = titleText();
   const body = svg.$("paBody");
   body.innerHTML = "";
@@ -176,6 +177,33 @@ function drawWindow() {
   svg.$("paAddAction").hidden = true; // each tab has its + at the bottom
   body.append(tabHint());
   drawTab(body);
+  restoreFocus(focused);
+}
+
+/** The field with the keyboard, by its role: a redraw (each save) must not take it, nor what is typed in it. */
+function focusedField() {
+  const active = document.activeElement;
+  if (!active || !svg.$("paBody").contains(active) || !active.dataset.role)
+    return null;
+  const typed = hasText(active) ? active.value : null;
+  return { role: active.dataset.role, typed, start: active.selectionStart };
+}
+
+/** A field you type text in (not a checkbox, a list or a button). */
+function hasText(field) {
+  return field.tagName === "INPUT" && typeof field.selectionStart === "number";
+}
+
+function restoreFocus(focused) {
+  if (!focused) return;
+  const again = svg
+    .$("paBody")
+    .querySelector(`[data-role="${CSS.escape(focused.role)}"]`);
+  if (!again) return;
+  again.focus();
+  if (focused.typed === null || !hasText(again)) return;
+  again.value = focused.typed;
+  again.setSelectionRange(focused.start, focused.start);
 }
 
 function isShownTab(key) {
@@ -340,7 +368,7 @@ const TAB_HINTS = {
   ports:
     "Each port [port usage] of this part def, grouped by its port def: a column for each of the port def's settings, changed in its cell (blank: the default). Change… picks another port def (this part's first, then the design's, then the library's; type to narrow). What it carries is on Port defs.",
   actionDefs:
-    "What this part def can do [action def]: each one's items, with no ports. An action def has one breakdown wherever it is performed, so each level gets its own.",
+    "What this part def can do [action def]: each one's items, and, for one it owns, its steps on its ports (When, Then, And). An action def has one breakdown wherever it is performed, so each level gets its own.",
   actions:
     "Where each action's items travel on this part [perform action usage]: a port for each item, of its item def. The walk offers only these. + Perform action under an action def (from Action defs).",
   partUsage:
