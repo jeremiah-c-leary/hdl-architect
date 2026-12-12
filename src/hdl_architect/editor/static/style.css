@@ -2039,6 +2039,16 @@ textarea.grow {
 .ps-kind:focus {
   outline: none;
 }
+.ps-grip {
+  width: 10px;
+  cursor: pointer;
+}
+.ps-grip:hover {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.ps-grip:focus {
+  outline: none;
+}
 .ps-item select,
 .ps-port select {
   margin: 0 4px;

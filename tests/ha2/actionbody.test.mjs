@@ -219,7 +219,7 @@ test("+ Then inserts after the current line (highlighted); Alt+↑ and ↓ move 
   await saved(page);
   assert.deepEqual(sends().slice(1, 3), ["tuneMode", "stopWrite"]);
   // An And moved above its Then follows a When: it becomes a Then.
-  await page.click("[data-role='TuneDac|line5|kind']");
+  await page.click("[data-role='TuneDac|line5|grip']");
   await page.keyboard.press("Alt+ArrowUp");
   await saved(page);
   assert.deepEqual(sends().slice(3), ["Deassert", "transmitOff", "stopWrite"]);
@@ -228,6 +228,27 @@ test("+ Then inserts after the current line (highlighted); Alt+↑ and ↓ move 
     `applyOp('set_action_body', {action: 'TuneDac', steps: ${JSON.stringify(before)}})`,
   );
   await saved(page);
+});
+
+test("a Then's word swaps it to an And (a fork with the Then above) and back; no And after a When", async () => {
+  // The lines: When, Then tuneMode, When, Then stopWrite, And transmitOff.
+  const kindChoices = (line) =>
+    E(
+      page,
+      `[...document.querySelector("[data-role='TuneDac|line${line}|kind']").options].map((option) => option.value)`,
+    );
+  assert.deepEqual(await kindChoices(1), ["then"], "a When is above");
+  assert.deepEqual(await kindChoices(4), ["then", "and"]);
+  await page.selectOption("[data-role='TuneDac|line4|kind']", "then");
+  await saved(page);
+  assert.deepEqual(sends().slice(2), ["Deassert", "stopWrite", "transmitOff"]);
+  assert.equal(await focusedRole(), "TuneDac|line4|kind");
+  await page.keyboard.press("a"); // the list, by keyboard
+  await saved(page);
+  assert.deepEqual(sends().slice(2), [
+    "Deassert",
+    ["stopWrite", "transmitOff"],
+  ]);
 });
 
 test("a port that does not carry the item is flagged ⚠, and the tab counts it", async () => {
