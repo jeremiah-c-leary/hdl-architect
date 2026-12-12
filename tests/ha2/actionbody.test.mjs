@@ -293,3 +293,47 @@ test("removing a Then makes the And after it a Then; removing an item removes it
     ["Assert", "Deassert", "transmitOff"],
   );
 });
+
+test("Copy…: a new name (its ending selected to type over), the same items and steps, performed under its name", async () => {
+  const actionDefs = () =>
+    readModel(server.dir, "dac.json").package.partDefs[0].actionDefs;
+  const copyOf = async (name) => {
+    await page.click(
+      `[data-action-def='${name}'] .pa-group-heading button:text-is('Copy…')`,
+    );
+    await waitFor(
+      async () =>
+        E(page, "Boolean(document.querySelector('dialog[open] input'))"),
+      "the copy dialog",
+    );
+  };
+  const selected = () =>
+    E(
+      page,
+      "(() => { const f = document.activeElement; return f.value.slice(f.selectionStart, f.selectionEnd); })()",
+    );
+  await copyOf("TuneDac");
+  assert.equal(await selected(), "", "no ending: the cursor at the end");
+  await page.keyboard.type("M0");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  await copyOf("TuneDacM0");
+  assert.equal(await selected(), "M0");
+  await page.keyboard.type("M1");
+  await page.keyboard.press("Enter");
+  await saved(page);
+  const [original, first, second] = actionDefs();
+  assert.deepEqual(
+    [original.name, first.name, second.name],
+    ["TuneDac", "TuneDacM0", "TuneDacM1"],
+  );
+  assert.deepEqual(second.steps, original.steps);
+  assert.deepEqual(second.items, original.items);
+  assert.deepEqual(
+    readModel(server.dir, "dac.json").package.partDefs[0].performs.map(
+      (perform) => perform.type,
+    ),
+    ["TuneDac", "TuneDacM0", "TuneDacM1"],
+    "each performed under its own name",
+  );
+});

@@ -21,9 +21,11 @@ Each operation is one undo step in HA 2.
 
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass
 
 from hdl_architect.core import action_ops
+from hdl_architect.core.action_body import version_of
 from hdl_architect.core.ops import Model, OpError, Result, _port, ident, short
 from hdl_architect.core.port_items import ops_port_defs, port_items
 
@@ -200,6 +202,93 @@ def add_action_def(model: Model, def_name: str, spec: dict) -> Result:
     )
 
 
+def copy_action_def(model: Model, def_name: str, action: str, name: str) -> Result:
+    """A copy of action def `action` (one the part def owns, or one it can
+    see), owned by part def `def_name` as `name` (the user, 2026-12-12: the
+    crossbar forwards to each manager in an action def of its own). Its
+    description, items, internal items with their values, steps and
+    breakdown are copied. It is performed under its own name, lower first
+    (the user, 2026-12-12: "there doesn't seem to be a decision I need to
+    make there"): that perform moves to it if it performs the original (the
+    crossbar's forwardWriteM1, with the scenario steps allocated to it),
+    else a new one is made. Its file takes the original's schema version if
+    that is later."""
+    file, _, owner = model.part_def(def_name)
+    source_file, _, original = action_ops.action_def(model, action, owner)
+    action_ops.check_name(name, "action def")
+    made = copy.deepcopy(original)
+    made["name"] = name
+    action_ops.add_owned_action_def(model, owner, made)
+    source, target = model.docs[source_file], model.docs[file]
+    if version_of(source["schemaVersion"]) > version_of(target["schemaVersion"]):
+        target["schemaVersion"] = source["schemaVersion"]
+    notes = [f"Copied {original['name']} as {name}."]
+    notes += perform_copy(model, def_name, (original, made))
+    return Result({file}, notes, {"name": name, "qualified": model.qualified_of(made)})
+
+
+def perform_copy(model: Model, def_name: str, pair: tuple) -> list[str]:
+    """The copy's perform, named after it: moved from the original, or new."""
+    original, made = pair
+    owner = model.part_def(def_name)[2]
+    perform_name = action_ops.lower_first(made["name"])
+    existing = next(
+        (p for p in owner.get("performs", []) if p["name"] == perform_name), None
+    )
+    if existing is None:
+        action_ops.add_perform(model, def_name, made["name"], perform_name)
+        return [f"{def_name} performs it as {perform_name}."]
+    if not model.means(existing["type"], original, owner):
+        return [
+            f"{perform_name} performs {short(existing['type'])}, not "
+            f"{original['name']}: perform {made['name']} on Perform actions."
+        ]
+    existing["type"] = model.reference(made, owner)
+    moved = retarget_steps(model, (owner, perform_name), made)
+    return [f"{perform_name} now performs {made['name']}" + steps_text(moved)]
+
+
+def retarget_steps(model: Model, performed: tuple, made: dict) -> int:
+    """The scenario steps allocated to a part's perform become steps of the
+    perform's new action def. Returns how many."""
+    owner, perform_name = performed
+    moved = 0
+    for _, _, sheet in list(model.part_defs.values()):
+        for allocation in sheet.get("allocations", []):
+            if allocated_to(model, (sheet, allocation), (owner, perform_name)):
+                retarget_step(model, (sheet, allocation["from"]), made)
+                moved += 1
+    return moved
+
+
+def allocated_to(model: Model, where: tuple, performed: tuple) -> bool:
+    """Whether an allocation names a part of the owner's def and that perform."""
+    sheet, allocation = where
+    owner, perform_name = performed
+    part_name, _, its_perform = allocation["to"].partition(".")
+    if its_perform != perform_name:
+        return False
+    part = next((p for p in sheet.get("parts", []) if p["name"] == part_name), None)
+    return part is not None and model.means(part["type"], owner, sheet)
+
+
+def retarget_step(model: Model, where: tuple, made: dict) -> None:
+    sheet, step_ref = where
+    scenario, _, step_name = step_ref.partition(".")
+    found = action_ops.performance(model, sheet["name"], scenario)
+    step = action_ops.find_step(found.action, step_name)
+    step["type"] = model.reference(made, found.action)
+    model.ensure_def_import(
+        found.action_package, model.action_defs, model.qualified_of(made)
+    )
+
+
+def steps_text(moved: int) -> str:
+    if not moved:
+        return "."
+    return f", and the {moved} scenario step(s) allocated to it are of it."
+
+
 def delete_action_def(model: Model, name: str) -> Result:
     """Delete an action def nothing performs or uses as a step."""
     from hdl_architect.core.action_groups import is_used
@@ -244,6 +333,11 @@ PART_ACTION_OPERATIONS = {
         ),
         ["def", "name"],
         ["doc"],
+    ),
+    "copy_action_def": (
+        lambda m, a: copy_action_def(m, a["def"], a["action"], a["name"]),
+        ["def", "action", "name"],
+        [],
     ),
     "delete_action_def": (
         lambda m, a: delete_action_def(m, a["name"]),

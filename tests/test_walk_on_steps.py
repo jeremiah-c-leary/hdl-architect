@@ -153,3 +153,25 @@ def test_deleting_a_step_takes_it_out_of_the_order(walked):
     walked.run("delete_step", sheet=SHEET, perform=PERFORM, step="tuneDac")
     assert "steps" not in walked.scenario
     walked.saved()
+
+
+def test_a_copy_takes_over_the_perform_named_after_it_and_its_steps(walked):
+    # The crossbar's case: forwardWriteM1 performs ForwardWriteM0 until
+    # ForwardWriteM0 is copied as ForwardWriteM1 (the user, 2026-12-12).
+    sequencer = walked.doc["package"]["partDefs"][1]
+    sequencer["performs"].append({"name": "kickTuneB", "type": "KickTune"})
+    fpga = walked.doc["package"]["partDefs"][2]
+    fpga["allocations"][0]["to"] = "SEQ.kickTuneB"
+    walked.model.reindex()
+    notes = walked.run(
+        "copy_action_def",
+        **{"def": "Sequencer", "action": "KickTune", "name": "KickTuneB"},
+    ).notes
+    assert notes == [
+        "Copied KickTune as KickTuneB.",
+        "kickTuneB now performs KickTuneB, and the 1 scenario step(s) allocated "
+        "to it are of it.",
+    ]
+    assert sequencer["performs"][1] == {"name": "kickTuneB", "type": "KickTuneB"}
+    assert walked.scenario["actions"][0]["type"] == "Sequencer::KickTuneB"
+    assert walked.report()["problems"] == []
