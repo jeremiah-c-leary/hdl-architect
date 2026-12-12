@@ -10,7 +10,9 @@
 // The line last focused is the current one (highlighted): + When, + Then,
 // + And and Enter insert after it, or at the end when there is none.
 // Alt+↑ / Alt+↓ (or ↑ ↓) move a line, as in the Scenarios window; an And
-// that no longer follows a Then becomes one (the user, 2026-12-12).
+// that no longer follows a Then becomes one (the user, 2026-12-12). A
+// Then's or an And's word is a list that swaps the two (the user,
+// 2026-12-12); a click in the space at a line's left picks it.
 //
 // The lines are the Gherkin reading of the SysML steps (actionbody.js); each
 // change writes the whole body (set_action_body). The port comes first
@@ -135,19 +137,52 @@ function lineRow(where, each, place) {
   row.classList.toggle("cur", isCurrent(where, place));
   row.addEventListener("focusin", () => makeCurrent(where, place, row));
   row.onkeydown = (event) => moveByKey(where, place, event);
-  row.append(kindCell(where, each, place));
+  row.append(gripCell(where, place), kindCell(where, each, place));
   row.append(portCell(where, each, place), itemCell(where, each, place));
   row.append(problemCell(where, each, place));
   row.append(buttonsCell(where, each, place));
   return row;
 }
 
-/** When, Then or And: a click here makes the line current without opening a list, ready for Alt+↑ / Alt+↓. */
-function kindCell(where, each, place) {
-  const cell = dom.element("td", "ps-kind", KIND_LABELS[each.kind]);
+/** The space at the left: a click here makes the line current without opening a list, ready for Alt+↑ / Alt+↓. */
+function gripCell(where, place) {
+  const cell = dom.element("td", "ps-grip");
   cell.tabIndex = -1;
-  cell.dataset.role = roleOf(where, place, "kind");
+  cell.dataset.role = roleOf(where, place, "grip");
+  cell.title = "Pick this line (Alt+↑ / Alt+↓ move it)";
   return cell;
+}
+
+/** When, as text (a When is not turned into a Then: its port's direction differs); Then or And, a list to swap them. */
+function kindCell(where, each, place) {
+  if (each.kind === actionBody.WHEN) {
+    const cell = dom.element("td", "ps-kind", KIND_LABELS[each.kind]);
+    cell.tabIndex = -1;
+    cell.dataset.role = roleOf(where, place, "kind");
+    return cell;
+  }
+  const cell = dom.element("td", "ps-kind");
+  const kindPicker = dom.picker(kindChoices(where, place), each.kind);
+  kindPicker.dataset.role = roleOf(where, place, "kind");
+  kindPicker.title =
+    "Then: on its own, after the line above. And: together with the Then above.";
+  kindPicker.onchange = () =>
+    changeKind(where, place, { ...each, kind: kindPicker.value });
+  cell.append(kindPicker);
+  return cell;
+}
+
+/** Then, and And only when the line above is a Then or an And. */
+function kindChoices(where, place) {
+  const choices = [[actionBody.THEN, KIND_LABELS.then]];
+  if (actionBody.canFollow(lineAbove(where, place)))
+    choices.push([actionBody.AND, KIND_LABELS.and]);
+  return choices;
+}
+
+function lineAbove(where, place) {
+  const index = place.draft ? place.draft.at : place.index;
+  return where.reading.lines[index - 1];
 }
 
 /** The port, first (the user, 2026-12-12: "When prepare_tune Assert"): what it carries narrows the item. */
@@ -405,6 +440,21 @@ function itemChoicesFor(where, each) {
       ? acceptedItemDefs(where, each.via)
       : sendableItems(where, each.via);
   return fitting.map(([value]) => value);
+}
+
+/** Then <-> And: a saved line is saved (its fork made or undone), a draft keeps waiting; the focus stays on the word. */
+function changeKind(where, place, changed) {
+  if (place.draft) {
+    place.draft.kind = changed.kind;
+    redraw();
+    focusRole(roleOf(where, place, "kind"));
+    return;
+  }
+  const lines = [...where.reading.lines];
+  lines[place.index] = changed;
+  save(where, actionBody.regrouped(lines), where.reading.repeat).then(() =>
+    focusRole(roleOf(where, place, "kind")),
+  );
 }
 
 /** A whole draft takes its place among the saved lines; drafts after it move down one. */
