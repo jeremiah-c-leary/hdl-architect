@@ -1,6 +1,7 @@
-// The walk on leaves' steps (walknext.js, core/action_walk.py, 0.17): a
-// part whose action def has steps of its own comes in by its first When's
-// port and leaves by its Thens' ports, and a pick links no items. The data
+// The walk on leaves' steps (walknext.js, core/action_walk.py, 0.17), in
+// the sequence diagram (scenarioseq.js): a part whose action def has steps
+// of its own comes in by its first When's port and leaves by its Thens'
+// ports, and a pick links no items. The data
 // is fixtures/walk_steps: the sheet's go, a sequencer, a DAC controller,
 // the sheet's dac_spi.
 import assert from "node:assert/strict";
@@ -42,12 +43,17 @@ async function settled() {
   await E(page, "refreshActions()");
 }
 
-async function clickPart(part) {
-  await page.click(`rect.comp[data-part="${part}"]`);
+async function menuOpened() {
   await waitFor(
     async () => !(await E(page, "document.getElementById('menu').hidden")),
-    "the part's menu",
+    "the menu",
   );
+}
+
+/** ◌ in the sequence: where nothing takes what arrives yet. */
+async function clickOpen() {
+  await page.click("circle.seq-open");
+  await menuOpened();
 }
 
 async function pick(label) {
@@ -61,28 +67,26 @@ async function pick(label) {
 }
 
 test("the walk follows the steps' ports: in by the first When, out by the Thens", async () => {
+  // In the sequence diagram (scenarioseq.js): the sheet's port, then ◌.
   await E(page, "openSequence('softwareTunesTheDac')");
   await page.click('rect[data-edge="go"]');
-  assert.match(await hint(), /^▶ SEQ: click it/);
-
-  await clickPart("SEQ");
+  await menuOpened();
   assert.equal((await texts("#menu .hd"))[0], "SEQ: in by go");
   assert.deepEqual(await texts("#menu .mi"), [
-    "KickTune → prepare",
+    "KickTune",
     "Define actions of SEQ…",
   ]);
-  await pick("KickTune → prepare");
+  await pick("KickTune");
   assert.match(await hint(), /^▶ DAC_CTRL: click it .* prepare_tune/);
 
-  await clickPart("DAC_CTRL");
+  await clickOpen();
   assert.equal((await texts("#menu .hd"))[0], "DAC_CTRL: in by prepare_tune");
-  await pick("TuneDac → dac_spi");
-  assert.match(await hint(), /^The walk is done/);
+  await pick("TuneDac");
 
   const walked = scenario();
   assert.deepEqual(walked.steps, [
     { action: "kickTune" },
-    { action: "tuneDac" },
+    { action: "tuneDac", after: "kickTune" },
   ]);
   assert.equal(walked.flows, undefined, "no item links");
   assert.equal(walked.bindings, undefined, "no item links");
@@ -90,27 +94,4 @@ test("the walk follows the steps' ports: in by the first When, out by the Thens"
     "1 kickTune",
     "2 tuneDac",
   ]);
-});
-
-test("the Steps table shows each hand-off it found as text, with no item to choose", async () => {
-  await E(
-    page,
-    `[...document.querySelectorAll("button")].find((b) => b.textContent === "Steps").click()`,
-  );
-  await waitFor(
-    async () => (await texts("#actionsTable .at-found")).length === 3,
-    "the three hand-offs",
-  );
-  assert.deepEqual(await texts("#actionsTable .at-found"), [
-    "level : Assert",
-    "level : Assert",
-    "write : DacSpiWrite",
-  ]);
-  assert.equal(
-    await E(
-      page,
-      "document.querySelectorAll('#actionsTable tr.at-hop select').length",
-    ),
-    0,
-  );
 });

@@ -3,12 +3,13 @@
 // 2026-11-29):
 //
 //   [Scenarios…]  1.3.1  Software enables IMU reads  ◐ walking · 9 of 37 walked · ⚠ 1
-//                                          [Sequence] [Steps] [Footprint] [✕]
+//                                          [Sequence] [Footprint] [✕]
 //
 // Scenarios… opens the window of the sheet's scenarios, filed in groups
-// (actionswindow.js). The open action's views: Sequence and Steps open the
-// dock under the sheet on that tab (pressed again, they close it); Footprint
-// lights up where it runs on the sheet; ✕ closes the action.
+// (actionswindow.js). The open action's views: Sequence opens the dock under
+// the sheet (pressed again, it closes it; the Steps tab beside it was removed,
+// the user, 2026-12-12); Footprint lights up where it runs on the sheet; ✕
+// closes the action.
 import * as actions from "./actions.js";
 import * as actionStatus from "./actionstatus.js";
 import * as actionTree from "./actiontree.js";
@@ -71,37 +72,25 @@ function summary(tree) {
 
 function viewButtons() {
   const perform = sequenceView.openedAction();
-  const buttons = [
-    tabButton("Sequence", sequenceView.SEQUENCE_TAB),
-    tabButton("Steps", sequenceView.ACTIONS_TAB),
-    footprintButton(perform),
-    closeButton(),
-  ];
+  const buttons = [sequenceButton(), footprintButton(perform), closeButton()];
   for (const button of buttons) button.disabled = !perform;
   return [dom.element("span", "rv-spacer"), ...buttons];
 }
 
-/** Sequence or Steps: the dock on that tab; pressed when it shows it. */
-function tabButton(label, tab) {
-  const button = dom.element("button", "ab-view", label);
-  button.dataset.tab = tab;
-  if (isShowingTab(tab)) button.classList.add("cur");
-  button.onclick = () => toggleTab(tab);
+/** Sequence: the dock under the sheet; pressed while it shows. */
+function sequenceButton() {
+  const button = dom.element("button", "ab-view", "Sequence");
+  if (sequenceView.isDockOpen()) button.classList.add("cur");
+  button.onclick = toggleSequence;
   return button;
 }
 
-function isShowingTab(tab) {
-  return sequenceView.isDockOpen() && sequenceView.shownDockTab() === tab;
-}
-
-function toggleTab(tab) {
-  if (isShowingTab(tab)) {
+function toggleSequence() {
+  if (sequenceView.isDockOpen()) {
     sequenceView.closeSequence();
     return;
   }
-  const perform = sequenceView.openedAction();
-  if (tab === sequenceView.SEQUENCE_TAB) sequenceView.openSequence(perform);
-  else sequenceView.openActions(perform);
+  sequenceView.openSequence(sequenceView.openedAction());
 }
 
 function footprintButton(perform) {

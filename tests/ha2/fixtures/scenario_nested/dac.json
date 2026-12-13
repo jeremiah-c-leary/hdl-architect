@@ -1,0 +1,338 @@
+{
+  "schemaVersion": "0.17",
+  "package": {
+    "name": "DacSys",
+    "doc": "The DAC tune down and up the hierarchy (the user, 2026-12-13): go \u2192 SYNC \u2192 A (DAC_CTRL \u2192 B (DAC_SPI) \u2192 RF).",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "itemDefs": [
+      {
+        "name": "DacSpiWrite",
+        "specializes": [
+          "SpiWrite"
+        ],
+        "doc": "A write to one of the DAC's registers.",
+        "attributes": [
+          {
+            "name": "address",
+            "type": "ScalarValues::Integer"
+          },
+          {
+            "name": "data",
+            "type": "ScalarValues::Integer"
+          }
+        ]
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "DiscreteSync",
+        "doc": "Brings go into the clock domain.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "synchronize",
+            "type": "Synchronize"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "Synchronize",
+            "items": [
+              {
+                "name": "synced",
+                "type": "Assert"
+              }
+            ],
+            "steps": [
+              {
+                "accept": "Assert",
+                "via": "din"
+              },
+              {
+                "send": "synced",
+                "via": "dout"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "din",
+            "type": "BitIn"
+          },
+          {
+            "name": "dout",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "DacController",
+        "doc": "Asks for the DAC tune on start.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "tuneDac",
+            "type": "TuneDac"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "TuneDac",
+            "items": [
+              {
+                "name": "frequency",
+                "type": "DacSpiWrite",
+                "values": {
+                  "address": 164,
+                  "data": 22134
+                }
+              }
+            ],
+            "steps": [
+              {
+                "accept": "Assert",
+                "via": "start"
+              },
+              {
+                "send": "frequency",
+                "via": "cmd"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "start",
+            "type": "BitIn"
+          },
+          {
+            "name": "cmd",
+            "type": "Spi4WireController"
+          }
+        ]
+      },
+      {
+        "name": "SpiMaster",
+        "doc": "Sends a register write to the DAC over SPI.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "sendSpiWrite",
+            "type": "SendSpiWrite"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "SendSpiWrite",
+            "items": [
+              {
+                "name": "frame",
+                "type": "DacSpiWrite"
+              }
+            ],
+            "steps": [
+              {
+                "accept": "DacSpiWrite",
+                "via": "cmd"
+              },
+              {
+                "send": "frame",
+                "via": "spi"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "cmd",
+            "type": "Spi4WireTarget"
+          },
+          {
+            "name": "spi",
+            "type": "Spi4WireController"
+          }
+        ]
+      },
+      {
+        "name": "RfFront",
+        "doc": "The DAC on the RF front end takes the write.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "configureRf",
+            "type": "ConfigureRf"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "ConfigureRf",
+            "steps": [
+              {
+                "accept": "DacSpiWrite",
+                "via": "spi"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "spi",
+            "type": "Spi4WireTarget"
+          }
+        ]
+      },
+      {
+        "name": "SubsysB",
+        "doc": "The SPI master.",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "DAC_SPI",
+            "type": "SpiMaster"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "cmd",
+              "DAC_SPI.cmd"
+            ]
+          },
+          {
+            "ends": [
+              "spi",
+              "DAC_SPI.spi"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "cmd",
+            "type": "Spi4WireTarget"
+          },
+          {
+            "name": "spi",
+            "type": "Spi4WireController"
+          }
+        ]
+      },
+      {
+        "name": "SubsysA",
+        "doc": "The DAC controller, its SPI master (B) and the RF front end.",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "DAC_CTRL",
+            "type": "DacController"
+          },
+          {
+            "name": "B",
+            "type": "SubsysB"
+          },
+          {
+            "name": "RF",
+            "type": "RfFront"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "start",
+              "DAC_CTRL.start"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "DAC_CTRL.cmd",
+              "B.cmd"
+            ]
+          },
+          {
+            "ends": [
+              "B.spi",
+              "RF.spi"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "start",
+            "type": "BitIn"
+          }
+        ]
+      },
+      {
+        "name": "DacFpga",
+        "specializes": [
+          "FpgaPart"
+        ],
+        "parts": [
+          {
+            "name": "SYNC",
+            "type": "DiscreteSync"
+          },
+          {
+            "name": "A",
+            "type": "SubsysA"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "go",
+              "SYNC.din"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "SYNC.dout",
+              "A.start"
+            ]
+          }
+        ],
+        "performs": [
+          {
+            "name": "goToRf",
+            "type": "GoToRf"
+          }
+        ],
+        "ports": [
+          {
+            "name": "go",
+            "type": "BitIn"
+          }
+        ]
+      }
+    ],
+    "actionDefs": [
+      {
+        "name": "GoToRf",
+        "doc": "go starts a DAC tune that ends at the RF front end."
+      }
+    ]
+  }
+}

@@ -625,11 +625,18 @@ export function partsOf(defName) {
   return partDef(defName).parts || [];
 }
 
-/** The name of a part's def, as lists show it (`uart`, or `user_lib::uart` when two packages have one); null if there is no such part. */
+/**
+ * The name of a part's def, as lists show it (`uart`, or `user_lib::uart`
+ * when two packages have one); null if there is no such part. A path
+ * ("A.B.DAC_SPI") names a part inside parts (2026-12-13).
+ */
 export function partType(defName, partName) {
-  const part = findPart(defName, partName);
+  const [first, ...inner] = (partName || "").split(".");
+  const part = findPart(defName, first);
   if (!part) return null;
-  return keyFor(part.type, defName);
+  const type = keyFor(part.type, defName);
+  if (!inner.length) return type;
+  return partType(type, inner.join("."));
 }
 
 function findPart(defName, partName) {

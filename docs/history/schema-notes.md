@@ -588,5 +588,51 @@ start → tuneDac). Naming both ends, `first a then b;`, resolves exactly:
 start → sendW → takeW → done, each step typed by its leaf's action def. So
 the printer writes the order that way.
 
-Not yet: an action continued (a step reached a second time), forks in a
-scenario, either/or (decided: not now; one path per scenario, like Gherkin).
+Amended the same day, before any design used it, for the scenario tree
+(the user: "allow the user to follow either branch until the end and then
+be able to come back and continue the next branch ... Maybe it is a
+hierarchical tree"):
+
+| JSON | SysML |
+|---|---|
+| `{"action": "rfOn", "after": "tuneDac"}` (ActionStep `after`; none: it follows nothing) | `first tuneDac then rfOn;` (`first start then …` without `after`; `first … then done;` for each step nothing follows) |
+| `{"accept": "Assert", "via": "DacFpga::start_tune"}` in a composed action def (AcceptStep; `via` may now be a qualified name) | `accept : Assert via DacFpga::start_tune;` |
+
+The order is a tree: several steps may follow one (a fork's branches), and
+the walk stores the step it came from. An accept in a scenario is what the
+sheet takes in by its own port; it continues the step whose next When is
+wired to that port (TuneDac waits on start_tune twice). A step continued
+over a wire from another step (transmitOff into RfOn's second When) is
+stored nowhere: the leaves' Steps and the wires say it. The tree itself
+(paths, branches, what each step waits for) is found by
+`core/scenario_tree.py`; nothing of it is stored.
+
+SysON check (v2026.11, project treecheck-017, deleted): `first start then
+tuneDac; first tuneDac then rfOn; first tuneDac then rfLog; first rfOn then
+done; first rfLog then done;` resolve exactly (start → tuneDac, tuneDac →
+rfOn, tuneDac → rfLog, rfOn → done, rfLog → done). In the scenario action
+def (not owned by the FPGA's part def) `accept : Assert via start_tune;`
+does not resolve its port; `via DacFpga::start_tune` resolves to the FPGA
+part def's own port. So the file says the qualified name.
+
+Not yet: either/or (decided: not now).
+
+## Steps in nested parts: no new construct (2026-12-12)
+
+For a scenario built in the sequence diagram that opens subsystems (a
+software write from the PS, through two crossbars, to the IMU's register
+file), a step performed by a part inside a part is an allocation whose
+target is a longer feature chain:
+`allocate software_writes_to_IMU_register.forwardWrite_2 to
+EXTERNAL_SENSOR_SUBSYSTEM.xbar.forwardWrite;`. Two steps of one action def
+(the two crossbars' ForwardWrite) are two action usages with different names
+(forwardWrite, forwardWrite_2).
+
+SysON check (v2026.11, project nestcheck-017, deleted): every chain resolves
+to the right owner at each level, three deep included
+(EXTERNAL_SENSOR_SUBSYSTEM(DroneControlFPGA) . IMU_CONTROL_SUBSYSTEM
+(EXTERNALSENSORSUBSYSTEM) . REG_FILE(IMUCTRLSUBSYSTEM) . writeRegister
+(REGFILE)), and the successions start → … → done resolve. A part named like
+its def (`part PS : PS;`) types itself and its chain does not resolve; with
+the qualified type HA already prints (`part PS : DroneControlFPGASys::PS;`)
+it resolves.

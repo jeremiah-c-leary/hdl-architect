@@ -87,8 +87,8 @@
           <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>
           <div id="hint"></div>
         </div>
-        <!-- the sequence view and the Steps tab, docked under the sheet;
-             the actions banner opens it and picks the tab -->
+        <!-- the sequence view, docked under the sheet; the actions banner
+             opens it -->
         <div id="sequenceView" hidden>
           <div class="ct-bar seq-bar">
             <span class="rv-spacer"></span>
@@ -96,10 +96,15 @@
               Expand all
             </button>
             <button id="seqCollapseAll">Collapse all</button>
+            <button
+              id="seqWiden"
+              title="The sequence over the whole window, or back beside the block diagram"
+            >
+              ⤢
+            </button>
           </div>
           <div class="ct-body">
             <svg id="seqSvg" xmlns="http://www.w3.org/2000/svg"></svg>
-            <div id="actionsTable" hidden></div>
           </div>
         </div>
         <!-- the memory map view (memorymap.js), docked under the sheet -->

@@ -260,22 +260,11 @@ test("Ctrl+Enter opens an action: the banner shows its group, name and views", a
   assert.match(await banner(), /1\.0\s+PPS asserts\s+○ not walked/);
   assert.match(await banner(), /1 of 4 walked · ⚠ 4/);
   assert.equal(
-    await E(page, "document.querySelector('.ab-view.cur').dataset.tab"),
-    "actions",
-    "Steps is pressed",
+    await E(page, "document.querySelector('.ab-view.cur').textContent"),
+    "Sequence",
+    "Sequence is pressed",
   );
-  await E(
-    page,
-    "document.querySelector('.ab-view[data-tab=sequence]').click()",
-  );
-  assert.equal(
-    await E(page, "document.querySelector('.ab-view.cur').dataset.tab"),
-    "sequence",
-  );
-  await E(
-    page,
-    "document.querySelector('.ab-view[data-tab=sequence]').click()",
-  );
+  await E(page, "document.querySelector('.ab-view.cur').click()");
   assert.equal(
     await E(page, "document.getElementById('sequenceView').hidden"),
     true,

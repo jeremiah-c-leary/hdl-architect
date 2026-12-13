@@ -24,14 +24,25 @@
 // Where the walk is comes from the model (the last action's exit that
 // nothing takes yet), so it survives undo and a reload; only the start,
 // before the first action, is kept here.
+//
+// A scenario whose leaves have Steps of their own is a tree of paths and
+// branches (0.17, core/scenario_tree.py; the user, 2026-12-12: "follow
+// either branch until the end and then be able to come back and continue the
+// next branch"). There the walk is at a branch nothing has walked yet: the
+// one whose ◌ was picked in the sequence (scenarioseq.js), else the first of
+// the last path. Clicking the sheet's
+// port that a waiting step's next When is wired to, then its part, offers
+// "↳ tuneDac, continued" first: the sheet takes that item in by the port
+// (continue_step), and the step goes on from there.
 import * as actions from "./actions.js";
-import * as actionHops from "./actionhops.js";
 import * as footprint from "./footprint.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as render from "./render.js";
+import * as scenarioFrames from "./scenarioframes.js";
+import * as scenarioSeq from "./scenarioseq.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
@@ -49,9 +60,12 @@ let showNewStep = false;
 interaction.onPortClick(takeSheetPortClick);
 interaction.onPartClick(takePartClick);
 footprint.onWalkHere(hereOf);
+scenarioSeq.pendingFrom(() => start);
+scenarioSeq.onArrivalPick(openArrivalMenu);
 actions.onActions(showWalkHint);
 actions.onActions(scrollToNewStep);
 sequenceView.onDockOpen(showWalkHint);
+store.onUndoRedo(forgetWhereTheWalkIs);
 
 /** The action being walked: the dock's, while it is open; null if none. */
 function walkedAction() {
@@ -75,7 +89,33 @@ export function walkHere(action) {
       at: start.at,
       fromEnd: start.port,
     };
+  if (action.tree) return treeHere(action);
   return walkNext.nextAfter(action, lastExit);
+}
+
+/** In a tree: the open branch whose ◌ was picked, else the last path's first. */
+function treeHere(action) {
+  const open = scenarioSeq.openBranches(action.tree);
+  const lastPath = action.tree.paths.length - 1;
+  const picked =
+    open.find((each) => isLastExit(lastExit, each)) ||
+    open.find((each) => each.path === lastPath);
+  if (!picked) return null;
+  const { node, branch } = picked;
+  return {
+    from: { step: node.step, port: branch.port },
+    at: branch.at,
+    fromEnd: `${node.part}.${branch.port}`,
+    arriving: branch.arriving,
+  };
+}
+
+function isLastExit(exit, open) {
+  return (
+    exit !== null &&
+    exit.step === open.node.step &&
+    exit.port === open.branch.port
+  );
 }
 
 /** For the footprint: the part the walk is at, and the wire that leads there. */
@@ -100,9 +140,57 @@ function takeSheetPortClick(end) {
     return true;
   }
   start = { actionName: action.name, port: end.port, at: far };
+  if (scenarioSeq.isAuthored(action)) {
+    startInside(far);
+    startInTheDiagram();
+  }
   render.render();
   showWalkHint();
   return true;
+}
+
+/** A sheet port bound into a part with parts of its own: the start is at the part inside that takes it. */
+function startInside(far) {
+  const inside = scenarioFrames.descendInto(far);
+  start.at = inside.at;
+  start.crossings = inside.crossings;
+}
+
+/** Undo and redo: the start and the last exit are not in the history. */
+function forgetWhereTheWalkIs() {
+  start = null;
+  lastExit = null;
+}
+
+/**
+ * A removed step started a path at the sheet's `port` (stepremoval.js): the
+ * walk starts there again, its ◌ waiting, as after a click on the port.
+ */
+export function startAgainAt(actionName, port) {
+  const far = walkNext.farEndOf({ kind: "edge", port });
+  if (!far || far.part === null) return;
+  start = { actionName, port, at: far };
+  startInside(far);
+  render.render();
+  showWalkHint();
+  sequenceView.redraw();
+}
+
+/** The sequence takes over: it widens, and the start's menu opens at its ◌. */
+function startInTheDiagram() {
+  scenarioSeq.openMenuOnNextDraw();
+  sequenceView.widenDock();
+  sequenceView.redraw();
+}
+
+/** ◌ clicked in the sequence: what the part can do with what arrives there. */
+function openArrivalMenu(here, place) {
+  const action = walkedAction();
+  if (!action) return;
+  if (here.from.step !== null) lastExit = { ...here.from };
+  menuPlace = place;
+  const entries = menuEntries(action, here);
+  setTimeout(() => menus.menu(menuPlace.x, menuPlace.y, entries));
 }
 
 /**
@@ -135,17 +223,65 @@ let menuPlace = { x: 0, y: 0 };
 
 function menuEntries(action, here) {
   const defName = model.partType(state.editor.sheet, here.at.part);
-  const port = actionHops.portLabel(defName, here.at.port);
+  const port = walkNext.portLabel(defName, here.at.port);
   const entries = [{ head: `${here.at.part}: in by ${port}` }];
+  entries.push(...continuedEntries(action, here));
   for (const choice of walkNext.choicesAt(defName, here.at.port, here.arriving))
     entries.push({
       label: walkNext.choiceLabel(defName, choice),
       act: () => walkTo(action, here, choice),
     });
-  if (entries.length === 1)
-    entries.push({ head: "nothing it performs comes in by this port" });
+  if (entries.length === 1) entries.push(...nothingHere(defName, here));
   entries.push({ sep: true }, defineEntry(here.at.part, defName));
   return entries;
+}
+
+/** Why nothing it performs comes in here: an action that waits here only later. */
+function nothingHere(defName, here) {
+  const later = walkNext.laterWhensAt(defName, here.at.port);
+  if (!later.length)
+    return [{ head: "nothing it performs comes in by this port" }];
+  return [
+    ...later.map((text) => ({ head: `${text}:` })),
+    { head: "start the walk at that port" },
+  ];
+}
+
+/**
+ * "↳ tuneDac, continued": the steps of this part that wait for something on
+ * this port, when the walk comes from the sheet's own port; then a line.
+ */
+function continuedEntries(action, here) {
+  if (!action.tree || here.from.step !== null) return [];
+  const waiting = scenarioSeq
+    .openWaits(action.tree)
+    .filter((each) => isWaitingHere(each, here));
+  if (!waiting.length) return [];
+  const entries = waiting.map((each) => ({
+    label: `↳ ${each.node.step}, continued (it waits for ${each.wait.item} here)`,
+    act: () => continueStep(action, here, each.wait),
+  }));
+  return [...entries, { sep: true }];
+}
+
+function isWaitingHere(waiting, here) {
+  return (
+    waiting.node.part === here.at.part && waiting.wait.port === here.at.port
+  );
+}
+
+/** The sheet takes the item in by its port: the waiting step goes on (one undo step). */
+function continueStep(action, here, wait) {
+  const args = {
+    sheet: state.editor.sheet,
+    perform: action.name,
+    port: here.from.port,
+    item: wait.item,
+  };
+  store.applyOp("continue_step", args, () => {
+    start = null;
+    lastExit = null;
+  });
 }
 
 /** "Start: FpdCsr1RegisterWrite → FPD_CSR_1": each of the part's actions, to start the walk with. */
@@ -166,11 +302,13 @@ function startEntries(action, partName) {
   return entries;
 }
 
+/** The part's window, on the sheet its usage is on (a path's last name: DAC_SPI in A.B). */
 function defineEntry(partName, defName) {
+  const ownName = partName.split(".").at(-1);
   return {
-    label: `Define actions of ${partName}…`,
+    label: `Define actions of ${ownName}…`,
     act: () =>
-      partActionsWindow.openPartActions(partName, defName, "actionDefs"),
+      partActionsWindow.openPartActions(ownName, defName, "actionDefs"),
   };
 }
 
@@ -213,10 +351,26 @@ function walkHint(action) {
   const here = walkHere(action);
   if (here) {
     const defName = model.partType(state.editor.sheet, here.at.part);
-    const port = actionHops.portLabel(defName, here.at.port);
+    const port = walkNext.portLabel(defName, here.at.port);
     return `▶ ${here.at.part}: click it to choose what it does with what comes in by ${port}.`;
   }
   if (!action.steps.length)
     return "Click the sheet port the request comes in by, or the part that starts it, to start the walk.";
+  if (action.tree) return treeDoneHint(action.tree);
   return "The walk is done (or its last action leaves by no wire). Click a sheet port to start another path.";
+}
+
+/** "The walk is done here. tuneDac waits for Assert on start_tune. 1 branch not walked yet: its ◌ in the sequence." */
+function treeDoneHint(tree) {
+  const waits = scenarioSeq
+    .openWaits(tree)
+    .map(
+      (each) =>
+        `${each.node.step} waits for ${each.wait.item} on ${each.wait.port}.`,
+    );
+  const open = scenarioSeq.openBranches(tree).length;
+  const branches = open
+    ? ` ${open} branch${open > 1 ? "es" : ""} not walked yet: its ◌ in the sequence.`
+    : "";
+  return `The walk is done here. ${waits.join(" ")}${branches} Click a sheet port to start or continue a path.`;
 }

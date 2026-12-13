@@ -1055,7 +1055,7 @@
       ]
     },
     "AcceptStep": {
-      "description": "SysML accept action: `then accept : Assert via prepare_tune;` waits until an item of this item def arrives on the port.",
+      "description": "SysML accept action: `then accept : Assert via prepare_tune;` waits until an item of this item def arrives on the port. In a composed action def (a scenario, 0.17) it is something the sheet takes in by its own port, written `DacFpga::start_tune` (a SysON check, 2026-12-12: a plain port name does not resolve there): it continues the step that waits for it.",
       "type": "object",
       "required": [
         "accept",
@@ -1067,7 +1067,14 @@
           "$ref": "#/$defs/QualifiedName"
         },
         "via": {
-          "$ref": "#/$defs/FeatureChain"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FeatureChain"
+            },
+            {
+              "$ref": "#/$defs/QualifiedName"
+            }
+          ]
         }
       }
     },
@@ -1129,7 +1136,7 @@
       }
     },
     "ActionStep": {
-      "description": "SysML succession to one of the action def's own actions (0.17): `then readSensor;` \u2014 the walk's order when its steps' leaves say their ports in steps of their own (no item flows between them).",
+      "description": "One of a composed action def's own actions, in its order (0.17): `first after then action;`, or `first start then action;` without `after`. Several actions may follow one (the branches of a scenario, the user 2026-12-12). The walk's order when its steps' leaves say their ports in steps of their own (no item flows between them).",
       "type": "object",
       "required": [
         "action"
@@ -1137,6 +1144,9 @@
       "additionalProperties": false,
       "properties": {
         "action": {
+          "$ref": "#/$defs/Name"
+        },
+        "after": {
           "$ref": "#/$defs/Name"
         }
       }

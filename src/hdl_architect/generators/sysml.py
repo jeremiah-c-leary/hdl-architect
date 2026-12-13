@@ -420,7 +420,7 @@ def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     ]
     if tail:
         body += [""] + tail
-    if d.get("steps") and is_scenario_order(d["steps"]):
+    if d.get("steps") and is_scenario_order(d):
         body += [""] + scenario_order(d["steps"], i2)
     elif d.get("steps"):
         body += [""] + body_steps(d["steps"], i2, ForkNames())
@@ -476,18 +476,35 @@ def upper_first(text: str) -> str:
     return text[:1].upper() + text[1:]
 
 
-def is_scenario_order(steps: list[dict]) -> bool:
-    """A composed action def's order: its own actions, by name (0.17)."""
-    return all("action" in step for step in steps)
+def is_scenario_order(d: dict) -> bool:
+    """A composed action def's order (0.17): its own actions, by name, and
+    what the sheet takes in by its own ports."""
+    return bool(d.get("actions")) and all(
+        "action" in step or "accept" in step for step in d["steps"]
+    )
 
 
 def scenario_order(steps: list[dict], indent: str) -> list[str]:
-    """`first start then a; first a then b; first b then done;`: a `then`
-    that only names an action does not chain from the one before (SysON
-    check, 2026-12-12), so each succession says both ends."""
-    names = ["start", *(step["action"] for step in steps), "done"]
-    return [
-        f"{indent}first {first} then {then};" for first, then in zip(names, names[1:])
+    """`first start then a; first a then b; first a then c;` (a tree: the
+    scenario's branches), then `first b then done;` for each action nothing
+    follows; then `accept : Assert via DacFpga::start_tune;` for each
+    continue. A `then` that only names an action does not chain from the one
+    before (SysON check, 2026-12-12), so each succession says both ends."""
+    ordered = [step for step in steps if "action" in step]
+    followed = {step.get("after") for step in ordered}
+    lines = [
+        f"{indent}first {step.get('after', 'start')} then {step['action']};"
+        for step in ordered
+    ]
+    lines += [
+        f"{indent}first {step['action']} then done;"
+        for step in ordered
+        if step["action"] not in followed
+    ]
+    return lines + [
+        f"{indent}accept : {step['accept']} via {step['via']};"
+        for step in steps
+        if "accept" in step
     ]
 
 

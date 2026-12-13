@@ -95,7 +95,10 @@ def walked(design) -> Session:
 def test_the_walk_stores_the_steps_and_their_order_and_links_no_items(walked):
     scenario = walked.scenario
     assert [a["name"] for a in scenario["actions"]] == ["kickTune", "tuneDac"]
-    assert scenario["steps"] == [{"action": "kickTune"}, {"action": "tuneDac"}]
+    assert scenario["steps"] == [
+        {"action": "kickTune"},
+        {"action": "tuneDac", "after": "kickTune"},
+    ]
     assert "flows" not in scenario and "bindings" not in scenario
     assert "parameters" not in scenario
     fpga = walked.doc["package"]["partDefs"][2]
@@ -137,9 +140,20 @@ def test_the_hand_offs_are_found_from_the_steps_and_the_wires(walked):
     assert all(flow["wired"] and flow["found"] for flow in performed["flows"])
 
 
-def test_a_step_out_of_order_is_flagged_with_where_its_item_goes(walked):
+def test_moving_a_step_in_the_list_keeps_what_it_follows(walked):
     walked.run("move_step", sheet=SHEET, perform=PERFORM, step="tuneDac", index=0)
-    assert walked.scenario["steps"] == [{"action": "tuneDac"}, {"action": "kickTune"}]
+    assert walked.scenario["steps"] == [
+        {"action": "tuneDac", "after": "kickTune"},
+        {"action": "kickTune"},
+    ]
+    assert walked.report()["problems"] == []
+
+
+def test_a_step_that_follows_one_it_cannot_be_reached_from_is_flagged(walked):
+    walked.scenario["steps"] = [
+        {"action": "tuneDac"},
+        {"action": "kickTune", "after": "tuneDac"},
+    ]
     problems = walked.report()["problems"]
     assert (
         "DacFpga: DAC_CTRL sends DacSpiWrite on dac_spi, which goes to dac_spi, "

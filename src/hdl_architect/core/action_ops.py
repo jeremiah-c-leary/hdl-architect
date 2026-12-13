@@ -34,6 +34,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from hdl_architect.core import part_paths
+from hdl_architect.core.actions import allocation_target
 from hdl_architect.core.port_items import carrying_view, ops_port_defs
 from hdl_architect.core.ops import (
     NAME_RE,
@@ -119,6 +121,19 @@ def find_part(owner: dict, name: str) -> dict:
         if part["name"] == name:
             return part
     raise OpError("not_found", f"{owner['name']} has no part {name}")
+
+
+def def_of(model: Model):
+    """How the operations read a part's def, for core.part_paths."""
+    return lambda reference, _context: model.part_def(short(reference))[2]
+
+
+def part_of(model: Model, found: Performance, path: str) -> dict:
+    """The part a path names from the sheet down ("A.B.DAC_SPI"; 2026-12-13)."""
+    part = part_paths.part_at(found.owner, path, def_of(model))
+    if part is None:
+        raise OpError("not_found", f"{found.owner['name']} has no part {path}")
+    return part
 
 
 def find_parameter(action: dict, name: str) -> dict:
@@ -300,7 +315,7 @@ def add_step(
     check_name(name, "step")
     if any(s["name"] == name for s in found.action.get("actions", [])):
         raise OpError("exists", f"{found.action['name']} already has a step {name}")
-    performer = short(find_part(found.owner, step["part"])["type"])
+    performer = short(part_of(model, found, step["part"])["type"])
     action_name = step.get("action") or pascal(name)
     check_not_inside_itself(model, found.action["name"], action_name)
     check_performs(model, performer, action_name)
@@ -331,10 +346,10 @@ def perform_target(model: Model, found: Performance, choice: dict) -> str:
     """`part.perform`: the perform usage of the part's def that does a step.
     `choice` is {"part", "action", "perform"?}: the named perform usage (it
     must be of the action def), else the part def's first of the action def."""
-    part = find_part(found.owner, choice["part"])
+    part = part_of(model, found, choice["part"])
     owner = model.part_def(short(part["type"]))[2]
     perform = chosen_perform(owner, choice["action"], choice.get("perform"))
-    return f"{part['name']}.{perform['name']}"
+    return f"{choice['part']}.{perform['name']}"
 
 
 def check_performs(model: Model, performer: str, action_name: str) -> None:
@@ -385,7 +400,7 @@ def set_step_part(
     the part def's perform usages does it."""
     found = performance(model, sheet, perform)
     action_name = find_step(found.action, step)["type"]
-    performer = short(find_part(found.owner, choice["part"])["type"])
+    performer = short(part_of(model, found, choice["part"])["type"])
     check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, choice.get("perform")))
     notes = []
@@ -423,13 +438,13 @@ def set_step_perform(model: Model, sheet: str, perform: str, change: dict) -> Re
     """The step is another of its part's perform usages (`forwardWrite_M2`):
     `change` is {"step", "performedAs"}. Its action def becomes that perform
     usage's (flows to items it does not have go), then the step is
-    allocated to it. One undo step (HA 2's Action list in the Steps tab)."""
+    allocated to it. One undo step (made for HA 2's Steps tab, removed 2026-12-12)."""
     found = performance(model, sheet, perform)
     step = change["step"]
     part = allocated_part_name(found, step)
     if part is None:
         raise OpError("no_part", f"{step} has no part yet: choose its part first")
-    performer = short(find_part(found.owner, part)["type"])
+    performer = short(part_of(model, found, part)["type"])
     chosen = find_perform(model.part_def(performer)[2], change["performedAs"])
     notes = []
     if short(chosen["type"]) != find_step(found.action, step)["type"]:
@@ -483,11 +498,8 @@ def step_performer(found: Performance, step: str) -> str | None:
 
 def allocated_part_name(found: Performance, step: str) -> str | None:
     """The part named by the step's allocation (`part` or `part.perform`)."""
-    ref = found.step_ref(step)
-    for allocation in found.owner.get("allocations", []):
-        if allocation["from"] == ref:
-            return allocation["to"].split(".")[0]
-    return None
+    target = allocation_target(found.owner, found.step_ref(step))
+    return target[0] if target else None
 
 
 def reallocate(model: Model, found: Performance, step: dict) -> None:
@@ -551,16 +563,37 @@ def move_step(model: Model, sheet: str, perform: str, step: str, index: int) -> 
     steps.remove(the_step)
     steps.insert(index, the_step)
     if found.action.get("steps"):  # the order (0.17) follows the list
-        found.action["steps"] = [{"action": each["name"]} for each in steps]
+        found.action["steps"] = reordered(found.action["steps"], steps)
     return Result([])
 
 
+def reordered(order: list[dict], steps: list[dict]) -> list[dict]:
+    """The order's entries in the steps' new order, each still after the
+    step it follows; the sheet's accepts last, as they were."""
+    by_name = {entry["action"]: entry for entry in order if "action" in entry}
+    moved = [by_name.get(each["name"], {"action": each["name"]}) for each in steps]
+    return moved + [entry for entry in order if "accept" in entry]
+
+
 def remove_from_order(action: dict, step: str) -> None:
-    """A deleted step leaves the composed action's order (0.17)."""
+    """A deleted step leaves the composed action's order (0.17); the steps
+    that followed it follow the one it followed."""
     if not action.get("steps"):
         return
+    gone = next((s for s in action["steps"] if s.get("action") == step), {})
+    for entry in action["steps"]:
+        if entry.get("after") == step:
+            follow(entry, gone.get("after"))
     action["steps"] = [s for s in action["steps"] if s.get("action") != step]
-    drop_if_empty(action, "steps")
+    if not any("action" in s for s in action["steps"]):
+        action.pop("steps")
+
+
+def follow(entry: dict, after: str | None) -> None:
+    if after is None:
+        entry.pop("after", None)
+    else:
+        entry["after"] = after
 
 
 # ---------------------------------------------------------------- an action's items
