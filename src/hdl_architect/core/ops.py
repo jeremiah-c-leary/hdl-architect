@@ -188,15 +188,18 @@ class Model:
     def means(self, reference: str | None, definition: dict, context=None) -> bool:
         """Whether `reference`, written in `context` (a part def or an action
         def; None: a package), is `definition`: two part defs may each own a
-        `Forward`, so names alone do not say (decision 17)."""
+        `Forward`, so names alone do not say (decision 17). A name another
+        kind of definition shares is ambiguous too, as the reader finds it
+        (the bid trial, 2026-12-13: a part def renamed I2cController left
+        the library port def's bare references ambiguous)."""
         target = self.qualified_of(definition)
         if not reference or target is None:
             return short(reference) == definition["name"]
         entry = self.names.by_qualified[target]
+        owner = self.scope_of(context)
         try:
-            found = self.names.find(
-                reference, kinds=(entry.kind,), owner=self.scope_of(context)
-            )
+            found = self.names.find(reference, kinds=(entry.kind,), owner=owner)
+            self.names.find(reference, owner=owner)
         except Ambiguous:
             return False
         return found is entry

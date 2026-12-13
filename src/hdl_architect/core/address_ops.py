@@ -120,11 +120,22 @@ def set_windows(model: Model, sheet: str, windows: list) -> Result:
     """Each of `windows` is {ends: [a, b], base, size}: the window on the
     connection between a and b on part def `sheet`. No base clears it."""
     file, pkg, owner = model.part_def(sheet)
+    check_windows_shape(windows)
     for window in windows:
         connection = find_connection(owner, window.get("ends"), sheet)
         set_window(connection, window.get("base"), window.get("size"))
     model.ensure_attribute_import(pkg, WINDOW)
     return Result({file})
+
+
+def check_windows_shape(windows) -> None:
+    """A list of objects; the bid trial (2026-12-13) got a traceback for
+    windows=x."""
+    shape = '[{"ends": ["A.port", "B.port"], "base": 0, "size": 4096}, ...]'
+    if not isinstance(windows, list):
+        raise OpError("bad_request", f"windows is a list: {shape}")
+    if not all(isinstance(window, dict) for window in windows):
+        raise OpError("bad_request", f"each window is an object: {shape}")
 
 
 def find_connection(owner: dict, ends, sheet: str) -> dict:

@@ -232,7 +232,24 @@ def rename_def(model: Model, old: str, new: str) -> Result:
     entry.definition["name"] = new
     model.reindex()
     changed = rewrite_changed(model, before) | {entry.file}
+    check_bare_names_kept(before, new)
     return Result(changed, data={"qualified": model.qualified_of(entry.definition)})
+
+
+def check_bare_names_kept(before: list[tuple[Site, dict]], new: str) -> None:
+    """A port def's conjugateOf is a bare name (the schema's Name), so it
+    cannot be qualified when the new name makes it ambiguous: refuse rather
+    than write a model that no longer loads (the bid trial, 2026-12-13: a
+    part def renamed I2cController, the library's I2cTarget's other role).
+    Nothing is written when an operation is refused."""
+    for site, definition in before:
+        if site.key == "conjugateOf" and "::" in site.text:
+            raise OpError(
+                "exists",
+                f"{new} is the name of the port def {definition['name']}, "
+                f"which {site.holder['name']} names as its conjugateOf, and "
+                "that name cannot be qualified: pick another name",
+            )
 
 
 # ---------------------------------------------------------------- move
