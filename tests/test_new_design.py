@@ -36,6 +36,45 @@ def test_creates_settings_library_and_an_empty_fpga(tmp_path):
     }
 
 
+def test_a_new_design_with_a_device_keeps_its_family_s_margins(tmp_path):
+    """The bid trial (2026-12-13): a new design had no resourceMargins, so
+    its reports showed a 0% margin. With a device it gets its family's
+    defaults; the user chose this over the report assuming them."""
+    from hdl_architect.core.resources import resource_report
+
+    create_design(tmp_path, "DroneGncFpga", "XCZU3EG")
+    top = json.loads((tmp_path / "sysml" / "drone_gnc_fpga.json").read_text())
+    assert top["package"]["partDefs"][0]["attributes"][1] == {
+        "name": "resourceMargins",
+        "type": "ZynqUltraScalePlusMargins",
+    }
+    margins = resource_report([tmp_path], "DroneGncFpga").target.margins
+    assert (margins["lut"], margins["gth"]) == (30, 0)
+
+
+def test_a_new_design_without_a_device_gets_margins_with_it(tmp_path, capsys):
+    from hdl_architect.cli import main as ha
+
+    create_design(tmp_path, "DroneGncFpga")
+    top_file = tmp_path / "sysml" / "drone_gnc_fpga.json"
+    assert (
+        "attributes" not in json.loads(top_file.read_text())["package"]["partDefs"][0]
+    )
+    argv = ["op", "set_device", "def=DroneGncFpga", "device=XCZU2CG"]
+    assert ha(argv + ["--path", str(tmp_path / "sysml")]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].startswith(
+        "[ADDED]   attribute DroneGncFpga.resourceMargins : "
+        "ZynqUltraScalePlusMargins  (automatic: a target device brings its "
+        "family's default margins: lut 30%"
+    )
+    assert ha(argv[:-1] + ["device=XCZU3EG", "--path", str(tmp_path / "sysml")]) == 0
+    attributes = json.loads(top_file.read_text())["package"]["partDefs"][0][
+        "attributes"
+    ]
+    assert [a["name"] for a in attributes] == ["device", "resourceMargins"]
+
+
 def test_the_new_design_is_a_valid_model(tmp_path):
     create_design(tmp_path, "DroneGncFpga", "XCZU3EG")
     check_model([tmp_path])

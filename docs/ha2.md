@@ -253,7 +253,10 @@ never estimated.
   eats into the margin, red past the device; a line marks where the margin
   starts. Margins are per resource, on the FPGA
   (`attribute resourceMargins : ZynqUltraScalePlusMargins { :>> bram36 = 20; }`;
-  the family's defaults apply otherwise). "⚠ 5 to break down" warns that
+  a resource it does not give keeps the family's default, 30% of the logic
+  for Zynq UltraScale+). Choosing a target device (Start, Use, or
+  `ha op set_device`) adds the attribute with the defaults if the FPGA has
+  none; an FPGA without it keeps no margin. "⚠ 5 to break down" warns that
   the bars leave blocks out. Hover a bar for the numbers.
 - **No device yet** (a new design may leave it empty): the banner says "No
   target device." and offers **Choose a device…**, the same view as

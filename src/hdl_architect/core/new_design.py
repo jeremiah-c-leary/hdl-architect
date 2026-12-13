@@ -54,8 +54,21 @@ def create_design(folder, top: str, device: str | None = None) -> list[str]:
     written = copy_library(folder)
     (folder / SETTINGS_FILE).write_text(settings_text(top), encoding="utf-8")
     top_file = f"{MODEL_FOLDER}/{top_file_name(top)}"
-    write_model_file(folder / top_file, top_document(top, device))
+    write_model_file(folder / top_file, top_document(top, None))
+    if device:
+        give_device(folder, top, device)
     return [SETTINGS_FILE] + written + [top_file]
+
+
+def give_device(folder: Path, top: str, device: str) -> None:
+    """The target device, as `ha op set_device` gives it: the device and its
+    family's default margins (one rule for a new design and a later choice)."""
+    from hdl_architect.core import ops
+
+    docs = read_model_files([folder / MODEL_FOLDER])
+    result = ops.set_device(ops.Model(docs), top, device)
+    for file in result.changed:
+        write_model_file(file, docs[file])
 
 
 def copy_library(folder: Path) -> list[str]:
