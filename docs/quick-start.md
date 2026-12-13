@@ -32,13 +32,16 @@ shows **Start a new design**:
    uses it.
 3. Press **Create**.
 
-Create writes three things into the folder:
+Create writes these into the folder:
 
 | File | What it is |
 |---|---|
-| `ha.toml` | The settings the `ha` commands read: where the model is, and its top |
-| `library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices |
-| `my_design_fpga.json` | Your FPGA, empty |
+| `ha.toml` | The settings the `ha` commands read: where the model is (`sysml/`), and its top |
+| `sysml/my_design_fpga.json` | Your FPGA, empty |
+| `sysml/library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices |
+
+HA 2 adds an `ha/` folder beside `sysml/` once you move something: the
+drawings (`ha/my_design_fpga.layout.json`).
 
 Then the FPGA's sheet opens. From a terminal, the same step is (with the
 venv active: `source .venv/bin/activate`):
@@ -74,9 +77,9 @@ SysML element it makes.
 
 - Every change saves within half a second; the status at the top right
   says when. Undo is Ctrl+Z.
-- The model is the `.json` files: SysML-shaped JSON, the design's source
-  of truth. Box positions go in a `.layout.json` file next to each one,
-  never in the model.
+- The model is the `.json` files in `sysml/`: SysML-shaped JSON, the
+  design's source of truth. Box positions go in a `.layout.json` file in
+  `ha/`, one for each model file, never in the model.
 - From the design's folder, with the venv active, `ha check --path .`
   checks the model, and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).

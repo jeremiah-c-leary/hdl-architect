@@ -1439,7 +1439,64 @@ def set_device(model: Model, def_name: str, device: str) -> Result:
     notes = _family_change_notes(model, current, short(device))
     _set_device_attribute(fpga, current, short(device))
     model.ensure_attribute_import(pkg, device)
+    _ensure_margins(model, pkg, fpga, short(device))
     return Result({file}, notes)
+
+
+def _ensure_margins(model: Model, pkg: dict, fpga: dict, device: str) -> None:
+    """An FPGA given a target keeps its family's default margins:
+    `attribute resourceMargins : ZynqUltraScalePlusMargins;`. Without the
+    attribute it keeps no margin, and new designs had none without anyone
+    choosing it (the bid trial, 2026-12-13; the user chose this over making
+    the report assume the defaults). One it already has is left alone."""
+    from hdl_architect.core.changes import note_automatic
+    from hdl_architect.core.resources import MARGINS_ROOT
+
+    if any(
+        MARGINS_ROOT in _attribute_generals(model, short(attribute["type"]))
+        for attribute in fpga.get("attributes", [])
+    ):
+        return
+    margins = _margins_def_for(model, _device_family(model, device))
+    if margins is None:
+        return
+    fpga.setdefault("attributes", []).append(
+        {"name": "resourceMargins", "type": margins}
+    )
+    model.ensure_attribute_import(pkg, margins)
+    defaults = model.attribute_defs[margins][2].get("attributes", [])
+    shown = ", ".join(f"{a['name']} {a.get('default', 0)}%" for a in defaults)
+    note_automatic(
+        f"{fpga['name']}.resourceMargins",
+        f"a target device brings its family's default margins: {shown}",
+    )
+
+
+def _margins_def_for(model: Model, family: str | None) -> str | None:
+    """The margins def (a FpgaResourceMargins) of a device family: the one
+    with an attribute for each of the family's resources."""
+    from hdl_architect.core.resources import MARGINS_ROOT
+
+    if family is None:
+        return None
+    wanted = _attribute_names(model, family)
+    for name, (_, _, definition) in model.attribute_defs.items():
+        if definition.get("isAbstract") or name == MARGINS_ROOT:
+            continue
+        if MARGINS_ROOT not in _attribute_generals(model, name):
+            continue
+        if wanted and wanted <= _attribute_names(model, name):
+            return name
+    return None
+
+
+def _attribute_names(model: Model, name: str) -> set[str]:
+    """The attributes of an attribute def and of those it specializes."""
+    return {
+        attribute["name"]
+        for general in _attribute_generals(model, name)
+        for attribute in model.attribute_defs[general][2].get("attributes", [])
+    }
 
 
 def _device_attribute(model: Model, fpga: dict) -> dict | None:
@@ -1457,7 +1514,7 @@ def _set_device_attribute(fpga: dict, current: dict | None, device: str) -> None
         current["type"] = device
         return
     attributes = fpga.setdefault("attributes", [])
-    attributes.append({"name": "device", "type": device})
+    attributes.append({"name": "device", "type": device, "doc": "The target device."})
 
 
 def _family_change_notes(model: Model, current: dict | None, device: str) -> list:
