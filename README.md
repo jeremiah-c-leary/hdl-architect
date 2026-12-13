@@ -48,7 +48,9 @@ commands, activate it:
     ha rename-port AdcInterface.ref_clk jesd_clk  # its wires and clock pairings follow
     ha rename-def Uart UartStatus                 # every use in the model follows
     ha add-port --list                            # the interfaces, by family
-    ha add-part --list                            # the kinds and the part defs
+    ha add-part-def AdcSpi --kind Rtl             # a part def (a block's definition)
+    ha add-part-usage FpgaTop.ADC0 --def AdcSpi   # a part usage of it on a sheet
+    ha add-part-def --list                        # the kinds (add-part-usage --list: the part defs)
     ha op --list                                  # every model operation, by name
     ha op set_windows --help                      # one operation: its arguments, their shapes, an example
 

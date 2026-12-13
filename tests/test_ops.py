@@ -505,7 +505,8 @@ def test_set_kind_replaces_the_kind(wifi):
 
 def test_ha_part_commands(wifi, capsys):
     path = ["--path", str(wifi)]
-    assert ha(["add-part", f"{TOP}.dbg", "--kind", "Rtl", *path]) == 0
+    assert ha(["add-part-def", "Dbg", "--kind", "Rtl", "--top", TOP, *path]) == 0
+    assert ha(["add-part-usage", f"{TOP}.dbg", "--def", "Dbg", *path]) == 0
     assert ha(["rename-part", f"{TOP}.dbg", "debug", *path]) == 0
     assert ha(["rename-def", "Dbg", "DebugCore", *path]) == 0
     assert ha(["set-kind", "DebugCore", "VendorIp", *path]) == 0

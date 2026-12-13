@@ -1,6 +1,7 @@
 """What a command may be given, listed from the design's own model: the
-interfaces (`ha add-port --list`, `ha set-interface --list`) and the kinds
-and part defs (`ha add-part --list`, `ha set-kind --list`).
+interfaces (`ha add-port --list`, `ha set-interface --list`), the kinds
+(`ha add-part-def --list`, `ha set-kind --list`) and the part defs
+(`ha add-part-usage --list`).
 
 The agent trials (2026-12-13) read the library's JSON to find these; HA 2
 shows them in its menus. The rules are the menus' (editor/static/
@@ -184,14 +185,18 @@ def family_lines(family: Family) -> list[str]:
 
 
 def kinds_text(model: Model) -> str:
-    lines = ["Kinds, for a new part def: give one as --kind.", ""]
-    found = kinds(model)
-    width = max((len(kind) for kind, _ in found), default=0)
-    lines += [f"  {kind.ljust(width)}  {doc}".rstrip() for kind, doc in found]
-    defs = part_defs(model)
-    lines += ["", "Part defs, for another part of one: give one as --def.", ""]
-    if not defs:
-        lines.append("  (none yet)")
-    width = max((len(name) for name, _ in defs), default=0)
-    lines += [f"  {name.ljust(width)}  {kind}".rstrip() for name, kind in defs]
+    lines = ["Kinds, for a part def: give one as --kind.", ""]
+    lines += two_columns(kinds(model))
     return "\n".join(lines)
+
+
+def part_defs_text(model: Model) -> str:
+    lines = ["Part defs, for a part usage: give one as --def.", ""]
+    defs = part_defs(model)
+    lines += two_columns(defs) if defs else ["  (none yet: ha add-part-def)"]
+    return "\n".join(lines)
+
+
+def two_columns(rows: list[tuple[str, str]]) -> list[str]:
+    width = max((len(name) for name, _ in rows), default=0)
+    return [f"  {name.ljust(width)}  {text}".rstrip() for name, text in rows]

@@ -836,6 +836,27 @@ def add_part(
     return Result({file}, data={"type": type_})
 
 
+def add_part_def(model: Model, top: str, name: str, kind: str) -> Result:
+    """A new part def of `kind`, named `name`, in `top`'s package, used by
+    no part yet (`ha add-part-def`; a part of it: add_part with def_name).
+    The user, 2026-12-13: the command line makes a part def and its part
+    usages in separate steps, as SysML does, so that identical blocks are
+    one def (the bid trial made four ADC defs). A name already taken is
+    refused, not made unique: it was chosen."""
+    file, pkg, _ = model.part_def(top)
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        raise OpError("bad_name", f"'{name}' is not a name (e.g. AdcSpi)")
+    if short(kind) not in KINDS or kind not in model.part_defs:
+        raise OpError("not_found", f"no kind {kind} (ha add-part-def --list)")
+    if name in _def_names(model):
+        raise OpError("exists", f"there is already a definition named {name}")
+    pkg.setdefault("partDefs", []).append(new_part_def(name, short(kind)))
+    model.reindex()
+    model.ensure_part_import(pkg, kind)
+    ensure_clock_and_reset_imports(model, pkg, short(kind))
+    return Result({file}, data={"type": name})
+
+
 def set_role(model: Model, def_name: str, role: str, is_role: bool) -> Result:
     """Make a part def specialize `role` too (`:> Kind, Crossbar`), or not.
     A role says what a part def does whatever its kind (Crossbar,
@@ -1585,6 +1606,11 @@ OPERATIONS = {
         lambda m, a: add_part(m, a["sheet"], a["name"], a.get("kind"), a.get("def")),
         ["sheet", "name"],
         ["kind", "def"],
+    ),
+    "add_part_def": (
+        lambda m, a: add_part_def(m, a["top"], a["name"], a["kind"]),
+        ["top", "name", "kind"],
+        [],
     ),
     "rename_part": (
         lambda m, a: rename_part(m, a["sheet"], a["old"], a["new"]),

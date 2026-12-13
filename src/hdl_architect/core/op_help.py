@@ -108,6 +108,18 @@ HELP: dict[str, OpHelp] = {
         "go on those ports' connections (set_windows).",
         ("ha op set_windows --help", "ha report addresses"),
     ),
+    "add_part_def": OpHelp(
+        "add a part def of a kind, used by no part yet",
+        (
+            arg("top", "TOP", "whose package it goes in (the design's top)"),
+            arg("name", "NAME", "its name, e.g. AdcSpi"),
+            arg("kind", "KIND", "its kind (ha add-part-def --list)"),
+        ),
+        "ha op add_part_def top=SensorHubFpga name=AdcSpi kind=Rtl",
+        "ha add-part-def NAME --kind KIND does the same; add_part with def=\n"
+        "NAME (ha add-part-usage) then makes each part of it.",
+        ("ha add-part-def --help", "ha add-part-usage --help"),
+    ),
     "new_port": OpHelp(
         "add a port with its interface, settings and description",
         (

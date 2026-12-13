@@ -10,7 +10,23 @@ from hdl_architect.core.new_design import create_design
 def new_design(tmp_path):
     create_design(tmp_path, "RnFpga")
     sysml = str(tmp_path / "sysml")
-    assert ha(["add-part", "RnFpga.I2CCTRL", "--kind", "Rtl", "--path", sysml]) == 0
+    assert (
+        ha(
+            [
+                "add-part-def",
+                "I2CCTRL",
+                "--kind",
+                "Rtl",
+                "--top",
+                "RnFpga",
+                "--path",
+                sysml,
+            ]
+        )
+        == 0
+    )
+    usage = ["add-part-usage", "RnFpga.I2CCTRL", "--def", "I2CCTRL"]
+    assert ha(usage + ["--path", sysml]) == 0
     return sysml
 
 
