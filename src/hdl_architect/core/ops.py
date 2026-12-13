@@ -783,6 +783,15 @@ def _check_part_name(sheet: dict, name: str) -> None:
         raise OpError("exists", f"{sheet['name']} already has a part called {name}.")
 
 
+def _rename_wire_end(end: str, old: str, new: str) -> str:
+    """A wire's end `old.port` renamed. A bare name is a port of the sheet
+    itself, never the part, even when they share a name (the classified
+    output showed `bind dac_spi = dac_spi.spi` becoming `DAC = DAC.spi`)."""
+    if end.startswith(old + "."):
+        return new + end[len(old) :]
+    return end
+
+
 def _rename_ref(text: str, old: str, new: str) -> str:
     """A reference `old` or `old.x...` on a sheet, renamed."""
     return (
@@ -848,9 +857,17 @@ def set_role(model: Model, def_name: str, role: str, is_role: bool) -> Result:
 
 def new_part_def(name: str, kind: str) -> dict:
     """A new part def of `kind`; a block is born with clk and rst."""
+    from hdl_architect.core.changes import note_automatic
+
     definition = {"name": name, "specializes": [kind]}
     if kind in BORN_WITH_CLOCK:
         definition["ports"] = [dict(port) for port in CLOCK_AND_RESET]
+        for port in CLOCK_AND_RESET:
+            note_automatic(
+                f"{name}.{port['name']}",
+                "every new block starts with a clock and a reset",
+                f"ha delete-port {name}.{port['name']}",
+            )
     return definition
 
 
@@ -874,7 +891,7 @@ def rename_part(model: Model, sheet_name: str, old: str, new: str) -> Result:
     part["name"] = new
     for wires in _wire_lists(sheet):
         for w in wires:
-            w["ends"] = [_rename_ref(e, old, new) for e in w["ends"]]
+            w["ends"] = [_rename_wire_end(e, old, new) for e in w["ends"]]
     for a in sheet.get("allocations", []):
         a["from"], a["to"] = _rename_ref(a["from"], old, new), _rename_ref(
             a["to"], old, new
@@ -891,10 +908,11 @@ def delete_part(model: Model, sheet_name: str, name: str) -> Result:
     changed, notes = forget_part(model, sheet_name, name)  # its clock groups
     sheet["parts"].remove(part)
     hit = lambda e: e == name or e.startswith(name + ".")  # noqa: E731
+    on_part = lambda e: e.startswith(name + ".")  # noqa: E731 (bare: sheet port)
     removed = 0
     for k in ("connections", "bindings"):
         if k in sheet:
-            keep = [w for w in sheet[k] if not any(hit(e) for e in w["ends"])]
+            keep = [w for w in sheet[k] if not any(on_part(e) for e in w["ends"])]
             removed += len(sheet[k]) - len(keep)
             sheet[k] = keep
     if "allocations" in sheet:

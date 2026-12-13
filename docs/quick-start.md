@@ -80,6 +80,23 @@ SysML element it makes.
 - From the design's folder, with the venv active, `ha check --path .`
   checks the model, and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
+- The commands that change the model (`ha add-part`, `ha connect`,
+  `ha op ...`) print one line for each element they changed, named as
+  SysML names it, then the files they wrote:
+
+      $ ha add-part MyDesignFpga.TEMP_MON --kind Rtl
+      [ADDED]   part MyDesignFpga.TEMP_MON : TEMPMON
+      [ADDED]   part def TEMPMON :> Rtl
+      [ADDED]   port TEMPMON.clk : ClockIn  (automatic: every new block starts with a clock and a reset)
+                to change it: ha delete-port TEMPMON.clk
+      ...
+      [OPEN]    TEMP_MON.clk, TEMP_MON.rst are not connected  (in MyDesignFpga)
+
+  `[ADDED]`, `[CHANGED]` and `[REMOVED]` are changes; "automatic" marks a
+  choice the tool made for you, with how to change it; `[OPEN]` is what the
+  command left unconnected; `[NOTE]` is anything else worth knowing. Add
+  `--json` for the same entries as JSON (for scripts and agents). A refused
+  command changes nothing and says why.
 
 ## 5. Next
 
