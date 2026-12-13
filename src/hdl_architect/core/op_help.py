@@ -102,8 +102,10 @@ HELP: dict[str, OpHelp] = {
             arg("crossbar", "true|false", "true makes it a crossbar; false, not"),
         ),
         "ha op set_crossbar def=REGXBAR crossbar=true",
-        "A crossbar forwards register access from its manager port to each\n"
-        "subordinate port; the windows go on its connections (set_windows).",
+        "A crossbar takes register access in on its subordinate port (e.g.\n"
+        "Axi4LiteSubordinate) and passes it on out of its manager ports (e.g.\n"
+        "Axi4LiteManager), one address window per manager port; the windows\n"
+        "go on those ports' connections (set_windows).",
         ("ha op set_windows --help", "ha report addresses"),
     ),
     "new_port": OpHelp(
