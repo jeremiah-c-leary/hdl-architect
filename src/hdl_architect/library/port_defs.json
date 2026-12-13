@@ -183,7 +183,7 @@
       },
       {
         "name": "Discrete",
-        "doc": "One signal, such as an interrupt, an alert or an enable. Its items: `level` (any change), or which change: `assertion`, `deassertion`, `pulse`.",
+        "doc": "A discrete signal, such as an interrupt, an alert or an enable: one (BitOut, BitIn), or a group of signals that belong together (BitsOut, BitsIn). Its items: `level` (any change), or which change: `assertion`, `deassertion`, `pulse`.",
         "isAbstract": true,
         "items": [
           {
@@ -487,6 +487,45 @@
         "name": "BitIn",
         "doc": "Receives one signal.",
         "conjugateOf": "BitOut"
+      },
+      {
+        "name": "BitsOut",
+        "doc": "Drives a group of signals that belong together, such as a bank of enables (independent signals: one BitOut each).",
+        "specializes": [
+          "Discrete"
+        ],
+        "attributes": [
+          {
+            "name": "bits",
+            "type": "Integer",
+            "doc": "How many signals."
+          },
+          {
+            "name": "differential",
+            "type": "Boolean",
+            "default": false
+          },
+          {
+            "name": "active",
+            "type": "ActiveLevel",
+            "doc": "Unset: high."
+          },
+          {
+            "name": "val",
+            "direction": "out",
+            "type": "LogicVector",
+            "redefines": {
+              "width": {
+                "expr": "bits"
+              }
+            }
+          }
+        ]
+      },
+      {
+        "name": "BitsIn",
+        "doc": "Receives a group of signals that belong together.",
+        "conjugateOf": "BitsOut"
       },
       {
         "name": "AnalogOut",
