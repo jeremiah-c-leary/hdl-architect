@@ -191,8 +191,9 @@ def device_attribute(model: _JsonModel, fpga: dict) -> str:
         if specializes(model, type_name, DEVICE_ROOT):
             return type_name
     raise NoTargetDevice(
-        f"{fpga['name']} has no target device: add `attribute device : <device>` "
-        f"(a device is an attribute def specializing {DEVICE_ROOT})"
+        f"{fpga['name']} has no target device: choose one with "
+        f"`ha op set_device def={fpga['name']} device=<device>` "
+        "(ha report devices lists them), or Devices… in HA 2"
     )
 
 

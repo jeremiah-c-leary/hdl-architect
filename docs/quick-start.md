@@ -83,6 +83,10 @@ SysML element it makes.
 - From the design's folder, with the venv active, `ha check --path .`
   checks the model, and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
+- `ha op --list` lists every model operation; `ha op NAME --help` gives
+  one operation's arguments, the shape of each (JSON where it takes a
+  list or an object) and an example. A refused argument ends with that
+  command, `(ha op NAME --help)`.
 - The commands that change the model (`ha add-part`, `ha connect`,
   `ha op ...`) print one line for each element they changed, named as
   SysML names it, then the files they wrote:

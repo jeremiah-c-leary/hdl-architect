@@ -1,0 +1,584 @@
+"""`ha op NAME --help`: what each model operation does, its arguments and
+their shapes, and an example (the agent trials, 2026-12-13: every argument
+shape was a guess, and `ha op NAME --help` printed the general help).
+
+Written per operation, not generated, so that it can explain. The
+operations the trials used have help here; the others print their
+arguments and say that no help is written yet (they get it as they are
+used). tests/test_op_help.py keeps each entry's arguments the operation's
+own.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+VALUES_NOTE = (
+    "A value is read as JSON when it parses (numbers, true, null, lists,\n"
+    "objects), else as text. Quote JSON for the shell: windows='[...]'."
+)
+
+
+@dataclass(frozen=True)
+class Argument:
+    name: str
+    shape: str  # the placeholder in the usage line: SHEET, JSON, ...
+    text: str
+
+
+@dataclass(frozen=True)
+class OpHelp:
+    summary: str  # one line: ha op --list
+    arguments: tuple[Argument, ...]
+    example: str
+    more: str = ""  # what else to know, after the arguments
+    see_also: tuple[str, ...] = field(default_factory=tuple)
+
+
+def arg(name: str, shape: str, text: str) -> Argument:
+    return Argument(name, shape, text)
+
+
+SHEET = arg("sheet", "SHEET", "the part def whose sheet it is (default: [model] top)")
+DEF = arg("def", "DEF", "the part def")
+PERFORM_ON_SHEET = arg(
+    "perform",
+    "PERFORM",
+    "the scenario: the sheet's perform usage (e.g. software_tunes_the_DAC)",
+)
+LEAF_ACTION = arg("action", "ACTION", "the action def")
+ESTIMATE_FAMILY = "ZynqUltraScalePlusResources"
+
+
+HELP: dict[str, OpHelp] = {
+    # ------------------------------------------------------------ the target
+    "set_device": OpHelp(
+        "make a device the FPGA's target",
+        (
+            arg("def", "FPGA", "the FPGA's part def (the top)"),
+            arg("device", "DEVICE", "a device in the library (ha new --list-devices)"),
+        ),
+        "ha op set_device def=SensorHubFpga device=XCZU3EG",
+        "If the FPGA has no margins yet, it gets its family's defaults\n"
+        "(attribute resourceMargins), with an (automatic: ...) line.",
+        ("ha report resources", "ha report devices"),
+    ),
+    "set_estimate": OpHelp(
+        "give a leaf part def its resource estimate",
+        (
+            arg("def", "DEF", "a leaf part def (a block with parts sums its parts)"),
+            arg(
+                "family",
+                "FAMILY",
+                f"the device family's resources def, e.g. {ESTIMATE_FAMILY}",
+            ),
+            arg(
+                "values",
+                "JSON",
+                'counts by resource, e.g. {"lut": 450, "ff": 400, "bram36": 1};\n'
+                "missing ones are 0; none (or all 0) removes the estimate",
+            ),
+        ),
+        f"ha op set_estimate def=UARTBRIDGE family={ESTIMATE_FAMILY} "
+        'values=\'{"lut": 450, "ff": 400, "bram36": 1}\'',
+        "The resource names are the family's: see the library's\n"
+        "fpga_devices.json, or the columns of ha report resources.",
+        ("ha report resources",),
+    ),
+    # ------------------------------------------------------------ parts and ports
+    "set_doc": OpHelp(
+        "set the description (SysML doc) of a definition or one of its ports",
+        (
+            arg("def", "DEF", "the definition"),
+            arg("port", "PORT", "one of its ports (leave out: the definition itself)"),
+            arg("text", "TEXT", "the description; leave out to remove it"),
+        ),
+        'ha op set_doc def=HOSTCONTROL text="The host\'s register-access chain."',
+    ),
+    "set_crossbar": OpHelp(
+        "make a part def a crossbar (:> Crossbar), or not",
+        (
+            DEF,
+            arg("crossbar", "true|false", "true makes it a crossbar; false, not"),
+        ),
+        "ha op set_crossbar def=REGXBAR crossbar=true",
+        "A crossbar forwards register access from its manager port to each\n"
+        "subordinate port; the windows go on its connections (set_windows).",
+        ("ha op set_windows --help", "ha report addresses"),
+    ),
+    "new_port": OpHelp(
+        "add a port with its interface, settings and description",
+        (
+            DEF,
+            arg("name", "NAME", "the port's name"),
+            arg("type", "INTERFACE", "its interface (a port def); leave out: none yet"),
+            arg("settings", "JSON", 'the interface\'s settings, e.g. {"width": 8}'),
+            arg("excludeFromHdl", "true|false", "true: a port the HDL leaves out"),
+            arg("doc", "TEXT", "its description"),
+        ),
+        "ha op new_port def=SensorHubFpga name=uart type=UartDte",
+        "ha add-port DEF.PORT --type INTERFACE does the same for the common case.",
+        ("ha add-port --help",),
+    ),
+    "connect_new": OpHelp(
+        "connect two ends, either of which may be a new port",
+        (
+            SHEET,
+            arg(
+                "a",
+                "END",
+                'PART.PORT, a sheet port, or a new one: {"new": PART, "name": NAME}',
+            ),
+            arg(
+                "b", "END", 'the same; {"new": null, "name": NAME} is a new sheet port'
+            ),
+        ),
+        "ha op connect_new sheet=SensorHubFpga a=UART_BRIDGE.regs_m "
+        'b=\'{"new": "REG_XBAR", "name": "regs_s"}\'',
+        "A new port takes the interface that matches the other end.",
+        ("ha connect --help",),
+    ),
+    # ------------------------------------------------------------ registers
+    "set_root": OpHelp(
+        "make a manager port the root of a memory map",
+        (
+            DEF,
+            arg("port", "PORT", "its memory-mapped manager port"),
+            arg("name", "NAME", "the map's name (leave out: after the part and port)"),
+            arg(
+                "base",
+                "N",
+                "the map's base address in bytes, decimal (JSON has no hex)",
+            ),
+        ),
+        "ha op set_root def=UARTBRIDGE port=regs_m base=0",
+        "",
+        ("ha report addresses",),
+    ),
+    "set_windows": OpHelp(
+        "give connections their address windows",
+        (
+            arg(
+                "sheet",
+                "SHEET",
+                "the part def that owns the connections: the sheet where the\n"
+                "wire is drawn, which may be above the crossbar's own",
+            ),
+            arg(
+                "windows",
+                "JSON",
+                'a list; each window is {"ends": [A, B], "base": N, "size": N}.\n'
+                "A and B are the connection's two ends as written on that sheet\n"
+                "(PART.PORT, or a sheet port), either way round. base and size\n"
+                "are bytes, in decimal (0x1000 is 4096). No base clears it.",
+            ),
+        ),
+        "ha op set_windows sheet=SensorHubFpga "
+        'windows=\'[{"ends": ["HOST_CONTROL.adc0_regs", "ADC_ACQ.adc0_regs"], '
+        '"base": 0, "size": 4096}]\'',
+        "Connections not named keep their windows. ha report addresses says\n"
+        "which connections still need one.",
+        ("ha report addresses",),
+    ),
+    # ------------------------------------------------------------ interfaces and items
+    "add_interface": OpHelp(
+        "define a new interface (a port def and its mirror role)",
+        (
+            arg(
+                "top",
+                "TOP",
+                "the design's top (the interface goes in its interfaces package)",
+            ),
+            arg("family", "FAMILY", "its family, e.g. Discrete (made if new)"),
+            arg("driver", "NAME", "the driving role's name, e.g. Bits8Out"),
+            arg("mirror", "NAME", "the other role's name, e.g. Bits8In"),
+            arg(
+                "signals",
+                "JSON",
+                "the driving role's signals:\n"
+                '[{"name": N, "direction": "in"|"out", "width": W?}]',
+            ),
+            arg("familyDoc", "TEXT", "the new family's description"),
+            arg("doc", "TEXT", "the interface's description"),
+            arg("settings", "JSON", '[{"name": N, "type": T, "default": V?}]'),
+        ),
+        "ha op add_interface top=SensorHubFpga family=Discrete driver=Bits8Out "
+        'mirror=Bits8In signals=\'[{"name": "val", "direction": "out", "width": 8}]\'',
+    ),
+    "set_interface_attributes": OpHelp(
+        "change the signals and settings of one of the design's interfaces",
+        (
+            arg("def", "INTERFACE", "the interface (either role)"),
+            arg(
+                "signals", "JSON", '[{"name": N, "direction": "in"|"out", "width": W?}]'
+            ),
+            arg("settings", "JSON", '[{"name": N, "type": T, "default": V?}]'),
+        ),
+        'ha op set_interface_attributes def=Bits8Out signals=\'[{"name": "val", '
+        '"direction": "out", "width": 8}]\'',
+        "Given the mirror role, the signals are from its side. Not for the\n"
+        "library's interfaces.",
+    ),
+    "add_item_def": OpHelp(
+        "define a new item def (what a port or an action carries)",
+        (
+            arg("top", "TOP", "the design's top, or an IP's part def"),
+            arg("name", "NAME", "the item def's name"),
+            arg("doc", "TEXT", "its description"),
+            arg(
+                "specializes", "ITEMDEF", "the item def it is a kind of, e.g. SpiWrite"
+            ),
+        ),
+        "ha op add_item_def top=DacTuneFpga name=DacRegisterWrite specializes=SpiWrite",
+    ),
+    "delete_item_def": OpHelp(
+        "delete one of the design's item defs",
+        (arg("name", "ITEMDEF", "the item def"),),
+        "ha op delete_item_def name=DacRegisterWrite",
+        "Refused while anything is typed by it; those are named.",
+    ),
+    "add_item_attribute": OpHelp(
+        "give one of the design's item defs an attribute (an Integer)",
+        (
+            arg("def", "ITEMDEF", "the item def"),
+            arg("name", "NAME", "the attribute's name"),
+            arg("doc", "TEXT", "its description"),
+        ),
+        "ha op add_item_attribute def=DacRegisterWrite name=register",
+        "For a library item def, make a kind of it in your design first:\n"
+        "ha op add_item_def top=TOP name=NAME specializes=LIBRARYDEF.",
+    ),
+    "delete_item_attribute": OpHelp(
+        "remove an attribute from one of the design's item defs",
+        (
+            arg("def", "ITEMDEF", "the item def"),
+            arg("name", "NAME", "the attribute"),
+        ),
+        "ha op delete_item_attribute def=DacRegisterWrite name=register",
+        "The values items gave it go too.",
+    ),
+    "delete_port_item": OpHelp(
+        "a port no longer carries an item",
+        (
+            DEF,
+            arg("item", "PORT.ITEM", "the port and its item"),
+        ),
+        "ha op delete_port_item def=DacTuneFpga item=start_tune.assertion_2",
+    ),
+    # ------------------------------------------------------------ action defs
+    "add_action_def": OpHelp(
+        "add an action def to a part def (what the block does)",
+        (
+            DEF,
+            arg("name", "NAME", "the action def's name (new within the part def)"),
+            arg("doc", "TEXT", "its description"),
+        ),
+        "ha op add_action_def def=DACCTRL name=TuneDac",
+        "It is performed by nothing yet: ha op add_perform.",
+        ("ha op add_perform --help",),
+    ),
+    "delete_action_def": OpHelp(
+        "delete an action def nothing performs or uses",
+        (arg("name", "ACTION", "the action def (DEF::Action if two share the name)"),),
+        "ha op delete_action_def name=TuneDac",
+    ),
+    "add_perform": OpHelp(
+        "a part def performs an action def",
+        (
+            DEF,
+            arg(
+                "action",
+                "ACTION",
+                "the action def (made in the part def's package if none)",
+            ),
+            arg(
+                "name",
+                "NAME",
+                "the perform usage's name (leave out: TuneDac -> tuneDac)",
+            ),
+        ),
+        "ha op add_perform def=DACCTRL action=TuneDac",
+    ),
+    "delete_perform": OpHelp(
+        "a part def no longer performs an action (the action def stays)",
+        (
+            DEF,
+            arg("perform", "PERFORM", "the perform usage"),
+        ),
+        "ha op delete_perform def=DACCTRL perform=tuneDac",
+    ),
+    "add_action_item": OpHelp(
+        "give an action def an item it takes in or gives out",
+        (
+            LEAF_ACTION,
+            arg("name", "NAME", "the item's name"),
+            arg("direction", "in|out", "in: it gets it; out: it gives it"),
+            arg(
+                "type",
+                "ITEMDEF",
+                "its item def (made in the action def's package if none)",
+            ),
+        ),
+        "ha op add_action_item action=TuneDac name=prepare direction=in type=Assert",
+    ),
+    "delete_action_item": OpHelp(
+        "delete an action def's item and what refers to it",
+        (
+            LEAF_ACTION,
+            arg("item", "ITEM", "the item"),
+        ),
+        "ha op delete_action_item action=TuneDac item=prepare",
+    ),
+    "set_item_port": OpHelp(
+        "say which port an item of a performed action uses",
+        (
+            DEF,
+            arg("perform", "PERFORM", "the part def's perform usage"),
+            arg("item", "ITEM", "the action's item"),
+            arg("port", "PORT", "the part def's port (leave out: no port)"),
+            arg(
+                "portItem",
+                "PORTITEM",
+                "the port's item that carries it (leave out: one of the same\n"
+                "name and direction, added if the port has none)",
+            ),
+        ),
+        "ha op set_item_port def=DACCTRL perform=tuneDac item=prepare "
+        "port=prepare_tune portItem=assertion",
+    ),
+    "add_action_line": OpHelp(
+        "a performed action gets or gives a port's item",
+        (
+            DEF,
+            arg("perform", "PERFORM", "the part def's perform usage"),
+            arg("direction", "in|out", "in: the action gets it; out: gives it"),
+            arg("port", "PORT", "the port"),
+            arg("portItem", "PORTITEM", "the port's item"),
+        ),
+        "ha op add_action_line def=DACCTRL perform=writeTuneMode direction=in "
+        "port=prepare_tune portItem=assertion",
+    ),
+    # ------------------------------------------------------------ a leaf's body
+    "add_body_item": OpHelp(
+        "a new internal item of an action def (one its steps send)",
+        (
+            LEAF_ACTION,
+            arg("type", "ITEMDEF", "its item def"),
+            arg("name", "NAME", "its name (leave out: the item def's, lower first)"),
+        ),
+        "ha op add_body_item action=TuneDac type=SpiWrite name=tuneMode",
+    ),
+    "set_body_item": OpHelp(
+        "change an internal item: its name, item def or values",
+        (
+            LEAF_ACTION,
+            arg("item", "ITEM", "the item"),
+            arg("name", "NAME", "a new name"),
+            arg("type", "ITEMDEF", "another item def"),
+            arg(
+                "values",
+                "JSON",
+                'a number per attribute of its item def, e.g. {"register": 3,\n'
+                '"data": 255}; null clears one',
+            ),
+        ),
+        "ha op set_body_item action=TuneDac item=tuneMode "
+        'values=\'{"register": 3, "data": 255}\'',
+    ),
+    "delete_body_item": OpHelp(
+        "delete an internal item and the steps that send it",
+        (
+            LEAF_ACTION,
+            arg("item", "ITEM", "the item"),
+        ),
+        "ha op delete_body_item action=TuneDac item=tuneMode",
+    ),
+    "set_action_body": OpHelp(
+        "set a leaf action def's steps, in order (replaces them all)",
+        (
+            LEAF_ACTION,
+            arg(
+                "steps",
+                "JSON",
+                "a list of steps; each is one of\n"
+                '  {"accept": ITEMDEF, "via": PORT}   wait for an item on a port\n'
+                '  {"send": ITEM, "via": PORT}        send an internal item\n'
+                '  {"fork": [STEP, STEP, ...]}        accepts and sends together\n'
+                '  {"loop": [STEP, ...]}              repeat these steps\n'
+                "[] removes the body",
+            ),
+        ),
+        'ha op set_action_body action=TuneDac steps=\'[{"loop": ['
+        '{"accept": "Assert", "via": "prepare_tune"}, '
+        '{"send": "tuneMode", "via": "dac_spi"}]}]\'',
+        "ITEM is one of the action's internal items (add_body_item); PORT is\n"
+        "a port of the part def that performs it.",
+        ("ha op add_body_item --help",),
+    ),
+    # ------------------------------------------------------------ scenarios
+    "add_action": OpHelp(
+        "a new scenario: the sheet performs a new action def",
+        (
+            SHEET,
+            arg("name", "TEXT", 'readable text: "Software tunes the DAC"'),
+            arg("group", "JSON", 'the group it is filed in, e.g. ["Bring-up"]'),
+        ),
+        'ha op add_action sheet=DacTuneFpga name="Software tunes the DAC"',
+        "Its perform usage is named from the text: software_tunes_the_DAC.",
+    ),
+    "add_step": OpHelp(
+        "add a step, done by one of the sheet's parts, to a scenario",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg("name", "NAME", "the step's name, e.g. writeBandSelect"),
+            arg("part", "PART", "the sheet's part that does it"),
+            arg("action", "ACTION", "its action def (leave out: named after the step)"),
+            arg("performedAs", "PERFORM", "which of the part def's perform usages"),
+        ),
+        "ha op add_step sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        "name=writeBandSelect part=DAC_CTRL action=WriteBandSelect",
+    ),
+    "delete_step": OpHelp(
+        "delete a step from a scenario",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg("step", "STEP", "the step"),
+        ),
+        "ha op delete_step sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        "step=tuneDac",
+    ),
+    "walk_step": OpHelp(
+        "follow a scenario to the next part: add the action it does there",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg(
+                "from",
+                "JSON",
+                '{"step": STEP, "port": PORT}: the step it leaves and its port;\n'
+                '{"step": null, "port": PORT} starts at a sheet port',
+            ),
+            arg("at", "JSON", '{"part": PART, "port": PORT}: where it arrives'),
+            arg("action", "ACTION", "the action def the part performs there"),
+            arg("exit", "PORT", "the port it leaves by (to the sheet's own port)"),
+            arg("performedAs", "PERFORM", "which of the part def's perform usages"),
+        ),
+        "ha op walk_step sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        'from=\'{"step": null, "port": "prepare_tune"}\' '
+        'at=\'{"part": "DAC_CTRL", "port": "prepare_tune"}\' action=TuneDac',
+    ),
+    "set_action_end": OpHelp(
+        "set one step's in or out line: its port and that port's item",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg("step", "STEP", "the step"),
+            arg("direction", "in|out", "its in or its out line"),
+            arg("item", "ITEM", "the action's item"),
+            arg("port", "PORT", "the port (leave out: no port)"),
+            arg("portItem", "PORTITEM", "the port's item that carries it"),
+            arg("newPortItem", "NAME", "a new port item of this name"),
+            arg("replaces", "ITEM", "the item this line had before"),
+        ),
+        "ha op set_action_end sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        "step=startTune direction=in item=start port=start_tune portItem=assertion",
+    ),
+    "link_actions": OpHelp(
+        "work out the links of a scenario's lines that have none",
+        (SHEET, PERFORM_ON_SHEET),
+        "ha op link_actions sheet=DacTuneFpga perform=software_tunes_the_DAC",
+        "Run it after wires change.",
+    ),
+    "set_hop": OpHelp(
+        "link two steps of a scenario by an item (making actions if needed)",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg(
+                "source",
+                "JSON",
+                '{"step": STEP, "port": PORT, "item": ITEM?, "new": {"part": P,\n'
+                '"action": A}?}: where the item leaves',
+            ),
+            arg("target", "JSON", "the same: where it arrives"),
+            arg("item", "JSON", '{"name": NAME, "type": ITEMDEF}'),
+        ),
+        "ha op set_hop sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        'source=\'{"step": "decode", "port": "cmd"}\' '
+        'target=\'{"step": "tuneDac", "port": "prepare_tune"}\' '
+        'item=\'{"name": "prepare", "type": "Assert"}\'',
+    ),
+}
+
+
+# ---------------------------------------------------------------- printing
+
+
+def usage_line(name: str, required: list[str], optional: list[str]) -> str:
+    shapes = shapes_of(name)
+    words = [f"{key}={shapes.get(key, key.upper())}" for key in required]
+    words += [f"[{key}={shapes.get(key, key.upper())}]" for key in optional]
+    return f"usage: ha op {name} " + " ".join(words)
+
+
+def shapes_of(name: str) -> dict[str, str]:
+    written = HELP.get(name)
+    if written is None:
+        return {}
+    return {argument.name: argument.shape for argument in written.arguments}
+
+
+def help_text(name: str, required: list[str], optional: list[str]) -> str:
+    """What `ha op NAME --help` prints."""
+    lines = [usage_line(name, required, optional), ""]
+    written = HELP.get(name)
+    if written is None:
+        lines += unwritten_help(name)
+    else:
+        lines += written_help(written)
+    lines += ["", VALUES_NOTE]
+    return "\n".join(lines)
+
+
+def written_help(written: OpHelp) -> list[str]:
+    lines = [sentence(written.summary), ""]
+    width = max(len(argument.name) for argument in written.arguments)
+    for argument in written.arguments:
+        lines += argument_lines(argument, width)
+    if written.more:
+        lines += ["", *written.more.splitlines()]
+    lines += ["", "Example:", f"  {written.example}"]
+    if written.see_also:
+        lines += ["", "See also: " + "; ".join(written.see_also)]
+    return lines
+
+
+def argument_lines(argument: Argument, width: int) -> list[str]:
+    text = argument.text.splitlines()
+    indent = " " * (width + 4)
+    first = f"  {argument.name.ljust(width)}  {text[0]}"
+    return [first, *(indent + line for line in text[1:])]
+
+
+def unwritten_help(name: str) -> list[str]:
+    return [
+        f"No help is written for {name} yet: its arguments are in the usage",
+        "line above (in [ ] if optional). docs/ha2.md describes what HA 2",
+        "does with it.",
+    ]
+
+
+def sentence(summary: str) -> str:
+    return summary[0].upper() + summary[1:] + "."
+
+
+def summary_of(name: str) -> str:
+    written = HELP.get(name)
+    return written.summary if written else ""
+
+
+def help_hint(name: str) -> str:
+    """The pointer a refused argument ends with."""
+    return f"(ha op {name} --help)"

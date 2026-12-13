@@ -286,20 +286,22 @@ def _op_generic(argv) -> int:
 
     from hdl_architect.core import ops
 
+    if _asks_op_help(argv):
+        return _print_op_help(argv[0])
     ap = _op_parser(
         "op",
         "Run any model operation by name (the operations HA 2 uses): "
         "ha op NAME key=value ... A value is read as JSON when it parses (numbers, "
         "true, null, lists), else as text; a missing `sheet` is [model] top. "
-        "ha op --list lists the operations and their arguments.",
+        "ha op --list lists the operations and their arguments; "
+        "ha op NAME --help explains one.",
     )
     ap.add_argument("name", nargs="?")
     ap.add_argument("args", nargs="*", metavar="KEY=VALUE")
     ap.add_argument("--list", action="store_true", help="list the operations")
     a = ap.parse_args(argv)
     if a.list or not a.name:
-        for n, (_, req, opt) in sorted(ops.operations().items()):
-            print(f"  {n:16} {' '.join(req + ['[' + o + ']' for o in opt])}")
+        _list_ops()
         return 0
     args = {}
     for kv in a.args:
@@ -315,9 +317,60 @@ def _op_generic(argv) -> int:
         required = ops.operations().get(a.name, (None, [], []))[1]
         if "sheet" in required and "sheet" not in args and cfg.get("top"):
             args["sheet"] = cfg["top"]
-        return ops.run(m, a.name, args)
+        return _run_with_help_hint(m, a.name, args)
 
     return _run_op(a, call)
+
+
+def _asks_op_help(argv) -> bool:
+    """`ha op NAME --help` (or -h): the operation's own help."""
+    if not argv or argv[0].startswith("-"):
+        return False
+    return any(word in ("-h", "--help") for word in argv[1:])
+
+
+def _print_op_help(name: str) -> int:
+    from hdl_architect.core import op_help, ops
+
+    every = ops.operations()
+    if name not in every:
+        print(f"error: no operation {name!r} (see `ha op --list`)", file=sys.stderr)
+        return 2
+    _, required, optional = every[name]
+    print(op_help.help_text(name, required, optional))
+    return 0
+
+
+def _list_ops() -> None:
+    """One line each: the name, the arguments, and what it does if written."""
+    from hdl_architect.core import op_help, ops
+
+    for name, (_, required, optional) in sorted(ops.operations().items()):
+        words = " ".join(required + ["[" + key + "]" for key in optional])
+        summary = op_help.summary_of(name)
+        print(f"  {name:24} {words}" + (f"\n  {'':24} {summary}" if summary else ""))
+    print("\nha op NAME --help: an operation's arguments, their shapes, an example.")
+
+
+ARGUMENT_REFUSALS = ("bad_request", "bad_value")
+
+
+def _run_with_help_hint(model, name: str, args: dict):
+    """ops.run, but a refused or misshapen argument ends with where its
+    shape is explained (the bid trial, 2026-12-13: set_windows windows=x
+    gave a Python traceback)."""
+    from hdl_architect.core import op_help, ops
+
+    hint = op_help.help_hint(name)
+    try:
+        return ops.run(model, name, args)
+    except ops.OpError as error:
+        if error.code in ARGUMENT_REFUSALS:
+            raise ops.OpError(error.code, f"{error.message} {hint}") from error
+        raise
+    except (AttributeError, KeyError, TypeError) as error:
+        message = f"{name}: an argument is not the shape it takes ({error!r}) {hint}"
+        raise ops.OpError("bad_request", message) from error
 
 
 OP_COMMANDS = (

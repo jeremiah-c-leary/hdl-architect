@@ -48,6 +48,7 @@ commands, activate it:
     ha rename-port AdcInterface.ref_clk jesd_clk  # its wires and clock pairings follow
     ha rename-def Uart UartStatus                 # every use in the model follows
     ha op --list                                  # every model operation, by name
+    ha op set_windows --help                      # one operation: its arguments, their shapes, an example
 
 Each design keeps its command settings in an `ha.toml` (model paths, top,
 workspace, templates); command-line options override it.
