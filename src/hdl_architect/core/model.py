@@ -160,6 +160,31 @@ def _eval_width(expr: str, names: dict[str, object]) -> int:
     return ev(ast.parse(expr.strip(), mode="eval"))
 
 
+class MissingSize(ModelError):
+    """A vector port whose size setting has no value (e.g. BitsIn's bits)."""
+
+
+def _port_width(expr: str, params: dict, where: str) -> int:
+    """A signal's width on one port; a missing value names the port and the
+    setting (trial 6, 2026-12-13: the error named only the setting)."""
+    missing = missing_sizes(expr, params)
+    if missing:
+        names = ", ".join(missing)
+        example = ", ".join(f'"{name}": N' for name in missing)
+        raise MissingSize(
+            f"{where}: {names} has no value, and it sizes the port's signals: "
+            f"give it one (ha op set_port_properties ... settings='{{{example}}}')"
+        )
+    return _eval_width(expr, params)
+
+
+def missing_sizes(expr: str, params: dict) -> list[str]:
+    """The settings a width expression names that have no integer value."""
+    tree = ast.parse(expr.strip(), mode="eval")
+    names = [node.id for node in ast.walk(tree) if isinstance(node, ast.Name)]
+    return [name for name in names if not isinstance(params.get(name), int)]
+
+
 # ----------------------------------------------------------------------
 # JSON front end: SysML-shaped JSON (schema/sysml-json.schema.json)
 # One JSON object is one SysML element, so no parser and no workarounds:
@@ -424,10 +449,26 @@ class _JsonModel:
                     need(ref, where, owner)
                 for u in d.get("ports", []):
                     errors += self._unknown_settings(f, d, u)
+                    errors += self._missing_size(f, d, u)
         if errors:
             raise ModelError(
-                "unresolved references (missing import?):\n  " + "\n  ".join(errors)
+                "the model has problems (a reference that does not resolve may "
+                "need an import):\n  " + "\n  ".join(errors)
             )
+
+    def _missing_size(self, f: Path, owner: dict, usage: dict) -> list[str]:
+        """A vector port with no value for its size: HDL cannot be made from
+        it (trial 6, 2026-12-13: ha check said "model ok" and ha ir failed).
+        Other gaps of a port (no interface yet) are fine while exploring."""
+        if "type" not in usage:
+            return []
+        try:
+            _jport(self, usage, owner["name"])
+        except MissingSize as error:
+            return [f"{f.name}: {error}"]
+        except ModelError:
+            return []  # reported by the other checks, or fine while exploring
+        return []
 
     def _unknown_settings(self, f: Path, owner: dict, usage: dict) -> list[str]:
         """A port's redefined values must be attributes of its interface (a
@@ -583,7 +624,7 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
     signals = []
     for d, n, w in raw:
         if isinstance(w, dict):
-            w = _eval_width(w["expr"], params)
+            w = _port_width(w["expr"], params, f"{owner_path}.{usage['name']}")
         signals.append(Signal(n, _FLIP[d] if flip else d, w))
     # a role port (Axi4StreamReceiver, conjugateOf Axi4StreamTransmitter) is reported
     # as its
