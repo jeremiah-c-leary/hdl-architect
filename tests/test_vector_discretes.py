@@ -16,7 +16,8 @@ def design(tmp_path):
     sysml = str(tmp_path / "sysml")
     commands = [
         ["op", "new_port", "def=VdFpga", "name=alarms", "type=BitsIn"],
-        ["add-part", "VdFpga.ALARM_BANK", "--kind", "Rtl"],
+        ["add-part-def", "ALARMBANK", "--kind", "Rtl", "--top", "VdFpga"],
+        ["add-part-usage", "VdFpga.ALARM_BANK", "--def", "ALARMBANK"],
         ["op", "new_port", "def=ALARMBANK", "name=alarms", "type=BitsIn"],
         ["op", "new_port", "def=ALARMBANK", "name=enables", "type=BitsOut"],
         ["connect", "--sheet", "VdFpga", "alarms", "ALARM_BANK.alarms"],
