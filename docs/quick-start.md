@@ -83,6 +83,10 @@ SysML element it makes.
 - From the design's folder, with the venv active, `ha check --path .`
   checks the model, and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
+- `ha add-port --list` lists the interfaces (port defs) by family, as
+  HA 2's **Add a port ▸** menu does; `ha add-part --list` lists the kinds
+  and the part defs a part can be. `ha set-interface --list` and
+  `ha set-kind --list` give the same lists.
 - `ha op --list` lists every model operation; `ha op NAME --help` gives
   one operation's arguments, the shape of each (JSON where it takes a
   list or an object) and an example. A refused argument ends with that

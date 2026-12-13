@@ -47,6 +47,8 @@ commands, activate it:
     ha set-interface Uart.irq --type BitIn        # set a port's interface
     ha rename-port AdcInterface.ref_clk jesd_clk  # its wires and clock pairings follow
     ha rename-def Uart UartStatus                 # every use in the model follows
+    ha add-port --list                            # the interfaces, by family
+    ha add-part --list                            # the kinds and the part defs
     ha op --list                                  # every model operation, by name
     ha op set_windows --help                      # one operation: its arguments, their shapes, an example
 

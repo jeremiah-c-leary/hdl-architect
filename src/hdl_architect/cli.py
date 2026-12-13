@@ -152,8 +152,19 @@ def _def_port(ap, text: str) -> tuple[str, str]:
     return d, port
 
 
+LISTS = {"add-port": "interfaces", "set-interface": "interfaces"}
+LISTS.update({"add-part": "kinds", "set-kind": "kinds"})
+LIST_HELP = {
+    "interfaces": "list the interfaces (port defs) by family, and exit",
+    "kinds": "list the kinds and the part defs, and exit",
+}
+
+
 def _op_command(cmd: str, argv) -> int:
     from hdl_architect.core import ops
+
+    if cmd in LISTS and "--list" in argv:
+        return _list_choices(cmd, [word for word in argv if word != "--list"])
 
     def sheet(a, cfg):
         if not (a.sheet or cfg.get("top")):
@@ -195,7 +206,8 @@ def _op_command(cmd: str, argv) -> int:
     if cmd == "add-port":
         ap = _op_parser("add-port", "Add a port to a part def (Def.port).")
         ap.add_argument("port", metavar="DEF.PORT")
-        ap.add_argument("--type", help="its interface (a port def)")
+        ap.add_argument("--type", help="its interface (a port def; see --list)")
+        ap.add_argument("--list", action="store_true", help=LIST_HELP["interfaces"])
         a = ap.parse_args(argv)
         d, port = _def_port(ap, a.port)
         return _run_op(a, lambda m, a, cfg: ops.add_port(m, d, port, a.type))
@@ -228,8 +240,9 @@ def _op_command(cmd: str, argv) -> int:
         )
         ap.add_argument("part", metavar="SHEET.PART")
         k = ap.add_mutually_exclusive_group(required=True)
-        k.add_argument("--kind")
-        k.add_argument("--def", dest="def_name")
+        k.add_argument("--kind", help="a new part def of this kind (see --list)")
+        k.add_argument("--def", dest="def_name", help="an existing part def")
+        ap.add_argument("--list", action="store_true", help=LIST_HELP["kinds"])
         a = ap.parse_args(argv)
         sh, name = _def_port(ap, a.part)
         return _run_op(
@@ -320,6 +333,32 @@ def _op_generic(argv) -> int:
         return _run_with_help_hint(m, a.name, args)
 
     return _run_op(a, call)
+
+
+def _list_choices(cmd: str, argv) -> int:
+    """`ha add-port --list` and the like: what the command may be given,
+    from the design's model (core/choices.py)."""
+    from hdl_architect.core import choices, config, ops
+    from hdl_architect.core.files import read_model_files
+    from hdl_architect.core.model import ModelError
+
+    ap = _op_parser(cmd, f"{cmd} --list: {LIST_HELP[LISTS[cmd]]}.")
+    a, _ = ap.parse_known_args(argv)
+    try:
+        cfg, _ = config.load(a.config)
+    except ModelError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    paths = a.paths or cfg.get("model", {}).get("paths")
+    if not paths:
+        print("error: need --path (or [model] paths in ha.toml)", file=sys.stderr)
+        return 2
+    model = ops.Model(read_model_files(paths))
+    if LISTS[cmd] == "interfaces":
+        print(choices.interfaces_text(model))
+    else:
+        print(choices.kinds_text(model))
+    return 0
 
 
 def _asks_op_help(argv) -> bool:
