@@ -1,4 +1,5 @@
-"""`ha add-port --list`, `ha add-part --list` (core/choices.py): what the
+"""`ha add-port --list`, `ha add-part-def --list`, `ha add-part-usage
+--list` (core/choices.py): what the
 commands may be given, from the design's own model. The agent trials
 (2026-12-13) read the library's JSON to find the interfaces and kinds."""
 
@@ -13,7 +14,23 @@ from hdl_architect.core.new_design import create_design
 def design(tmp_path):
     create_design(tmp_path, "LsFpga")
     sysml = str(tmp_path / "sysml")
-    assert ha(["add-part", "LsFpga.ADC0", "--kind", "Rtl", "--path", sysml]) == 0
+    assert (
+        ha(
+            [
+                "add-part-def",
+                "ADC0",
+                "--kind",
+                "Rtl",
+                "--top",
+                "LsFpga",
+                "--path",
+                sysml,
+            ]
+        )
+        == 0
+    )
+    usage = ["add-part-usage", "LsFpga.ADC0", "--def", "ADC0"]
+    assert ha(usage + ["--path", sysml]) == 0
     signals = '[{"name": "val", "direction": "out", "width": 8}]'
     new_interface = ["op", "add_interface", "top=LsFpga", "family=Bits8"]
     new_interface += ["driver=Bits8Out", "mirror=Bits8In", f"signals={signals}"]
@@ -43,23 +60,29 @@ def test_set_interface_lists_the_same(design, capsys):
     assert out == listed(capsys, ["add-port", "--list", "--path", design])
 
 
-def test_kinds_and_part_defs_are_listed(design, capsys):
-    out = listed(capsys, ["add-part", "--list", "--path", design])
+def test_the_kinds_are_listed_for_a_part_def(design, capsys):
+    out = listed(capsys, ["add-part-def", "--list", "--path", design])
+    assert out.startswith("Kinds, for a part def: give one as --kind.")
     assert "\n  Rtl                 A leaf block in hand-written HDL" in out
     assert "UserIp" not in out and "Crossbar" not in out  # HA 2 does not offer them
-    defs = out.split("give one as --def.\n")[1]
-    assert "  ADC0    Rtl" in defs
-    assert "  LsFpga  FpgaPart" in defs
+
+
+def test_the_part_defs_are_listed_for_a_part_usage(design, capsys):
+    out = listed(capsys, ["add-part-usage", "--list", "--path", design])
+    assert out.startswith("Part defs, for a part usage: give one as --def.")
+    assert "  ADC0    Rtl" in out
+    assert "  LsFpga  FpgaPart" in out
 
 
 def test_set_kind_lists_the_same(design, capsys):
     out = listed(capsys, ["set-kind", "--list", "--path", design])
-    assert out == listed(capsys, ["add-part", "--list", "--path", design])
+    assert out == listed(capsys, ["add-part-def", "--list", "--path", design])
 
 
-def test_the_help_names_the_list(capsys):
+@pytest.mark.parametrize("command", ["add-part-def", "add-part-usage"])
+def test_the_help_names_the_list(capsys, command):
     with pytest.raises(SystemExit):
-        ha(["add-part", "--help"])
+        ha([command, "--help"])
     assert "--list" in capsys.readouterr().out
 
 

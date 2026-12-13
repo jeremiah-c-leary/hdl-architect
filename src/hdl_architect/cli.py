@@ -19,7 +19,8 @@
     ha add-port DEF.PORT [--type T]            add a port
     ha rename-port DEF.OLD NEW                 rename a port, and its wires and pairings
     ha delete-port DEF.PORT                    delete a port, its wires and pairings
-    ha add-part SHEET.PART --kind K|--def D    add a part (a new def of kind K, or of D)
+    ha add-part-def NAME --kind K              add a part def of kind K
+    ha add-part-usage SHEET.PART --def D       add a part usage of part def D
     ha rename-part SHEET.OLD NEW               rename a part, and its wires
     ha delete-part SHEET.PART                  delete a part and its wires
     ha rename-def OLD NEW                      rename a definition everywhere
@@ -153,10 +154,12 @@ def _def_port(ap, text: str) -> tuple[str, str]:
 
 
 LISTS = {"add-port": "interfaces", "set-interface": "interfaces"}
-LISTS.update({"add-part": "kinds", "set-kind": "kinds"})
+LISTS.update({"add-part-def": "kinds", "set-kind": "kinds"})
+LISTS.update({"add-part-usage": "part defs"})
 LIST_HELP = {
     "interfaces": "list the interfaces (port defs) by family, and exit",
-    "kinds": "list the kinds and the part defs, and exit",
+    "kinds": "list the kinds, and exit",
+    "part defs": "list the part defs a part usage can be, and exit",
 }
 
 
@@ -232,22 +235,37 @@ def _op_command(cmd: str, argv) -> int:
         a = ap.parse_args(argv)
         d, port = _def_port(ap, a.port)
         return _run_op(a, lambda m, a, cfg: ops.delete_port(m, d, port))
-    if cmd == "add-part":
+    if cmd == "add-part-def":
         ap = _op_parser(
-            "add-part",
-            "Add a part to a sheet: of an existing part def (--def), or of a new part "
-            "def of a kind (--kind Rtl, Subsystem, ...), named after the part.",
+            "add-part-def",
+            "Add a part def (a block's definition) of a kind, used by no part "
+            "yet: then add-part-usage makes each part of it. Identical blocks "
+            "are one part def with several part usages. A new block starts "
+            "with a clk and a rst port.",
         )
-        ap.add_argument("part", metavar="SHEET.PART")
-        k = ap.add_mutually_exclusive_group(required=True)
-        k.add_argument("--kind", help="a new part def of this kind (see --list)")
-        k.add_argument("--def", dest="def_name", help="an existing part def")
+        ap.add_argument("name", metavar="NAME", help="its name, e.g. AdcSpi")
+        ap.add_argument("--kind", required=True, help="its kind (see --list)")
+        ap.add_argument("--top", help="whose package it goes in (default: [model] top)")
         ap.add_argument("--list", action="store_true", help=LIST_HELP["kinds"])
         a = ap.parse_args(argv)
-        sh, name = _def_port(ap, a.part)
         return _run_op(
-            a, lambda m, a, cfg: ops.add_part(m, sh, name, a.kind, a.def_name)
+            a,
+            lambda m, a, cfg: ops.add_part_def(m, _top_of(a.top, cfg), a.name, a.kind),
         )
+    if cmd == "add-part-usage":
+        ap = _op_parser(
+            "add-part-usage",
+            "Add a part (a part usage) of an existing part def to a sheet. "
+            "Make the part def first with add-part-def.",
+        )
+        ap.add_argument("part", metavar="SHEET.PART")
+        ap.add_argument(
+            "--def", dest="def_name", required=True, help="its part def (see --list)"
+        )
+        ap.add_argument("--list", action="store_true", help=LIST_HELP["part defs"])
+        a = ap.parse_args(argv)
+        sh, name = _def_port(ap, a.part)
+        return _run_op(a, lambda m, a, cfg: ops.add_part(m, sh, name, None, a.def_name))
     if cmd == "rename-part":
         ap = _op_parser(
             "rename-part", "Rename a part (SHEET.OLD -> new) and its wires."
@@ -335,6 +353,14 @@ def _op_generic(argv) -> int:
     return _run_op(a, call)
 
 
+def _top_of(top: str | None, cfg: dict) -> str:
+    from hdl_architect.core import ops
+
+    if not (top or cfg.get("top")):
+        raise ops.OpError("bad_request", "need --top (or [model] top in ha.toml)")
+    return top or cfg["top"]
+
+
 def _list_choices(cmd: str, argv) -> int:
     """`ha add-port --list` and the like: what the command may be given,
     from the design's model (core/choices.py)."""
@@ -354,10 +380,12 @@ def _list_choices(cmd: str, argv) -> int:
         print("error: need --path (or [model] paths in ha.toml)", file=sys.stderr)
         return 2
     model = ops.Model(read_model_files(paths))
-    if LISTS[cmd] == "interfaces":
-        print(choices.interfaces_text(model))
-    else:
-        print(choices.kinds_text(model))
+    texts = {
+        "interfaces": choices.interfaces_text,
+        "kinds": choices.kinds_text,
+        "part defs": choices.part_defs_text,
+    }
+    print(texts[LISTS[cmd]](model))
     return 0
 
 
@@ -418,7 +446,8 @@ OP_COMMANDS = (
     "add-port",
     "rename-port",
     "delete-port",
-    "add-part",
+    "add-part-def",
+    "add-part-usage",
     "rename-part",
     "delete-part",
     "rename-def",
@@ -504,6 +533,14 @@ def main(argv=None) -> int:
             )
             return 2
         return gens[rest[0]].load()(rest[1:])
+    if cmd == "add-part":
+        print(
+            "error: add-part is now two commands: ha add-part-def NAME --kind K "
+            "(the part def), then ha add-part-usage SHEET.PART --def NAME "
+            "(each part of it)",
+            file=sys.stderr,
+        )
+        return 2
     print(f"error: unknown command '{cmd}' (ha --help)", file=sys.stderr)
     return 2
 

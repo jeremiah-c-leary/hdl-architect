@@ -84,23 +84,31 @@ SysML element it makes.
   checks the model, and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
 - `ha add-port --list` lists the interfaces (port defs) by family, as
-  HA 2's **Add a port ▸** menu does; `ha add-part --list` lists the kinds
-  and the part defs a part can be. `ha set-interface --list` and
-  `ha set-kind --list` give the same lists.
+  HA 2's **Add a port ▸** menu does; `ha add-part-def --list` lists the
+  kinds and `ha add-part-usage --list` the part defs. `ha set-interface
+  --list` and `ha set-kind --list` give the same lists.
+- A block is made in two steps, as SysML has them: its `part def`, then
+  a `part usage` of it on a sheet for each instance. Four identical ADC
+  channels are one part def and four part usages:
+
+      ha add-part-def AdcSpi --kind Rtl
+      ha add-part-usage AdcBank.ADC0 --def AdcSpi
+      ha add-part-usage AdcBank.ADC1 --def AdcSpi
 - `ha op --list` lists every model operation; `ha op NAME --help` gives
   one operation's arguments, the shape of each (JSON where it takes a
   list or an object) and an example. A refused argument ends with that
   command, `(ha op NAME --help)`.
-- The commands that change the model (`ha add-part`, `ha connect`,
+- The commands that change the model (`ha add-part-def`, `ha connect`,
   `ha op ...`) print one line for each element they changed, named as
   SysML names it, then the files they wrote:
 
-      $ ha add-part MyDesignFpga.TEMP_MON --kind Rtl
-      [ADDED]   part MyDesignFpga.TEMP_MON : TEMPMON
-      [ADDED]   part def TEMPMON :> Rtl
-      [ADDED]   port TEMPMON.clk : ClockIn  (automatic: every new block starts with a clock and a reset)
-                to change it: ha delete-port TEMPMON.clk
+      $ ha add-part-def TempMon --kind Rtl
+      [ADDED]   part def TempMon :> Rtl
+      [ADDED]   port TempMon.clk : ClockIn  (automatic: every new block starts with a clock and a reset)
+                to change it: ha delete-port TempMon.clk
       ...
+      $ ha add-part-usage MyDesignFpga.TEMP_MON --def TempMon
+      [ADDED]   part MyDesignFpga.TEMP_MON : TempMon
       [OPEN]    TEMP_MON.clk, TEMP_MON.rst are not connected  (in MyDesignFpga)
 
   `[ADDED]`, `[CHANGED]` and `[REMOVED]` are changes; "automatic" marks a

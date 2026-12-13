@@ -35,22 +35,31 @@ def run(capsys, *argv) -> list[str]:
     return lines[:-1]
 
 
-def test_add_part_says_what_it_made_and_what_it_chose(design, capsys):
-    lines = run(capsys, "add-part", "DacFpga.TEMP_MON", "--kind", "Rtl")
+def add_block(capsys, sheet_part="DacFpga.TEMP_MON", def_name="TEMPMON"):
+    """A part def of kind Rtl and one part usage of it (two commands)."""
+    made = run(capsys, "add-part-def", def_name, "--kind", "Rtl")
+    used = run(capsys, "add-part-usage", sheet_part, "--def", def_name)
+    return made, used
+
+
+def test_add_part_def_and_usage_say_what_they_made_and_chose(design, capsys):
+    made, used = add_block(capsys)
     reason = "(automatic: every new block starts with a clock and a reset)"
-    assert lines == [
-        "[ADDED]   part DacFpga.TEMP_MON : TEMPMON",
+    assert made == [
         "[ADDED]   part def TEMPMON :> Rtl",
         f"[ADDED]   port TEMPMON.clk : ClockIn  {reason}",
         "          to change it: ha delete-port TEMPMON.clk",
         f"[ADDED]   port TEMPMON.rst : ResetIn  (clock_port = clk)  {reason}",
         "          to change it: ha delete-port TEMPMON.rst",
+    ]
+    assert used == [
+        "[ADDED]   part DacFpga.TEMP_MON : TEMPMON",
         "[OPEN]    TEMP_MON.clk, TEMP_MON.rst are not connected  (in DacFpga)",
     ]
 
 
 def test_a_new_port_says_its_clock_was_chosen(design, capsys):
-    run(capsys, "add-part", "DacFpga.TEMP_MON", "--kind", "Rtl")
+    add_block(capsys)
     lines = run(capsys, "add-port", "TEMPMON.alarm", "--type", "BitOut")
     # the clock marking's metadata def is imported: a change, so a line
     assert lines[0] == "[ADDED]   import PartMetadata::*  (in DacSys)"
@@ -65,9 +74,9 @@ def test_a_new_port_says_its_clock_was_chosen(design, capsys):
 
 
 def test_json_carries_the_same_entries(design, capsys):
-    assert ha(["add-part", "DacFpga.TEMP_MON", "--kind", "Rtl", "--json"]) == 0
+    assert ha(["add-part-def", "TEMPMON", "--kind", "Rtl", "--json"]) == 0
     printed = json.loads(capsys.readouterr().out)
-    clock = printed["changes"][2]
+    clock = printed["changes"][1]
     assert clock == {
         "change": "added",
         "element": "port",
@@ -77,7 +86,9 @@ def test_json_carries_the_same_entries(design, capsys):
         "reason": "every new block starts with a clock and a reset",
         "howToChange": "ha delete-port TEMPMON.clk",
     }
-    assert printed["open"][0]["ports"] == ["clk", "rst"]
+    argv = ["add-part-usage", "DacFpga.TEMP_MON", "--def", "TEMPMON", "--json"]
+    assert ha(argv) == 0
+    assert json.loads(capsys.readouterr().out)["open"][0]["ports"] == ["clk", "rst"]
     assert len(printed["wrote"]) == 1
 
 
