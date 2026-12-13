@@ -816,7 +816,7 @@ def set_item_port(model: Model, def_name: str, perform: str, via: dict) -> Resul
     if port is None:
         notes = [f"{ref} no longer says which port it uses."] if removed else []
         return Result([], notes)
-    port_item, notes = port_item_for((port, view), item, via.get("portItem"))
+    port_item, notes = port_item_for(model, (port, view), (item, via.get("portItem")))
     if item.get("type"):
         model.ensure_def_import(found.package, model.item_defs, item["type"])
     found.owner.setdefault("flows", []).append(item_flow(item, ref, port, port_item))
@@ -839,18 +839,41 @@ def is_port_flow(owner: dict, flow: dict, ref: str) -> bool:
     return ref in ends and any(end.split(".")[0] in ports for end in ends)
 
 
-def port_item_for(ports: tuple, item: dict, wanted: str | None) -> tuple[str, list]:
+def port_item_for(model: Model, ports: tuple, asked: tuple) -> tuple[str, list]:
     """The port's item that carries `item`: `wanted`, or one with the item's
-    name and direction (its own or its interface's), else a new one on the
-    port. `ports` is (the port, the port as its items read). Returns (its
-    name, notes)."""
+    name and direction (its own or its interface's), or the one the port
+    already carries that fits it (its direction and item def); only when
+    none fits, a new one on the port. `ports` is (the port, the port as its
+    items read); `asked` is (item, wanted). Returns (its name, notes).
+
+    The agent trial (2026-12-13) found the fitting item skipped: a scenario's
+    item named assertion_2 (its first `assertion` was taken) made the FPGA's
+    start_tune pin carry a new `assertion_2`, beside the `assertion` its
+    interface already has."""
     port, view = ports
+    item, wanted = asked
     if wanted:
         return chosen_port_item(view, item, wanted), []
     same = [i for i in view.get("items", []) if i["name"] == item["name"]]
     if same and same[0]["direction"] == item["direction"]:
         return item["name"], []
+    fitting = fitting_port_item(model, view, item)
+    if fitting:
+        return fitting["name"], []
     return new_port_item(port, item)
+
+
+def fitting_port_item(model: Model, view: dict, item: dict) -> dict | None:
+    """The port's item an item travels as: its direction, and its item def
+    (or one it specializes); the closest item def first. None if none fits."""
+    line = item_def_line(model, item.get("type"))
+    fitting = [
+        carried
+        for carried in view.get("items", [])
+        if carried["direction"] == item["direction"] and type_of(carried) in line
+    ]
+    fitting.sort(key=lambda carried: line.index(type_of(carried)))
+    return fitting[0] if fitting else None
 
 
 def chosen_port_item(port: dict, item: dict, wanted: str) -> str:

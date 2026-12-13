@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import copy
 from dataclasses import dataclass
+from pathlib import PurePath
 
 from hdl_architect.core.action_ops import (
     action_def,
@@ -188,6 +189,84 @@ def attribute_names(model: Model, type_: str) -> list[str]:
         if entry:
             names += [a["name"] for a in entry[2].get("attributes", [])]
     return names
+
+
+# ------------------------------------------------------- an item def's attributes
+# The agent trial (2026-12-13) found no way to give an item def attributes:
+# "a DAC write carries a register address and a data value" could not be
+# said, so no item could have values. An attribute here is a whole number
+# (the values an item gives it are whole numbers: set_values).
+
+ATTRIBUTE_TYPE = "ScalarValues::Integer"
+
+
+def add_item_attribute(model: Model, item_def: str, name: str, doc=None) -> Result:
+    """`attribute address : ScalarValues::Integer;` in the design's item def.
+    Refused for the library's: make a kind of it (add_item_def specializes)."""
+    file, definition = design_item_def(model, item_def)
+    check_name(name, "attribute")
+    check_attribute_free(model, item_def, name)
+    attribute = {"name": name, "type": ATTRIBUTE_TYPE}
+    if doc:
+        attribute["doc"] = doc
+    definition.setdefault("attributes", []).append(attribute)
+    return Result({file}, [f"{item_def} now has attribute {name} (a whole number)."])
+
+
+def delete_item_attribute(model: Model, item_def: str, name: str) -> Result:
+    """Remove the attribute, and the values items of that item def give it."""
+    file, definition = design_item_def(model, item_def)
+    own = definition.get("attributes", [])
+    found = [each for each in own if each["name"] == name]
+    if not found:
+        raise OpError("not_found", f"{item_def} has no attribute {name} of its own")
+    own.remove(found[0])
+    drop_if_empty(definition, "attributes")
+    dropped = drop_values(model, item_def, name)
+    notes = [f"Removed {item_def}'s attribute {name}."]
+    if dropped:
+        notes.append(f"Dropped its value from {', '.join(dropped)}.")
+    return Result({file}, notes)
+
+
+def design_item_def(model: Model, name: str) -> tuple[str, dict]:
+    """(file, item def) of one of the design's own item defs."""
+    entry = model.item_defs.get(name)
+    if entry is None:
+        raise OpError("not_found", f"no item def {name}")
+    file, _, definition = entry
+    if "library" in PurePath(file).parts:
+        raise OpError(
+            "library",
+            f"{name} is the library's: make a kind of it in your design "
+            f"(add_item_def name=... specializes={name}) and give that the "
+            "attribute",
+        )
+    return file, definition
+
+
+def check_attribute_free(model: Model, item_def: str, name: str) -> None:
+    """Not the name of one of its attributes, inherited or of a kind of it."""
+    if name in attribute_names(model, item_def):
+        raise OpError("exists", f"{item_def} already has an attribute {name}")
+    for other in model.item_defs:
+        line = item_def_line(model, other)
+        if item_def in line[1:] and name in attribute_names(model, other):
+            raise OpError("exists", f"{other}, a kind of {item_def}, has {name}")
+
+
+def drop_values(model: Model, item_def: str, name: str) -> list[str]:
+    """Every action def's item of that item def (or a kind of it) loses its
+    value for the attribute. Returns "Action.item" for each."""
+    dropped = []
+    for action_name, (_, _, action) in model.action_defs.items():
+        for item in action.get("items", []):
+            values = item.get("values", {})
+            if name in values and item_def in item_def_line(model, item["type"]):
+                del values[name]
+                drop_if_empty(item, "values")
+                dropped.append(f"{short(action_name)}.{item['name']}")
+    return dropped
 
 
 def check_item_def(model: Model, type_: str) -> None:
@@ -448,6 +527,16 @@ BODY_OPERATIONS = {
     "delete_body_item": (
         lambda m, a: delete_body_item(m, a["action"], a["item"]),
         ["action", "item"],
+        [],
+    ),
+    "add_item_attribute": (
+        lambda m, a: add_item_attribute(m, a["def"], a["name"], a.get("doc")),
+        ["def", "name"],
+        ["doc"],
+    ),
+    "delete_item_attribute": (
+        lambda m, a: delete_item_attribute(m, a["def"], a["name"]),
+        ["def", "name"],
         [],
     ),
     "set_action_body": (
