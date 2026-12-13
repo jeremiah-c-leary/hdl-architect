@@ -1,0 +1,80 @@
+"""`ha op NAME --help` (core/op_help.py): every written help names exactly
+the operation's arguments, and its example uses them; refusals point to it.
+The agent trials (2026-12-13) guessed every argument shape."""
+
+import shlex
+
+import pytest
+
+from hdl_architect.cli import main as ha
+from hdl_architect.core import op_help, ops
+from hdl_architect.core.new_design import create_design
+
+WRITTEN = sorted(op_help.HELP)
+
+
+@pytest.mark.parametrize("name", WRITTEN)
+def test_a_written_help_names_exactly_the_operation_s_arguments(name):
+    _, required, optional = ops.operations()[name]
+    written = [argument.name for argument in op_help.HELP[name].arguments]
+    assert sorted(written) == sorted(required + optional)
+
+
+@pytest.mark.parametrize("name", WRITTEN)
+def test_a_written_example_runs_that_operation_with_its_arguments(name):
+    _, required, optional = ops.operations()[name]
+    words = shlex.split(op_help.HELP[name].example)
+    assert words[:3] == ["ha", "op", name]
+    keys = [word.partition("=")[0] for word in words[3:]]
+    assert set(keys) <= set(required + optional)
+    assert set(required) - {"sheet"} <= set(keys)
+
+
+def test_op_help_explains_one_operation(capsys):
+    assert ha(["op", "set_windows", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("usage: ha op set_windows sheet=SHEET windows=JSON\n")
+    assert '"ends": [A, B], "base": N, "size": N' in out
+    assert "Example:\n  ha op set_windows sheet=" in out
+
+
+def test_an_operation_without_written_help_still_shows_its_arguments(capsys):
+    unwritten = sorted(set(ops.operations()) - set(op_help.HELP))[0]
+    assert ha(["op", unwritten, "-h"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"usage: ha op {unwritten} ")
+    assert f"No help is written for {unwritten} yet" in out
+
+
+def test_help_for_an_unknown_operation_is_an_error(capsys):
+    assert ha(["op", "no_such_op", "--help"]) == 2
+    assert "no operation 'no_such_op'" in capsys.readouterr().err
+
+
+def test_the_list_gives_each_written_operation_s_summary(capsys):
+    assert ha(["op", "--list"]) == 0
+    out = capsys.readouterr().out
+    assert op_help.HELP["set_windows"].summary in out
+    assert "ha op NAME --help" in out
+
+
+@pytest.fixture
+def design(tmp_path):
+    create_design(tmp_path, "OhFpga")
+    return str(tmp_path / "sysml")
+
+
+def test_a_refused_argument_points_to_the_help(design, capsys):
+    argv = ["op", "set_windows", "sheet=OhFpga", 'windows=[{"part": "A"}]']
+    assert ha(argv + ["--path", design]) == 1
+    assert capsys.readouterr().err.rstrip().endswith("(ha op set_windows --help)")
+
+
+def test_a_misshapen_argument_is_refused_not_a_traceback(design, capsys):
+    """signals must be a list; a number reached the operation's code and
+    ended in a Python traceback (TypeError)."""
+    argv = ["op", "add_interface", "top=OhFpga", "family=F", "driver=D"]
+    assert ha(argv + ["mirror=M", "signals=5", "--path", design]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("refused (bad_request): add_interface: an argument")
+    assert "(ha op add_interface --help)" in err
