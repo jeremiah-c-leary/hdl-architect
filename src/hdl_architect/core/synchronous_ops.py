@@ -309,7 +309,22 @@ def assign_only_clock(model: Model, pkg: dict, owner: dict, usage: dict) -> None
         return
     if not has_metadata_def(model, SYNCHRONOUS_TO):
         return
-    apply_clock(model, pkg, usage, ident(clocks[0]))
+    clock = ident(clocks[0])
+    apply_clock(model, pkg, usage, clock)
+    tell_clock_chosen(owner["name"], ident(usage), clock)
+
+
+def tell_clock_chosen(def_name: str, port: str, clock: str) -> None:
+    """The command's output says the clock was chosen for it, and how to
+    choose another (the user, 2026-12-13: "The agent shouldn't be surprised")."""
+    from hdl_architect.core.changes import note_automatic
+
+    note_automatic(
+        f"{def_name}.{port}@{SYNCHRONOUS_TO}",
+        f"{clock} is {def_name}'s only clock",
+        f"ha op set_synchronous_to def={def_name} port={port} clock=null "
+        "(asynchronous), or clock=<another clock port>",
+    )
 
 
 def has_metadata_def(model: Model, name: str) -> bool:

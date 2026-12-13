@@ -78,12 +78,21 @@ def _op_parser(prog: str, description: str):
     )
     ap.add_argument("--path", action="append", dest="paths", metavar="DIR")
     ap.add_argument("--config", help="settings file (default: ha.toml here or above)")
+    ap.add_argument(
+        "--json",
+        action="store_true",
+        help="print what changed as JSON (the same entries as the [ADDED] ... lines)",
+    )
     return ap
 
 
 def _run_op(a, call) -> int:
-    """Load the model, run `call(model, args, cfg)`, write what changed."""
-    from hdl_architect.core import config, ops
+    """Load the model, run `call(model, args, cfg)`, write what changed, and
+    say what changed: one classified line per change (core/changes.py), or
+    the same as JSON with --json."""
+    import copy
+
+    from hdl_architect.core import changes, config, ops
     from hdl_architect.core.files import read_model_files, write_model_file
     from hdl_architect.core.model import ModelError
 
@@ -98,17 +107,42 @@ def _run_op(a, call) -> int:
         print("error: need --path (or [model] paths in ha.toml)", file=sys.stderr)
         return 2
     docs = read_model_files(paths)
+    before = copy.deepcopy(docs)
     try:
-        result = call(ops.Model(docs), a, model_cfg)
+        with changes.recording() as automatic:
+            result = call(ops.Model(docs), a, model_cfg)
     except ops.OpError as e:
-        print(f"refused ({e.code}): {e.message}", file=sys.stderr)
-        return 1
+        return _refused(a, e)
     for f in result.changed:
         write_model_file(f, docs[f])
-    print(f"wrote {', '.join(result.changed) or 'nothing'}")
-    for n in result.notes:
-        print(n)
+    made = changes.report(before, docs, (result.notes, automatic))
+    _say_what_changed(a, made, result.changed)
     return 0
+
+
+def _refused(a, error) -> int:
+    """Nothing changed: why, on stderr (or as JSON on stdout with --json)."""
+    import json
+
+    if getattr(a, "json", False):
+        refused = {"code": error.code, "message": error.message}
+        print(json.dumps({"refused": refused}, indent=2))
+    else:
+        print(f"refused ({error.code}): {error.message}", file=sys.stderr)
+    return 1
+
+
+def _say_what_changed(a, made, wrote: list) -> None:
+    import json
+
+    from hdl_architect.core import changes
+
+    if getattr(a, "json", False):
+        print(json.dumps(changes.as_json(made, wrote), indent=2, ensure_ascii=False))
+        return
+    for line in changes.as_lines(made):
+        print(line)
+    print(f"wrote {', '.join(wrote) or 'nothing'}")
 
 
 def _def_port(ap, text: str) -> tuple[str, str]:
