@@ -1,10 +1,8 @@
-// Building a performed action (actionwalk.js) and the table that edits it
-// (actionstable.js, actionhops.js). The walk: click the sheet port the
-// request comes in by, then each part it reaches, picking what it does. The
-// table: a row per action; between the rows the hops, each the item that goes
-// from one action to the next over a wire, chosen once. The data is the
-// frozen Wi-Fi fixture, then the user's first three rows of their
-// ReadTemperature (2026-11-26), walked in.
+// Building a performed action by walking the sheet (actionwalk.js): click
+// the sheet port the request comes in by, then each part it reaches, picking
+// what it does. The data is the frozen Wi-Fi fixture, then the user's first
+// three rows of their ReadTemperature (2026-11-26), walked in. (The Steps
+// table that edited it was removed, the user, 2026-12-12.)
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -38,38 +36,6 @@ const texts = (selector) =>
     page,
     `[...document.querySelectorAll(${JSON.stringify(selector)})].map((n) => n.textContent.trim())`,
   );
-
-/** The steps of the table, by name, in order. */
-const stepNames = () =>
-  E(
-    page,
-    "[...document.querySelectorAll('#actionsTable tr.at-line[data-step]')].map((row) => row.dataset.step)",
-  );
-
-/** Choose `value` in the table's picker `role` ("hop0|item", "draft1|perform", ...). */
-async function choose(role, value) {
-  await E(
-    page,
-    `(() => {
-      const select = document.querySelector('select[data-role=${JSON.stringify(role)}]');
-      select.value = ${JSON.stringify(value)};
-      select.dispatchEvent(new Event("change"));
-    })()`,
-  );
-}
-
-/** Fill in the open "New item…" form and press OK. */
-async function newItem(name, itemDef) {
-  await E(
-    page,
-    `(() => {
-      const [nameField, itemDefField] = document.querySelectorAll(".at-new-item input");
-      nameField.value = ${JSON.stringify(name)};
-      itemDefField.value = ${JSON.stringify(itemDef)};
-      document.querySelector(".at-new-item button").click();
-    })()`,
-  );
-}
 
 /** Click a port on the sheet: a part's ("ethernet", "Interrupt"), or the sheet's own (null, "eth_rgmii"). */
 async function clickPort(part, port) {
@@ -107,31 +73,6 @@ function actionDefsIn(sysmlPackage) {
 function isModelFile(file) {
   return file.endsWith(".json") && !file.endsWith(".layout.json");
 }
-
-test("the Actions tab lists today's actions, and the hops between them", async () => {
-  await E(page, "openActions('readTemperature')");
-  assert.equal(
-    await E(
-      page,
-      "getComputedStyle(document.getElementById('seqSvg')).display",
-    ),
-    "none",
-    "the diagram is hidden on the Actions tab",
-  );
-  assert.deepEqual(await stepNames(), [
-    "receiveFrame",
-    "decodeCommand",
-    "readSensor",
-    "buildResponse",
-    "sendFrame",
-  ]);
-  const hops = await texts("#actionsTable .at-hop-ends");
-  assert.equal(hops[0], "eth_rgmii (sheet) ──▶ 1 ethernet.eth_rgmii");
-  assert.equal(hops[1], "1 ethernet.cmd ──▶ 2 processing.Control");
-  assert.equal(hops.at(-1), "5 ethernet.eth_rgmii ──▶ eth_rgmii (sheet)");
-  const missing = await texts("#actionsTable .at-hop .at-missing");
-  assert.equal(missing.length, 4, "four hops with no wire");
-});
 
 /** The user's first three action defs, made with hops (so they know their ports), then no actions. */
 async function threeActionDefs() {
@@ -299,114 +240,10 @@ test("undo takes back the last pick; the walk is back a part", async () => {
     "2 readFrame",
   ]);
   assert.ok((await badges()).some((text) => text.endsWith("▶ next")));
-  await E(page, "showTab('actions')");
-});
-
-test("another item def on a saved hop replaces it at both ends, after asking", async () => {
-  await E(page, "window.confirm = () => true");
-  await choose("receiveFrame.int>readFrame.int|item", "(new item)");
-  await newItem("irq", "Irq");
-  await settled();
-  const items = (name) =>
-    actionDef(name).parameters.map((item) => `${item.name} : ${item.type}`);
-  assert.ok(items("ReceiveFrame").includes("irq : Irq"));
-  assert.ok(!items("ReceiveFrame").includes("int : Int"));
-  assert.ok(items("ReadFrame").includes("irq : Irq"));
-  assert.ok(!items("ReadFrame").includes("int : Int"));
-});
-
-test("right-click a port offers to remove its items nothing uses", async () => {
-  // The old int : Int is still on the Interrupt port, unused since the replace.
-  await E(
-    page,
-    `[...document.querySelectorAll("#actionsTable .at-port")]
-      .find((tag) => tag.textContent === "Interrupt")
-      .dispatchEvent(new MouseEvent("contextmenu", { bubbles: true }))`,
-  );
-  const entries = await texts("#menu .mi");
-  const remove = "Remove unused int : Int from port Interrupt";
-  assert.ok(entries.includes(remove), entries.join(" | "));
-  await E(
-    page,
-    `[...document.querySelectorAll("#menu .mi")].find((entry) => entry.textContent === ${JSON.stringify(remove)}).click()`,
-  );
-  await settled();
-  const subsystems = readModel(
-    server.dir,
-    "wifi_packet_router_subsystems.json",
-  );
-  const ethernet = subsystems.package.partDefs.find(
-    (def) => def.name === "Ethernet",
-  );
-  const interrupt = ethernet.ports.find((port) => port.name === "Interrupt");
-  assert.deepEqual(
-    interrupt.items.map((item) => item.name),
-    ["irq"],
-  );
-});
-
-test("+ Action follows the walk: the next part filled in, its actions, linked to the step before", async () => {
-  const before = await stepNames();
-  await E(page, "document.getElementById('atAddAction').click()");
-  const hintText = (await texts("#actionsTable .at-draft .at-muted")).at(-1);
-  const next = /^Next: (\w+), in by/.exec(hintText);
-  assert.ok(next, hintText);
-  assert.deepEqual(
-    await E(
-      page,
-      "[...document.querySelector('[data-role=\"draft0|part\"]').options].map((o) => o.value)",
-    ),
-    [next[1]],
-    "the part the walk leads to, the only choice",
-  );
-  await choose("draft0|perform", "0");
-  await settled();
-  const after = await stepNames();
-  assert.equal(after.length, before.length + 1);
-  const into = `──▶ ${after.length} ${next[1]}.`;
-  assert.ok(
-    (await texts("#actionsTable .at-hop-ends")).some((hop) =>
-      hop.includes(into),
-    ),
-    "linked to the step before",
-  );
-});
-
-test("ReadTemperature's own items nothing uses can be removed", async () => {
-  const own = await texts("#actionsTable .at-own-item");
-  assert.ok(own.some((text) => text.startsWith("gets cmdFrame : EthFrame")));
-  await E(
-    page,
-    `[...document.querySelectorAll("#actionsTable .at-own-item")]
-      .find((tag) => tag.textContent.startsWith("gets cmdFrame")).querySelector("button").click()`,
-  );
-  await settled();
-  const left = await texts("#actionsTable .at-own-item");
-  assert.ok(!left.some((text) => text.startsWith("gets cmdFrame")));
-});
-
-test("✕ deletes an action", async () => {
-  await E(page, "window.confirm = () => true");
-  await E(
-    page,
-    `[...document.querySelectorAll("#actionsTable .at-number button")]
-      .filter((b) => b.textContent === "✕")[2].click()`,
-  );
-  await settled();
-  assert.deepEqual(await stepNames(), ["receiveFrame", "readFrame"]);
-});
-
-test("the Sequence tab shows the same actions", async () => {
-  await E(page, "showTab('sequence')");
-  assert.deepEqual(await texts("#seqSvg .seq-step-name"), [
-    "1 receiveFrame",
-    "2 readFrame",
-  ]);
-  await E(page, "showTab('actions')");
 });
 
 test("the view docks under the sheet, which stays in sight", async () => {
-  await E(page, "openActions('readTemperature')");
+  await E(page, "openSequence('readTemperature')");
   const boxes = await E(
     page,
     `(() => {
@@ -481,7 +318,7 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
   await settled();
   for (const [direction, itemDef] of [
     ["in", "Axi4LiteRead"],
-    ["out", "Irq"],
+    ["out", "Int"],
   ]) {
     await E(
       page,
@@ -491,7 +328,7 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
     // only what ethernet's ports carry that way, each with its ports
     assert.ok(
       (await itemDefChoices()).includes(
-        direction === "in" ? "Axi4LiteRead  (cmd)" : "Irq  (Interrupt)",
+        direction === "in" ? "Axi4LiteRead  (cmd)" : "Int  (Interrupt)",
       ),
     );
     await page.selectOption('[data-role="GetTemp|newItemDef"]', itemDef);
@@ -519,7 +356,7 @@ test("Define actions of … opens the part's Action defs; what is defined and pe
   );
   assert.deepEqual(actionDef("GetTemp").parameters, [
     { name: "axi4LiteRead", direction: "in", type: "Axi4LiteRead" },
-    { name: "irq", direction: "out", type: "Irq" },
+    { name: "int", direction: "out", type: "Int" },
   ]);
   // Perform actions: + Perform action (getTemp suggested); each item's only
   // fitting port is set with it.

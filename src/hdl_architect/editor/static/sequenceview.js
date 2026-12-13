@@ -8,13 +8,12 @@
 // its steps becomes its sub-steps (1 becomes 1.1, 1.2). An item that entered
 // the part now goes on to the sub-step that takes it. ▼ folds it back.
 //
-// The Steps tab shows the same action as a table to edit (actionstable.js).
-// The actions banner (actionsbanner.js) opens and closes the dock and picks
-// its tab; the action stays open in the banner while the dock is closed.
+// The actions banner (actionsbanner.js) opens and closes the dock; the
+// action stays open in the banner while the dock is closed.
 import * as actions from "./actions.js";
-import * as actionsTable from "./actionstable.js";
 import * as footprint from "./footprint.js";
 import * as model from "./model.js";
+import * as scenarioSeq from "./scenarioseq.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
@@ -22,11 +21,6 @@ import * as svg from "./svg.js";
 let shownAction = null;
 /** Expanded lifelines, by lane key: "ethernet", "ethernet.mac". */
 const expandedLanes = new Set();
-/** The tab shown: the sequence diagram or the steps table. */
-export const SEQUENCE_TAB = "sequence";
-export const ACTIONS_TAB = "actions";
-let shownTab = SEQUENCE_TAB;
-
 /** The boundary: the sheet's own ports, the leftmost lifeline. */
 const BOUNDARY = "(boundary)";
 
@@ -45,17 +39,12 @@ const SIZE = {
 // ------------------------------------------------------------------ open and close
 
 export function openSequence(actionName) {
-  openDock(actionName, SEQUENCE_TAB);
-}
-
-/** The same view, on the Actions tab: the table to edit the action. */
-export function openActions(actionName) {
-  openDock(actionName, ACTIONS_TAB);
+  openDock(actionName);
 }
 
 /** Who wants to know when the dock opens (the walk, for its hint). */
 const dockListeners = [];
-/** Who wants to know when the dock opens, closes or changes tab (the banner). */
+/** Who wants to know when the dock opens or closes (the banner). */
 const changeListeners = [];
 
 export function onDockOpen(listener) {
@@ -70,14 +59,15 @@ function tellChange() {
   for (const listener of changeListeners) listener();
 }
 
-/** Open the dock on a tab; the action's footprint lights the sheet above. */
-function openDock(actionName, tab) {
+/** Open the dock; the action's footprint lights the sheet above. */
+function openDock(actionName) {
   const another = actionName !== shownAction;
   shownAction = actionName;
   state.editor.mode = "scenarios";
   svg.$("sequenceView").hidden = false;
   if (another || !isFootprintOn()) footprint.showFootprint(actionName);
-  showTab(tab);
+  drawSequence();
+  tellChange();
   for (const listener of dockListeners) listener();
 }
 
@@ -96,43 +86,43 @@ export function openedAction() {
   return shownAction;
 }
 
-/** The tab the dock shows (or showed last). */
-export function shownDockTab() {
-  return shownTab;
-}
-
 export function isDockOpen() {
   return isOpen();
-}
-
-export function showTab(tab) {
-  shownTab = tab;
-  const onActions = tab === ACTIONS_TAB;
-  svg.$("seqSvg").classList.toggle("seq-hidden", onActions); // no `hidden` on SVG
-  svg.$("actionsTable").hidden = !onActions;
-  svg.$("seqExpandAll").hidden = onActions;
-  svg.$("seqCollapseAll").hidden = onActions;
-  drawShownTab();
-  tellChange();
-}
-
-function drawShownTab() {
-  if (shownTab === ACTIONS_TAB) {
-    actionsTable.renderActionsTable(shownAction);
-    return;
-  }
-  drawSequence();
 }
 
 /** Close the dock; the action stays open in the banner, its footprint as it was. */
 export function closeSequence() {
   svg.$("sequenceView").hidden = true;
+  narrowDock();
   tellChange();
+}
+
+/** Draw the sequence again (the walk's start moved). */
+export function redraw() {
+  if (isOpen()) drawSequence();
+}
+
+/**
+ * The dock over the whole work area, the block diagram hidden (the user,
+ * 2026-12-12: the window expands once the start is picked on the block
+ * diagram); ⤢ toggles it.
+ */
+export function widenDock() {
+  svg.$("sequenceView").classList.add("seq-wide");
+}
+
+export function narrowDock() {
+  svg.$("sequenceView").classList.remove("seq-wide");
+}
+
+export function toggleWideDock() {
+  svg.$("sequenceView").classList.toggle("seq-wide");
 }
 
 /** No action open: the dock closes and the footprint goes. */
 export function closeAction() {
   svg.$("sequenceView").hidden = true;
+  narrowDock();
   if (isFootprintOn()) footprint.hideFootprint();
   shownAction = null;
   tellChange();
@@ -148,18 +138,18 @@ export function expandAll() {
   if (!action) return;
   for (const lane of expandableLanes(action.steps, null))
     expandedLanes.add(lane);
-  showTab(SEQUENCE_TAB);
+  drawSequence();
 }
 
 export function collapseAll() {
   expandedLanes.clear();
-  showTab(SEQUENCE_TAB);
+  drawSequence();
 }
 
 export function toggleLane(lane) {
   if (expandedLanes.has(lane)) expandedLanes.delete(lane);
   else expandedLanes.add(lane);
-  showTab(SEQUENCE_TAB);
+  drawSequence();
 }
 
 /** The footprint of the open action on the sheet, on or off; the dock stays as it is. */
@@ -172,16 +162,27 @@ export function toggleFootprint() {
 
 svg.$("seqExpandAll").onclick = expandAll;
 svg.$("seqCollapseAll").onclick = collapseAll;
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && isOpen()) closeSequence();
-});
+svg.$("seqWiden").onclick = toggleWideDock;
+scenarioSeq.onFrameChange(redraw);
+// Escape closes the dock, unless a menu is open: then it closes only the
+// menu (the user, 2026-12-12, dismissed a walk's menu with Escape, which
+// ended the walk; the next sheet port click started a wire). Seen before
+// the page's own Escape hides the menu.
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key !== "Escape" || !isOpen()) return;
+    if (svg.$("menu").hidden) closeSequence();
+  },
+  { capture: true },
+);
 actions.onActions(() => {
   if (!shownAction) return;
   if (!actions.sheetAction(shownAction)) {
     closeAction(); // another sheet opened: it does not perform this action
     return;
   }
-  if (isOpen()) drawShownTab();
+  if (isOpen()) drawSequence();
 });
 
 // ------------------------------------------------------------------ the scene
@@ -195,7 +196,8 @@ export function sceneOf(action) {
   const laneDefs = new Map(); // an expanded lifeline's part def
   const steps = shownSteps(action.steps, null, laneDefs);
   const byKey = new Map(steps.map((placed) => [placed.key, placed]));
-  const scene = { steps, byKey, laneDefs };
+  // A scenario tree (0.17) gives its flows in the order they happen.
+  const scene = { steps, byKey, laneDefs, inFlowOrder: Boolean(action.tree) };
   scene.lanes = [BOUNDARY, ...laneOrder(steps)];
   scene.groups = bracketsOf(scene.lanes);
   scene.messages = messagesOf(scene, {
@@ -414,6 +416,7 @@ export function wiredState(message) {
 
 /** The rows down the page: items into a step, the step, items out to the edge. */
 function rowsOf(scene) {
+  if (scene.inFlowOrder) return rowsInFlowOrder(scene);
   const rows = [];
   for (const placed of scene.steps) {
     const into = scene.messages.filter(
@@ -429,6 +432,28 @@ function rowsOf(scene) {
   return rows;
 }
 
+/**
+ * The rows of a scenario tree: its items in the order they pass, each
+ * step's box where it starts (the user, 2026-12-12: a step continued twice
+ * had its three triggers drawn above it, "not in the correct order").
+ */
+function rowsInFlowOrder(scene) {
+  const rows = [];
+  const started = new Set();
+  const start = (key) => {
+    if (!scene.byKey.has(key) || started.has(key)) return;
+    started.add(key);
+    rows.push({ placed: scene.byKey.get(key) });
+  };
+  for (const message of scene.messages) {
+    start(message.source); // a step that starts by sending
+    rows.push({ message });
+    start(message.target);
+  }
+  for (const placed of scene.steps) start(placed.key); // one that passes nothing
+  return rows;
+}
+
 // ------------------------------------------------------------------ drawing
 
 function drawSequence() {
@@ -436,11 +461,15 @@ function drawSequence() {
   drawing.innerHTML = "";
   const action = actions.sheetAction(shownAction);
   if (!action) return;
+  if (scenarioSeq.isAuthored(action)) {
+    scenarioSeq.drawAuthored(drawing, action); // built in the diagram (scenarioseq.js)
+    return;
+  }
   const scene = sceneOf(action);
   const layout = layoutOf(scene);
   drawing.setAttribute("width", layout.width);
   drawing.setAttribute("height", layout.height);
-  drawArrowHeads(drawing);
+  scenarioSeq.drawArrowHeads(drawing);
   const canvas = { drawing, scene, layout };
   drawBrackets(canvas);
   scene.lanes.forEach((lane, index) => drawLifeline(canvas, lane, index));
@@ -470,21 +499,6 @@ function rowHeight(row) {
 
 function laneX(index) {
   return SIZE.LEFT + index * SIZE.LANE_W + SIZE.LANE_W / 2;
-}
-
-/** Arrow heads for the items: one for a wired item, one for a missing wire. */
-function drawArrowHeads(drawing) {
-  const defs = svg.el("defs", {}, drawing);
-  for (const name of ["seq-head", "seq-head-missing"]) {
-    const marker = svg.el(
-      "marker",
-      { id: name, viewBox: "0 0 10 10", refX: 10, refY: 5, markerWidth: 7 },
-      defs,
-    );
-    marker.setAttribute("markerHeight", 7);
-    marker.setAttribute("orient", "auto");
-    svg.el("path", { d: "M0,0 L10,5 L0,10 z", class: name }, marker);
-  }
 }
 
 // ------------------------------------------------------------------ lifelines

@@ -20,6 +20,12 @@ export const KIND_COLORS = {
 };
 /** Sent on window when model files on disk change (an operation, or a save). */
 export const MODEL_SAVED_EVENT = "ha2:model-saved";
+/**
+ * Who forgets what is not in the history on undo and redo (the walk's
+ * start; store.js tells them). Kept here, not in store.js: a module that
+ * store.js imports registers while store.js itself is still loading.
+ */
+export const undoListeners = [];
 export const CONTAINER_KINDS = new Set([
   "SystemPart",
   "FpgaPart",

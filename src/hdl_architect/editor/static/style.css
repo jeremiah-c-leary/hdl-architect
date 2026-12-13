@@ -742,6 +742,89 @@ svg text {
 #sequenceView[hidden] {
   display: none;
 }
+#sequenceView.seq-wide {
+  height: 100%;
+}
+/* a scenario built in the sequence diagram (scenarioseq.js) */
+#seqSvg .seq-guide {
+  text-anchor: start;
+  font-size: 12px;
+  fill: var(--muted);
+}
+.seq-lane-in .seq-lane-box,
+.seq-lane-out .seq-lane-box {
+  stroke-dasharray: 3 3;
+}
+.seq-divider-line {
+  stroke: var(--muted);
+  stroke-width: 3;
+  stroke-dasharray: 1 3;
+}
+#seqSvg .seq-divider-text {
+  text-anchor: start;
+  font-style: italic;
+  fill: var(--muted);
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 6px;
+}
+.seq-open {
+  fill: var(--panel);
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-dasharray: 2 2;
+  cursor: pointer;
+}
+.seq-open:hover,
+.seq-open:focus {
+  fill: color-mix(in srgb, var(--accent) 25%, transparent);
+  outline: none;
+}
+/* frames: parts inside parts (scenarioframes.js) */
+.seq-frame-box {
+  fill: color-mix(in srgb, var(--muted) 6%, transparent);
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+#seqSvg .seq-frame-title {
+  text-anchor: start;
+  font-weight: 600;
+  cursor: pointer;
+}
+#seqSvg .seq-frame-title:focus {
+  outline: none;
+  fill: var(--accent);
+}
+#seqSvg .seq-lane-closed {
+  cursor: pointer;
+}
+#seqSvg .seq-lane-closed:focus {
+  outline: none;
+}
+#seqSvg .seq-lane-closed:focus .seq-lane-box {
+  stroke-width: 2.5;
+}
+.seq-crossing {
+  fill: var(--muted);
+}
+#seqSvg .seq-crossing-port {
+  font-size: 9px;
+  fill: var(--muted);
+}
+#seqSvg .seq-crossing-right {
+  text-anchor: start;
+}
+#seqSvg .seq-crossing-left {
+  text-anchor: end;
+}
+/* a step box takes the focus: its menu opens by the menu key (stepremoval.js) */
+#seqSvg .seq-step:focus {
+  outline: none;
+}
+#seqSvg .seq-step:focus .seq-step-box {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
 #seqSvg text {
   font-size: 11px;
   text-anchor: middle;
@@ -817,14 +900,8 @@ svg text {
   color: #ffffff;
   border-color: var(--accent);
 }
-/* the Steps tab of the dock (actionstable.js) */
-#actionsTable {
-  padding: 10px 12px;
-}
-#actionsTable[hidden],
-#seqSvg.seq-hidden {
-  display: none;
-}
+/* a plain table (the memory map's windows) and its buttons and ⚠ notes
+   (dom.js), first made for the Steps tab */
 .at-table select {
   max-width: 11em;
 }
@@ -844,35 +921,6 @@ svg text {
   background: var(--gutter);
   font-weight: 600;
 }
-.at-name {
-  font-weight: 600;
-}
-/* a hop: the item from one action to the next (actionhops.js) */
-.at-table .at-hop td {
-  border-left: none;
-  border-right: none;
-  background: var(--panel);
-  padding: 2px 6px;
-}
-.at-hop-mark {
-  color: var(--muted);
-  text-align: right;
-}
-.at-hop-body > * {
-  margin-right: 8px;
-  vertical-align: middle;
-}
-.at-hop-ends {
-  font-family: ui-monospace, monospace;
-  font-size: 11px;
-}
-.at-pending {
-  font-style: italic;
-  color: var(--muted);
-}
-.at-muted {
-  color: var(--muted);
-}
 .at-missing {
   color: var(--err);
 }
@@ -880,30 +928,6 @@ svg text {
   font-size: 10px;
   padding: 0 4px;
   margin-left: 3px;
-}
-.at-new-item input {
-  width: 9em;
-  margin-right: 3px;
-}
-.at-add {
-  margin-top: 10px;
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-#addPerform {
-  margin-top: 4px;
-  font-size: 11px;
-}
-.at-draft td {
-  background: var(--gutter);
-}
-.at-own {
-  margin-top: 10px;
-  font-size: 12px;
-}
-.at-own-item {
-  margin-right: 12px;
 }
 /* the memory map view (memorymap.js) and its dialogs (addressdialogs.js) */
 #memoryMapView {
@@ -2058,4 +2082,19 @@ textarea.grow {
 }
 .ps-buttons {
   white-space: nowrap;
+}
+
+/* Moving a lifeline in the sequence (lanemove.js). */
+#seqSvg .seq-lane-part:not(.seq-lane-closed) {
+  cursor: grab;
+}
+#seqSvg .seq-lane-part:focus {
+  outline: none;
+}
+#seqSvg .seq-lane-part:focus .seq-lane-box {
+  stroke-width: 2.5;
+}
+#seqSvg .seq-moving {
+  cursor: grabbing;
+  opacity: 0.6;
 }

@@ -36,7 +36,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-from hdl_architect.core.model import _JsonModel
+from hdl_architect.core import part_paths
+from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.core.port_items import loader_port_defs, port_items
 from hdl_architect.core.resources import ROLL_UP_KINDS, part_generals
 
@@ -116,6 +117,7 @@ class PerformedAction:
     items: list[ItemPort]
     steps: list[Step]
     flows: list[ItemFlow] = field(default_factory=list)  # between its steps
+    tree: dict | None = None  # a scenario's paths and branches (scenario_tree.py)
 
 
 @dataclass
@@ -151,9 +153,16 @@ class ActionWalk:
         items = self.items_of(owner, perform["name"], action)
         steps = self.steps_of(owner, perform["name"], action)
         flows = self.flows_of(owner, perform["name"], action, steps)
-        return PerformedAction(
+        made = PerformedAction(
             owner["name"], perform["name"], action["name"], items, steps, flows
         )
+        if is_ordered(action):
+            from hdl_architect.core.scenario_tree import ScenarioTree
+
+            tree = ScenarioTree(self, owner, action, steps)
+            made.tree = tree.build()
+            made.flows += tree.flows
+        return made
 
     def action_def(self, name: str, context: dict) -> dict:
         """The action def a reference means, read where it is written (a part
@@ -240,10 +249,19 @@ class ActionWalk:
             for step in action.get("actions", [])
         ]
 
+    def def_of(self, reference: str, context: dict) -> dict | None:
+        """A part's def, for core.part_paths: read where it is written."""
+        try:
+            return self.model.resolve(reference, "partDefs", context).definition
+        except ModelError:
+            return None
+
     def step(self, owner: dict, perform_name: str, step: dict, action: dict) -> Step:
         where = f"{owner['name']}: {perform_name}.{step['name']}"
         step_ref = f"{perform_name}.{step['name']}"
-        part = allocated_part(owner, step_ref)
+        target = allocation_target(owner, step_ref)
+        path = target[0] if target else None
+        part = part_paths.part_at(owner, path, self.def_of) if path else None
         if part is None:
             self.problem(f"{where} is not allocated to a part")
             return Step(step["name"], step.get("type", ""), None, None, NOT_ALLOCATED)
@@ -257,11 +275,11 @@ class ActionWalk:
             return Step(
                 step["name"],
                 step.get("type", ""),
-                part["name"],
+                path,
                 part_def_name,
                 NOT_PERFORMED,
             )
-        return self.performed_step(step, part, performance)
+        return self.performed_step(step, (path, part), performance)
 
     def performance_of(
         self, part_type: str, step: AllocatedStep, action: dict
@@ -278,12 +296,12 @@ class ActionWalk:
 
         return perform_for_step(definition, step, same)
 
-    def performed_step(self, step: dict, part: dict, perform: dict) -> Step:
+    def performed_step(self, step: dict, placed: tuple, perform: dict) -> Step:
+        """`placed` is (the part's path from the sheet, the part usage)."""
+        path, part = placed
         part_def, _ = self.model.get(part["type"], "partDefs", part["type"])
         action = self.action_def(perform["type"], part_def)
-        made = Step(
-            step["name"], action["name"], part["name"], part_def["name"], PERFORMED
-        )
+        made = Step(step["name"], action["name"], path, part_def["name"], PERFORMED)
         made.performed_as = perform["name"]
         made.items = self.items_of(part_def, perform["name"], action)
         if action.get("actions"):
@@ -310,74 +328,10 @@ class ActionWalk:
         flows = [
             self.step_flow(owner, flow, by_name) for flow in action.get("flows", [])
         ]
-        if is_ordered(action):
-            flows += self.found_flows(owner, action, by_name)
         for binding in action.get("bindings", []):
             flows.append(
                 self.edge_flow(owner, (perform_name, action), binding, by_name)
             )
-        return flows
-
-    def found_flows(self, owner: dict, action: dict, by_name: dict) -> list[ItemFlow]:
-        """The flows the order and the wires give (0.17): from each step to
-        the next, and between a step and the sheet's own ports."""
-        order = [
-            by_name[s["action"]] for s in action["steps"] if s["action"] in by_name
-        ]
-        flows = []
-        for index, step in enumerate(order):
-            if index == 0:
-                flows += self.from_sheet(owner, step)
-            if index + 1 < len(order):
-                flows += self.hand_off(owner, step, order[index + 1])
-            flows += self.to_sheet(owner, step)
-        return flows
-
-    def hand_off(self, owner: dict, first: Step, then: Step) -> list[ItemFlow]:
-        """What `first` sends that `then` accepts, over a wire between them."""
-        found = [
-            wired_flow((first, out), (then, inn))
-            for out in step_items(first, "out")
-            for inn in step_items(then, "in")
-            if has_wire(owner, (first.part, out.port), (then.part, inn.port))
-            and self.fits(out, inn)
-        ]
-        if not found and first.part and then.part:
-            self.problem(handoff_text(owner, first, then))
-        return found
-
-    def fits(self, out: ItemPort, inn: ItemPort) -> bool:
-        """The item sent is the one accepted, or a kind of it (either way)."""
-        return unqualified(inn.item_type) in self.item_line(out.item_type) or (
-            unqualified(out.item_type) in self.item_line(inn.item_type)
-        )
-
-    def from_sheet(self, owner: dict, step: Step) -> list[ItemFlow]:
-        """The first step's accepts that come in by a wire from the sheet's port."""
-        flows = []
-        for inn in step_items(step, "in"):
-            sheet_port = sheet_port_at(owner, (step.part, inn.port))
-            if sheet_port:
-                made = ItemFlow(None, sheet_port, step.name, inn.item, inn.item_type)
-                made.source_end, made.target_end = (None, sheet_port), (
-                    step.part,
-                    inn.port,
-                )
-                made.wired = made.found = True
-                flows.append(made)
-        return flows
-
-    def to_sheet(self, owner: dict, step: Step) -> list[ItemFlow]:
-        """A step's sends that leave by a wire to the sheet's own port."""
-        flows = []
-        for out in step_items(step, "out"):
-            sheet_port = sheet_port_at(owner, (step.part, out.port))
-            if sheet_port:
-                made = ItemFlow(step.name, out.item, None, sheet_port, out.item_type)
-                made.source_end = (step.part, out.port)
-                made.target_end = (None, sheet_port)
-                made.wired = made.found = True
-                flows.append(made)
         return flows
 
     def step_flow(self, owner: dict, flow: dict, by_name: dict) -> ItemFlow:
@@ -441,14 +395,20 @@ class ActionWalk:
 
 
 def has_body(action: dict) -> bool:
-    """Whether an action def says its ports in steps of its own (0.16)."""
+    """Whether an action def says its ports in steps of its own (0.16); a
+    composed one's accepts are its scenario's (0.17)."""
+    if action.get("actions"):
+        return False
     return bool(body_steps_of(action.get("steps", [])))
 
 
 def is_ordered(action: dict) -> bool:
-    """Whether a composed action def gives its order as steps (0.17)."""
+    """Whether a composed action def gives its order as steps (0.17): its
+    actions, each after the one it follows, and the sheet's accepts."""
     steps = action.get("steps", [])
-    return bool(steps) and all("action" in step for step in steps)
+    return bool(action.get("actions") and steps) and all(
+        "action" in step or "accept" in step for step in steps
+    )
 
 
 def body_steps_of(steps: list) -> list[dict]:
@@ -475,15 +435,6 @@ def ident_of(port: dict) -> str:
 
 def step_items(step: Step, direction: str) -> list[ItemPort]:
     return [i for i in step.items if i.direction == direction and i.port]
-
-
-def wired_flow(source: tuple, target: tuple) -> ItemFlow:
-    """A flow found between two steps' items, over a wire."""
-    (first, out), (then, inn) = source, target
-    made = ItemFlow(first.name, out.item, then.name, inn.item, out.item_type)
-    made.source_end, made.target_end = (first.part, out.port), (then.part, inn.port)
-    made.wired = made.found = True
-    return made
 
 
 def sheet_port_at(owner: dict, end: tuple) -> str | None:
@@ -612,9 +563,18 @@ def allocation_target(owner: dict, step_ref: str) -> tuple[str, str | None] | No
     part.perform;`, or (part, None) for `allocate step_ref to part;`."""
     for allocation in owner.get("allocations", []):
         if allocation["from"] == step_ref:
-            part, _, perform = allocation["to"].partition(".")
-            return part, perform or None
+            return split_target(allocation["to"])
     return None
+
+
+def split_target(target: str) -> tuple[str, str | None]:
+    """`part.perform` → (part, perform); a part path names the part from the
+    sheet down (`A.B.DAC_SPI.sendSpiWrite`, 2026-12-13), its last name the
+    perform usage. A bare `part` (no perform) is one name."""
+    *path, last = target.split(".")
+    if not path:
+        return last, None
+    return ".".join(path), last
 
 
 def allocated_part(owner: dict, step_ref: str) -> dict | None:
@@ -734,6 +694,7 @@ def performed_as_dict(action: PerformedAction) -> dict:
         "items": [item_as_dict(item) for item in action.items],
         "steps": [step_as_dict(step) for step in action.steps],
         "flows": [flow_as_dict(flow) for flow in action.flows],
+        "tree": action.tree,
     }
 
 

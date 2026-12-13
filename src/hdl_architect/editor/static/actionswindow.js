@@ -398,7 +398,7 @@ function openRow(row) {
     return;
   }
   closeActionsWindow();
-  sequenceView.openActions(row.entry.perform);
+  sequenceView.openSequence(row.entry.perform);
 }
 
 /** Enter, + Group: a new group after the selected one, or first in the selected action's group. */

@@ -1,0 +1,341 @@
+{
+  "schemaVersion": "0.17",
+  "package": {
+    "name": "DacSys",
+    "doc": "Tracing back (2026-12-13): DAC_CTRL's TuneDac waits for prepare_tune from SEQ (fed by DEBOUNCE, fed by the sheet's go) and start_tune from TIMER inside TIMING. The scenario starts at DAC_CTRL and traces back along both.",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "itemDefs": [
+      {
+        "name": "DacSpiWrite",
+        "specializes": [
+          "SpiWrite"
+        ],
+        "doc": "A write to one of the DAC's registers.",
+        "attributes": [
+          {
+            "name": "address",
+            "type": "ScalarValues::Integer"
+          },
+          {
+            "name": "data",
+            "type": "ScalarValues::Integer"
+          }
+        ]
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "DacController",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "prepare_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "start_tune",
+            "type": "BitIn"
+          },
+          {
+            "name": "transmit",
+            "type": "BitOut"
+          },
+          {
+            "name": "dac_spi",
+            "type": "Spi4WireController"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "TuneDac",
+            "items": [
+              {
+                "name": "tuneMode",
+                "type": "DacSpiWrite",
+                "values": {
+                  "address": 15,
+                  "data": 4
+                }
+              },
+              {
+                "name": "startWrite",
+                "type": "DacSpiWrite",
+                "values": {
+                  "address": 6,
+                  "data": 1
+                }
+              }
+            ],
+            "steps": [
+              {
+                "loop": [
+                  {
+                    "accept": "Assert",
+                    "via": "prepare_tune"
+                  },
+                  {
+                    "send": "tuneMode",
+                    "via": "dac_spi"
+                  },
+                  {
+                    "accept": "Assert",
+                    "via": "start_tune"
+                  },
+                  {
+                    "send": "startWrite",
+                    "via": "dac_spi"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "performs": [
+          {
+            "name": "tuneDac",
+            "type": "TuneDac"
+          }
+        ]
+      },
+      {
+        "name": "Sequencer",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "go",
+            "type": "BitIn"
+          },
+          {
+            "name": "prepare",
+            "type": "BitOut"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "KickTune",
+            "items": [
+              {
+                "name": "kick",
+                "type": "Assert"
+              }
+            ],
+            "steps": [
+              {
+                "accept": "Assert",
+                "via": "go"
+              },
+              {
+                "send": "kick",
+                "via": "prepare"
+              }
+            ]
+          }
+        ],
+        "performs": [
+          {
+            "name": "kickTune",
+            "type": "KickTune"
+          }
+        ]
+      },
+      {
+        "name": "Timer",
+        "doc": "Fires once the DAC has settled.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "startTimer",
+            "type": "StartTimer"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "StartTimer",
+            "items": [
+              {
+                "name": "fire",
+                "type": "Assert"
+              }
+            ],
+            "steps": [
+              {
+                "send": "fire",
+                "via": "tick"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "tick",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "Debouncer",
+        "doc": "Cleans up the go input.",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "debounce",
+            "type": "Debounce"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "Debounce",
+            "items": [
+              {
+                "name": "clean",
+                "type": "Assert"
+              }
+            ],
+            "steps": [
+              {
+                "accept": "Assert",
+                "via": "din"
+              },
+              {
+                "send": "clean",
+                "via": "dout"
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "din",
+            "type": "BitIn"
+          },
+          {
+            "name": "dout",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "TimingSubsys",
+        "doc": "Holds the settle timer.",
+        "specializes": [
+          "Subsystem"
+        ],
+        "parts": [
+          {
+            "name": "TIMER",
+            "type": "Timer"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "tick",
+              "TIMER.tick"
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "tick",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "DacFpga",
+        "specializes": [
+          "FpgaPart"
+        ],
+        "ports": [
+          {
+            "name": "go",
+            "type": "BitIn"
+          },
+          {
+            "name": "dac_spi",
+            "type": "Spi4WireController"
+          }
+        ],
+        "parts": [
+          {
+            "name": "DEBOUNCE",
+            "type": "Debouncer"
+          },
+          {
+            "name": "SEQ",
+            "type": "Sequencer"
+          },
+          {
+            "name": "DAC_CTRL",
+            "type": "DacController"
+          },
+          {
+            "name": "TIMING",
+            "type": "TimingSubsys"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "go",
+              "DEBOUNCE.din"
+            ]
+          },
+          {
+            "ends": [
+              "dac_spi",
+              "DAC_CTRL.dac_spi"
+            ]
+          }
+        ],
+        "connections": [
+          {
+            "ends": [
+              "DEBOUNCE.dout",
+              "SEQ.go"
+            ]
+          },
+          {
+            "ends": [
+              "SEQ.prepare",
+              "DAC_CTRL.prepare_tune"
+            ]
+          },
+          {
+            "ends": [
+              "TIMING.tick",
+              "DAC_CTRL.start_tune"
+            ]
+          }
+        ],
+        "performs": [
+          {
+            "name": "softwareTunesTheDac",
+            "type": "SoftwareTunesTheDac"
+          }
+        ]
+      }
+    ],
+    "actionDefs": [
+      {
+        "name": "SoftwareTunesTheDac",
+        "doc": "Software kicks the sequencer; the DAC is tuned."
+      }
+    ]
+  }
+}

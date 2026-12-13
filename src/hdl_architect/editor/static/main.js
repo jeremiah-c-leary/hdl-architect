@@ -8,6 +8,8 @@
  *                  `bind p = a.q` from the sheet's own (edge) port to a component
  * Layout (saved to <package>.layout.json, never model data):
  *   sheets[D] = { columns, parts: {part: {col, y, h}}, edge: {port: {side, y}} }
+ *               + sequences: {scenario (perform name): {frame path ("" for D): [part names]}}
+ *                 the order of the lifelines in the scenario's sequence (lanemove.js)
  *   ports[P]  = { port: {side, offset} }      (per part def: shared by its instances)
  */
 import * as state from "./state.js";
@@ -50,9 +52,11 @@ import * as cdcCrossings from "./cdccrossings.js";
 import * as portItems from "./portitems.js";
 import * as interfaceItems from "./interfaceitems.js";
 import * as sequenceView from "./sequenceview.js";
-import * as actionsTable from "./actionstable.js";
-import * as actionHops from "./actionhops.js";
 import * as actionWalk from "./actionwalk.js";
+import * as scenarioFrames from "./scenarioframes.js";
+import * as scenarioSeq from "./scenarioseq.js";
+import * as stepRemoval from "./stepremoval.js";
+import * as traceBack from "./traceback.js";
 import * as footprint from "./footprint.js";
 import * as descriptions from "./descriptions.js";
 import * as partMenu from "./partmenu.js";
@@ -112,9 +116,11 @@ window.ha2 = Object.assign(
   portItems,
   interfaceItems,
   sequenceView,
-  actionsTable,
-  actionHops,
   actionWalk,
+  scenarioFrames,
+  scenarioSeq,
+  stepRemoval,
+  traceBack,
   footprint,
   descriptions,
   partMenu,

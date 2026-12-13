@@ -1,5 +1,5 @@
 // HA 2: Changes, undo/redo, saving, the server check.
-import { MODEL_SAVED_EVENT, editor } from "./state.js";
+import { MODEL_SAVED_EVENT, editor, undoListeners } from "./state.js";
 import { setStatus, showHint } from "./statusbar.js";
 import {
   addSysmlPackage,
@@ -54,16 +54,24 @@ export function changed() {
   render();
   scheduleSave();
 }
+export function onUndoRedo(listener) {
+  undoListeners.push(listener);
+}
+function tellUndoRedo() {
+  for (const listener of undoListeners) listener();
+}
 export function undo() {
   if (!editor.undo.length) return;
   editor.redo.push(snapshot());
   restore(editor.undo.pop());
+  tellUndoRedo();
   changed();
 }
 export function redo() {
   if (!editor.redo.length) return;
   editor.undo.push(snapshot());
   restore(editor.redo.pop());
+  tellUndoRedo();
   changed();
 }
 

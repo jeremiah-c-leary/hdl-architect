@@ -1,19 +1,26 @@
 // HA 2: where a walk goes next, from the model (no state of its own): the
 // last action's exit that nothing takes yet, the part its one wire leads
-// to, and what that part can do with what comes in there. Shared by the
-// walk on the sheet (actionwalk.js) and the Steps table's + Action
-// (actionstable.js: the user, 2026-11-29, "filter the part usage to match
-// what is possible").
+// to, and what that part can do with what comes in there, for the walk on
+// the sheet (actionwalk.js; the user, 2026-11-29, "filter the part usage to
+// match what is possible").
 //
 // A part whose action def has steps of its own (0.16) says its ports there
 // (the user, 2026-12-12): it comes in by its first When's port and leaves by
 // each of its Thens' ports; the part def's flows say nothing about it.
-import * as actionHops from "./actionhops.js";
 import * as model from "./model.js";
 import * as portItems from "./portitems.js";
 import * as state from "./state.js";
 
 const EGRESS = "out";
+
+/** A port's readable name ("ETH CSR"), else its identifier. */
+export function portLabel(defName, portId) {
+  const port = model
+    .portsOfDef(defName)
+    .find((each) => model.portId(each) === portId);
+  if (!port) return portId;
+  return model.shown(port);
+}
 
 /**
  * Where the action goes next, from its last action's open exit: {from, at,
@@ -87,8 +94,9 @@ export function allChoices(defName) {
  */
 export function choiceLabel(defName, choice) {
   const what = performedLabel(defName, choice);
+  if (choice.whole) return what;
   if (!choice.exit) return `${what} (leaves by no port)`;
-  return `${what} → ${actionHops.portLabel(defName, choice.exit)}`;
+  return `${what} → ${portLabel(defName, choice.exit)}`;
 }
 
 function performedLabel(defName, choice) {
@@ -121,6 +129,48 @@ export function choicesAt(defName, port, arriving) {
   const byPort = performs.filter((perform) => takesAtPort(perform, into));
   const taking = arriving && byItem.length ? byItem : byPort;
   return taking.flatMap((perform) => exitsOf(defName, flows, perform));
+}
+
+/** Some part of the sheet, or of a part in it, performs an action def with Steps of its own (0.16). */
+export function sheetUsesSteps(sheet) {
+  return model.partsOf(sheet).some((part) => {
+    const defName = model.partType(sheet, part.name);
+    if (performsSteps(defName)) return true;
+    if (!defName || !model.partDef(defName)) return false;
+    return model.partsOf(defName).length > 0 && sheetUsesSteps(defName);
+  });
+}
+
+function performsSteps(defName) {
+  const definition = model.partDef(defName);
+  const performs = (definition && definition.performs) || [];
+  return performs.some((perform) => bodyOf(defName, perform));
+}
+
+/**
+ * "TuneDac starts with a When on prepare_tune": the part's actions with a
+ * When on `port` that is not their first, so they cannot start there (the
+ * user, 2026-12-12, started the DAC tune at start_tune and read only
+ * "nothing it performs comes in by this port").
+ */
+export function laterWhensAt(defName, port) {
+  const definition = model.partDef(defName);
+  const performs = (definition && definition.performs) || [];
+  return performs
+    .map((perform) => bodyOf(defName, perform))
+    .filter((action) => action && waitsLaterAt(action, port))
+    .map(
+      (action) =>
+        `${action.name} starts with a When on ${firstAccept(action).via}`,
+    );
+}
+
+function waitsLaterAt(action, port) {
+  const accepts = portSteps(action.steps).filter((step) => step.accept);
+  return (
+    accepts.slice(1).some((step) => step.via === port) &&
+    accepts[0].via !== port
+  );
 }
 
 /** It takes the item arriving at the port (`into`: the flows, the part def, the port, the item): its first When's, or the flows say so. */
@@ -186,32 +236,24 @@ function comesInBy(flows, performName, end) {
   );
 }
 
-/** The ports the perform's items leave by: its Thens' (0.16), else `flow from perform.item to port.item;`. */
+/** One choice per port the perform's items leave by (`flow from perform.item to port.item;`); one in all for an action def with Steps (0.16). */
 function exitsOf(defName, flows, perform) {
   const actionDef = model.typeKey(perform);
   const performedAs = perform.name;
+  // Steps of its own: one choice, its Steps say every port (scenarioseq.js).
+  if (bodyOf(defName, perform))
+    return [{ actionDef, performedAs, exit: null, whole: true }];
   const ports = new Set(model.portsOfDef(defName).map(model.portId));
-  const exits = exitPorts(defName, flows, perform).filter((port) =>
-    ports.has(port),
-  );
+  const exits = exitPorts(flows, perform).filter((port) => ports.has(port));
   const unique = [...new Set(exits)];
   if (!unique.length) return [{ actionDef, performedAs, exit: null }];
   return unique.map((exit) => ({ actionDef, performedAs, exit }));
 }
 
-function exitPorts(defName, flows, perform) {
-  const action = bodyOf(defName, perform);
-  if (action) return sendPorts(action);
+function exitPorts(flows, perform) {
   return flows
     .filter((flow) => head(flow.from) === perform.name)
     .map((flow) => head(flow.to));
-}
-
-/** The ports its Thens and Ands send on, in order. */
-function sendPorts(action) {
-  return portSteps(action.steps)
-    .filter((step) => step.send)
-    .map((step) => step.via);
 }
 
 function head(ref) {
