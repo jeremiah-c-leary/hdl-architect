@@ -483,7 +483,7 @@ def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
         "### SensorHubFpga block diagram\n\n"
         "The sensor hub's FPGA: samples the ADCs.\n\n"
         "![Block diagram of SensorHubFpga.](sdd_block_SensorHubFpga.svg)\n\n"
-        "## 4.1 CSCI components"
+        "## Clock tree"
     )
     assert expected in markdown
     assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
@@ -495,7 +495,7 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     add_subsystems(design)
     describe(design, "Sense", "Senses.")
     code, markdown, err = run_gen(design, capsys)
-    introduction = markdown.split("## Block diagram")[1].split("## 4.1")[0]
+    introduction = markdown.split("## Block diagram")[1].split("## Clock tree")[0]
     headings = re.findall(r"^#+ .*$", introduction, flags=re.M)
     assert headings == [
         "### SensorHubFpga block diagram",

@@ -25,6 +25,7 @@ from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.core.resources import part_generals
 from hdl_architect.drawing.deployment import deployment_svg
 from hdl_architect.drawing.sheet import SheetDrawing
+from hdl_architect.sdd.clock_tables import clock_tables
 from hdl_architect.sdd.markdown import escaped
 
 DEPLOYMENT_FILE = "sdd_deployment.svg"
@@ -165,9 +166,12 @@ class BlockDiagrams:
 
 def introduction(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
     """What HA writes in section 4's introduction, after the writer's prose:
-    the deployment diagram, then the block diagrams; and the problems."""
+    the deployment diagram, the block diagrams, then the clock and reset
+    tables; and the problems."""
     blocks, problems = block_diagrams(model, top, out)
-    return deployment(model, top, out) + "\n\n" + blocks, problems
+    tables, table_problems = clock_tables(model, top)
+    parts = [deployment(model, top, out), blocks, tables]
+    return "\n\n".join(parts), problems + table_problems
 
 
 def deployment(model: _JsonModel, top: str, out: Path) -> str:

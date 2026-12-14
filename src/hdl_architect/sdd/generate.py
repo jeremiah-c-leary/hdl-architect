@@ -11,7 +11,7 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
 
 So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4's introduction with its deployment and
-block diagrams.
+block diagrams, and its clock and reset tables.
 Every empty value the DID asks for, every paragraph still holding the
 scaffold's filler or a TBD, and every picture not found is a warning; the
 files are written anyway and the exit code is 1, so CI can tell a draft

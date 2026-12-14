@@ -161,8 +161,10 @@ SECTION_4 = (
         "run, from the model: the deployment diagram (every part usage and "
         "where it is), then the block diagrams (how the parts are connected: "
         "the top level, then every subsystem inside it, each followed by the "
-        "description of each part def on it). Give each part def its "
-        "description in its part def window's [Part def] tab.",
+        "description of each part def on it), then the clock and reset "
+        "tables (each clock and reset, and its settings). "
+        "Give each part def its description in its part def window's [Part "
+        "def] tab.",
     ),
     Paragraph(
         "4.1",

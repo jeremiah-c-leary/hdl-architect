@@ -93,6 +93,38 @@ export function resetProblem(defName, port) {
   return `${clock} has more than one reset: ${resets.join(", ")}`;
 }
 
+/**
+ * A reset that starts at this port with no reset style (the user,
+ * 2026-12-14: the SDD's Reset tree says "not set" and warns; so does HA 2).
+ * A reset starts at an FPGA pin or at a leaf part's reset output.
+ */
+export function resetStyleProblem(defName, port) {
+  if (!startsReset(defName, port)) return null;
+  if (resetStyleOf(port) !== undefined) return null;
+  return "reset style not set: synchronous or asynchronous?";
+}
+
+function startsReset(defName, port) {
+  if (nets.catOfUsage(port) !== "reset") return false;
+  if (defName === model.fpgaSheet()) return !isResetOutput(port);
+  return isResetOutput(port) && isLeafInTheFpga(defName);
+}
+
+function isResetOutput(port) {
+  const direction = nets.GLOBAL_DEFS[model.typeKey(port)][1];
+  return port.conjugated ? direction === "in" : direction === "out";
+}
+
+function isLeafInTheFpga(defName) {
+  return !model.isSheet(defName) && model.kindOf(defName) !== BOARD_KIND;
+}
+
+function resetStyleOf(port) {
+  const values = port.redefines || {};
+  if ("synchronous" in values) return values.synchronous;
+  return nets.paramOf(port.type, "synchronous");
+}
+
 /** The names of the reset ports paired with `clock`. */
 function resetsOn(defName, clock) {
   return model
