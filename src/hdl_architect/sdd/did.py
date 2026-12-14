@@ -1,6 +1,6 @@
 """DI-IPSC-81435A, the data item description (DID) of the Software Design
 Description: the paragraphs HA writes so far, each with what the DID asks
-for, in the DID's own words, and the hand-written file of each section."""
+for, in the DID's own words, and the name of each section's hand-written file."""
 
 from __future__ import annotations
 
@@ -104,11 +104,36 @@ SECTION_2 = (
     ),
 )
 
-SECTIONS = {"1": SECTION_1, "2": SECTION_2}
-SECTION_FILES = {
-    "1": "sdd_section_1.md",
-    "2": "sdd-section_2-Reference_documents.md",
-}
+# Section 3's paragraphs are the writer's: one per decision, numbered by HA
+# (3.1, 3.2, ...) in the order the file gives them. The text under the
+# section's own heading comes first.
+SECTION_3 = (
+    Paragraph(
+        "3",
+        "CSCI-wide design decisions",
+        "This section shall be divided into paragraphs as needed to present "
+        "CSCI-wide design decisions, that is, decisions about the CSCI's "
+        "behavioral design (how it will behave, from a user's point of view, "
+        "in meeting its requirements, ignoring internal implementation) and "
+        "other decisions affecting the selection and design of the software "
+        "units that make up the CSCI. If all such decisions are explicit in "
+        "the CSCI requirements or are deferred to the design of the CSCI's "
+        "software units, this section shall so state. Design decisions that "
+        "respond to requirements designated critical, such as those for "
+        "safety, security, or privacy, shall be placed in separate paragraphs. "
+        "If a design decision depends upon system states or modes, this "
+        "dependency shall be indicated. Design conventions needed to "
+        "understand the design shall be presented or referenced.",
+        written_by_hand=True,
+        note="HA numbers the decisions 3.1, 3.2, ... in the order they appear "
+        "here. Delete an example, or add a decision under its own "
+        '"## Title" heading (no number), without renumbering anything.',
+    ),
+)
+
+SECTIONS = {"1": SECTION_1, "2": SECTION_2, "3": SECTION_3}
+# Sections whose "##" headings HA numbers itself.
+NUMBERED_BY_HA = {"3"}
 
 SECTION_TITLES = {
     "1": "Scope",
@@ -126,3 +151,10 @@ def paragraph_numbers() -> set[str]:
     return {
         paragraph.number for paragraphs in SECTIONS.values() for paragraph in paragraphs
     }
+
+
+def section_file_name(section: str) -> str:
+    """The hand-written file of a section, named after the DID's title:
+    sdd-section_2-Referenced_documents.md."""
+    title = SECTION_TITLES[section].replace(" ", "_")
+    return f"sdd-section_{section}-{title}.md"

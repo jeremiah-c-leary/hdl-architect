@@ -69,6 +69,23 @@ SECTION_2 = """\
 |---|---|---|---|---|
 | DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |
 """
+SECTION_3 = """\
+# 3 CSCI-wide design decisions
+
+Decisions for the whole hub.
+
+## Industry-standard interfaces
+
+AXI4-Lite throughout.
+
+### Versions
+
+AXI4-Lite as in the 2.2 specification.
+
+## Vendor IP
+
+None.
+"""
 
 
 @pytest.fixture
@@ -87,11 +104,15 @@ def sdd_folder(design):
 
 
 def section_file(design):
-    return sdd_folder(design) / "sdd_section_1.md"
+    return sdd_folder(design) / "sdd-section_1-Scope.md"
 
 
 def section_2_file(design):
-    return sdd_folder(design) / "sdd-section_2-Reference_documents.md"
+    return sdd_folder(design) / "sdd-section_2-Referenced_documents.md"
+
+
+def section_3_file(design):
+    return sdd_folder(design) / "sdd-section_3-CSCI-wide_design_decisions.md"
 
 
 def add_system_sheet(design) -> None:
@@ -123,6 +144,7 @@ def fill_in(design, tailored: str = "[]") -> None:
     config.write_text(text.replace("tailored: []", f"tailored: {tailored}"))
     section_file(design).write_text(SECTION_1)
     section_2_file(design).write_text(SECTION_2)
+    section_3_file(design).write_text(SECTION_3)
 
 
 def run_gen(design, capsys) -> tuple[int, str, str]:
@@ -257,3 +279,44 @@ def test_section_2_comes_after_section_1_with_its_tables(design, capsys):
     assert "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |" in (
         markdown
     )
+
+
+def test_the_scaffold_starts_section_3_with_example_decisions(design):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_3_file(design).read_text()
+    assert section.startswith("# 3 CSCI-wide design decisions\n")
+    for title in ("Industry-standard interfaces", "Vendor IP", "Company IP"):
+        assert f"\n## {title}\n" in section
+    assert "\n## 3." not in section  # HA numbers them, not the writer
+
+
+def test_ha_numbers_the_decisions_in_their_order(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    expected = (
+        "# 3 CSCI-wide design decisions\n\nDecisions for the whole hub.\n\n"
+        "## 3.1 Industry-standard interfaces\n\nAXI4-Lite throughout.\n\n"
+        "### Versions\n\nAXI4-Lite as in the 2.2 specification.\n\n"
+        "## 3.2 Vendor IP\n\nNone."
+    )
+    assert expected in markdown
+
+
+def test_a_decision_left_as_filler_is_named(design, capsys):
+    fill_in(design)
+    section_3_file(design).write_text(SECTION_3.replace("None.", "TBD."))
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "3.2 Vendor IP still has the scaffold's filler text" in err
+
+
+def test_a_decision_numbered_by_hand_is_left_out(design, capsys):
+    fill_in(design)
+    numbered = SECTION_3 + "\n## 3.9 Stray\n\nStray decision.\n"
+    section_3_file(design).write_text(numbered)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "3.9 is left out: HA numbers this section's paragraphs" in err
+    assert "Stray decision." not in markdown

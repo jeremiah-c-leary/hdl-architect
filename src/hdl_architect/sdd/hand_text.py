@@ -1,4 +1,5 @@
-"""The hand-written parts of a section: its file in doc/sdd/ (did.SECTION_FILES).
+"""The hand-written parts of a section: its file in doc/sdd/
+(did.section_file_name).
 
 Each part starts with a heading that carries the DID paragraph number
 (`## 1.2 System overview`); the number says where the text goes, and the
@@ -12,11 +13,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hdl_architect.sdd.did import SECTION_FILES
+from hdl_architect.sdd.did import NUMBERED_BY_HA, section_file_name
 from hdl_architect.sdd.starting_text import FILLER_STARTS, TO_BE_DECIDED
 
 HEADING = re.compile(r"^#+\s+(\d+(?:\.\d+)*)\b.*$")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+SUBHEADING = re.compile(r"^##[ \t]+(.*?)[ \t]*$", re.M)  # a writer-titled paragraph
 FILLERS = (*FILLER_STARTS, TO_BE_DECIDED)  # what the scaffold leaves the writer
 
 
@@ -32,7 +34,7 @@ class HandText:
 
 
 def section_file(folder: Path, section: str) -> Path:
-    return folder / SECTION_FILES[section]
+    return folder / section_file_name(section)
 
 
 def read_hand_text(folder: Path, section: str, known: set[str]) -> HandText:
@@ -42,6 +44,10 @@ def read_hand_text(folder: Path, section: str, known: set[str]) -> HandText:
         return HandText(problems=[f"{path.name}: no such file"])
     text = COMMENT.sub("", path.read_text(encoding="utf-8"))
     hand = split_by_heading(text, path.name)
+    if section in NUMBERED_BY_HA:
+        hand.problems += numbered_by_hand(hand, section, path.name)
+        hand.problems += filler_left_in_subparagraphs(hand, section, path.name)
+        return hand
     hand.problems += unknown_numbers(hand, known, path.name)
     hand.problems += filler_left(hand, path.name)
     return hand
@@ -87,3 +93,45 @@ def filler_left(hand: HandText, name: str) -> list[str]:
         for number, body in hand.parts.items()
         if any(filler in body for filler in FILLERS)
     ]
+
+
+def numbered_by_hand(hand: HandText, section: str, name: str) -> list[str]:
+    return [
+        f"{name}: {number} is left out: HA numbers this section's paragraphs, "
+        'so give it a "## Title" heading without the number'
+        for number in hand.parts
+        if number != section
+    ]
+
+
+def filler_left_in_subparagraphs(hand: HandText, section: str, name: str) -> list:
+    """One warning per writer-titled paragraph still holding filler."""
+    return [
+        f"{name}: {where} still has the scaffold's filler text (Lorem ipsum ... "
+        "or TBD)"
+        for where, body in subparagraphs(section, hand.text(section))
+        if any(filler in body for filler in FILLERS)
+    ]
+
+
+def subparagraphs(section: str, text: str) -> list[tuple[str, str]]:
+    """The text before the first "##" heading, then each "##" paragraph, as
+    (its number and title, its text): ("3", ...), ("3.1 Vendor IP", ...)."""
+    pieces = SUBHEADING.split(text)
+    found = [(section, pieces[0])]
+    for index in range(1, len(pieces), 2):
+        number = f"{section}.{index // 2 + 1}"
+        found.append((f"{number} {pieces[index]}", pieces[index + 1]))
+    return found
+
+
+def numbered(section: str, text: str) -> str:
+    """`text` with HA's number in each "##" heading: "## 3.1 Vendor IP"."""
+    count = 0
+
+    def with_number(match: re.Match) -> str:
+        nonlocal count
+        count += 1
+        return f"## {section}.{count} {match.group(1)}"
+
+    return SUBHEADING.sub(with_number, text)

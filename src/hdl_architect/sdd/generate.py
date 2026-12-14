@@ -40,15 +40,15 @@ from hdl_architect.sdd.settings import SddSettings, load_settings
 def main(argv=None) -> int:
     args = parse_arguments(argv)
     try:
-        design, paths, top = design_settings(args.config)
-        settings = load_settings(design / FOLDER)
-        model = _JsonModel(paths)
+        design = design_settings(args.config)
+        settings = load_settings(design.folder / FOLDER)
+        model = _JsonModel(design.paths)
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    out = Path(args.out) if args.out else design / OUTPUT
+    out = Path(args.out) if args.out else design.folder / OUTPUT
     out.mkdir(parents=True, exist_ok=True)
-    problems = draw_context(model, top, out)
+    problems = draw_context(model, design.top, out)
     problems += write_sdd(settings, out)
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)

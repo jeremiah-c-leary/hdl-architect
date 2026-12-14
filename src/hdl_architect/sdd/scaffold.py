@@ -1,7 +1,7 @@
 """`ha scaffold-sdd`: the hand-written files of the SDD, in doc/sdd/.
 
     doc/sdd/sdd_config.yaml   the title page, Word template, tailoring
-    doc/sdd/<section file>    one per section (did.SECTION_FILES), with
+    doc/sdd/<section file>    one per section (did.section_file_name), with
                               starting text from the model
 
 The folder is next to ha.toml. A file that is already there is never
@@ -17,7 +17,13 @@ import textwrap
 from pathlib import Path
 
 from hdl_architect.core.model import ModelError, _JsonModel
-from hdl_architect.sdd.did import DID, SECTION_TITLES, SECTIONS, Paragraph
+from hdl_architect.sdd.did import (
+    DID,
+    NUMBERED_BY_HA,
+    SECTION_TITLES,
+    SECTIONS,
+    Paragraph,
+)
 from hdl_architect.sdd.facts import FOLDER, DesignFacts, design_facts, design_settings
 from hdl_architect.sdd.hand_text import section_file
 from hdl_architect.sdd.settings import FIELDS, FILE_NAME
@@ -40,14 +46,18 @@ TAILORED_COMMENT = (
     "# DID paragraphs tailored out (DID 4.d): each keeps its number and title,\n"
     '# followed by "This paragraph has been tailored out." e.g. ["1.3"]\n'
 )
+KEEP_NUMBERS = """\
+`ha gen sdd` puts each part under the DID's heading, in the DID's order: keep
+the "## {section}.N" headings, as the number says where the text goes."""
+HA_NUMBERS = """\
+`ha gen sdd` numbers the "##" headings itself, in the order they appear."""
 SECTION_HEADER = """\
 # {section} {title}
 <!--
 Section {section} of the Software Design Description ({did}).
 HA wrote the starting text from the model; it is yours now, and HA does not
 change it.
-`ha gen sdd` puts each part under the DID's heading, in the DID's order: keep
-the "## {section}.N" headings, as the number says where the text goes.
+{headings}
 Replace the filler text (Lorem ipsum ...) and every TBD.
 
 {asks}
@@ -58,12 +68,13 @@ Replace the filler text (Lorem ipsum ...) and every TBD.
 def main(argv=None) -> int:
     args = parse_arguments(argv)
     try:
-        design, paths, top = design_settings(args.config)
-        facts = design_facts(_JsonModel(paths), top)
+        design = design_settings(args.config)
+        model = _JsonModel(design.paths)
+        facts = design_facts(model, design.top, design.ip_paths)
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    for path, text in scaffold_files(design / FOLDER, facts).items():
+    for path, text in scaffold_files(design.folder / FOLDER, facts).items():
         print(write_once(path, text))
     print("next: fill them in, then ha gen sdd")
     return 0
@@ -113,16 +124,27 @@ def config_text(facts: DesignFacts) -> str:
 def section_text(
     section: str, paragraphs: tuple[Paragraph, ...], starting: dict[str, str]
 ) -> str:
+    whole = paragraphs[0]  # the section's own paragraph: "3", not "3.1"
+    guidance = [comment_text(f'DID: "{whole.asks}"')]
+    if whole.note:
+        guidance.append(comment_text(whole.note))
     header = SECTION_HEADER.format(
         section=section,
         title=SECTION_TITLES[section],
         did=DID,
-        asks=comment_text(f'DID: "{paragraphs[0].asks}"'),
+        headings=(
+            HA_NUMBERS
+            if section in NUMBERED_BY_HA
+            else KEEP_NUMBERS.format(section=section)
+        ),
+        asks="\n\n".join(guidance),
     )
     parts = [header]
+    if section in starting:
+        parts.append(starting[section] + "\n")
     parts += [
         paragraph_text(paragraph, starting[paragraph.number])
-        for paragraph in paragraphs
+        for paragraph in paragraphs[1:]
         if paragraph.written_by_hand
     ]
     return "\n".join(parts)

@@ -12,8 +12,8 @@ from pathlib import Path
 
 import yaml
 
-from hdl_architect.sdd.did import SECTIONS, TAILORED_OUT, Paragraph
-from hdl_architect.sdd.hand_text import HandText, section_file
+from hdl_architect.sdd.did import NUMBERED_BY_HA, SECTIONS, TAILORED_OUT, Paragraph
+from hdl_architect.sdd.hand_text import HandText, numbered, section_file
 from hdl_architect.sdd.settings import FIELDS, SddSettings
 
 PICTURE = re.compile(r"(!\[[^\]]*\]\()([^)\s]+)(\))")
@@ -130,6 +130,8 @@ class SddMarkdown:
 
     def hand_part(self, section: str, paragraph: Paragraph) -> list[str]:
         text = self.hands[section].text(paragraph.number)
+        if text and section in NUMBERED_BY_HA:
+            text = numbered(section, text)
         if text:
             return [self.with_pictures(paragraph.number, text)]
         if not paragraph.written_by_hand:

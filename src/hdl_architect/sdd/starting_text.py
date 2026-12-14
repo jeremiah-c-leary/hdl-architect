@@ -1,6 +1,7 @@
-"""Section 1's starting text: what `ha scaffold-sdd` writes into
-doc/sdd/sdd_section_1.md, from the model where it can. Written once; from
-then on the text is the writer's, and HA does not update it.
+"""Each section's starting text: what `ha scaffold-sdd` writes into its file
+in doc/sdd/ (sdd-section_1-Scope.md, ...), from the model where it can.
+Written once; from then on the text is the writer's, and HA does not update
+it.
 
 The text is written one sentence per line (the writer's style, 2026-12-13):
 a change to one sentence is a change to one line.
@@ -67,7 +68,8 @@ SENTENCE_END = re.compile(r"(?<=[.;:])\s+(?=[A-Z])")
 
 def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
     """The starting text of each paragraph of `section`, by number."""
-    return {"1": section_1_text, "2": section_2_text}[section](facts)
+    writers = {"1": section_1_text, "2": section_2_text, "3": section_3_text}
+    return writers[section](facts)
 
 
 def section_1_text(facts: DesignFacts) -> dict[str, str]:
@@ -146,6 +148,85 @@ def table(columns: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
 
 def row_line(cells: tuple[str, ...]) -> str:
     return "| " + " | ".join(cells) + " |"
+
+
+def section_3_text(facts: DesignFacts) -> dict[str, str]:
+    """An opening sentence, then example decisions to keep, edit or delete:
+    each a "## Title" heading (HA numbers them) and its text."""
+    opening = (
+        "This section gives the design decisions that apply to the whole "
+        f"{facts.top}."
+    )
+    decisions = [
+        decision(title, sentences) for title, sentences in example_decisions(facts)
+    ]
+    return {"3": "\n\n".join([opening, *decisions])}
+
+
+def decision(title: str, sentences: list[str]) -> str:
+    return f"## {title}\n\n{lines(sentences)}"
+
+
+def example_decisions(facts: DesignFacts) -> list[tuple[str, list[str]]]:
+    """The examples, in order; the model names the parts where it can."""
+    top = facts.top
+    return [
+        (
+            "Industry-standard interfaces",
+            [
+                f"The {top} uses AMBA AXI4-Lite for its register buses.",
+                "The protocol version is TBD; list its specification in 2.2.",
+            ],
+        ),
+        (
+            "Reset polarity and synchronization",
+            [
+                "Every reset is active TBD, the polarity the target device " "expects.",
+                "Each reset is asserted asynchronously and released "
+                "synchronously to its clock.",
+            ],
+        ),
+        (
+            "Clock domain crossings",
+            [
+                "Every signal that crosses clock domains passes through a "
+                f"synchronizer: {listed(facts.synchronizers)}.",
+            ],
+        ),
+        (
+            "Vendor IP",
+            [
+                f"The {top} uses the vendor's IP where the device provides the "
+                f"function in silicon: {listed(vendor_ip_names(facts))}.",
+                "Versions TBD; list their documents in 2.3.",
+            ],
+        ),
+        (
+            "Company IP",
+            [
+                f"The {top} reuses the company IP library: "
+                f"{listed(facts.company_ip)}.",
+                "Each is used as is, at version TBD.",
+            ],
+        ),
+        (
+            "Coding conventions",
+            ["The HDL is VHDL-2008, styled by VSG with the configuration TBD."],
+        ),
+        (
+            "Safety, security and privacy",
+            [lines(FILLER_BEFORE)],
+        ),
+    ]
+
+
+def vendor_ip_names(facts: DesignFacts) -> tuple[str, ...]:
+    return tuple(part.name for part in facts.vendor_parts if part.kind == "VendorIp")
+
+
+def listed(names: tuple[str, ...]) -> str:
+    """Names joined by commas; TBD when there are none."""
+    return ", ".join(names) if names else TO_BE_DECIDED
 
 
 def lines(sentences: list[str]) -> str:

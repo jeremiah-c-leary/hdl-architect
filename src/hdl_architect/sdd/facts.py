@@ -24,7 +24,7 @@ FOLDER = Path("doc") / "sdd"
 OUTPUT = Path("gen") / "doc" / "sdd"
 CONTEXT_FILE = "sdd_context.svg"
 # The context diagram as the hand-written files see it (a Markdown preview of
-# doc/sdd/sdd_section_1.md shows it once ha gen sdd has drawn it).
+# doc/sdd/sdd-section_1-Scope.md shows it once ha gen sdd has drawn it).
 CONTEXT_FROM_FOLDER = Path(os.path.relpath(OUTPUT / CONTEXT_FILE, FOLDER)).as_posix()
 
 
@@ -43,34 +43,57 @@ class VendorPart:
 @dataclass(frozen=True)
 class DesignFacts:
     """The top part def, its device, the system sheet that holds it, and the
-    vendor parts the design uses (on that sheet or inside the top)."""
+    parts the design uses (on that sheet or inside the top): vendor parts,
+    company IP (part defs from ha.toml's [ip] paths) and synchronizers."""
 
     top: str
     device: str | None
     context_sheet: str | None
     vendor_parts: tuple[VendorPart, ...] = ()
+    company_ip: tuple[str, ...] = ()
+    synchronizers: tuple[str, ...] = ()
 
 
-def design_settings(config_path: str | None) -> tuple[Path, list[str], str]:
-    """The design folder (ha.toml's), the model paths and the top part def."""
+@dataclass(frozen=True)
+class DesignSettings:
+    """What ha.toml says: the design folder (its own), the model paths, the
+    top part def and the IP folders."""
+
+    folder: Path
+    paths: list[str]
+    top: str
+    ip_paths: list[str]
+
+
+def design_settings(config_path: str | None) -> DesignSettings:
     settings, path = config.load(config_path)
     model = settings.get("model", {})
     if path is None or not model.get("paths") or not model.get("top"):
         raise ModelError("needs ha.toml with [model] paths and top")
-    return path.resolve().parent, model["paths"], model["top"]
+    return DesignSettings(
+        folder=path.resolve().parent,
+        paths=model["paths"],
+        top=model["top"],
+        ip_paths=settings.get("ip", {}).get("paths", []),
+    )
 
 
-def design_facts(model: _JsonModel, top: str) -> DesignFacts:
+def design_facts(
+    model: _JsonModel, top: str, ip_paths: list[str] | None = None
+) -> DesignFacts:
     try:
         device = device_attribute(model, part_def(model, top))
     except NoTargetDevice:
         device = None
     sheet = context_sheet(model, top)
+    used = used_part_defs(model, sheet or top)
     return DesignFacts(
         top=top,
         device=device,
         context_sheet=sheet,
-        vendor_parts=vendor_parts(model, sheet or top),
+        vendor_parts=vendor_parts(model, used),
+        company_ip=company_ip(model, used, ip_paths or []),
+        synchronizers=names_of_kind(model, used, "ClockDomainCrossing"),
     )
 
 
@@ -88,11 +111,11 @@ def holds(definition: dict, top: str) -> bool:
     return any(unqualified(part["type"]) == top for part in definition.get("parts", []))
 
 
-def vendor_parts(model: _JsonModel, root: str) -> tuple[VendorPart, ...]:
-    """Every vendor IP and board part under `root`, each once, by name:
+def vendor_parts(model: _JsonModel, used: list[dict]) -> tuple[VendorPart, ...]:
+    """Every vendor IP and board part among `used`, each once, by name:
     vendor IP first."""
     found = {}
-    for definition in used_part_defs(model, root):
+    for definition in used:
         generals = part_generals(model, definition)
         name = definition["name"]
         for kind in VENDOR_KINDS:
@@ -117,3 +140,29 @@ def used_part_defs(model: _JsonModel, root: str) -> list[dict]:
         seen[entry.qualified] = entry.definition
         pending += [part["type"] for part in entry.definition.get("parts", [])]
     return list(seen.values())
+
+
+def company_ip(model: _JsonModel, used: list[dict], ip_paths: list[str]) -> tuple:
+    """The names of the part defs among `used` that come from an IP folder."""
+    folders = [Path(folder).resolve() for folder in ip_paths]
+    names = [
+        definition["name"]
+        for definition in used
+        if is_in_any(model.entry_of(definition).file, folders)
+    ]
+    return tuple(sorted(names, key=str.lower))
+
+
+def is_in_any(file, folders: list[Path]) -> bool:
+    return any(Path(file).resolve().is_relative_to(folder) for folder in folders)
+
+
+def names_of_kind(model: _JsonModel, used: list[dict], kind: str) -> tuple:
+    """The names of the part defs among `used` that are a `kind`."""
+    return tuple(
+        sorted(
+            definition["name"]
+            for definition in used
+            if kind in part_generals(model, definition) and definition["name"] != kind
+        )
+    )
