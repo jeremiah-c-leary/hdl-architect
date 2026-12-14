@@ -357,6 +357,33 @@ def matching(model: Model, usage: dict, is_bind: bool) -> tuple[str, bool]:
     return other, (not conj) if short(other) == short(t) else conj
 
 
+def copy_settings(model: Model, typed: "End", untyped: "End") -> None:
+    """The port that just took the other end's interface takes its settings
+    too (bits, lanes, active, ...), as far as its interface has them. Trial 6
+    (2026-12-13): connect_new gave a BitsIn block port no `bits`, and the
+    model no longer made HDL."""
+    from hdl_architect.core.changes import note_automatic
+    from hdl_architect.core.interface_ops import setting_types
+
+    known = setting_types(model, untyped.usage)
+    values = {
+        name: value
+        for name, value in typed.usage.get("redefines", {}).items()
+        if name in known
+    }
+    if not values:
+        return
+    untyped.usage["redefines"] = {**values, **untyped.usage.get("redefines", {})}
+    shown = ", ".join(f"{name} = {value}" for name, value in values.items())
+    owner = untyped.owner["name"]
+    note_automatic(
+        f"{owner}.{ident(untyped.usage)}",
+        f"{shown}, as the port it is wired to",
+        f"ha op set_port_properties def={owner} "
+        f"port={ident(untyped.usage)} settings='{{...}}'",
+    )
+
+
 def give_type(model: Model, end: "End", type_: str, conjugated: bool) -> None:
     from hdl_architect.core.synchronous_ops import fit_to_type
 
@@ -427,6 +454,7 @@ def connect(model: Model, sheet_name: str, a: str, b: str) -> Result:
     for typed, untyped in ((ea, eb), (eb, ea)):
         if typed.usage.get("type") and not untyped.usage.get("type"):
             give_type(model, untyped, *matching(model, typed.usage, is_bind))
+            copy_settings(model, typed, untyped)
             changed.add(untyped.file)
     if is_bind:
         edge, part = (ea, eb) if ea.is_edge else (eb, ea)

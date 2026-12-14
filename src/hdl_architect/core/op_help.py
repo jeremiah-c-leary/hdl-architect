@@ -126,7 +126,12 @@ HELP: dict[str, OpHelp] = {
             DEF,
             arg("name", "NAME", "the port's name"),
             arg("type", "INTERFACE", "its interface (a port def); leave out: none yet"),
-            arg("settings", "JSON", 'the interface\'s settings, e.g. {"width": 8}'),
+            arg(
+                "settings",
+                "JSON",
+                'the interface\'s settings, e.g. {"bits": 8} for a BitsIn;\n'
+                "a name it does not have is refused with the ones it has",
+            ),
             arg("excludeFromHdl", "true|false", "true: a port the HDL leaves out"),
             arg("doc", "TEXT", "its description"),
         ),
