@@ -43,6 +43,7 @@ import * as model from "./model.js";
 import * as interfaces from "./interfaces.js";
 import * as portItems from "./portitems.js";
 import * as actionDefsTab from "./partactiondefstab.js";
+import * as datasheetTab from "./partdatasheettab.js";
 import * as estimateTab from "./partestimatetab.js";
 import * as generalTab from "./partgeneraltab.js";
 import * as itemsTab from "./partitemstab.js";
@@ -304,6 +305,12 @@ const TABS = [
     count: () => estimateTab.problemCount(),
   },
   {
+    key: "datasheet",
+    label: "Datasheet",
+    count: () => datasheetTab.problemCount(shown.def),
+    shownFor: (def) => datasheetTab.hasDatasheet(def),
+  },
+  {
     key: "items",
     label: "Items",
     count: () => itemsTab.problemCount(shown.def),
@@ -332,15 +339,23 @@ const TABS = [
   },
 ];
 
-/** The tabs shown: Part usage only when the window was opened on a part. */
+/** The tabs shown: Part usage only when the window was opened on a part;
+ * Datasheet only for a part def with a vendor (a board part, a vendor IP,
+ * the FPGA). */
 function visibleTabs() {
-  return TABS.filter((tab) => !tab.onlyOnAPart || shown.part);
+  return TABS.filter((tab) => isTabFor(tab, shown));
+}
+
+function isTabFor(tab, view) {
+  if (tab.onlyOnAPart && !view.part) return false;
+  return !tab.shownFor || tab.shownFor(view.def);
 }
 
 /** The tables of the tabs before Actions. */
 const TAB_TABLES = {
   partDef: () => generalTab.partDefTable(shown, { renamed: followRename }),
   attributes: () => estimateTab.estimateTable(shown.def),
+  datasheet: () => datasheetTab.datasheetTable(shown.def),
   partUsage: () =>
     generalTab.partUsageTable(shown, {
       partRenamed: followPartRename,
@@ -359,6 +374,8 @@ const TAB_TABLES = {
 const TAB_HINTS = {
   attributes:
     "Its attributes [attribute]: the resource estimate in every device family the model has, by vendor; ★ marks the target's family. Type a number and leave the field to save it (all zeros removes the family's estimate). A roll-up block shows the sum of its parts, read only.",
+  datasheet:
+    "The vendor's facts about this part: its part number, and its documents [attribute: VendorDocument], one row each (a data sheet, an errata sheet, a product guide). The SDD lists the documents in 2.3. Document number: the document's own, as printed on it (the part number when it has none). Each field saves when you leave it; typing in the empty last row adds a document.",
   partDef:
     "This part def [part def]: its name, description, kind and crossbar, for every part usage of it. Changed here when it is yours (the design's; an IP's in IP mode), else read only.",
   items:

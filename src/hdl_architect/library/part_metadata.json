@@ -81,6 +81,37 @@
             "doc": "The reason says how."
           }
         ]
+      },
+      {
+        "name": "VendorDocument",
+        "doc": "A vendor's document about a part (the user, 2026-12-14): a data sheet, an errata sheet, a product guide. An attribute usage of the part def it describes (a board part, a vendor IP, the FPGA for its device), one per document; the SDD lists them in 2.3 (DI-IPSC-81435A section 2: number, title, revision, date, and source).",
+        "attributes": [
+          {
+            "name": "documentNumber",
+            "type": "String",
+            "doc": "The document's own number as printed on it (often in its footer), not the part number; the part number when the document has none."
+          },
+          {
+            "name": "title",
+            "type": "String",
+            "doc": "The document's title."
+          },
+          {
+            "name": "revision",
+            "type": "String",
+            "doc": "The document's revision."
+          },
+          {
+            "name": "date",
+            "type": "String",
+            "doc": "The document's date."
+          },
+          {
+            "name": "source",
+            "type": "String",
+            "doc": "Where a reader gets the document (vendor, web address): the DID asks for it for documents not available through Government stocking."
+          }
+        ]
       }
     ],
     "metadataDefs": [

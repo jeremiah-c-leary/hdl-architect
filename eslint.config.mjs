@@ -66,7 +66,7 @@ const config = [
     files: ["src/hdl_architect/editor/static/**/*.js"],
     languageOptions: {
       sourceType: "module",
-      ecmaVersion: 2023,
+      ecmaVersion: 2025, // import attributes: state.js reads sheet_style.json
       globals: { ...globals.browser },
     },
   },

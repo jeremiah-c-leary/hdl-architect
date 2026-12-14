@@ -1,0 +1,372 @@
+"""The SDD (DI-IPSC-81435A): `ha scaffold-sdd` writes doc/sdd/ with starting
+text from the model, which is then the writer's; `ha gen sdd` puts it under
+the DID's headings in gen/doc/sdd/sdd.md and sdd.docx, with the title page
+from sdd_config.yaml and the system sheet drawn as sdd_context.svg."""
+
+from __future__ import annotations
+
+import json
+import re
+import zipfile
+
+import pytest
+
+from hdl_architect.cli import main as ha
+from hdl_architect.core.files import layout_file
+from hdl_architect.core.new_design import create_design
+from hdl_architect.sdd import generate, scaffold
+from hdl_architect.sdd.did import TAILORED_OUT
+
+FILLED = {
+    "title": "Software Design Document (SDD) for the Sensor Hub FPGA",
+    "subtitle": "Volume 1: the design",
+    "document_number": "LI-SDD-0042",
+    "revision": "A",
+    "date": "2026-12-13",
+    "security_marking": "UNCLASSIFIED",
+    "prepared_for": "Lorem Ipsum Program Office",
+    "prepared_by": "Dolor Sit Engineering",
+    "distribution_statement": "DISTRIBUTION STATEMENT A.",
+}
+LINK = "../../gen/doc/sdd/sdd_context.svg"
+SECTION_1 = f"""\
+# 1 Scope
+
+## 1.1 Identification
+
+Version 0.1.0.
+
+## 1.2 System overview
+
+The sensor hub reads four ADCs.
+
+![Figure 1. The hub.]({LINK})
+
+After the figure.
+
+## 1.3 Document overview
+
+No privacy considerations.
+"""
+SECTION_2 = """\
+# 2 Referenced documents
+
+## 2.1 Government documents
+
+| Number | Title | Revision | Date |
+|---|---|---|---|
+| DI-IPSC-81435A | Software Design Description | A | 1999-12-15 |
+
+## 2.2 Industry documents
+
+| Number | Title | Revision | Date | Source |
+|---|---|---|---|---|
+| IEEE 1076-2019 | VHDL Language Reference Manual | 2019 | 2019-12-23 | IEEE |
+
+## 2.3 Vendor documents
+
+The vendors' documents, from the model.
+"""
+ADC_SHEET = {
+    "documentNumber": "DS-0001",
+    "title": "Adc data sheet",
+    "revision": "B",
+    "date": "2026-01-01",
+    "source": "Example Devices",
+}
+DEVICE_ROWS = (
+    "| DS891 | Zynq UltraScale+ MPSoC Data Sheet: Overview | 1.11.1 | 2025-03-18 "
+    "| AMD, docs.amd.com/v/u/en-US/ds891-zynq-ultrascale-plus-overview |\n"
+    "| DS925 | Zynq UltraScale+ MPSoC Data Sheet: DC and AC Switching "
+    "Characteristics | 1.30 | 2026-07-09 "
+    "| AMD, docs.amd.com/r/en-US/ds925-zynq-ultrascale-plus |\n"
+    "| UG1085 | Zynq UltraScale+ Device Technical Reference Manual | 2.6 "
+    "| 2026-10-28 | AMD, docs.amd.com/r/en-US/ug1085-zynq-ultrascale-trm |\n"
+)
+SECTION_3 = """\
+# 3 CSCI-wide design decisions
+
+Decisions for the whole hub.
+
+## Industry-standard interfaces
+
+AXI4-Lite throughout.
+
+### Versions
+
+AXI4-Lite as in the 2.2 specification.
+
+## Vendor IP
+
+None.
+"""
+
+
+@pytest.fixture
+def design(tmp_path):
+    """A new design (top SensorHubFpga on the XCZU1CG)."""
+    create_design(tmp_path, "SensorHubFpga", "XCZU1CG")
+    return tmp_path
+
+
+def scaffold_sdd(design) -> None:
+    assert scaffold.main(["--config", str(design / "ha.toml")]) == 0
+
+
+def sdd_folder(design):
+    return design / "doc" / "sdd"
+
+
+def section_file(design):
+    return sdd_folder(design) / "sdd-section_1-Scope.md"
+
+
+def section_2_file(design):
+    return sdd_folder(design) / "sdd-section_2-Referenced_documents.md"
+
+
+def section_3_file(design):
+    return sdd_folder(design) / "sdd-section_3-CSCI-wide_design_decisions.md"
+
+
+def add_system_sheet(design) -> None:
+    """SensorHub (a SystemPart) with the FPGA and an ADC (a HwPart) on it,
+    placed in the layout."""
+    sysml = str(design / "sysml")
+    add_def = ["add-part-def", "SensorHub", "--kind", "SystemPart"]
+    assert ha(add_def + ["--top", "SensorHubFpga", "--path", sysml]) == 0
+    usage = ["add-part-usage", "SensorHub.FPGA", "--def", "SensorHubFpga"]
+    assert ha(usage + ["--path", sysml]) == 0
+    board_part = ["add-part-def", "Adc", "--kind", "HwPart", "--top", "SensorHubFpga"]
+    assert ha(board_part + ["--path", sysml]) == 0
+    assert ha(["add-part-usage", "SensorHub.ADC", "--def", "Adc", "--path", sysml]) == 0
+    place = {"col": 0, "y": 80, "h": 100}
+    beside = {"col": 1, "y": 80, "h": 100}
+    sheet = {"columns": 2, "edge": {}, "parts": {"FPGA": place, "ADC": beside}}
+    path = layout_file(design / "sysml" / "sensor_hub_fpga.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"sheets": {"SensorHub": sheet}}))
+
+
+def fill_in(design, tailored: str = "[]") -> None:
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    config = sdd_folder(design) / "sdd_config.yaml"
+    text = config.read_text()
+    for key, value in FILLED.items():
+        text = re.sub(rf"^  {key}: .*$", f'  {key}: "{value}"', text, flags=re.M)
+    config.write_text(text.replace("tailored: []", f"tailored: {tailored}"))
+    section_file(design).write_text(SECTION_1)
+    section_2_file(design).write_text(SECTION_2)
+    section_3_file(design).write_text(SECTION_3)
+    add_document(design, "Adc", ADC_SHEET)
+
+
+def add_document(design, part_def: str, values: dict) -> None:
+    sysml = str(design / "sysml")
+    document = ["op", "set_vendor_document", f"def={part_def}"]
+    assert ha(document + [f"values={json.dumps(values)}", "--path", sysml]) == 0
+
+
+def run_gen(design, capsys) -> tuple[int, str, str]:
+    code = generate.main(["--config", str(design / "ha.toml")])
+    out, err = capsys.readouterr()
+    markdown = (design / "gen" / "doc" / "sdd" / "sdd.md").read_text()
+    return code, markdown, err
+
+
+def test_the_scaffold_starts_section_1_from_the_model(design, capsys):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_file(design).read_text()
+    assert section.startswith("# 1 Scope\n")
+    figure = f"![Figure 1. The SensorHubFpga and the parts it connects to.]({LINK})"
+    after_figure = section.split(figure)[1].split("## 1.3")[0]
+    assert after_figure.count("\n\n") == 3  # two paragraphs after the figure
+    assert "* Section 4 gives the CSCI architectural design" in section
+    assert "describes the design of the SensorHubFpga.\n" in section
+
+
+def test_the_scaffold_never_overwrites_the_writer_s_files(design, capsys):
+    scaffold_sdd(design)
+    section_file(design).write_text("mine")
+    scaffold_sdd(design)
+    assert section_file(design).read_text() == "mine"
+    assert "kept" in capsys.readouterr().out
+
+
+def test_without_a_system_sheet_the_scaffold_says_how_to_add_the_figure(design):
+    scaffold_sdd(design)
+    section = section_file(design).read_text()
+    assert "No system sheet yet" in section
+    outside_comments = re.sub(r"<!--.*?-->", "", section, flags=re.S)
+    assert LINK not in outside_comments
+
+
+def test_a_fresh_scaffold_makes_a_draft_that_says_what_is_missing(design, capsys):
+    scaffold_sdd(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "title_page.document_number is empty" in err
+    assert "1.1 still has the scaffold's filler text" in err
+    assert err.count("1.2 still has") == 1
+    assert "Document number: \\[not set: document number\\]" in markdown
+    assert "* Section 7 holds notes, acronyms and terms." in markdown
+
+
+def test_a_filled_in_sdd_has_no_warnings_and_its_word_file_repeats(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    assert "title: Software Design Document (SDD) for the Sensor Hub FPGA\n" in (
+        markdown
+    )
+    assert "subtitle: 'Volume 1: the design'" in markdown
+    expected = (
+        "## 1.2 System overview\n\nThe sensor hub reads four ADCs.\n\n"
+        "![Figure 1. The hub.](sdd_context.svg)\n\nAfter the figure."
+    )
+    assert expected in markdown
+    out = design / "gen" / "doc" / "sdd"
+    assert (out / "sdd_context.svg").is_file()
+    first = (out / "sdd.docx").read_bytes()
+    with zipfile.ZipFile(out / "sdd.docx") as word:
+        assert "UNCLASSIFIED" in word.read("word/header1.xml").decode()
+        assert "LI-SDD-0042    Rev A" in word.read("word/footer1.xml").decode()
+        assert any(name.endswith(".svg") for name in word.namelist())
+    run_gen(design, capsys)
+    assert (out / "sdd.docx").read_bytes() == first
+
+
+def test_a_picture_that_is_not_there_is_named(design, capsys):
+    fill_in(design)
+    section_file(design).write_text(SECTION_1.replace(LINK, "missing.svg"))
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "1.2: no picture missing.svg (yet)" in err
+
+
+def test_a_tailored_paragraph_keeps_its_heading(design, capsys):
+    fill_in(design, tailored='["1.3"]')
+    code, markdown, err = run_gen(design, capsys)
+    assert f"## 1.3 Document overview\n\n{TAILORED_OUT}" in markdown
+    assert "No privacy considerations." not in markdown
+    assert "1.3 is tailored out: its hand-written text is left out" in err
+
+
+def test_a_typo_in_the_settings_is_an_error(design, capsys):
+    scaffold_sdd(design)
+    config = sdd_folder(design) / "sdd_config.yaml"
+    config.write_text(config.read_text().replace("cdrl_item", "cdrl"))
+    assert generate.main(["--config", str(design / "ha.toml")]) == 1
+    assert "title_page: unknown key 'cdrl'" in capsys.readouterr().err
+
+
+def test_hand_text_under_an_unknown_number_is_left_out(design, capsys):
+    fill_in(design)
+    section_file(design).write_text(SECTION_1 + "\n## 1.4 Extra\n\nStray text.\n")
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "1.4 is not a paragraph of this section" in err
+    assert "Stray text." not in markdown
+
+
+def test_the_scaffold_starts_the_title_off_and_the_writer_owns_it(design):
+    scaffold_sdd(design)
+    config = (sdd_folder(design) / "sdd_config.yaml").read_text()
+    starting = 'title: "Software Design Description (SDD) for the SensorHubFpga"'
+    assert starting in config
+    assert 'subtitle: ""' in config
+
+
+def test_the_scaffold_starts_section_2_with_three_tables(design):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_2_file(design).read_text()
+    assert section.startswith("# 2 Referenced documents\n")
+    government = "| DI-IPSC-81435A | Data Item Description: Software Design "
+    assert government + "Description (SDD) | A | 1999-12-15 |" in section
+    assert "| Number | Title | Revision | Date | Source |" in section
+    vendor = section.split("## 2.3 Vendor documents")[1]
+    assert "HA writes this table on every run" in vendor
+    assert "|" not in vendor  # the table is HA's, not the writer's
+
+
+def test_2_3_lists_each_part_s_documents_from_the_model(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    assert markdown.index("# 1 Scope") < markdown.index("# 2 Referenced documents")
+    expected = (
+        "## 2.3 Vendor documents\n\nThe vendors' documents, from the model.\n\n"
+        "| Number | Title | Revision | Date | Source |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        + DEVICE_ROWS
+        + "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |"
+    )
+    assert expected in markdown
+
+
+def test_a_part_with_no_documents_is_a_tbd_row_and_a_warning(design, capsys):
+    fill_in(design)
+    sysml = str(design / "sysml")
+    remove = ["op", "set_vendor_document", "def=Adc", "name=document"]
+    everything = json.dumps({field: "" for field in ADC_SHEET})
+    assert ha(remove + [f"values={everything}", "--path", sysml]) == 0
+    assert (
+        ha(["op", "set_part_number", "def=Adc", "number=EX-ADC8", "--path", sysml]) == 0
+    )
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "| TBD | Adc (EX-ADC8) data sheet | TBD | TBD |  |" in markdown
+    assert "2.3: Adc has no vendor documents yet" in err
+
+
+def test_a_hand_written_2_3_table_is_named(design, capsys):
+    fill_in(design)
+    hand_table = SECTION_2 + "\n| Number | Title |\n|---|---|\n| X | Y |\n"
+    section_2_file(design).write_text(hand_table)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "2.3 has a table of its own: HA writes this paragraph's table" in err
+
+
+def test_the_scaffold_starts_section_3_with_example_decisions(design):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_3_file(design).read_text()
+    assert section.startswith("# 3 CSCI-wide design decisions\n")
+    for title in ("Industry-standard interfaces", "Vendor IP", "Company IP"):
+        assert f"\n## {title}\n" in section
+    assert "\n## 3." not in section  # HA numbers them, not the writer
+
+
+def test_ha_numbers_the_decisions_in_their_order(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    expected = (
+        "# 3 CSCI-wide design decisions\n\nDecisions for the whole hub.\n\n"
+        "## 3.1 Industry-standard interfaces\n\nAXI4-Lite throughout.\n\n"
+        "### Versions\n\nAXI4-Lite as in the 2.2 specification.\n\n"
+        "## 3.2 Vendor IP\n\nNone."
+    )
+    assert expected in markdown
+
+
+def test_a_decision_left_as_filler_is_named(design, capsys):
+    fill_in(design)
+    section_3_file(design).write_text(SECTION_3.replace("None.", "TBD."))
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "3.2 Vendor IP still has the scaffold's filler text" in err
+
+
+def test_a_decision_numbered_by_hand_is_left_out(design, capsys):
+    fill_in(design)
+    numbered = SECTION_3 + "\n## 3.9 Stray\n\nStray decision.\n"
+    section_3_file(design).write_text(numbered)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "3.9 is left out: HA numbers this section's paragraphs" in err
+    assert "Stray decision." not in markdown

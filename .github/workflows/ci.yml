@@ -27,7 +27,7 @@ jobs:
       - name: Install GHDL (the tests analyze the generated VHDL)
         run: sudo apt-get update -q && sudo apt-get install -y -q ghdl && ghdl --version | head -1
       - name: Install hdl-architect from a clean checkout
-        run: pip install -e ".[scaffold,flow,test,dev]"
+        run: pip install -e ".[scaffold,flow,sdd,test,dev]"
       - name: Check
         run: scripts/check python
       - name: Keep the test report

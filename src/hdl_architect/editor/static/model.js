@@ -417,6 +417,11 @@ export function portDef(name) {
   return definitionInCollection(name, "portDefs");
 }
 
+/** The attribute def with this name; null if there is none. */
+export function attributeDef(name) {
+  return definitionInCollection(name, "attributeDefs");
+}
+
 /**
  * The values of the enum def with this name (`enum def ActiveLevel { enum
  * high; enum low; }`, schema 0.15), by name; null if it is not an enum def.

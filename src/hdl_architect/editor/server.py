@@ -508,6 +508,7 @@ class Handler(BaseHTTPRequestHandler):
             ".html": "text/html",
             ".js": "text/javascript",
             ".css": "text/css",
+            ".json": "application/json",  # sheet_style.json: a JSON module
         }.get(f.suffix, "text/plain")
         self._send(200, f.read_bytes(), ctype + "; charset=utf-8")
 

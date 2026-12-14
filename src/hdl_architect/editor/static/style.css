@@ -2098,3 +2098,15 @@ textarea.grow {
   cursor: grabbing;
   opacity: 0.6;
 }
+
+/* Datasheet (partdatasheettab.js): the part number, then the documents. */
+.pd-part-number {
+  padding: 4px 0 6px 24px;
+}
+.pd-documents input {
+  width: 9em;
+}
+.pd-documents .pd-title,
+.pd-documents .pd-source {
+  width: 18em;
+}

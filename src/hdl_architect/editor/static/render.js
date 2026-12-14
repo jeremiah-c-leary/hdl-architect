@@ -31,7 +31,7 @@ const SIZE = state.GEOMETRY;
 const MIN_HEIGHT = 420;
 const SPACE_BELOW = 60;
 /** A wire turns this far in front of a port that faces it. */
-const TURN_OFFSET = 14;
+const TURN_OFFSET = SIZE.TURN_OFFSET;
 /** A clock or reset port on no net: its fill, and its tag's colour. */
 const NO_NET_FILL = "#b0b6bf";
 const NO_NET_TEXT = "#8a8f98";

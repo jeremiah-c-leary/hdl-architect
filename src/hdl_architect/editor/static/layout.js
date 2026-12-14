@@ -351,7 +351,11 @@ export function geometry(D) {
       if (hi > g.x0 && lo < g.x1) counts[i]++;
     });
   }
-  return build(counts.map((c) => Math.min(260, G.MIN_GUTTER + c * 12)));
+  return build(
+    counts.map((c) =>
+      Math.min(G.MAX_GUTTER, G.MIN_GUTTER + c * G.GUTTER_PER_WIRE),
+    ),
+  );
 }
 export function absPort(D, geo, end) {
   const sl = sheetLayout(D);
