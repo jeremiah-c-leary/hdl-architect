@@ -143,9 +143,9 @@ def section_text(
     if section in starting:
         parts.append(starting[section] + "\n")
     parts += [
-        paragraph_text(paragraph, starting[paragraph.number])
+        paragraph_text(paragraph, starting.get(paragraph.number, ""))
         for paragraph in paragraphs[1:]
-        if paragraph.written_by_hand
+        if paragraph.written_by_hand or paragraph.generated
     ]
     return "\n".join(parts)
 
@@ -157,7 +157,8 @@ def paragraph_text(paragraph: Paragraph, starting: str) -> str:
     if paragraph.note:
         guidance.append(comment_text(paragraph.note))
     comment = "<!--\n" + "\n\n".join(guidance) + "\n-->\n\n" if guidance else ""
-    return f"## {paragraph.number} {paragraph.title}\n\n{comment}{starting}\n"
+    text = f"## {paragraph.number} {paragraph.title}\n\n{comment}{starting}"
+    return text.rstrip("\n") + "\n"
 
 
 def comment_text(text: str) -> str:

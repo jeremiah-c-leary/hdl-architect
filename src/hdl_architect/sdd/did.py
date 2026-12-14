@@ -17,6 +17,7 @@ class Paragraph:
     asks: str
     written_by_hand: bool
     note: str = ""  # a word to the writer, in the scaffolded file
+    generated: bool = False  # HA writes it every run, after any hand text
 
 
 SECTION_1 = (
@@ -96,11 +97,12 @@ SECTION_2 = (
         "2.3",
         "Vendor documents",
         "",
-        written_by_hand=True,
-        note="HA listed the target device and each vendor IP and board part "
-        "the design uses, by name, when it wrote this file; it does not update "
-        "the list. Fill in each TBD, and delete the rows this SDD does not "
-        "reference.",
+        written_by_hand=False,
+        generated=True,
+        note="HA writes this table on every run, from the model: the FPGA's "
+        "device, then each vendor IP and board part the design uses. Give a "
+        "part its part number and documents in its part def window's "
+        "[Datasheet] tab. Text you write here comes before the table.",
     ),
 )
 

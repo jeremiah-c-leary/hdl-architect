@@ -65,10 +65,21 @@ SECTION_2 = """\
 
 ## 2.3 Vendor documents
 
-| Number | Title | Revision | Date | Source |
-|---|---|---|---|---|
-| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |
+The vendors' documents, from the model.
 """
+ADC_SHEET = {
+    "documentNumber": "DS-0001",
+    "title": "Adc data sheet",
+    "revision": "B",
+    "date": "2026-01-01",
+    "source": "Example Devices",
+}
+DEVICE_SHEET = {
+    "documentNumber": "DS925",
+    "title": "Device data sheet",
+    "revision": "1.9",
+    "date": "2025-06-01",
+}
 SECTION_3 = """\
 # 3 CSCI-wide design decisions
 
@@ -145,6 +156,14 @@ def fill_in(design, tailored: str = "[]") -> None:
     section_file(design).write_text(SECTION_1)
     section_2_file(design).write_text(SECTION_2)
     section_3_file(design).write_text(SECTION_3)
+    add_document(design, "Adc", ADC_SHEET)
+    add_document(design, "SensorHubFpga", DEVICE_SHEET)
+
+
+def add_document(design, part_def: str, values: dict) -> None:
+    sysml = str(design / "sysml")
+    document = ["op", "set_vendor_document", f"def={part_def}"]
+    assert ha(document + [f"values={json.dumps(values)}", "--path", sysml]) == 0
 
 
 def run_gen(design, capsys) -> tuple[int, str, str]:
@@ -267,18 +286,47 @@ def test_the_scaffold_starts_section_2_with_three_tables(design):
     assert government + "Description (SDD) | A | 1999-12-15 |" in section
     assert "| Number | Title | Revision | Date | Source |" in section
     vendor = section.split("## 2.3 Vendor documents")[1]
-    assert "| TBD | XCZU1CG data sheet | TBD | TBD | TBD |" in vendor
-    assert "| TBD | Adc data sheet | TBD | TBD | TBD |" in vendor
+    assert "HA writes this table on every run" in vendor
+    assert "|" not in vendor  # the table is HA's, not the writer's
 
 
-def test_section_2_comes_after_section_1_with_its_tables(design, capsys):
+def test_2_3_lists_each_part_s_documents_from_the_model(design, capsys):
     fill_in(design)
     code, markdown, err = run_gen(design, capsys)
     assert (code, err) == (0, "")
     assert markdown.index("# 1 Scope") < markdown.index("# 2 Referenced documents")
-    assert "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |" in (
-        markdown
+    expected = (
+        "## 2.3 Vendor documents\n\nThe vendors' documents, from the model.\n\n"
+        "| Number | Title | Revision | Date | Source |\n"
+        "| --- | --- | --- | --- | --- |\n"
+        "| DS925 | Device data sheet | 1.9 | 2025-06-01 |  |\n"
+        "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |"
     )
+    assert expected in markdown
+
+
+def test_a_part_with_no_documents_is_a_tbd_row_and_a_warning(design, capsys):
+    fill_in(design)
+    sysml = str(design / "sysml")
+    remove = ["op", "set_vendor_document", "def=Adc", "name=document"]
+    everything = json.dumps({field: "" for field in ADC_SHEET})
+    assert ha(remove + [f"values={everything}", "--path", sysml]) == 0
+    assert (
+        ha(["op", "set_part_number", "def=Adc", "number=EX-ADC8", "--path", sysml]) == 0
+    )
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "| TBD | Adc (EX-ADC8) data sheet | TBD | TBD |  |" in markdown
+    assert "2.3: Adc has no vendor documents yet" in err
+
+
+def test_a_hand_written_2_3_table_is_named(design, capsys):
+    fill_in(design)
+    hand_table = SECTION_2 + "\n| Number | Title |\n|---|---|\n| X | Y |\n"
+    section_2_file(design).write_text(hand_table)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "2.3 has a table of its own: HA writes this paragraph's table" in err
 
 
 def test_the_scaffold_starts_section_3_with_example_decisions(design):

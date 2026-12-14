@@ -48,11 +48,6 @@ DID_DOCUMENT = (
 INDUSTRY_FILLER = ("Lorem-001", "Lorem ipsum dolor sit amet", "A", "TBD", "Lorem ipsum")
 DOCUMENT_COLUMNS = ("Number", "Title", "Revision", "Date")
 SOURCED_COLUMNS = (*DOCUMENT_COLUMNS, "Source")
-DOCUMENT_KIND = {
-    "device": "data sheet",
-    "VendorIp": "product guide",
-    "HwPart": "data sheet",
-}
 CONTENTS = [
     "Section 1 identifies the system and the CSCI.",
     "Section 2 lists the documents referenced.",
@@ -116,27 +111,12 @@ def document_overview(facts: DesignFacts) -> str:
 
 
 def section_2_text(facts: DesignFacts) -> dict[str, str]:
-    """The three tables: the DID itself, industry filler, the vendor parts."""
+    """2.1 and 2.2's tables: the DID itself, and industry filler. (HA writes
+    2.3's table on every run: vendor_documents.py.)"""
     return {
         "2.1": table(DOCUMENT_COLUMNS, [DID_DOCUMENT]),
         "2.2": table(SOURCED_COLUMNS, [INDUSTRY_FILLER]),
-        "2.3": table(SOURCED_COLUMNS, vendor_rows(facts)),
     }
-
-
-def vendor_rows(facts: DesignFacts) -> list[tuple[str, ...]]:
-    """One row per vendor document: the device's, then each vendor part's."""
-    named = [(part.name, part.kind) for part in facts.vendor_parts]
-    if facts.device:
-        named.insert(0, (facts.device, "device"))
-    if not named:
-        named = [(TO_BE_DECIDED, "device")]
-    return [vendor_row(name, kind) for name, kind in named]
-
-
-def vendor_row(name: str, kind: str) -> tuple[str, ...]:
-    title = f"{name} {DOCUMENT_KIND[kind]}"
-    return (TO_BE_DECIDED, title, TO_BE_DECIDED, TO_BE_DECIDED, TO_BE_DECIDED)
 
 
 def table(columns: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:

@@ -85,6 +85,39 @@ HELP: dict[str, OpHelp] = {
         "fpga_devices.json, or the columns of ha report resources.",
         ("ha report resources",),
     ),
+    "set_part_number": OpHelp(
+        "give a board part, a vendor IP or the FPGA its vendor's part number",
+        (
+            arg("def", "DEF", "a HwPart, VendorIp or FpgaPart part def"),
+            arg("number", "TEXT", "the part number; empty takes it out"),
+        ),
+        "ha op set_part_number def=IMU2 number=EX-IMU6",
+        "Shown in the part def window's [Datasheet] tab.",
+        ("ha gen sdd",),
+    ),
+    "set_vendor_document": OpHelp(
+        "add, change or remove one of a part's vendor documents",
+        (
+            arg("def", "DEF", "a HwPart, VendorIp or FpgaPart part def"),
+            arg(
+                "name",
+                "NAME",
+                "the document to change (document, document_2, ...);\n"
+                "none: a new one",
+            ),
+            arg(
+                "values",
+                "JSON",
+                "the fields to set: documentNumber, title, revision, date,\n"
+                "source; a document left with none is removed",
+            ),
+        ),
+        "ha op set_vendor_document def=IMU2 "
+        'values=\'{"documentNumber": "EX-IMU6-DS", "title": "EX-IMU6 data sheet", '
+        '"revision": "C", "date": "2026-03-01"}\'',
+        "The SDD lists every part's documents in 2.3 (ha gen sdd).",
+        ("ha gen sdd",),
+    ),
     # ------------------------------------------------------------ parts and ports
     "set_doc": OpHelp(
         "set the description (SysML doc) of a definition or one of its ports",

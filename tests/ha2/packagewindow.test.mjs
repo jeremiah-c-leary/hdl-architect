@@ -113,7 +113,7 @@ test("Items… in the detail pane fixes a port def from here: its ⚠ goes", asy
   assert.equal(await isHidden("packageView"), false, "still open");
 });
 
-test("Open… on a part def opens the part def window on it, over the Package window (General, Estimate, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
+test("Open… on a part def opens the part def window on it, over the Package window (General, Estimate, Datasheet for a board part, Items, Port defs, Port usages, Action defs, Perform actions); Esc closes one window at a time", async () => {
   await selectInTree(await E(page, "qualifiedNameOf('Tmp117')"));
   await pressDetail("Open…");
   await waitFor(
@@ -133,6 +133,7 @@ test("Open… on a part def opens the part def window on it, over the Package wi
     [
       "partDef",
       "attributes",
+      "datasheet",
       "items",
       "portDefs",
       "ports",

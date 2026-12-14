@@ -16,6 +16,7 @@ from hdl_architect.sdd.did import NUMBERED_BY_HA, SECTIONS, TAILORED_OUT, Paragr
 from hdl_architect.sdd.hand_text import HandText, numbered, section_file
 from hdl_architect.sdd.settings import FIELDS, SddSettings
 
+TABLE_LINE = re.compile(r"^\s*\|", re.M)
 PICTURE = re.compile(r"(!\[[^\]]*\]\()([^)\s]+)(\))")
 MARKDOWN_SPECIAL = re.compile(r"([\\`*_{}\[\]<>#|~^$])")
 PAGE_BREAK = '```{=openxml}\n<w:p><w:r><w:br w:type="page"/></w:r></w:p>\n```'
@@ -47,10 +48,17 @@ class SddMarkdown:
     """One SDD, from its settings and each section's hand text, written into
     the folder `out`."""
 
-    def __init__(self, settings: SddSettings, hands: dict[str, HandText], out: Path):
+    def __init__(
+        self,
+        settings: SddSettings,
+        hands: dict[str, HandText],
+        out: Path,
+        generated: dict[str, str] | None = None,
+    ):
         self.settings = settings
         self.hands = hands
         self.out = out
+        self.generated = generated or {}  # paragraph number: HA's text
         self.problems: list[str] = []
 
     def text(self) -> str:
@@ -132,6 +140,8 @@ class SddMarkdown:
         text = self.hands[section].text(paragraph.number)
         if text and section in NUMBERED_BY_HA:
             text = numbered(section, text)
+        if paragraph.generated:
+            return self.with_generated(section, paragraph, text)
         if text:
             return [self.with_pictures(paragraph.number, text)]
         if not paragraph.written_by_hand:
@@ -139,6 +149,17 @@ class SddMarkdown:
         name = section_file(self.settings.folder, section).name
         self.problems.append(f"{paragraph.number}: no text in {name} yet")
         return ["\\[not written yet\\]"]
+
+    def with_generated(self, section: str, paragraph: Paragraph, text: str) -> list:
+        """The writer's text, if any, then HA's."""
+        if TABLE_LINE.search(text):
+            name = section_file(self.settings.folder, section).name
+            self.problems.append(
+                f"{name}: {paragraph.number} has a table of its own: HA writes "
+                "this paragraph's table, so delete yours"
+            )
+        parts = [self.with_pictures(paragraph.number, text)] if text else []
+        return parts + [self.generated.get(paragraph.number, "")]
 
     def with_pictures(self, number: str, text: str) -> str:
         """Each picture linked from the output folder; a missing one named."""

@@ -35,6 +35,7 @@ from hdl_architect.sdd.facts import (
 from hdl_architect.sdd.hand_text import read_hand_text
 from hdl_architect.sdd.markdown import SddMarkdown
 from hdl_architect.sdd.settings import SddSettings, load_settings
+from hdl_architect.sdd.vendor_documents import vendor_table
 
 
 def main(argv=None) -> int:
@@ -48,8 +49,11 @@ def main(argv=None) -> int:
         return 1
     out = Path(args.out) if args.out else design.folder / OUTPUT
     out.mkdir(parents=True, exist_ok=True)
+    facts = design_facts(model, design.top, design.ip_paths)
     problems = draw_context(model, design.top, out)
-    problems += write_sdd(settings, out)
+    table, table_problems = vendor_table(facts)
+    problems += write_sdd(settings, out, {"2.3": table})
+    problems += table_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0
@@ -80,7 +84,7 @@ def draw_context(model: _JsonModel, top: str, out: Path) -> list[str]:
     return [f"{CONTEXT_FILE}: {problem}" for problem in drawing.problems]
 
 
-def write_sdd(settings: SddSettings, out: Path) -> list[str]:
+def write_sdd(settings: SddSettings, out: Path, generated: dict[str, str]) -> list[str]:
     """Write sdd.md and sdd.docx in `out`; the problems found on the way."""
     hands = {
         section: read_hand_text(
@@ -88,7 +92,7 @@ def write_sdd(settings: SddSettings, out: Path) -> list[str]:
         )
         for section, paragraphs in SECTIONS.items()
     }
-    document = SddMarkdown(settings, hands, out)
+    document = SddMarkdown(settings, hands, out, generated)
     markdown = out / "sdd.md"
     markdown.write_text(document.text(), encoding="utf-8")
     write_word(settings, markdown, out / "sdd.docx")

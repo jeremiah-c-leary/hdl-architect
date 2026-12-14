@@ -32,12 +32,30 @@ VENDOR_KINDS = ("VendorIp", "HwPart")  # part defs with a vendor's documents
 KIND_NAMES = ("VendorIp", "HardMacro", "UserIp", "HwPart", "SystemPart")
 
 
+DOCUMENT_FIELDS = ("documentNumber", "title", "revision", "date", "source")
+
+
+@dataclass(frozen=True)
+class Document:
+    """One of a vendor's documents about a part (`attribute def
+    VendorDocument`); a field not given is empty."""
+
+    number: str
+    title: str
+    revision: str
+    date: str
+    source: str
+
+
 @dataclass(frozen=True)
 class VendorPart:
-    """A part def whose documents come from its vendor."""
+    """A part def whose documents come from its vendor: its part number and
+    documents, as its part def window's [Datasheet] tab gives them."""
 
     name: str
-    kind: str  # one of VENDOR_KINDS
+    kind: str  # one of VENDOR_KINDS, or FpgaPart for the top
+    part_number: str = ""
+    documents: tuple[Document, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -50,6 +68,7 @@ class DesignFacts:
     device: str | None
     context_sheet: str | None
     vendor_parts: tuple[VendorPart, ...] = ()
+    fpga: VendorPart | None = None  # the top's own: its device's documents
     company_ip: tuple[str, ...] = ()
     synchronizers: tuple[str, ...] = ()
 
@@ -92,6 +111,7 @@ def design_facts(
         device=device,
         context_sheet=sheet,
         vendor_parts=vendor_parts(model, used),
+        fpga=vendor_part(part_def(model, top), "FpgaPart"),
         company_ip=company_ip(model, used, ip_paths or []),
         synchronizers=names_of_kind(model, used, "ClockDomainCrossing"),
     )
@@ -120,13 +140,32 @@ def vendor_parts(model: _JsonModel, used: list[dict]) -> tuple[VendorPart, ...]:
         name = definition["name"]
         for kind in VENDOR_KINDS:
             if kind in generals and name not in KIND_NAMES:
-                found[name] = VendorPart(name, kind)
+                found[name] = vendor_part(definition, kind)
                 break
     return tuple(
         sorted(
             found.values(), key=lambda part: (VENDOR_KINDS.index(part.kind), part.name)
         )
     )
+
+
+def vendor_part(definition: dict, kind: str) -> VendorPart:
+    values = definition.get("redefines") or {}
+    return VendorPart(
+        name=definition["name"],
+        kind=kind,
+        part_number=str(values.get("partNumber") or ""),
+        documents=tuple(
+            document_of(attribute)
+            for attribute in definition.get("attributes", [])
+            if unqualified(attribute.get("type") or "") == "VendorDocument"
+        ),
+    )
+
+
+def document_of(attribute: dict) -> Document:
+    values = attribute.get("redefines") or {}
+    return Document(*(str(values.get(field) or "") for field in DOCUMENT_FIELDS))
 
 
 def used_part_defs(model: _JsonModel, root: str) -> list[dict]:
