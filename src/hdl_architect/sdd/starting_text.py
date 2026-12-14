@@ -58,13 +58,26 @@ CONTENTS = [
     "Section 6 traces the software units to the requirements they meet.",
     "Section 7 holds notes, acronyms and terms.",
 ]
-SENTENCE_END = re.compile(r"(?<=[.;:])\s+(?=[A-Z])")
+# A sentence ends at ". ", "; " or ": " before a capital, but not after a
+# list letter ("a. Identify"); a list item ("b. Show") starts a line too.
+SENTENCE_END = re.compile(r"(?<=[.;:])(?<! [a-z]\.)\s+(?=[A-Z])|\s+(?=[a-z]\. [A-Z])")
 
 
 def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
     """The starting text of each paragraph of `section`, by number."""
-    writers = {"1": section_1_text, "2": section_2_text, "3": section_3_text}
+    writers = {
+        "1": section_1_text,
+        "2": section_2_text,
+        "3": section_3_text,
+        "4": section_4_text,
+    }
     return writers[section](facts)
+
+
+def section_4_text(facts: DesignFacts) -> dict[str, str]:
+    """Filler where the writer writes: the introduction's prose (HA's
+    diagrams follow it), and 4.1 to 4.3 until HA writes them."""
+    return {number: lines(FILLER_BEFORE) for number in ("4", "4.1", "4.2", "4.3")}
 
 
 def section_1_text(facts: DesignFacts) -> dict[str, str]:

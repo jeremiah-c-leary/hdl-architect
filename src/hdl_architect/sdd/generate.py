@@ -6,12 +6,14 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
     gen/doc/sdd/sdd.md           the document as Markdown
     gen/doc/sdd/sdd.docx         the same, as Word (through Pandoc)
     gen/doc/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
+    gen/doc/sdd/sdd_block_*.svg  section 4's block diagrams, redrawn every run
 
-So far: the front matter (title page, table of contents, header and footer)
-and sections 1 and 2. Every empty value the DID asks for, every paragraph still
-holding the scaffold's filler or a TBD, and every picture not found is a
-warning; the files are written anyway and the exit code is 1, so CI can tell
-a draft from a finished document.
+So far: the front matter (title page, table of contents, header and footer),
+sections 1 to 3, and section 4's introduction with its block diagrams.
+Every empty value the DID asks for, every paragraph still holding the
+scaffold's filler or a TBD, and every picture not found is a warning; the
+files are written anyway and the exit code is 1, so CI can tell a draft
+from a finished document.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd import word
+from hdl_architect.sdd.architecture import block_diagrams
 from hdl_architect.sdd.did import SECTIONS
 from hdl_architect.sdd.facts import (
     CONTEXT_FILE,
@@ -52,8 +55,9 @@ def main(argv=None) -> int:
     facts = design_facts(model, design.top, design.ip_paths)
     problems = draw_context(model, design.top, out)
     table, table_problems = vendor_table(facts)
-    problems += write_sdd(settings, out, {"2.3": table})
-    problems += table_problems
+    diagrams, diagram_problems = block_diagrams(model, design.top, out)
+    problems += write_sdd(settings, out, {"2.3": table, "4": diagrams})
+    problems += table_problems + diagram_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0

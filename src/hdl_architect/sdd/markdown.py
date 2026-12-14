@@ -151,14 +151,22 @@ class SddMarkdown:
         return ["\\[not written yet\\]"]
 
     def with_generated(self, section: str, paragraph: Paragraph, text: str) -> list:
-        """The writer's text, if any, then HA's."""
-        if TABLE_LINE.search(text):
-            name = section_file(self.settings.folder, section).name
+        """The writer's text, then HA's. The writer's is a warning when it is
+        missing from a paragraph that needs it (section 4's introduction), or
+        holds a table where HA writes the table (2.3)."""
+        name = section_file(self.settings.folder, section).name
+        if paragraph.generated_table and TABLE_LINE.search(text):
             self.problems.append(
                 f"{name}: {paragraph.number} has a table of its own: HA writes "
                 "this paragraph's table, so delete yours"
             )
-        parts = [self.with_pictures(paragraph.number, text)] if text else []
+        if text:
+            parts = [self.with_pictures(paragraph.number, text)]
+        elif paragraph.written_by_hand:
+            self.problems.append(f"{paragraph.number}: no text in {name} yet")
+            parts = ["\\[not written yet\\]"]
+        else:
+            parts = []
         return parts + [self.generated.get(paragraph.number, "")]
 
     def with_pictures(self, number: str, text: str) -> str:

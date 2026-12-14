@@ -23,6 +23,12 @@
 //   Description  [crossbar on FPD_CSR_2                          ]
 //
 // Every change is one operation, one undo step.
+//
+// ⚠ on the Description of a part def the SDD describes that has none: a
+// container (its block diagram) or a part def used as a part (described
+// under the block diagram it is on, in section 4's introduction). The SDD
+// warns when it is empty (the user, 2026-12-14: what the SDD warns about,
+// HA 2 shows where it is typed).
 import * as addresses from "./addresses.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
@@ -80,7 +86,7 @@ function partDefRows(view, context) {
   const def = view.def;
   return [
     settingRow("Name", nameCell(def, context)),
-    settingRow("Description", descriptionCell(def)),
+    settingRow("Description", markedDescriptionCell(view)),
     settingRow("Kind", kindCell(def)),
     ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
     ...crossingRows(def).map(([label, cell]) => settingRow(label, cell)),
@@ -118,9 +124,36 @@ function readOnlyRows(def) {
   return rows.map(([label, cell]) => settingRow(label, cell));
 }
 
-/** A General tab has nothing to fix. */
-export function problemCount() {
-  return 0;
+/** 1 when the SDD needs a description this part def doesn't have yet. */
+export function problemCount(view) {
+  return needsDescription(view) ? 1 : 0;
+}
+
+/** A part def in scope with no description that the SDD describes: a
+ * container, or one used as a part on some sheet. */
+function needsDescription(view) {
+  if (!view || !isInScope(view) || hasDescription(view.def)) return false;
+  return isContainer(view.def) || isUsedAsAPart(view.def);
+}
+
+/** Some part def has a part of this one. */
+function isUsedAsAPart(def) {
+  return model
+    .partDefNames()
+    .some((owner) =>
+      model
+        .partsOf(owner)
+        .some((part) => model.partType(owner, part.name) === def),
+    );
+}
+
+function isContainer(def) {
+  const definition = model.partDef(def);
+  return Boolean(definition) && (definition.parts || []).length > 0;
+}
+
+function hasDescription(def) {
+  return Boolean((model.partDef(def).doc || "").trim());
 }
 
 function settingRow(label, content) {
@@ -248,6 +281,18 @@ async function askAndRename(def, context) {
 }
 
 // ------------------------------------------------------------------ Description
+
+const DESCRIPTION_NEEDED =
+  "The SDD shows this description with the block diagrams (section 4): " +
+  "write what it is and what it does";
+
+/** The Description field, marked ⚠ when the SDD needs it. */
+function markedDescriptionCell(view) {
+  const cell = dom.element("span", "pa-description-cell");
+  cell.append(descriptionCell(view.def));
+  if (needsDescription(view)) dom.markMissing(cell, DESCRIPTION_NEEDED);
+  return cell;
+}
 
 function descriptionCell(def) {
   const field = dom.growingText(

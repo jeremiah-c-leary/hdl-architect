@@ -18,6 +18,7 @@ class Paragraph:
     written_by_hand: bool
     note: str = ""  # a word to the writer, in the scaffolded file
     generated: bool = False  # HA writes it every run, after any hand text
+    generated_table: bool = False  # HA's part is a table: a hand one is wrong
 
 
 SECTION_1 = (
@@ -99,6 +100,7 @@ SECTION_2 = (
         "",
         written_by_hand=False,
         generated=True,
+        generated_table=True,
         note="HA writes this table on every run, from the model: the FPGA's "
         "device, then each vendor IP and board part the design uses. Give a "
         "part its part number and documents in its part def window's "
@@ -133,7 +135,90 @@ SECTION_3 = (
     ),
 )
 
-SECTIONS = {"1": SECTION_1, "2": SECTION_2, "3": SECTION_3}
+# Section 4's introduction (the text under "4", before 4.1) is the design's
+# architecture overview (the user, 2026-12-14; doc/sdd/section_4-outline.md
+# in the drone trial): the writer's prose, then what HA draws from the model
+# under unnumbered headings. The DID allows it: section 4 asks for "design
+# conventions needed to understand the design", presented once and
+# referenced from the other paragraphs. 4.1 to 4.3 are the writer's until HA
+# writes them too.
+LATER = "HA does not write this paragraph from the model yet: write it here for " "now."
+SECTION_4 = (
+    Paragraph(
+        "4",
+        "CSCI architectural design",
+        "This section shall be divided into the following paragraphs to "
+        "describe the CSCI architectural design. If part or all of the design "
+        "depends upon system states or modes, this dependency shall be "
+        "indicated. If design information falls into more than one paragraph, "
+        "it may be presented once and referenced from the other paragraphs. "
+        "Design conventions needed to understand the design shall be "
+        "presented or referenced.",
+        written_by_hand=True,
+        generated=True,
+        note="Write what the FPGA is for and how it works, at a high level. "
+        "After your text, HA writes the rest of this introduction on every "
+        "run, from the model: the block diagrams (how the parts are "
+        "connected: the top level, then every subsystem inside it, each with "
+        "its part def's description). Give each part def its description in "
+        "its part def window's [Part def] tab.",
+    ),
+    Paragraph(
+        "4.1",
+        "CSCI components",
+        "This paragraph shall: a. Identify the software units that make up "
+        "the CSCI. Each software unit shall be assigned a project-unique "
+        'identifier. b. Show the static (such as "consists of") '
+        "relationship(s) of the software units. c. State the purpose of each "
+        "software unit and identify the CSCI requirements and CSCI-wide "
+        "design decisions allocated to it. d. Identify each software unit's "
+        "development status/type (such as new development, existing design or "
+        "software to be reused as is, existing design or software to be "
+        "reengineered, software to be developed for reuse, software planned "
+        "for Build N, etc.) For existing design or software, the description "
+        "shall provide identifying information, such as name, version, "
+        "documentation references, library, etc. e. Describe the CSCI's (and "
+        "as applicable, each software unit's) planned utilization of computer "
+        "hardware resources (such as processor capacity, memory capacity, "
+        "input/output device capacity, auxiliary storage capacity, and "
+        "communications/network equipment capacity). [...] f. Identify the "
+        "program library in which the software that implements each software "
+        "unit is to be placed.",
+        written_by_hand=True,
+        note=LATER,
+    ),
+    Paragraph(
+        "4.2",
+        "Concept of execution",
+        "This paragraph shall describe the concept of execution among the "
+        "software units. It shall include diagrams and descriptions showing "
+        "the dynamic relationship of the software units, that is, how they "
+        "will interact during CSCI operation, including, as applicable, flow "
+        "of execution control, data flow, dynamically controlled sequencing, "
+        "state transition diagrams, priorities among units, handling of "
+        "interrupts, timing/sequencing relationships, exception handling, "
+        "concurrent execution, dynamic allocation/deallocation, dynamic "
+        "creation/deletion of objects, processes, tasks, and other aspects of "
+        "dynamic behavior.",
+        written_by_hand=True,
+        note=LATER,
+    ),
+    Paragraph(
+        "4.3",
+        "Interface design",
+        "This paragraph shall be divided into the following subparagraphs to "
+        "describe the interface characteristics of the software units. It "
+        "shall include both interfaces among the software units and their "
+        "interfaces with external entities such as systems, configuration "
+        "items, and users. If part or all of this information is contained in "
+        "Interface Design Descriptions (IDDs), in section 5 of the SDD, or "
+        "elsewhere, these sources may be referenced.",
+        written_by_hand=True,
+        note=LATER,
+    ),
+)
+
+SECTIONS = {"1": SECTION_1, "2": SECTION_2, "3": SECTION_3, "4": SECTION_4}
 # Sections whose "##" headings HA numbers itself.
 NUMBERED_BY_HA = {"3"}
 

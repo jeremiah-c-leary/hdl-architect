@@ -297,7 +297,7 @@ const TABS = [
   {
     key: "partDef",
     label: "Part def",
-    count: () => generalTab.problemCount(),
+    count: () => generalTab.problemCount(shown),
   },
   {
     key: "attributes",

@@ -1,0 +1,177 @@
+"""Section 4's introduction: what HA writes after the writer's prose (the
+user, 2026-12-14; doc/sdd/section_4-outline.md in the drone trial).
+
+So far, the block diagrams: the top part def's sheet, then the sheet of
+every container inside it, at every depth, each part def once, in the order
+its parts give them. Each sheet has its picture (drawn by drawing/sheet.py,
+as section 1's context picture is, into the output folder as
+sdd_block_<part def>.svg), then each part def on it, once, with the part
+usages (the boxes) that are of it and its description: the reader sees how
+the blocks connect, then what each does. A subsystem is described in its
+parent's list, so its own sheet starts with its picture; only the top's
+description is above its picture. A part def with no description is a
+warning, once.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from hdl_architect.core.model import ModelError, _JsonModel
+from hdl_architect.core.resources import part_generals
+from hdl_architect.drawing.sheet import SheetDrawing
+from hdl_architect.sdd.markdown import escaped
+
+BLOCK_PREFIX = "sdd_block_"
+BLOCK_LEAD = (
+    "The block diagrams show how the parts are connected: the top level "
+    "first, then each subsystem inside it. Under each diagram, each part def "
+    "in it is described once, with the part usages (the boxes) that are of it."
+)
+COMPONENT_NOTE = "A component subsystem: one part def, the same wherever it is used."
+NO_DESCRIPTION = "\\[no description yet\\]"
+NOT_DRAWN = "\\[no block diagram yet\\]"
+WHERE_DESCRIBED = "its part def window's [Part def] tab"
+
+
+@dataclass
+class Sheet:
+    """One container part def and how deep it is."""
+
+    name: str
+    definition: dict
+    depth: int
+
+
+@dataclass
+class Entry:
+    """A part def on a sheet: its definition and its part usages there."""
+
+    definition: dict
+    usages: list[dict]
+
+
+def containers(model: _JsonModel, top: str) -> list[Sheet]:
+    """The top part def and every container in it, depth first, each once."""
+    found: dict[str, Sheet] = {}
+    visit(model, top, 0, found)
+    return list(found.values())
+
+
+def visit(model, name: str, depth: int, found: dict) -> None:
+    """Add `name` and the containers in it; the top always, even empty."""
+    entry = model.defs.entry(name, kinds=("partDefs",))
+    if entry is None or (depth > 0 and not entry.definition.get("parts")):
+        return
+    key = entry.definition["name"]
+    if key in found:
+        return
+    found[key] = Sheet(key, entry.definition, depth)
+    for part in entry.definition.get("parts", []):
+        visit(model, part["type"], depth + 1, found)
+
+
+class BlockDiagrams:
+    """The Block diagram part of section 4's introduction, with its pictures
+    written into `out`, and the problems found on the way."""
+
+    def __init__(self, model: _JsonModel, top: str, out: Path):
+        self.model = model
+        self.top = top
+        self.out = out
+        self.problems: list[str] = []
+        self.undescribed: set[str] = set()
+
+    def markdown(self) -> str:
+        sheets = containers(self.model, self.top)
+        remove_old_pictures(self.out, {picture_name(sheet.name) for sheet in sheets})
+        blocks = ["## Block diagram", BLOCK_LEAD]
+        for sheet in sheets:
+            blocks += self.sheet_blocks(sheet)
+        return "\n\n".join(blocks)
+
+    def sheet_blocks(self, sheet: Sheet) -> list[str]:
+        blocks = [f"### {escaped(sheet.name)} block diagram"]
+        if sheet.depth == 0:
+            blocks.append(self.description(sheet.definition))
+        if "ComponentSubsystem" in part_generals(self.model, sheet.definition):
+            blocks.append(COMPONENT_NOTE)
+        drawn = self.draw(sheet.name)
+        blocks.append(picture_line(sheet.name) if drawn else NOT_DRAWN)
+        for entry in self.entries(sheet.definition):
+            blocks += self.entry_blocks(entry)
+        return blocks
+
+    def entries(self, container: dict) -> list[Entry]:
+        """Each part def on the sheet, once, in the order of its parts."""
+        found: dict[str, Entry] = {}
+        for part in container.get("parts", []):
+            known = self.model.defs.entry(part["type"], kinds=("partDefs",))
+            if known is None:
+                continue
+            name = known.definition["name"]
+            found.setdefault(name, Entry(known.definition, [])).usages.append(part)
+        return list(found.values())
+
+    def entry_blocks(self, entry: Entry) -> list[str]:
+        names = ", ".join(escaped(usage["name"]) for usage in entry.usages)
+        label = "Part usage" if len(entry.usages) == 1 else "Part usages"
+        blocks = [f"#### {escaped(entry.definition['name'])}", f"{label}: {names}"]
+        blocks.append(self.description(entry.definition))
+        blocks += [
+            f"{escaped(usage['name'])}: {escaped(usage['doc'].strip())}"
+            for usage in entry.usages
+            if (usage.get("doc") or "").strip()
+        ]
+        return blocks
+
+    def description(self, definition: dict) -> str:
+        text = (definition.get("doc") or "").strip()
+        if text:
+            return escaped(text)
+        name = definition["name"]
+        if name not in self.undescribed:
+            self.undescribed.add(name)
+            self.problems.append(
+                f"4: {name} has no description yet ({WHERE_DESCRIBED})"
+            )
+        return NO_DESCRIPTION
+
+    def draw(self, name: str) -> bool:
+        """Write the sheet's picture; False (and why) when it can't be drawn,
+        e.g. a sheet never opened in HA 2 has no layout."""
+        picture = self.out / picture_name(name)
+        try:
+            drawing = SheetDrawing(self.model, name).drawing()
+        except ModelError as error:
+            picture.unlink(missing_ok=True)
+            self.problems.append(f"4: no block diagram of {name}: {error}")
+            return False
+        picture.write_text(drawing.svg, encoding="utf-8")
+        self.problems += [f"{picture.name}: {problem}" for problem in drawing.problems]
+        return True
+
+
+def block_diagrams(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
+    """The Block diagram part of section 4's introduction, as Markdown, and
+    the problems found."""
+    diagrams = BlockDiagrams(model, top, out)
+    text = diagrams.markdown()
+    return text, diagrams.problems
+
+
+def picture_name(name: str) -> str:
+    return f"{BLOCK_PREFIX}{name}.svg"
+
+
+def picture_line(name: str) -> str:
+    caption = f"Block diagram of {escaped(name)}."
+    return f"![{caption}]({picture_name(name)})"
+
+
+def remove_old_pictures(out: Path, keep: set[str]) -> None:
+    """Block diagrams of part defs no longer in the design."""
+    for picture in out.glob(f"{BLOCK_PREFIX}*.svg"):
+        if picture.name not in keep:
+            picture.unlink()
