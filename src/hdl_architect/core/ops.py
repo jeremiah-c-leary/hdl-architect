@@ -375,10 +375,11 @@ def copy_settings(model: Model, typed: "End", untyped: "End") -> None:
         return
     untyped.usage["redefines"] = {**values, **untyped.usage.get("redefines", {})}
     shown = ", ".join(f"{name} = {value}" for name, value in values.items())
+    owner = untyped.owner["name"]
     note_automatic(
-        f"{untyped.owner["name"]}.{ident(untyped.usage)}",
+        f"{owner}.{ident(untyped.usage)}",
         f"{shown}, as the port it is wired to",
-        f"ha op set_port_properties def={untyped.owner["name"]} "
+        f"ha op set_port_properties def={owner} "
         f"port={ident(untyped.usage)} settings='{{...}}'",
     )
 
