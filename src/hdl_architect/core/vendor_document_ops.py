@@ -1,10 +1,14 @@
 """A part's vendor facts (the user, 2026-12-14: the part def window's
 [Datasheet] tab): its part number, and the vendor's documents about it.
 
-Only a board part (HwPart), a vendor IP (VendorIp, HardMacro) and the FPGA
-(FpgaPart, for its device) have them. The part number is the kind's
-`partNumber`, given a value in the part def; each document is an attribute
-usage typed by the library's `attribute def VendorDocument`:
+A board part (HwPart), a vendor IP (VendorIp, HardMacro) and the FPGA
+(FpgaPart) have a part number; the first two have documents too. The FPGA's
+documents are its device's, in the device library (fpga_devices.json: on
+the family's device def, or the device's own), added by an admin.
+
+The part number is the kind's `partNumber`, given a value in the part def;
+each document is an attribute usage typed by the library's
+`attribute def VendorDocument`:
 
     part def IMU2 :> HwPart {
         attribute :>> partNumber = "EX-IMU6";
@@ -28,7 +32,8 @@ from hdl_architect.core.ops import Model, OpError, Result, _part_generals, short
 VENDOR_DOCUMENT = "VendorDocument"
 PART_NUMBER = "partNumber"
 FIELDS = ("documentNumber", "title", "revision", "date", "source")
-VENDOR_KINDS = ("HwPart", "VendorIp", "FpgaPart")
+VENDOR_KINDS = ("HwPart", "VendorIp", "FpgaPart")  # have a part number
+DOCUMENT_KINDS = ("HwPart", "VendorIp")  # the FPGA's come from its device
 DOCUMENT_NAME = "document"
 
 
@@ -78,6 +83,14 @@ def set_vendor_document(
     """Set the fields `values` gives of the document `name` (None: a new
     one). A document left with no field filled in is taken out."""
     file, pkg, owner = vendor_part_def(model, def_name)
+    if not set(DOCUMENT_KINDS) & _part_generals(model, def_name) and not (
+        name and is_removal(values)
+    ):
+        raise OpError(
+            "bad_kind",
+            f"{def_name} is the FPGA: its documents are its device's, in the "
+            "device library",
+        )
     check_fields(values)
     if name:
         document = document_named(owner, name)
@@ -88,6 +101,14 @@ def set_vendor_document(
     if not document["redefines"]:
         remove_document(owner, document)
     return Result({file}, data={"name": document["name"]})
+
+
+def is_removal(values: dict) -> bool:
+    """Every field emptied: takes a document out (allowed on the FPGA too,
+    to clear one saved before its documents moved to the device library)."""
+    return set(values) == set(FIELDS) and not any(
+        str(value or "").strip() for value in values.values()
+    )
 
 
 def vendor_part_def(model: Model, def_name: str) -> tuple[str, dict, dict]:

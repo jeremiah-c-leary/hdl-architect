@@ -9,6 +9,7 @@ import { after, before, test } from "node:test";
 import {
   E,
   HERE,
+  TOP,
   openPage,
   readModel,
   saved,
@@ -21,8 +22,12 @@ const BOARD_PART = "Ad9208";
 let server, page;
 
 before(async () => {
-  server = await startServer();
-  for (const file of ["part_kinds.json", "part_metadata.json"])
+  server = await startServer(join(HERE, "fixtures", "wifi_router_estimates"));
+  for (const file of [
+    "part_kinds.json",
+    "part_metadata.json",
+    "fpga_devices.json",
+  ])
     copyFileSync(join(LIBRARY, file), join(server.dir, file));
   page = await openPage(server.url);
 });
@@ -115,6 +120,27 @@ test("an Rtl part def has no Datasheet tab", async () => {
   await E(page, "openPartDef('Uart', 'partDef')");
   const labels = await tabLabels();
   assert.ok(!labels.some((label) => label.startsWith("Datasheet")), labels);
+});
+
+test("the FPGA: its part number, and its device's documents read only", async () => {
+  await E(page, "closePartActions()");
+  await openDatasheet(TOP);
+  const text = await E(
+    page,
+    "document.querySelector('#paBody .pd-device').innerText",
+  );
+  assert.match(
+    text,
+    /From the device library: XCZU\w+ \(ZynqUltraScalePlusDevice\)/,
+  );
+  assert.match(text, /DS891/);
+  assert.match(text, /DS925/);
+  assert.match(text, /UG1085/);
+  const documentFields = await E(
+    page,
+    "document.querySelectorAll('#paBody .pd-device input').length",
+  );
+  assert.equal(documentFields, 0);
 });
 
 test("a design whose library is older than the tab is told so, with no fields", async () => {

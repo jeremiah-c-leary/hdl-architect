@@ -13,6 +13,7 @@ from hdl_architect.sdd.facts import DesignFacts, Document, VendorPart
 COLUMNS = ("Number", "Title", "Revision", "Date", "Source")
 TO_BE_DECIDED = "TBD"
 WHERE = "its part def window's [Datasheet] tab"
+FROM_LIBRARY = "the device library (HA's standard library: an admin adds them)"
 REQUIRED = ("number", "title", "revision", "date")
 
 
@@ -38,10 +39,14 @@ def rows_of(
     part: VendorPart, facts: DesignFacts, problems: list[str]
 ) -> list[tuple[str, ...]]:
     if not part.documents:
-        named = part.name
-        if part.kind == "FpgaPart" and facts.device:
-            named = f"{part.name} (for its device, {facts.device})"
-        problems.append(f"2.3: {named} has no vendor documents yet ({WHERE})")
+        if part.kind == "FpgaPart":
+            device = facts.device or "no device chosen"
+            problems.append(
+                f"2.3: {part.name}'s device ({device}) has no documents in "
+                f"{FROM_LIBRARY}"
+            )
+        else:
+            problems.append(f"2.3: {part.name} has no vendor documents yet ({WHERE})")
         return [missing_row(part, facts)]
     for document in part.documents:
         problems += gaps_of(part, document)

@@ -15,6 +15,12 @@
 // last row makes a new document, and a new empty row under it. ✕ removes a
 // document. ⚠ counts a part with no documents, and each document without
 // its number, title, revision or date (a source may be blank).
+//
+// The FPGA's documents are its device's (the user, 2026-12-14: "the FPGA
+// datasheet is set by the part that is selected ... usually based on a part
+// family"): read only here, from the device library, where an admin keeps
+// them (the family's device def, then the device's own). Its part number
+// (the ordering code the design chose) is still typed here.
 import * as dom from "./dom.js";
 import * as model from "./model.js";
 import * as store from "./store.js";
@@ -47,6 +53,7 @@ export function hasDatasheet(def) {
 /** What to fix: no documents yet, or a document missing a required field. */
 export function problemCount(def) {
   if (!libraryHasDatasheets()) return 1;
+  if (model.kindOf(def) === "FpgaPart") return 0; // the library's, not the design's
   const documents = documentsOf(def);
   if (!documents.length) return 1;
   return documents.filter((document) => missingFields(document).length).length;
@@ -58,6 +65,10 @@ export function datasheetTable(def) {
   const holder = dom.element("div", "pd-datasheet");
   if (!libraryHasDatasheets()) {
     holder.append(dom.element("div", "pa-empty pd-old-library", OLD_LIBRARY));
+    return holder;
+  }
+  if (model.kindOf(def) === "FpgaPart") {
+    holder.append(partNumberLine(def), deviceDocumentsBlock(def));
     return holder;
   }
   holder.append(partNumberLine(def), documentsTable(def));
@@ -217,4 +228,91 @@ function removeCell(def, name) {
     ),
   );
   return cell;
+}
+
+// ------------------------------------------------------------------ the FPGA's device
+
+const NO_DEVICE =
+  "No device chosen yet (Choose a device…): its documents come with it.";
+
+/** The FPGA's device's documents, read only, and where they come from. */
+function deviceDocumentsBlock(def) {
+  const block = dom.element("div", "pd-device");
+  const device = deviceOf(def);
+  if (!device) {
+    block.append(dom.element("div", "pa-empty", NO_DEVICE));
+    return block;
+  }
+  const documents = deviceDocuments(device);
+  block.append(dom.element("div", "hint-s", deviceHeading(device, documents)));
+  if (documents.length) block.append(readOnlyTable(documents));
+  return block;
+}
+
+function deviceHeading(device, documents) {
+  const family = familyOf(device);
+  const named = family ? `${device} (${family})` : device;
+  const where = `From the device library: ${named}.`;
+  if (!documents.length)
+    return `${where} It has no documents yet: an admin adds them to HA's standard library.`;
+  return `${where} An admin changes them in HA's standard library.`;
+}
+
+/** The device the FPGA part def targets: its attribute typed by a device. */
+function deviceOf(def) {
+  const definition = model.partDef(def);
+  const attributes = (definition && definition.attributes) || [];
+  const device = attributes.find((attribute) =>
+    attributeChain(shortName(attribute.type)).includes("FpgaDevice"),
+  );
+  return device ? shortName(device.type) : null;
+}
+
+/** The family: the abstract device def the device specializes. */
+function familyOf(device) {
+  const chain = attributeChain(device);
+  return chain.length > 2 ? chain[1] : null;
+}
+
+/** An attribute def and every def it specializes, nearest first. */
+function attributeChain(name) {
+  const chain = [];
+  let pending = [name];
+  while (pending.length) {
+    const current = pending.shift();
+    const definition = model.attributeDef(current);
+    if (!definition || chain.includes(current)) continue;
+    chain.push(current);
+    pending = pending.concat((definition.specializes || []).map(shortName));
+  }
+  return chain;
+}
+
+/** The family's documents, then the device's own. */
+function deviceDocuments(device) {
+  return attributeChain(device)
+    .reverse()
+    .flatMap((name) => attributesOf(name).filter(isDocument));
+}
+
+function attributesOf(attributeDefName) {
+  return model.attributeDef(attributeDefName).attributes || [];
+}
+
+function shortName(name) {
+  return (name || "").split("::").pop();
+}
+
+function readOnlyTable(documents) {
+  const table = dom.element("table", "pa-table pd-documents pd-read-only");
+  table.append(headingRow());
+  for (const document of documents) table.append(readOnlyRow(document));
+  return table;
+}
+
+function readOnlyRow(document) {
+  const row = dom.element("tr");
+  for (const [field] of FIELDS)
+    row.append(dom.element("td", "", valuesOf(document)[field] || ""));
+  return row;
 }

@@ -89,3 +89,29 @@ def test_a_design_with_an_older_library_is_told_so(sysml, capsys):
     kinds_file.write_text(json.dumps(kinds))
     assert op(sysml, "set_part_number", **{"def": "Adc", "number": "X"}) != 0
     assert "the design's copy of the library is older" in capsys.readouterr().err
+
+
+def test_the_fpga_has_a_part_number_but_its_documents_are_its_device_s(sysml, capsys):
+    number = {"def": "SensorHubFpga", "number": "XCZU1CG-1SBVA484E"}
+    assert op(sysml, "set_part_number", **number) == 0
+    values = json.dumps(SHEET)
+    assert (
+        op(sysml, "set_vendor_document", **{"def": "SensorHubFpga", "values": values})
+        != 0
+    )
+    assert "its documents are its device's" in capsys.readouterr().err
+
+
+def test_a_document_left_on_the_fpga_can_still_be_removed(sysml):
+    model_file = Path(sysml) / "sensor_hub_fpga.json"
+    model = json.loads(model_file.read_text())
+    fpga = next(d for d in model["package"]["partDefs"] if d["name"] == "SensorHubFpga")
+    leftover = {"name": "document", "type": "VendorDocument"}
+    fpga.setdefault("attributes", []).append({**leftover, "redefines": {"title": "T"}})
+    model_file.write_text(json.dumps(model))
+    empty = json.dumps({field: "" for field in (*SHEET, "source")})
+    arguments = {"def": "SensorHubFpga", "name": "document", "values": empty}
+    assert op(sysml, "set_vendor_document", **arguments) == 0
+    model = json.loads(model_file.read_text())
+    fpga = next(d for d in model["package"]["partDefs"] if d["name"] == "SensorHubFpga")
+    assert all(a["type"] != "VendorDocument" for a in fpga.get("attributes", []))

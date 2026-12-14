@@ -74,12 +74,15 @@ ADC_SHEET = {
     "date": "2026-01-01",
     "source": "Example Devices",
 }
-DEVICE_SHEET = {
-    "documentNumber": "DS925",
-    "title": "Device data sheet",
-    "revision": "1.9",
-    "date": "2025-06-01",
-}
+DEVICE_ROWS = (
+    "| DS891 | Zynq UltraScale+ MPSoC Data Sheet: Overview | 1.11.1 | 2025-03-18 "
+    "| AMD, docs.amd.com/v/u/en-US/ds891-zynq-ultrascale-plus-overview |\n"
+    "| DS925 | Zynq UltraScale+ MPSoC Data Sheet: DC and AC Switching "
+    "Characteristics | 1.30 | 2026-07-09 "
+    "| AMD, docs.amd.com/r/en-US/ds925-zynq-ultrascale-plus |\n"
+    "| UG1085 | Zynq UltraScale+ Device Technical Reference Manual | 2.6 "
+    "| 2026-10-28 | AMD, docs.amd.com/r/en-US/ug1085-zynq-ultrascale-trm |\n"
+)
 SECTION_3 = """\
 # 3 CSCI-wide design decisions
 
@@ -157,7 +160,6 @@ def fill_in(design, tailored: str = "[]") -> None:
     section_2_file(design).write_text(SECTION_2)
     section_3_file(design).write_text(SECTION_3)
     add_document(design, "Adc", ADC_SHEET)
-    add_document(design, "SensorHubFpga", DEVICE_SHEET)
 
 
 def add_document(design, part_def: str, values: dict) -> None:
@@ -299,8 +301,8 @@ def test_2_3_lists_each_part_s_documents_from_the_model(design, capsys):
         "## 2.3 Vendor documents\n\nThe vendors' documents, from the model.\n\n"
         "| Number | Title | Revision | Date | Source |\n"
         "| --- | --- | --- | --- | --- |\n"
-        "| DS925 | Device data sheet | 1.9 | 2025-06-01 |  |\n"
-        "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |"
+        + DEVICE_ROWS
+        + "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |"
     )
     assert expected in markdown
 

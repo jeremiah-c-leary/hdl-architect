@@ -6,6 +6,9 @@
     "imports": [
       {
         "name": "ScalarValues::*"
+      },
+      {
+        "name": "PartMetadata::*"
       }
     ],
     "attributeDefs": [
@@ -139,6 +142,42 @@
             "name": "capacity",
             "type": "ZynqUltraScalePlusResources",
             "doc": "What the device has."
+          },
+          {
+            "name": "dataSheetOverview",
+            "type": "VendorDocument",
+            "doc": "A vendor document for every device of the family (read on AMD's site 2026-12-14); the SDD lists it in 2.3 for an FPGA on any of these devices.",
+            "redefines": {
+              "documentNumber": "DS891",
+              "title": "Zynq UltraScale+ MPSoC Data Sheet: Overview",
+              "revision": "1.11.1",
+              "date": "2025-03-18",
+              "source": "AMD, docs.amd.com/v/u/en-US/ds891-zynq-ultrascale-plus-overview"
+            }
+          },
+          {
+            "name": "dataSheetSwitching",
+            "type": "VendorDocument",
+            "doc": "A vendor document for every device of the family (read on AMD's site 2026-12-14); the SDD lists it in 2.3 for an FPGA on any of these devices.",
+            "redefines": {
+              "documentNumber": "DS925",
+              "title": "Zynq UltraScale+ MPSoC Data Sheet: DC and AC Switching Characteristics",
+              "revision": "1.30",
+              "date": "2026-07-09",
+              "source": "AMD, docs.amd.com/r/en-US/ds925-zynq-ultrascale-plus"
+            }
+          },
+          {
+            "name": "technicalReferenceManual",
+            "type": "VendorDocument",
+            "doc": "A vendor document for every device of the family (read on AMD's site 2026-12-14); the SDD lists it in 2.3 for an FPGA on any of these devices.",
+            "redefines": {
+              "documentNumber": "UG1085",
+              "title": "Zynq UltraScale+ Device Technical Reference Manual",
+              "revision": "2.6",
+              "date": "2026-10-28",
+              "source": "AMD, docs.amd.com/r/en-US/ug1085-zynq-ultrascale-trm"
+            }
           }
         ]
       },

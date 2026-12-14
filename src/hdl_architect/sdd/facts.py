@@ -14,6 +14,8 @@ from hdl_architect.core import config
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.core.resources import (
     NoTargetDevice,
+    attribute_def,
+    generals,
     device_attribute,
     part_def,
     part_generals,
@@ -68,7 +70,7 @@ class DesignFacts:
     device: str | None
     context_sheet: str | None
     vendor_parts: tuple[VendorPart, ...] = ()
-    fpga: VendorPart | None = None  # the top's own: its device's documents
+    fpga: VendorPart | None = None  # the top: its part number, its device's documents
     company_ip: tuple[str, ...] = ()
     synchronizers: tuple[str, ...] = ()
 
@@ -111,7 +113,7 @@ def design_facts(
         device=device,
         context_sheet=sheet,
         vendor_parts=vendor_parts(model, used),
-        fpga=vendor_part(part_def(model, top), "FpgaPart"),
+        fpga=fpga_part(model, part_def(model, top), device),
         company_ip=company_ip(model, used, ip_paths or []),
         synchronizers=names_of_kind(model, used, "ClockDomainCrossing"),
     )
@@ -147,6 +149,23 @@ def vendor_parts(model: _JsonModel, used: list[dict]) -> tuple[VendorPart, ...]:
             found.values(), key=lambda part: (VENDOR_KINDS.index(part.kind), part.name)
         )
     )
+
+
+def fpga_part(model: _JsonModel, fpga: dict, device: str | None) -> VendorPart:
+    """The FPGA: its own part number (the ordering code the design chose),
+    and its device's documents, from the library (the device's own, after
+    its family's)."""
+    own = vendor_part(fpga, "FpgaPart")
+    documents = device_documents(model, device) if device else ()
+    return VendorPart(own.name, own.kind, own.part_number, documents)
+
+
+def device_documents(model: _JsonModel, device: str) -> tuple[Document, ...]:
+    found: list[Document] = []
+    for name in reversed(generals(model, device)):
+        definition = attribute_def(model, name) or {}
+        found += vendor_part(definition, "device").documents
+    return tuple(found)
 
 
 def vendor_part(definition: dict, kind: str) -> VendorPart:
