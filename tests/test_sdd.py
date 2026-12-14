@@ -469,6 +469,12 @@ def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
         "# 4 CSCI architectural design\n\n"
         "The hub samples four ADCs and reports over AXI4-Lite.\n\n"
         "| Mode | Rate |\n|---|---|\n| normal | 1 kHz |\n\n"
+        "## Deployment diagram\n\n"
+        "The deployment diagram shows every part usage in the design and where "
+        "it is: each subsystem is a frame holding its part usages, and each "
+        "part usage is coloured by its kind, as in the block diagrams. A dashed "
+        "frame is a component subsystem.\n\n"
+        "![Deployment diagram of SensorHubFpga.](sdd_deployment.svg)\n\n"
         "## Block diagram\n\n"
         "The block diagrams show how the parts are connected: the top level "
         "first, then each subsystem inside it. Under each diagram, each part "
@@ -481,6 +487,7 @@ def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
     )
     assert expected in markdown
     assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
+    assert (design / "gen" / "doc" / "sdd" / "sdd_deployment.svg").is_file()
 
 
 def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys):
@@ -547,7 +554,7 @@ def test_section_4_without_the_writer_s_text_is_named(design, capsys):
     section_4_file(design).write_text(SECTION_4.split("The hub")[0] + "## 4.1 X\n\nY\n")
     code, markdown, err = run_gen(design, capsys)
     assert "4: no text in sdd-section_4-CSCI_architectural_design.md yet" in err
-    assert "\\[not written yet\\]\n\n## Block diagram" in markdown
+    assert "\\[not written yet\\]\n\n## Deployment diagram" in markdown
 
 
 def test_a_sheet_never_opened_in_ha_2_is_named_not_drawn(design, capsys):

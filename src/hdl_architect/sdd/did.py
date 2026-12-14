@@ -158,10 +158,11 @@ SECTION_4 = (
         generated=True,
         note="Write what the FPGA is for and how it works, at a high level. "
         "After your text, HA writes the rest of this introduction on every "
-        "run, from the model: the block diagrams (how the parts are "
-        "connected: the top level, then every subsystem inside it, each with "
-        "its part def's description). Give each part def its description in "
-        "its part def window's [Part def] tab.",
+        "run, from the model: the deployment diagram (every part usage and "
+        "where it is), then the block diagrams (how the parts are connected: "
+        "the top level, then every subsystem inside it, each followed by the "
+        "description of each part def on it). Give each part def its "
+        "description in its part def window's [Part def] tab.",
     ),
     Paragraph(
         "4.1",

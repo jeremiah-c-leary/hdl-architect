@@ -279,23 +279,29 @@ class SheetDrawing:
         return shapes
 
     def kind_color(self, definition: dict) -> str:
-        return KIND_COLORS.get(self.kind_of(definition, set()), NO_KIND_COLOR)
+        return kind_color(self.model, definition)
 
-    def kind_of(self, definition: dict, seen: set[str]) -> str | None:
-        """The kind a part def specializes, directly or not (HA 2's kindOf)."""
-        for general in definition.get("specializes", []):
-            name = unqualified(general)
-            if name in KIND_COLORS:
-                return name
-            if name in seen:
-                continue
-            seen.add(name)
-            entry = self.model.defs.entry(name, kinds=("partDefs",))
-            if entry is not None:
-                found = self.kind_of(entry.definition, seen)
-                if found:
-                    return found
-        return None
+
+def kind_color(model: _JsonModel, definition: dict) -> str:
+    """A part def's colour: its kind's, as HA 2 draws it."""
+    return KIND_COLORS.get(kind_of(model, definition, set()), NO_KIND_COLOR)
+
+
+def kind_of(model: _JsonModel, definition: dict, seen: set[str]) -> str | None:
+    """The kind a part def specializes, directly or not (HA 2's kindOf)."""
+    for general in definition.get("specializes", []):
+        name = unqualified(general)
+        if name in KIND_COLORS:
+            return name
+        if name in seen:
+            continue
+        seen.add(name)
+        entry = model.defs.entry(name, kinds=("partDefs",))
+        if entry is not None:
+            found = kind_of(model, entry.definition, seen)
+            if found:
+                return found
+    return None
 
 
 # ------------------------------------------------------------------ files
