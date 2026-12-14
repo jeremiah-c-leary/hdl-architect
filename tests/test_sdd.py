@@ -100,6 +100,28 @@ AXI4-Lite as in the 2.2 specification.
 
 None.
 """
+SECTION_4 = """\
+# 4 CSCI architectural design
+
+The hub samples four ADCs and reports over AXI4-Lite.
+
+| Mode | Rate |
+|---|---|
+| normal | 1 kHz |
+
+## 4.1 CSCI components
+
+The components.
+
+## 4.2 Concept of execution
+
+Sample, then report.
+
+## 4.3 Interface design
+
+AXI4-Lite.
+"""
+TOP_DESCRIPTION = "The sensor hub's FPGA: samples the ADCs."
 
 
 @pytest.fixture
@@ -129,6 +151,17 @@ def section_3_file(design):
     return sdd_folder(design) / "sdd-section_3-CSCI-wide_design_decisions.md"
 
 
+def section_4_file(design):
+    return sdd_folder(design) / "sdd-section_4-CSCI_architectural_design.md"
+
+
+def describe(design, part_def: str, text: str) -> None:
+    sysml = str(design / "sysml")
+    assert (
+        ha(["op", "set_doc", f"def={part_def}", f"text={text}", "--path", sysml]) == 0
+    )
+
+
 def add_system_sheet(design) -> None:
     """SensorHub (a SystemPart) with the FPGA and an ADC (a HwPart) on it,
     placed in the layout."""
@@ -143,9 +176,25 @@ def add_system_sheet(design) -> None:
     place = {"col": 0, "y": 80, "h": 100}
     beside = {"col": 1, "y": 80, "h": 100}
     sheet = {"columns": 2, "edge": {}, "parts": {"FPGA": place, "ADC": beside}}
+    add_layouts(design, {"SensorHub": sheet, "SensorHubFpga": empty_sheet()})
+
+
+def empty_sheet(*parts: str) -> dict:
+    """A sheet layout with `parts` one under the other."""
+    places = {
+        part: {"col": 0, "y": 80 + 120 * row, "h": 100}
+        for row, part in enumerate(parts)
+    }
+    return {"columns": 1, "edge": {}, "parts": places}
+
+
+def add_layouts(design, sheets: dict) -> None:
+    """Add (or replace) these sheets in the model file's layout."""
     path = layout_file(design / "sysml" / "sensor_hub_fpga.json")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"sheets": {"SensorHub": sheet}}))
+    layout = json.loads(path.read_text()) if path.is_file() else {"sheets": {}}
+    layout["sheets"].update(sheets)
+    path.write_text(json.dumps(layout))
 
 
 def fill_in(design, tailored: str = "[]") -> None:
@@ -159,7 +208,9 @@ def fill_in(design, tailored: str = "[]") -> None:
     section_file(design).write_text(SECTION_1)
     section_2_file(design).write_text(SECTION_2)
     section_3_file(design).write_text(SECTION_3)
+    section_4_file(design).write_text(SECTION_4)
     add_document(design, "Adc", ADC_SHEET)
+    describe(design, "SensorHubFpga", TOP_DESCRIPTION)
 
 
 def add_document(design, part_def: str, values: dict) -> None:
@@ -370,3 +421,145 @@ def test_a_decision_numbered_by_hand_is_left_out(design, capsys):
     assert code == 1
     assert "3.9 is left out: HA numbers this section's paragraphs" in err
     assert "Stray decision." not in markdown
+
+
+def add_subsystems(design) -> None:
+    """Inside the top: SENSE (a Subsystem) holding FILTER (another
+    Subsystem) holding a leaf; and a second FILTER usage in the top."""
+    sysml = ["--path", str(design / "sysml")]
+    top = ["--top", "SensorHubFpga"]
+    for name in ("Sense", "Filter"):
+        assert ha(["add-part-def", name, "--kind", "Subsystem", *top, *sysml]) == 0
+    assert ha(["add-part-def", "Tap", "--kind", "Rtl", *top, *sysml]) == 0
+    usages = (
+        ("SensorHubFpga.SENSE", "Sense"),
+        ("Sense.FILTER", "Filter"),
+        ("Filter.TAP", "Tap"),
+        ("SensorHubFpga.SPARE_FILTER", "Filter"),
+    )
+    for usage, definition in usages:
+        assert ha(["add-part-usage", usage, "--def", definition, *sysml]) == 0
+    add_layouts(
+        design,
+        {
+            "SensorHubFpga": empty_sheet("SENSE", "SPARE_FILTER"),
+            "Sense": empty_sheet("FILTER"),
+            "Filter": empty_sheet("TAP"),
+        },
+    )
+
+
+def test_the_scaffold_starts_section_4_with_its_introduction(design):
+    scaffold_sdd(design)
+    section = section_4_file(design).read_text()
+    assert section.startswith("# 4 CSCI architectural design\n")
+    assert "the block diagrams (how the parts are connected" in section
+    for number in ("4.1 CSCI components", "4.2 Concept of", "4.3 Interface"):
+        assert f"## {number}" in section
+    assert "\nb. Show the static" in section  # the DID's list, one item a line
+
+
+def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
+    design, capsys
+):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")  # a table in the prose is fine here
+    expected = (
+        "# 4 CSCI architectural design\n\n"
+        "The hub samples four ADCs and reports over AXI4-Lite.\n\n"
+        "| Mode | Rate |\n|---|---|\n| normal | 1 kHz |\n\n"
+        "## Block diagram\n\n"
+        "The block diagrams show how the parts are connected: the top level "
+        "first, then each subsystem inside it. Under each diagram, each part "
+        "def in it is described once, with the part usages (the boxes) that "
+        "are of it.\n\n"
+        "### SensorHubFpga block diagram\n\n"
+        "The sensor hub's FPGA: samples the ADCs.\n\n"
+        "![Block diagram of SensorHubFpga.](sdd_block_SensorHubFpga.svg)\n\n"
+        "## 4.1 CSCI components"
+    )
+    assert expected in markdown
+    assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
+
+
+def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys):
+    fill_in(design)
+    add_subsystems(design)
+    describe(design, "Sense", "Senses.")
+    code, markdown, err = run_gen(design, capsys)
+    introduction = markdown.split("## Block diagram")[1].split("## 4.1")[0]
+    headings = re.findall(r"^#+ .*$", introduction, flags=re.M)
+    assert headings == [
+        "### SensorHubFpga block diagram",
+        "#### Sense",
+        "#### Filter",
+        "### Sense block diagram",
+        "#### Filter",
+        "### Filter block diagram",
+        "#### Tap",
+    ]
+    sense = introduction.split("#### Sense\n\n")[1].split("####")[0]
+    assert sense == "Part usage: SENSE\n\nSenses.\n\n"
+    top_filter = introduction.split("#### Filter\n\n")[1].split("###")[0]
+    assert top_filter.startswith("Part usage: SPARE\\_FILTER\n\n")
+    assert err.count("4: Filter has no description yet") == 1  # once, not per sheet
+    assert "4: Tap has no description yet" in err
+    assert "4: Sense has no description" not in err
+    out = design / "gen" / "doc" / "sdd"
+    names = sorted(picture.name for picture in out.glob("sdd_block_*.svg"))
+    assert names == [
+        "sdd_block_Filter.svg",
+        "sdd_block_Sense.svg",
+        "sdd_block_SensorHubFpga.svg",
+    ]
+
+
+def test_part_usages_of_one_part_def_share_its_entry(design, capsys):
+    fill_in(design)
+    add_subsystems(design)
+    sysml = ["--path", str(design / "sysml")]
+    assert ha(["add-part-usage", "Sense.TAP_2", "--def", "Tap", *sysml]) == 0
+    assert ha(["add-part-usage", "Sense.TAP_3", "--def", "Tap", *sysml]) == 0
+    usage_doc = ["op", "set_part_doc", "sheet=Sense", "part=TAP_3", "text=Spare."]
+    assert ha(usage_doc + sysml) == 0
+    add_layouts(design, {"Sense": empty_sheet("FILTER", "TAP_2", "TAP_3")})
+    describe(design, "Tap", "Taps the signal.")
+    code, markdown, err = run_gen(design, capsys)
+    sense = markdown.split("### Sense block diagram")[1].split("\n### ")[0]
+    tap = sense.split("#### Tap\n\n")[1]
+    assert (
+        tap == "Part usages: TAP\\_2, TAP\\_3\n\nTaps the signal.\n\nTAP\\_3: Spare.\n"
+    )
+
+
+def test_a_block_diagram_of_a_part_def_no_longer_used_is_removed(design, capsys):
+    fill_in(design)
+    old = design / "gen" / "doc" / "sdd" / "sdd_block_Gone.svg"
+    old.parent.mkdir(parents=True, exist_ok=True)
+    old.write_text("<svg/>")
+    run_gen(design, capsys)
+    assert not old.exists()
+
+
+def test_section_4_without_the_writer_s_text_is_named(design, capsys):
+    fill_in(design)
+    section_4_file(design).write_text(SECTION_4.split("The hub")[0] + "## 4.1 X\n\nY\n")
+    code, markdown, err = run_gen(design, capsys)
+    assert "4: no text in sdd-section_4-CSCI_architectural_design.md yet" in err
+    assert "\\[not written yet\\]\n\n## Block diagram" in markdown
+
+
+def test_a_sheet_never_opened_in_ha_2_is_named_not_drawn(design, capsys):
+    fill_in(design)
+    add_subsystems(design)
+    path = layout_file(design / "sysml" / "sensor_hub_fpga.json")
+    layout = json.loads(path.read_text())
+    del layout["sheets"]["Filter"]
+    path.write_text(json.dumps(layout))
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "4: no block diagram of Filter: Filter has no layout yet" in err
+    assert "#### Filter" in markdown
+    assert "\\[no block diagram yet\\]" in markdown
+    assert not (design / "gen" / "doc" / "sdd" / "sdd_block_Filter.svg").exists()

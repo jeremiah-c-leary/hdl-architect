@@ -388,3 +388,47 @@ test("Part def: a part def says it crosses clock domains; its ports by clock sho
   assert.deepEqual(badges, ["CDC"]);
   await E(page, `openSheet('${TOP}')`);
 });
+
+test("Part def: a container with no description is marked ⚠ until it has one (the SDD shows it, 2026-12-14)", async () => {
+  const container = "CLKRSTCTRL";
+  await E(page, `openPartDef('${container}', 'partDef')`);
+  await waitFor(
+    () => E(page, `${setting("Description")} !== null`),
+    "the Part def tab",
+  );
+  const label = () =>
+    E(
+      page,
+      "document.querySelector('#paTabs .pk-tab[data-tab=\"partDef\"]').textContent",
+    );
+  assert.match(await label(), /⚠1/);
+  assert.match(await E(page, `${setting("Description")}.textContent`), /⚠/);
+  await E(
+    page,
+    `(() => { const field = ${setting("Description")}.querySelector('textarea'); field.value = 'clocks and resets'; field.dispatchEvent(new Event('change')); })()`,
+  );
+  await saved(page);
+  await waitFor(
+    async () => !/⚠/.test(await label()),
+    "the ⚠ gone once described",
+  );
+});
+
+test("Part def: a part def used as a part is marked ⚠ too (the SDD describes it under its block diagram)", async () => {
+  await openGeneral("partDef");
+  await E(
+    page,
+    `(() => { const field = ${setting("Description")}.querySelector('textarea'); field.value = ''; field.dispatchEvent(new Event('change')); })()`,
+  );
+  await saved(page);
+  await waitFor(
+    async () =>
+      /⚠1/.test(
+        await E(
+          page,
+          "document.querySelector('#paTabs .pk-tab[data-tab=\"partDef\"]').textContent",
+        ),
+      ),
+    "the ⚠ on a used part def with no description",
+  );
+});
