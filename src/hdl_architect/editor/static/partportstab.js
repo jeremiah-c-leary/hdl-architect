@@ -88,6 +88,8 @@ function portProblems(defName, port) {
   if (clockProblem) problems.push(clockProblem);
   const resetProblem = synchronous.resetProblem(defName, port);
   if (resetProblem) problems.push(resetProblem);
+  const styleProblem = synchronous.resetStyleProblem(defName, port);
+  if (styleProblem) problems.push(styleProblem);
   const arcProblem = synchronous.arcProblem(defName, port);
   if (arcProblem) problems.push(arcProblem);
   return problems;

@@ -1,0 +1,143 @@
+"""Section 4's Clock tree and Reset tree tables (sdd/clock_tables.py, on
+core/clock_nets.py): one row per clock or reset that starts in the design,
+with its settings; a reset's clock found through subsystems."""
+
+from __future__ import annotations
+
+import pytest
+
+from hdl_architect.cli import main as ha
+from hdl_architect.core.clock_nets import ClockNets, Place
+from hdl_architect.core.model import _JsonModel
+from hdl_architect.core.new_design import create_design
+from hdl_architect.sdd.clock_tables import active_level, clock_tables, duty_cycle
+
+TOP = "HubFpga"
+
+
+@pytest.fixture
+def design(tmp_path):
+    """ref_clk and rst_n pins into PLL (an Rtl making clk_out, derived from
+    its clk, and rst_out, synchronous to clk_out), which feeds TAP_A on the
+    top and SENSE_TAP inside SENSE (a Subsystem)."""
+    create_design(tmp_path, TOP, "XCZU1CG")
+    for name, kind in (("Pll", "Rtl"), ("Tap", "Rtl"), ("Sense", "Subsystem")):
+        run(tmp_path, "add-part-def", name, "--kind", kind, "--top", TOP)
+    usages = (
+        (f"{TOP}.PLL", "Pll"),
+        (f"{TOP}.TAP_A", "Tap"),
+        (f"{TOP}.SENSE", "Sense"),
+        ("Sense.SENSE_TAP", "Tap"),
+    )
+    for usage, definition in usages:
+        run(tmp_path, "add-part-usage", usage, "--def", definition)
+    for owner, port, port_def in (
+        (TOP, "ref_clk", "ClockIn"),
+        (TOP, "rst_n", "ResetIn"),
+        ("Pll", "clk_out", "ClockOut"),
+        ("Pll", "rst_out", "ResetOut"),
+    ):
+        op(tmp_path, "add_port", {"def": owner, "name": port, "type": port_def})
+    op(tmp_path, "set_clock_arc", {"def": "Pll", "port": "clk_out", "source": "clk"})
+    op(tmp_path, "pair_clock", {"def": "Pll", "port": "rst_out", "clock": "clk_out"})
+    wires = (
+        (TOP, "ref_clk", "PLL.clk"),
+        (TOP, "rst_n", "PLL.rst"),
+        (TOP, "PLL.clk_out", "TAP_A.clk"),
+        (TOP, "PLL.clk_out", "SENSE.clk"),
+        (TOP, "PLL.rst_out", "TAP_A.rst"),
+        (TOP, "PLL.rst_out", "SENSE.rst"),
+        ("Sense", "clk", "SENSE_TAP.clk"),
+        ("Sense", "rst", "SENSE_TAP.rst"),
+    )
+    for sheet, source, sink in wires:
+        op(tmp_path, "assign_net", {"sheet": sheet, "end": sink, "source": source})
+    for source, hertz in (("ref_clk", "50000000"), ("PLL.clk_out", "100000000")):
+        op(tmp_path, "set_frequency", {"sheet": TOP, "source": source, "hz": hertz})
+    return tmp_path
+
+
+def run(design, *arguments: str) -> None:
+    assert ha([*arguments, "--path", str(design / "sysml")]) == 0
+
+
+def op(design, name: str, values: dict) -> None:
+    pairs = [f"{key}={value}" for key, value in values.items()]
+    run(design, "op", name, *pairs)
+
+
+def tables(design) -> tuple[str, list[str]]:
+    return clock_tables(_JsonModel([str(design / "sysml")]), TOP)
+
+
+def rows_under(markdown: str, heading: str) -> list[str]:
+    part = markdown.split(f"## {heading}\n\n")[1].split("\n\n## ")[0]
+    return [line for line in part.splitlines() if line.startswith("| ")][2:]
+
+
+def test_each_clock_and_its_settings(design):
+    markdown, _ = tables(design)
+    assert rows_under(markdown, "Clock tree") == [
+        "| ref\\_clk | 50 MHz | not set |",
+        "| PLL.clk\\_out | 100 MHz | not set |",
+    ]
+
+
+def test_each_reset_its_settings_and_its_clock(design):
+    markdown, _ = tables(design)
+    assert rows_under(markdown, "Reset tree") == [
+        "| rst\\_n | high | not set |  |",
+        "| PLL.rst\\_out | high | synchronous | PLL.clk\\_out |",
+    ]
+
+
+def test_a_reset_s_clock_is_found_through_a_subsystem(design):
+    """SENSE_TAP's reset input is synchronous to its clk, which comes into
+    SENSE from PLL.clk_out: the clock found from inside, through the edge."""
+    nets = ClockNets(_JsonModel([str(design / "sysml")]), TOP)
+    inside = Place(((TOP, "SENSE"),), "Sense", "SENSE_TAP.clk")
+    assert nets.driver(inside).path() == "PLL.clk_out"
+
+
+def test_an_input_nothing_drives_has_no_clock(design):
+    op(design, "assign_net", {"sheet": "Sense", "end": "SENSE_TAP.clk"})
+    nets = ClockNets(_JsonModel([str(design / "sysml")]), TOP)
+    inside = Place(((TOP, "SENSE"),), "Sense", "SENSE_TAP.clk")
+    assert nets.driver(inside) is None
+
+
+def test_a_reset_with_no_reset_style_is_a_warning(design):
+    _, problems = tables(design)
+    assert problems == [
+        "4: reset rst_n: its reset style is not set"
+        " (HubFpga's part def window, [Port usages] tab)"
+    ]
+
+
+def test_a_design_with_no_clocks_says_so(tmp_path):
+    create_design(tmp_path, TOP, "XCZU1CG")
+    markdown, problems = tables(tmp_path)
+    assert "No clocks in the model yet." in markdown
+    assert "No resets in the model yet." in markdown
+    assert problems == []
+
+
+@pytest.mark.parametrize(
+    "value, printed",
+    [(0.5, "50 %"), (50.0, "50 %"), (0.333, "33.3 %"), (None, "not set")],
+)
+def test_a_duty_cycle_is_printed_one_way(value, printed):
+    assert duty_cycle(value) == printed
+
+
+@pytest.mark.parametrize(
+    "value, printed",
+    [
+        ("low", "low"),
+        ("High", "high"),
+        ({"expr": "ActiveLevel::low"}, "low"),
+        (None, "high"),
+    ],
+)
+def test_an_active_level_is_printed_one_way(value, printed):
+    assert active_level(value) == printed
