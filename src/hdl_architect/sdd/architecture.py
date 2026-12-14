@@ -1,7 +1,9 @@
 """Section 4's introduction: what HA writes after the writer's prose (the
 user, 2026-12-14; doc/sdd/section_4-outline.md in the drone trial).
 
-So far, the block diagrams: the top part def's sheet, then the sheet of
+First the deployment diagram (drawing/deployment.py, written as
+sdd_deployment.svg): every part usage and where it is, the whole design in
+one picture. Then the block diagrams: the top part def's sheet, then the sheet of
 every container inside it, at every depth, each part def once, in the order
 its parts give them. Each sheet has its picture (drawn by drawing/sheet.py,
 as section 1's context picture is, into the output folder as
@@ -20,9 +22,17 @@ from pathlib import Path
 
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.core.resources import part_generals
+from hdl_architect.drawing.deployment import deployment_svg
 from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd.markdown import escaped
 
+DEPLOYMENT_FILE = "sdd_deployment.svg"
+DEPLOYMENT_LEAD = (
+    "The deployment diagram shows every part usage in the design and where "
+    "it is: each subsystem is a frame holding its part usages, and each "
+    "part usage is coloured by its kind, as in the block diagrams. A dashed "
+    "frame is a component subsystem."
+)
 BLOCK_PREFIX = "sdd_block_"
 BLOCK_LEAD = (
     "The block diagrams show how the parts are connected: the top level "
@@ -151,6 +161,20 @@ class BlockDiagrams:
         picture.write_text(drawing.svg, encoding="utf-8")
         self.problems += [f"{picture.name}: {problem}" for problem in drawing.problems]
         return True
+
+
+def introduction(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
+    """What HA writes in section 4's introduction, after the writer's prose:
+    the deployment diagram, then the block diagrams; and the problems."""
+    blocks, problems = block_diagrams(model, top, out)
+    return deployment(model, top, out) + "\n\n" + blocks, problems
+
+
+def deployment(model: _JsonModel, top: str, out: Path) -> str:
+    """The Deployment diagram part, its picture written into `out`."""
+    (out / DEPLOYMENT_FILE).write_text(deployment_svg(model, top), encoding="utf-8")
+    picture = f"![Deployment diagram of {escaped(top)}.]({DEPLOYMENT_FILE})"
+    return "\n\n".join(["## Deployment diagram", DEPLOYMENT_LEAD, picture])
 
 
 def block_diagrams(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
