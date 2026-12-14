@@ -1,0 +1,132 @@
+"""`ha scaffold-sdd`: the hand-written files of the SDD, in doc/sdd/.
+
+    doc/sdd/sdd_config.yaml   the title page, Word template, tailoring
+    doc/sdd/sdd_section_1.md  section 1, with starting text from the model
+
+The folder is next to ha.toml. A file that is already there is never
+overwritten: it belongs to the person writing the SDD (delete it to start
+again from the model).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import textwrap
+from pathlib import Path
+
+from hdl_architect.core.model import ModelError, _JsonModel
+from hdl_architect.sdd.did import DID, SECTION_1, SECTION_TITLES, Paragraph
+from hdl_architect.sdd.facts import FOLDER, DesignFacts, design_facts, design_settings
+from hdl_architect.sdd.hand_text import section_file
+from hdl_architect.sdd.settings import FIELDS, FILE_NAME
+from hdl_architect.sdd.starting_text import section_1_text, sentence_lines
+
+CONFIG_HEADER = f"""\
+# The Software Design Description's settings ({DID}): what the SDD needs
+# that is not in the model. `ha gen sdd` reads this file.
+# Leave a value empty ("") when it does not apply; `ha gen sdd` warns about
+# the empty values the DID asks for.
+"""
+CONFIG_COMMENTS = {
+    "title_page": "the title page (DID 4.a), and the header and footer of\n"
+    "# every page (DID 4.c). The title and subtitle are yours to write: HA\n"
+    "# only started the title off",
+    "document": "reference_doc: your Word template (styles, page size, header,\n"
+    "# footer), relative to this file; empty: HA's plain one",
+}
+TAILORED_COMMENT = (
+    "# DID paragraphs tailored out (DID 4.d): each keeps its number and title,\n"
+    '# followed by "This paragraph has been tailored out." e.g. ["1.3"]\n'
+)
+SECTION_HEADER = """\
+# {section} {title}
+<!--
+Section {section} of the Software Design Description ({did}).
+HA wrote the starting text from the model; it is yours now, and HA does not
+change it.
+`ha gen sdd` puts each part under the DID's heading, in the DID's order: keep
+the "## {section}.N" headings, as the number says where the text goes.
+Replace the filler text (Lorem ipsum ...).
+-->
+"""
+
+
+def main(argv=None) -> int:
+    args = parse_arguments(argv)
+    try:
+        design, paths, top = design_settings(args.config)
+        facts = design_facts(_JsonModel(paths), top)
+    except ModelError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    for path, text in scaffold_files(design / FOLDER, facts).items():
+        print(write_once(path, text))
+    print("next: fill them in, then ha gen sdd")
+    return 0
+
+
+def parse_arguments(argv) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="ha scaffold-sdd",
+        description="Create the hand-written files of the Software Design "
+        "Description in doc/sdd/, next to ha.toml. Existing files are kept.",
+    )
+    parser.add_argument("--config", help="settings file (default: ha.toml)")
+    return parser.parse_args(argv)
+
+
+def scaffold_files(folder: Path, facts: DesignFacts) -> dict[Path, str]:
+    return {
+        folder / FILE_NAME: config_text(facts),
+        section_file(folder, "1"): section_text("1", SECTION_1, section_1_text(facts)),
+    }
+
+
+def write_once(path: Path, text: str) -> str:
+    if path.exists():
+        return f"kept {path} (already there)"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return f"wrote {path}"
+
+
+def config_text(facts: DesignFacts) -> str:
+    starting = {"title": f"Software Design Description (SDD) for the {facts.top}"}
+    blocks = [CONFIG_HEADER]
+    for section, keys in FIELDS.items():
+        lines = [f"# {CONFIG_COMMENTS[section]}", f"{section}:"]
+        lines += [f'  {key}: "{starting.get(key, "")}"' for key in keys]
+        blocks.append("\n".join(lines) + "\n")
+    blocks.append(TAILORED_COMMENT + "tailored: []\n")
+    return "\n".join(blocks)
+
+
+def section_text(
+    section: str, paragraphs: tuple[Paragraph, ...], starting: dict[str, str]
+) -> str:
+    title = SECTION_TITLES[section]
+    parts = [SECTION_HEADER.format(section=section, title=title, did=DID)]
+    parts += [
+        paragraph_text(paragraph, starting[paragraph.number])
+        for paragraph in paragraphs
+        if paragraph.written_by_hand
+    ]
+    return "\n".join(parts)
+
+
+def paragraph_text(paragraph: Paragraph, starting: str) -> str:
+    asks = comment_text(f'DID: "{paragraph.asks}"')
+    if paragraph.note:
+        asks += "\n\n" + comment_text(paragraph.note)
+    return (
+        f"## {paragraph.number} {paragraph.title}\n\n"
+        f"<!--\n{asks}\n-->\n\n"
+        f"{starting}\n"
+    )
+
+
+def comment_text(text: str) -> str:
+    """One sentence per line, each wrapped at 76 characters."""
+    sentences = sentence_lines(text).splitlines()
+    return "\n".join(textwrap.fill(sentence, width=76) for sentence in sentences)

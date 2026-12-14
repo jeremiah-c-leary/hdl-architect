@@ -1,0 +1,124 @@
+"""`ha gen sdd`: the Software Design Description (DI-IPSC-81435A).
+
+Reads the model (ha.toml's [model] paths and top) and the hand-written
+doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
+
+    gen/doc/sdd/sdd.md           the document as Markdown
+    gen/doc/sdd/sdd.docx         the same, as Word (through Pandoc)
+    gen/doc/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
+
+So far: the front matter (title page, table of contents, header and footer)
+and section 1. Every empty value the DID asks for, every paragraph still
+holding the scaffold's filler or a TBD, and every picture not found is a
+warning; the files are written anyway and the exit code is 1, so CI can tell
+a draft from a finished document.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+from pathlib import Path
+
+from hdl_architect.core.model import ModelError, _JsonModel
+from hdl_architect.drawing.sheet import SheetDrawing
+from hdl_architect.sdd import word
+from hdl_architect.sdd.did import SECTION_1
+from hdl_architect.sdd.facts import (
+    CONTEXT_FILE,
+    FOLDER,
+    OUTPUT,
+    design_facts,
+    design_settings,
+)
+from hdl_architect.sdd.hand_text import read_hand_text
+from hdl_architect.sdd.markdown import SddMarkdown
+from hdl_architect.sdd.settings import SddSettings, load_settings
+
+
+def main(argv=None) -> int:
+    args = parse_arguments(argv)
+    try:
+        design, paths, top = design_settings(args.config)
+        settings = load_settings(design / FOLDER)
+        model = _JsonModel(paths)
+    except ModelError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    out = Path(args.out) if args.out else design / OUTPUT
+    out.mkdir(parents=True, exist_ok=True)
+    problems = draw_context(model, top, out)
+    problems += write_sdd(settings, top, out)
+    for problem in problems:
+        print(f"warning: {problem}", file=sys.stderr)
+    return 1 if problems else 0
+
+
+def parse_arguments(argv) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="ha gen sdd",
+        description="The Software Design Description (DI-IPSC-81435A), as "
+        "Markdown and Word, from the model and the hand-written doc/sdd/ files.",
+    )
+    parser.add_argument("--config", help="settings file (default: ha.toml)")
+    parser.add_argument("--out", help="output folder (default: gen/doc/sdd)")
+    return parser.parse_args(argv)
+
+
+def draw_context(model: _JsonModel, top: str, out: Path) -> list[str]:
+    """sdd_context.svg: the system sheet; none (and an old one removed) when
+    no SystemPart holds the top."""
+    picture = out / CONTEXT_FILE
+    sheet = design_facts(model, top).context_sheet
+    if sheet is None:
+        picture.unlink(missing_ok=True)
+        return []
+    drawing = SheetDrawing(model, sheet).drawing()
+    picture.write_text(drawing.svg, encoding="utf-8")
+    print(f"wrote {picture}", flush=True)
+    return [f"{CONTEXT_FILE}: {problem}" for problem in drawing.problems]
+
+
+def write_sdd(settings: SddSettings, top: str, out: Path) -> list[str]:
+    """Write sdd.md and sdd.docx in `out`; the problems found on the way."""
+    known = {paragraph.number for paragraph in SECTION_1}
+    hand = read_hand_text(settings.folder, "1", known)
+    document = SddMarkdown(settings, top, hand, out)
+    markdown = out / "sdd.md"
+    markdown.write_text(document.text(), encoding="utf-8")
+    write_word(settings, markdown, out / "sdd.docx")
+    print(f"wrote {markdown}\nwrote {out / 'sdd.docx'}", flush=True)
+    return settings.missing() + hand.problems + document.problems
+
+
+def write_word(settings: SddSettings, markdown: Path, docx: Path) -> None:
+    date = settings.get("title_page", "date")
+    template = settings.reference_doc()
+    if template:
+        word.convert(markdown, docx, template, date)
+        return
+    with tempfile.TemporaryDirectory() as folder:
+        reference = Path(folder) / "reference.docx"
+        word.write_reference(reference, header_text(settings), footer_text(settings))
+        word.convert(markdown, docx, reference, date)
+
+
+def header_text(settings: SddSettings) -> str:
+    return settings.get("title_page", "security_marking")
+
+
+def footer_text(settings: SddSettings) -> str:
+    """Document number, revision, volume and date (DID 4.c), those that are set."""
+    labels = (("", "document_number"), ("Rev ", "revision"), ("Vol ", "volume"))
+    labels += (("", "date"),)
+    parts = [
+        label + settings.get("title_page", key)
+        for label, key in labels
+        if settings.get("title_page", key)
+    ]
+    return "    ".join(parts)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

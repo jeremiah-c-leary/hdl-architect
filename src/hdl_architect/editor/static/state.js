@@ -1,23 +1,13 @@
 // HA 2: Constants, and `editor`: the editor's state (the open sheet, the
 // selection, undo/redo, what was saved). The model itself is model.js's.
 
+import sheetStyle from "./sheet_style.json" with { type: "json" };
+
 export const NAME_RE = /^[A-Za-z](_?[A-Za-z0-9])*$/;
-export const KIND_COLORS = {
-  // HA 1's colours (typeDefaultBgColor), by what a part def specializes
-  SystemPart: "#0B980B",
-  FpgaPart: "#c96a61",
-  Fpga: "#c96a61",
-  HwPart: "#7c5cc4",
-  Subsystem: "#6b7280",
-  ComponentSubsystem: "#5f7a6a",
-  Container: "#6b7280",
-  Rtl: "#2f8f57",
-  VendorIp: "#c9822f",
-  UserIp: "#a0662a",
-  HardMacro: "#2f5aa8",
-  RegisterFile: "#b8960c",
-  FpgaComponent: "#8a8f98",
-};
+// HA 1's colours (typeDefaultBgColor), by what a part def specializes, and
+// the sizes of the drawing in pixels: one file, read by the documentation
+// drawings too (hdl_architect.drawing), so both draw a sheet the same way.
+export const KIND_COLORS = sheetStyle.kindColors;
 /** Sent on window when model files on disk change (an operation, or a save). */
 export const MODEL_SAVED_EVENT = "ha2:model-saved";
 /**
@@ -35,20 +25,7 @@ export const CONTAINER_KINDS = new Set([
   "Container",
 ]);
 /** Sizes of the drawing, in pixels. */
-export const GEOMETRY = {
-  COMP_W: 170,
-  EDGE_W: 120,
-  MIN_GUTTER: 60,
-  TOP: 64,
-  LEFT: 16,
-  PMT: 50,
-  PMB: 14,
-  PGAP: 22,
-  MINH: 70,
-  CGAP: 24,
-  PORT_W: 8,
-  PORT_H: 12,
-};
+export const GEOMETRY = sheetStyle.geometry;
 
 export const editor = {
   sheet: null,

@@ -16,7 +16,7 @@ if [ ! -x .venv/bin/ha ]; then
   echo "First run: creating .venv and installing hdl-architect (about a minute)..."
   python3 -m venv .venv
   .venv/bin/pip install -q --upgrade pip
-  .venv/bin/pip install -q -e ".[scaffold,flow,test]"
+  .venv/bin/pip install -q -e ".[scaffold,flow,sdd,test]"
 fi
 
 ARGS=("$@")

@@ -1,0 +1,35 @@
+{
+  "about": "HA 2's sheet drawing: sizes in pixels and the colour of each kind. Read by HA 2 (state.js) and by the documentation drawings (hdl_architect.drawing), so both draw a sheet the same way.",
+  "geometry": {
+    "COMP_W": 170,
+    "EDGE_W": 120,
+    "MIN_GUTTER": 60,
+    "MAX_GUTTER": 260,
+    "GUTTER_PER_WIRE": 12,
+    "TURN_OFFSET": 14,
+    "TOP": 64,
+    "LEFT": 16,
+    "PMT": 50,
+    "PMB": 14,
+    "PGAP": 22,
+    "MINH": 70,
+    "CGAP": 24,
+    "PORT_W": 8,
+    "PORT_H": 12
+  },
+  "kindColors": {
+    "SystemPart": "#0B980B",
+    "FpgaPart": "#c96a61",
+    "Fpga": "#c96a61",
+    "HwPart": "#7c5cc4",
+    "Subsystem": "#6b7280",
+    "ComponentSubsystem": "#5f7a6a",
+    "Container": "#6b7280",
+    "Rtl": "#2f8f57",
+    "VendorIp": "#c9822f",
+    "UserIp": "#a0662a",
+    "HardMacro": "#2f5aa8",
+    "RegisterFile": "#b8960c",
+    "FpgaComponent": "#8a8f98"
+  }
+}

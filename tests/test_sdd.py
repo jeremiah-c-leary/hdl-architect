@@ -1,0 +1,205 @@
+"""The SDD (DI-IPSC-81435A): `ha scaffold-sdd` writes doc/sdd/ with starting
+text from the model, which is then the writer's; `ha gen sdd` puts it under
+the DID's headings in gen/doc/sdd/sdd.md and sdd.docx, with the title page
+from sdd_config.yaml and the system sheet drawn as sdd_context.svg."""
+
+from __future__ import annotations
+
+import json
+import re
+import zipfile
+
+import pytest
+
+from hdl_architect.cli import main as ha
+from hdl_architect.core.files import layout_file
+from hdl_architect.core.new_design import create_design
+from hdl_architect.sdd import generate, scaffold
+from hdl_architect.sdd.did import TAILORED_OUT
+
+FILLED = {
+    "title": "Software Design Document (SDD) for the Sensor Hub FPGA",
+    "subtitle": "Volume 1: the design",
+    "document_number": "LI-SDD-0042",
+    "revision": "A",
+    "date": "2026-12-13",
+    "security_marking": "UNCLASSIFIED",
+    "prepared_for": "Lorem Ipsum Program Office",
+    "prepared_by": "Dolor Sit Engineering",
+    "distribution_statement": "DISTRIBUTION STATEMENT A.",
+}
+LINK = "../../gen/doc/sdd/sdd_context.svg"
+SECTION_1 = f"""\
+# 1 Scope
+
+## 1.1 Identification
+
+Version 0.1.0.
+
+## 1.2 System overview
+
+The sensor hub reads four ADCs.
+
+![Figure 1. The hub.]({LINK})
+
+After the figure.
+
+## 1.3 Document overview
+
+No privacy considerations.
+"""
+
+
+@pytest.fixture
+def design(tmp_path):
+    """A new design (top SensorHubFpga on the XCZU1CG)."""
+    create_design(tmp_path, "SensorHubFpga", "XCZU1CG")
+    return tmp_path
+
+
+def scaffold_sdd(design) -> None:
+    assert scaffold.main(["--config", str(design / "ha.toml")]) == 0
+
+
+def sdd_folder(design):
+    return design / "doc" / "sdd"
+
+
+def section_file(design):
+    return sdd_folder(design) / "sdd_section_1.md"
+
+
+def add_system_sheet(design) -> None:
+    """SensorHub (a SystemPart) with the FPGA on it, placed in the layout."""
+    sysml = str(design / "sysml")
+    add_def = ["add-part-def", "SensorHub", "--kind", "SystemPart"]
+    assert ha(add_def + ["--top", "SensorHubFpga", "--path", sysml]) == 0
+    usage = ["add-part-usage", "SensorHub.FPGA", "--def", "SensorHubFpga"]
+    assert ha(usage + ["--path", sysml]) == 0
+    place = {"col": 0, "y": 80, "h": 100}
+    sheet = {"columns": 1, "edge": {}, "parts": {"FPGA": place}}
+    path = layout_file(design / "sysml" / "sensor_hub_fpga.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"sheets": {"SensorHub": sheet}}))
+
+
+def fill_in(design, tailored: str = "[]") -> None:
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    config = sdd_folder(design) / "sdd_config.yaml"
+    text = config.read_text()
+    for key, value in FILLED.items():
+        text = re.sub(rf"^  {key}: .*$", f'  {key}: "{value}"', text, flags=re.M)
+    config.write_text(text.replace("tailored: []", f"tailored: {tailored}"))
+    section_file(design).write_text(SECTION_1)
+
+
+def run_gen(design, capsys) -> tuple[int, str, str]:
+    code = generate.main(["--config", str(design / "ha.toml")])
+    out, err = capsys.readouterr()
+    markdown = (design / "gen" / "doc" / "sdd" / "sdd.md").read_text()
+    return code, markdown, err
+
+
+def test_the_scaffold_starts_section_1_from_the_model(design, capsys):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_file(design).read_text()
+    assert section.startswith("# 1 Scope\n")
+    figure = f"![Figure 1. The SensorHubFpga and the parts it connects to.]({LINK})"
+    after_figure = section.split(figure)[1].split("## 1.3")[0]
+    assert after_figure.count("\n\n") == 3  # two paragraphs after the figure
+    assert "* Section 4 gives the CSCI architectural design" in section
+    assert "describes the design of the SensorHubFpga.\n" in section
+
+
+def test_the_scaffold_never_overwrites_the_writer_s_files(design, capsys):
+    scaffold_sdd(design)
+    section_file(design).write_text("mine")
+    scaffold_sdd(design)
+    assert section_file(design).read_text() == "mine"
+    assert "kept" in capsys.readouterr().out
+
+
+def test_without_a_system_sheet_the_scaffold_says_how_to_add_the_figure(design):
+    scaffold_sdd(design)
+    section = section_file(design).read_text()
+    assert "No system sheet yet" in section
+    outside_comments = re.sub(r"<!--.*?-->", "", section, flags=re.S)
+    assert LINK not in outside_comments
+
+
+def test_a_fresh_scaffold_makes_a_draft_that_says_what_is_missing(design, capsys):
+    scaffold_sdd(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "title_page.document_number is empty" in err
+    assert "1.1 still has the scaffold's filler text" in err
+    assert err.count("1.2 still has") == 1
+    assert "Document number: \\[not set: document number\\]" in markdown
+    assert "* Section 7 holds notes, acronyms and terms." in markdown
+
+
+def test_a_filled_in_sdd_has_no_warnings_and_its_word_file_repeats(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    assert "title: Software Design Document (SDD) for the Sensor Hub FPGA\n" in (
+        markdown
+    )
+    assert "subtitle: 'Volume 1: the design'" in markdown
+    expected = (
+        "## 1.2 System overview\n\nThe sensor hub reads four ADCs.\n\n"
+        "![Figure 1. The hub.](sdd_context.svg)\n\nAfter the figure."
+    )
+    assert expected in markdown
+    out = design / "gen" / "doc" / "sdd"
+    assert (out / "sdd_context.svg").is_file()
+    first = (out / "sdd.docx").read_bytes()
+    with zipfile.ZipFile(out / "sdd.docx") as word:
+        assert "UNCLASSIFIED" in word.read("word/header1.xml").decode()
+        assert "LI-SDD-0042    Rev A" in word.read("word/footer1.xml").decode()
+        assert any(name.endswith(".svg") for name in word.namelist())
+    run_gen(design, capsys)
+    assert (out / "sdd.docx").read_bytes() == first
+
+
+def test_a_picture_that_is_not_there_is_named(design, capsys):
+    fill_in(design)
+    section_file(design).write_text(SECTION_1.replace(LINK, "missing.svg"))
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "1.2: no picture missing.svg (yet)" in err
+
+
+def test_a_tailored_paragraph_keeps_its_heading(design, capsys):
+    fill_in(design, tailored='["1.3"]')
+    code, markdown, err = run_gen(design, capsys)
+    assert f"## 1.3 Document overview\n\n{TAILORED_OUT}" in markdown
+    assert "No privacy considerations." not in markdown
+    assert "1.3 is tailored out: its hand-written text is left out" in err
+
+
+def test_a_typo_in_the_settings_is_an_error(design, capsys):
+    scaffold_sdd(design)
+    config = sdd_folder(design) / "sdd_config.yaml"
+    config.write_text(config.read_text().replace("cdrl_item", "cdrl"))
+    assert generate.main(["--config", str(design / "ha.toml")]) == 1
+    assert "title_page: unknown key 'cdrl'" in capsys.readouterr().err
+
+
+def test_hand_text_under_an_unknown_number_is_left_out(design, capsys):
+    fill_in(design)
+    section_file(design).write_text(SECTION_1 + "\n## 1.4 Extra\n\nStray text.\n")
+    code, markdown, err = run_gen(design, capsys)
+    assert code == 1
+    assert "1.4 is not a paragraph of this section" in err
+    assert "Stray text." not in markdown
+
+
+def test_the_scaffold_starts_the_title_off_and_the_writer_owns_it(design):
+    scaffold_sdd(design)
+    config = (sdd_folder(design) / "sdd_config.yaml").read_text()
+    starting = 'title: "Software Design Description (SDD) for the SensorHubFpga"'
+    assert starting in config
+    assert 'subtitle: ""' in config

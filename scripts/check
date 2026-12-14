@@ -5,7 +5,7 @@
 #   scripts/check python     Black, flake8, tests (with GHDL), model checks, reproducibility
 #   scripts/check js         Prettier, ESLint, syntax and behaviour tests of HA 2
 #
-# Needs the venv with the dev extras (pip install -e ".[scaffold,flow,test,dev]")
+# Needs the venv with the dev extras (pip install -e ".[scaffold,flow,sdd,test,dev]")
 # for python; `npm ci`, `npx playwright install chromium` (once) and the venv
 # (for `ha serve`) for js. Stops at the first failure.
 set -euo pipefail
