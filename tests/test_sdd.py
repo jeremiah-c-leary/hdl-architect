@@ -508,6 +508,10 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     ]
     sense = introduction.split("#### Sense\n\n")[1].split("####")[0]
     assert sense == "Part usage: SENSE\n\nSenses.\n\n"
+    sense_sheet = introduction.split("### Sense block diagram\n\n")[1]
+    assert sense_sheet.startswith("Senses.\n\n![Block diagram of Sense.]")
+    filter_sheet = introduction.split("### Filter block diagram\n\n")[1]
+    assert filter_sheet.startswith("\\[no description yet\\]\n\n![")
     top_filter = introduction.split("#### Filter\n\n")[1].split("###")[0]
     assert top_filter.startswith("Part usage: SPARE\\_FILTER\n\n")
     assert err.count("4: Filter has no description yet") == 1  # once, not per sheet

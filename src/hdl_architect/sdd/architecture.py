@@ -9,10 +9,11 @@ its parts give them. Each sheet has its picture (drawn by drawing/sheet.py,
 as section 1's context picture is, into the output folder as
 sdd_block_<part def>.svg), then each part def on it, once, with the part
 usages (the boxes) that are of it and its description: the reader sees how
-the blocks connect, then what each does. A subsystem is described in its
-parent's list, so its own sheet starts with its picture; only the top's
-description is above its picture. A part def with no description is a
-warning, once.
+the blocks connect, then what each does. Each sheet's own description is
+under its heading, before its picture, so a reader who goes straight to a
+subsystem reads what it is first, though its parent's list described it
+too (the user, 2026-12-14). A part def with no description is a warning,
+once.
 """
 
 from __future__ import annotations
@@ -103,8 +104,7 @@ class BlockDiagrams:
 
     def sheet_blocks(self, sheet: Sheet) -> list[str]:
         blocks = [f"### {escaped(sheet.name)} block diagram"]
-        if sheet.depth == 0:
-            blocks.append(self.description(sheet.definition))
+        blocks.append(self.description(sheet.definition))
         if "ComponentSubsystem" in part_generals(self.model, sheet.definition):
             blocks.append(COMPONENT_NOTE)
         drawn = self.draw(sheet.name)
