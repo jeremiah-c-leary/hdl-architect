@@ -48,6 +48,27 @@ After the figure.
 
 No privacy considerations.
 """
+SECTION_2 = """\
+# 2 Referenced documents
+
+## 2.1 Government documents
+
+| Number | Title | Revision | Date |
+|---|---|---|---|
+| DI-IPSC-81435A | Software Design Description | A | 1999-12-15 |
+
+## 2.2 Industry documents
+
+| Number | Title | Revision | Date | Source |
+|---|---|---|---|---|
+| IEEE 1076-2019 | VHDL Language Reference Manual | 2019 | 2019-12-23 | IEEE |
+
+## 2.3 Vendor documents
+
+| Number | Title | Revision | Date | Source |
+|---|---|---|---|---|
+| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |
+"""
 
 
 @pytest.fixture
@@ -69,15 +90,24 @@ def section_file(design):
     return sdd_folder(design) / "sdd_section_1.md"
 
 
+def section_2_file(design):
+    return sdd_folder(design) / "sdd-section_2-Reference_documents.md"
+
+
 def add_system_sheet(design) -> None:
-    """SensorHub (a SystemPart) with the FPGA on it, placed in the layout."""
+    """SensorHub (a SystemPart) with the FPGA and an ADC (a HwPart) on it,
+    placed in the layout."""
     sysml = str(design / "sysml")
     add_def = ["add-part-def", "SensorHub", "--kind", "SystemPart"]
     assert ha(add_def + ["--top", "SensorHubFpga", "--path", sysml]) == 0
     usage = ["add-part-usage", "SensorHub.FPGA", "--def", "SensorHubFpga"]
     assert ha(usage + ["--path", sysml]) == 0
+    board_part = ["add-part-def", "Adc", "--kind", "HwPart", "--top", "SensorHubFpga"]
+    assert ha(board_part + ["--path", sysml]) == 0
+    assert ha(["add-part-usage", "SensorHub.ADC", "--def", "Adc", "--path", sysml]) == 0
     place = {"col": 0, "y": 80, "h": 100}
-    sheet = {"columns": 1, "edge": {}, "parts": {"FPGA": place}}
+    beside = {"col": 1, "y": 80, "h": 100}
+    sheet = {"columns": 2, "edge": {}, "parts": {"FPGA": place, "ADC": beside}}
     path = layout_file(design / "sysml" / "sensor_hub_fpga.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps({"sheets": {"SensorHub": sheet}}))
@@ -92,6 +122,7 @@ def fill_in(design, tailored: str = "[]") -> None:
         text = re.sub(rf"^  {key}: .*$", f'  {key}: "{value}"', text, flags=re.M)
     config.write_text(text.replace("tailored: []", f"tailored: {tailored}"))
     section_file(design).write_text(SECTION_1)
+    section_2_file(design).write_text(SECTION_2)
 
 
 def run_gen(design, capsys) -> tuple[int, str, str]:
@@ -203,3 +234,26 @@ def test_the_scaffold_starts_the_title_off_and_the_writer_owns_it(design):
     starting = 'title: "Software Design Description (SDD) for the SensorHubFpga"'
     assert starting in config
     assert 'subtitle: ""' in config
+
+
+def test_the_scaffold_starts_section_2_with_three_tables(design):
+    add_system_sheet(design)
+    scaffold_sdd(design)
+    section = section_2_file(design).read_text()
+    assert section.startswith("# 2 Referenced documents\n")
+    government = "| DI-IPSC-81435A | Data Item Description: Software Design "
+    assert government + "Description (SDD) | A | 1999-12-15 |" in section
+    assert "| Number | Title | Revision | Date | Source |" in section
+    vendor = section.split("## 2.3 Vendor documents")[1]
+    assert "| TBD | XCZU1CG data sheet | TBD | TBD | TBD |" in vendor
+    assert "| TBD | Adc data sheet | TBD | TBD | TBD |" in vendor
+
+
+def test_section_2_comes_after_section_1_with_its_tables(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    assert markdown.index("# 1 Scope") < markdown.index("# 2 Referenced documents")
+    assert "| DS-0001 | Adc data sheet | B | 2026-01-01 | Example Devices |" in (
+        markdown
+    )

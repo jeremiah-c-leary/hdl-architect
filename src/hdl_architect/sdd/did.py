@@ -1,6 +1,6 @@
 """DI-IPSC-81435A, the data item description (DID) of the Software Design
 Description: the paragraphs HA writes so far, each with what the DID asks
-for, in the DID's own words."""
+for, in the DID's own words, and the hand-written file of each section."""
 
 from __future__ import annotations
 
@@ -63,7 +63,52 @@ SECTION_1 = (
     ),
 )
 
-SECTIONS = {"1": SECTION_1}
+# The DID gives section 2 no paragraphs; 4.e allows "multiple paragraphs and
+# subparagraphs", and these three keep the government, industry and vendor
+# lists apart (each a table).
+SECTION_2 = (
+    Paragraph(
+        "2",
+        "Referenced documents",
+        "This section shall list the number, title, revision, and date of all "
+        "documents referenced in this document. This section shall also "
+        "identify the source for all documents not available through normal "
+        "Government stocking activities.",
+        written_by_hand=False,
+    ),
+    Paragraph(
+        "2.1",
+        "Government documents",
+        "",
+        written_by_hand=True,
+        note="Specifications, standards, handbooks and other Government "
+        "documents. One row per document this SDD references.",
+    ),
+    Paragraph(
+        "2.2",
+        "Industry documents",
+        "",
+        written_by_hand=True,
+        note="Industry standards and specifications. Give the source of each: "
+        "they are not available through Government stocking activities.",
+    ),
+    Paragraph(
+        "2.3",
+        "Vendor documents",
+        "",
+        written_by_hand=True,
+        note="HA listed the target device and each vendor IP and board part "
+        "the design uses, by name, when it wrote this file; it does not update "
+        "the list. Fill in each TBD, and delete the rows this SDD does not "
+        "reference.",
+    ),
+)
+
+SECTIONS = {"1": SECTION_1, "2": SECTION_2}
+SECTION_FILES = {
+    "1": "sdd_section_1.md",
+    "2": "sdd-section_2-Reference_documents.md",
+}
 
 SECTION_TITLES = {
     "1": "Scope",

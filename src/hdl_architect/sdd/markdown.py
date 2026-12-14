@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-from hdl_architect.sdd.did import SECTION_1, TAILORED_OUT, Paragraph
+from hdl_architect.sdd.did import SECTIONS, TAILORED_OUT, Paragraph
 from hdl_architect.sdd.hand_text import HandText, section_file
 from hdl_architect.sdd.settings import FIELDS, SddSettings
 
@@ -44,19 +44,18 @@ TITLE_PAGE_ORDER = (
 
 
 class SddMarkdown:
-    """One SDD, from its settings, the top part def's name and the hand text,
-    written into the folder `out`."""
+    """One SDD, from its settings and each section's hand text, written into
+    the folder `out`."""
 
-    def __init__(self, settings: SddSettings, top: str, hand: HandText, out: Path):
+    def __init__(self, settings: SddSettings, hands: dict[str, HandText], out: Path):
         self.settings = settings
-        self.top = top
-        self.hand = hand
+        self.hands = hands
         self.out = out
         self.problems: list[str] = []
 
     def text(self) -> str:
         blocks = [self.metadata(), self.title_page(), PAGE_BREAK]
-        blocks += [self.contents(), PAGE_BREAK, *self.section_1()]
+        blocks += [self.contents(), PAGE_BREAK, *self.sections()]
         return "\n\n".join(blocks) + "\n"
 
     # ------------------------------------------------------------ front matter
@@ -105,33 +104,37 @@ class SddMarkdown:
     def contents(self) -> str:
         return styled("TOC Heading", "Table of contents") + "\n\n" + CONTENTS_FIELD
 
-    # --------------------------------------------------------------- section 1
+    # ---------------------------------------------------------------- sections
 
-    def section_1(self) -> list[str]:
-        return [self.paragraph(paragraph) for paragraph in SECTION_1]
+    def sections(self) -> list[str]:
+        return [
+            self.paragraph(section, paragraph)
+            for section, paragraphs in SECTIONS.items()
+            for paragraph in paragraphs
+        ]
 
-    def paragraph(self, paragraph: Paragraph) -> str:
+    def paragraph(self, section: str, paragraph: Paragraph) -> str:
         level = "#" * (paragraph.number.count(".") + 1)
         heading = f"{level} {paragraph.number} {paragraph.title}"
         if paragraph.number in self.settings.tailored:
-            return self.tailored(paragraph, heading)
-        return "\n\n".join([heading, *self.hand_part(paragraph)])
+            return self.tailored(section, paragraph, heading)
+        return "\n\n".join([heading, *self.hand_part(section, paragraph)])
 
-    def tailored(self, paragraph: Paragraph, heading: str) -> str:
-        if self.hand.text(paragraph.number):
+    def tailored(self, section: str, paragraph: Paragraph, heading: str) -> str:
+        if self.hands[section].text(paragraph.number):
             self.problems.append(
                 f"{paragraph.number} is tailored out: its hand-written text is "
                 "left out"
             )
         return f"{heading}\n\n{TAILORED_OUT}"
 
-    def hand_part(self, paragraph: Paragraph) -> list[str]:
-        text = self.hand.text(paragraph.number)
+    def hand_part(self, section: str, paragraph: Paragraph) -> list[str]:
+        text = self.hands[section].text(paragraph.number)
         if text:
             return [self.with_pictures(paragraph.number, text)]
         if not paragraph.written_by_hand:
             return []
-        name = section_file(self.settings.folder, "1").name
+        name = section_file(self.settings.folder, section).name
         self.problems.append(f"{paragraph.number}: no text in {name} yet")
         return ["\\[not written yet\\]"]
 

@@ -28,13 +28,27 @@ CONTEXT_FILE = "sdd_context.svg"
 CONTEXT_FROM_FOLDER = Path(os.path.relpath(OUTPUT / CONTEXT_FILE, FOLDER)).as_posix()
 
 
+VENDOR_KINDS = ("VendorIp", "HwPart")  # part defs with a vendor's documents
+KIND_NAMES = ("VendorIp", "HardMacro", "UserIp", "HwPart", "SystemPart")
+
+
+@dataclass(frozen=True)
+class VendorPart:
+    """A part def whose documents come from its vendor."""
+
+    name: str
+    kind: str  # one of VENDOR_KINDS
+
+
 @dataclass(frozen=True)
 class DesignFacts:
-    """The top part def, its device, and the system sheet that holds it."""
+    """The top part def, its device, the system sheet that holds it, and the
+    vendor parts the design uses (on that sheet or inside the top)."""
 
     top: str
     device: str | None
     context_sheet: str | None
+    vendor_parts: tuple[VendorPart, ...] = ()
 
 
 def design_settings(config_path: str | None) -> tuple[Path, list[str], str]:
@@ -51,7 +65,13 @@ def design_facts(model: _JsonModel, top: str) -> DesignFacts:
         device = device_attribute(model, part_def(model, top))
     except NoTargetDevice:
         device = None
-    return DesignFacts(top=top, device=device, context_sheet=context_sheet(model, top))
+    sheet = context_sheet(model, top)
+    return DesignFacts(
+        top=top,
+        device=device,
+        context_sheet=sheet,
+        vendor_parts=vendor_parts(model, sheet or top),
+    )
 
 
 def context_sheet(model: _JsonModel, top: str) -> str | None:
@@ -66,3 +86,34 @@ def context_sheet(model: _JsonModel, top: str) -> str | None:
 
 def holds(definition: dict, top: str) -> bool:
     return any(unqualified(part["type"]) == top for part in definition.get("parts", []))
+
+
+def vendor_parts(model: _JsonModel, root: str) -> tuple[VendorPart, ...]:
+    """Every vendor IP and board part under `root`, each once, by name:
+    vendor IP first."""
+    found = {}
+    for definition in used_part_defs(model, root):
+        generals = part_generals(model, definition)
+        name = definition["name"]
+        for kind in VENDOR_KINDS:
+            if kind in generals and name not in KIND_NAMES:
+                found[name] = VendorPart(name, kind)
+                break
+    return tuple(
+        sorted(
+            found.values(), key=lambda part: (VENDOR_KINDS.index(part.kind), part.name)
+        )
+    )
+
+
+def used_part_defs(model: _JsonModel, root: str) -> list[dict]:
+    """`root`'s part def and every part def used inside it, at any depth."""
+    seen: dict[str, dict] = {}
+    pending = [root]
+    while pending:
+        entry = model.defs.entry(pending.pop(), kinds=("partDefs",))
+        if entry is None or entry.qualified in seen:
+            continue
+        seen[entry.qualified] = entry.definition
+        pending += [part["type"] for part in entry.definition.get("parts", [])]
+    return list(seen.values())

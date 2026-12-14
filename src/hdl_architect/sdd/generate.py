@@ -8,7 +8,7 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
     gen/doc/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
 
 So far: the front matter (title page, table of contents, header and footer)
-and section 1. Every empty value the DID asks for, every paragraph still
+and sections 1 and 2. Every empty value the DID asks for, every paragraph still
 holding the scaffold's filler or a TBD, and every picture not found is a
 warning; the files are written anyway and the exit code is 1, so CI can tell
 a draft from a finished document.
@@ -24,7 +24,7 @@ from pathlib import Path
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd import word
-from hdl_architect.sdd.did import SECTION_1
+from hdl_architect.sdd.did import SECTIONS
 from hdl_architect.sdd.facts import (
     CONTEXT_FILE,
     FOLDER,
@@ -49,7 +49,7 @@ def main(argv=None) -> int:
     out = Path(args.out) if args.out else design / OUTPUT
     out.mkdir(parents=True, exist_ok=True)
     problems = draw_context(model, top, out)
-    problems += write_sdd(settings, top, out)
+    problems += write_sdd(settings, out)
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0
@@ -80,16 +80,21 @@ def draw_context(model: _JsonModel, top: str, out: Path) -> list[str]:
     return [f"{CONTEXT_FILE}: {problem}" for problem in drawing.problems]
 
 
-def write_sdd(settings: SddSettings, top: str, out: Path) -> list[str]:
+def write_sdd(settings: SddSettings, out: Path) -> list[str]:
     """Write sdd.md and sdd.docx in `out`; the problems found on the way."""
-    known = {paragraph.number for paragraph in SECTION_1}
-    hand = read_hand_text(settings.folder, "1", known)
-    document = SddMarkdown(settings, top, hand, out)
+    hands = {
+        section: read_hand_text(
+            settings.folder, section, {paragraph.number for paragraph in paragraphs}
+        )
+        for section, paragraphs in SECTIONS.items()
+    }
+    document = SddMarkdown(settings, hands, out)
     markdown = out / "sdd.md"
     markdown.write_text(document.text(), encoding="utf-8")
     write_word(settings, markdown, out / "sdd.docx")
     print(f"wrote {markdown}\nwrote {out / 'sdd.docx'}", flush=True)
-    return settings.missing() + hand.problems + document.problems
+    hand_problems = [problem for hand in hands.values() for problem in hand.problems]
+    return settings.missing() + hand_problems + document.problems
 
 
 def write_word(settings: SddSettings, markdown: Path, docx: Path) -> None:

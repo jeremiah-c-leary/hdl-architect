@@ -1,7 +1,8 @@
 """`ha scaffold-sdd`: the hand-written files of the SDD, in doc/sdd/.
 
     doc/sdd/sdd_config.yaml   the title page, Word template, tailoring
-    doc/sdd/sdd_section_1.md  section 1, with starting text from the model
+    doc/sdd/<section file>    one per section (did.SECTION_FILES), with
+                              starting text from the model
 
 The folder is next to ha.toml. A file that is already there is never
 overwritten: it belongs to the person writing the SDD (delete it to start
@@ -16,11 +17,11 @@ import textwrap
 from pathlib import Path
 
 from hdl_architect.core.model import ModelError, _JsonModel
-from hdl_architect.sdd.did import DID, SECTION_1, SECTION_TITLES, Paragraph
+from hdl_architect.sdd.did import DID, SECTION_TITLES, SECTIONS, Paragraph
 from hdl_architect.sdd.facts import FOLDER, DesignFacts, design_facts, design_settings
 from hdl_architect.sdd.hand_text import section_file
 from hdl_architect.sdd.settings import FIELDS, FILE_NAME
-from hdl_architect.sdd.starting_text import section_1_text, sentence_lines
+from hdl_architect.sdd.starting_text import sentence_lines, starting_text
 
 CONFIG_HEADER = f"""\
 # The Software Design Description's settings ({DID}): what the SDD needs
@@ -47,7 +48,9 @@ HA wrote the starting text from the model; it is yours now, and HA does not
 change it.
 `ha gen sdd` puts each part under the DID's heading, in the DID's order: keep
 the "## {section}.N" headings, as the number says where the text goes.
-Replace the filler text (Lorem ipsum ...).
+Replace the filler text (Lorem ipsum ...) and every TBD.
+
+{asks}
 -->
 """
 
@@ -79,7 +82,12 @@ def parse_arguments(argv) -> argparse.Namespace:
 def scaffold_files(folder: Path, facts: DesignFacts) -> dict[Path, str]:
     return {
         folder / FILE_NAME: config_text(facts),
-        section_file(folder, "1"): section_text("1", SECTION_1, section_1_text(facts)),
+        **{
+            section_file(folder, section): section_text(
+                section, paragraphs, starting_text(section, facts)
+            )
+            for section, paragraphs in SECTIONS.items()
+        },
     }
 
 
@@ -105,8 +113,13 @@ def config_text(facts: DesignFacts) -> str:
 def section_text(
     section: str, paragraphs: tuple[Paragraph, ...], starting: dict[str, str]
 ) -> str:
-    title = SECTION_TITLES[section]
-    parts = [SECTION_HEADER.format(section=section, title=title, did=DID)]
+    header = SECTION_HEADER.format(
+        section=section,
+        title=SECTION_TITLES[section],
+        did=DID,
+        asks=comment_text(f'DID: "{paragraphs[0].asks}"'),
+    )
+    parts = [header]
     parts += [
         paragraph_text(paragraph, starting[paragraph.number])
         for paragraph in paragraphs
@@ -116,14 +129,13 @@ def section_text(
 
 
 def paragraph_text(paragraph: Paragraph, starting: str) -> str:
-    asks = comment_text(f'DID: "{paragraph.asks}"')
+    guidance = []
+    if paragraph.asks:
+        guidance.append(comment_text(f'DID: "{paragraph.asks}"'))
     if paragraph.note:
-        asks += "\n\n" + comment_text(paragraph.note)
-    return (
-        f"## {paragraph.number} {paragraph.title}\n\n"
-        f"<!--\n{asks}\n-->\n\n"
-        f"{starting}\n"
-    )
+        guidance.append(comment_text(paragraph.note))
+    comment = "<!--\n" + "\n\n".join(guidance) + "\n-->\n\n" if guidance else ""
+    return f"## {paragraph.number} {paragraph.title}\n\n{comment}{starting}\n"
 
 
 def comment_text(text: str) -> str:

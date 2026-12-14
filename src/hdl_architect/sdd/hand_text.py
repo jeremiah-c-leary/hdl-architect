@@ -1,4 +1,4 @@
-"""The hand-written parts of a section: doc/sdd/sdd_section_N.md.
+"""The hand-written parts of a section: its file in doc/sdd/ (did.SECTION_FILES).
 
 Each part starts with a heading that carries the DID paragraph number
 (`## 1.2 System overview`); the number says where the text goes, and the
@@ -12,11 +12,12 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from hdl_architect.sdd.starting_text import FILLER_STARTS
+from hdl_architect.sdd.did import SECTION_FILES
+from hdl_architect.sdd.starting_text import FILLER_STARTS, TO_BE_DECIDED
 
 HEADING = re.compile(r"^#+\s+(\d+(?:\.\d+)*)\b.*$")
 COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
-FILLERS = FILLER_STARTS  # what the scaffold leaves for the writer
+FILLERS = (*FILLER_STARTS, TO_BE_DECIDED)  # what the scaffold leaves the writer
 
 
 @dataclass
@@ -31,11 +32,11 @@ class HandText:
 
 
 def section_file(folder: Path, section: str) -> Path:
-    return folder / f"sdd_section_{section}.md"
+    return folder / SECTION_FILES[section]
 
 
 def read_hand_text(folder: Path, section: str, known: set[str]) -> HandText:
-    """The parts of sdd_section_<section>.md; an absent file has none."""
+    """The parts of the section's file; an absent file has none."""
     path = section_file(folder, section)
     if not path.is_file():
         return HandText(problems=[f"{path.name}: no such file"])
@@ -81,7 +82,8 @@ def unknown_numbers(hand: HandText, known: set[str], name: str) -> list[str]:
 
 def filler_left(hand: HandText, name: str) -> list[str]:
     return [
-        f"{name}: {number} still has the scaffold's filler text (Lorem ipsum ...)"
+        f"{name}: {number} still has the scaffold's filler text (Lorem ipsum ... "
+        "or TBD)"
         for number, body in hand.parts.items()
         if any(filler in body for filler in FILLERS)
     ]

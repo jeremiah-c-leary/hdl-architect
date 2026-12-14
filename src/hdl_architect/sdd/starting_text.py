@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 
+from hdl_architect.sdd.did import DID
 from hdl_architect.sdd.facts import CONTEXT_FROM_FOLDER, DesignFacts
 
 # Filler paragraphs, each a list of sentences; their first words tell the
@@ -35,6 +36,22 @@ FILLER_AFTER = [
     ],
 ]
 FILLER_STARTS = ("Lorem ipsum", "Duis aute irure", "Sed ut perspiciatis")
+TO_BE_DECIDED = "TBD"
+# The DID itself (its page 1: number, title, approval date 19991215).
+DID_DOCUMENT = (
+    DID,
+    "Data Item Description: Software Design Description (SDD)",
+    "A",
+    "1999-12-15",
+)
+INDUSTRY_FILLER = ("Lorem-001", "Lorem ipsum dolor sit amet", "A", "TBD", "Lorem ipsum")
+DOCUMENT_COLUMNS = ("Number", "Title", "Revision", "Date")
+SOURCED_COLUMNS = (*DOCUMENT_COLUMNS, "Source")
+DOCUMENT_KIND = {
+    "device": "data sheet",
+    "VendorIp": "product guide",
+    "HwPart": "data sheet",
+}
 CONTENTS = [
     "Section 1 identifies the system and the CSCI.",
     "Section 2 lists the documents referenced.",
@@ -46,6 +63,11 @@ CONTENTS = [
     "Section 7 holds notes, acronyms and terms.",
 ]
 SENTENCE_END = re.compile(r"(?<=[.;:])\s+(?=[A-Z])")
+
+
+def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
+    """The starting text of each paragraph of `section`, by number."""
+    return {"1": section_1_text, "2": section_2_text}[section](facts)
 
 
 def section_1_text(facts: DesignFacts) -> dict[str, str]:
@@ -89,6 +111,41 @@ def document_overview(facts: DesignFacts) -> str:
         "title page."
     )
     return "\n\n".join([purpose, contents, security])
+
+
+def section_2_text(facts: DesignFacts) -> dict[str, str]:
+    """The three tables: the DID itself, industry filler, the vendor parts."""
+    return {
+        "2.1": table(DOCUMENT_COLUMNS, [DID_DOCUMENT]),
+        "2.2": table(SOURCED_COLUMNS, [INDUSTRY_FILLER]),
+        "2.3": table(SOURCED_COLUMNS, vendor_rows(facts)),
+    }
+
+
+def vendor_rows(facts: DesignFacts) -> list[tuple[str, ...]]:
+    """One row per vendor document: the device's, then each vendor part's."""
+    named = [(part.name, part.kind) for part in facts.vendor_parts]
+    if facts.device:
+        named.insert(0, (facts.device, "device"))
+    if not named:
+        named = [(TO_BE_DECIDED, "device")]
+    return [vendor_row(name, kind) for name, kind in named]
+
+
+def vendor_row(name: str, kind: str) -> tuple[str, ...]:
+    title = f"{name} {DOCUMENT_KIND[kind]}"
+    return (TO_BE_DECIDED, title, TO_BE_DECIDED, TO_BE_DECIDED, TO_BE_DECIDED)
+
+
+def table(columns: tuple[str, ...], rows: list[tuple[str, ...]]) -> str:
+    """A Markdown pipe table."""
+    table_lines = [row_line(columns), row_line(tuple("---" for _ in columns))]
+    table_lines += [row_line(row) for row in rows]
+    return "\n".join(table_lines)
+
+
+def row_line(cells: tuple[str, ...]) -> str:
+    return "| " + " | ".join(cells) + " |"
 
 
 def lines(sentences: list[str]) -> str:
