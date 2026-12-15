@@ -143,8 +143,9 @@ SECTION_3 = (
 # content as we see fit"). Its asks a (units), b ("consists of") and c
 # (purpose) are the deployment and block diagrams; c's allocated
 # requirements belong in section 6 (Requirements traceability); d, e
-# (resource estimates) and f are still to come. 4.2 and 4.3 are the
-# writer's until HA writes them too.
+# (resource estimates) and f are done too. 4.2 is the FPGA's scenarios
+# (the user, 2026-12-15; sdd/scenarios.py). 4.3 is the writer's until HA
+# writes it too.
 LATER = "HA does not write this paragraph from the model yet: write it here for " "now."
 SECTION_4 = (
     Paragraph(
@@ -211,8 +212,15 @@ SECTION_4 = (
         "concurrent execution, dynamic allocation/deallocation, dynamic "
         "creation/deletion of objects, processes, tasks, and other aspects of "
         "dynamic behavior.",
-        written_by_hand=True,
-        note=LATER,
+        written_by_hand=False,
+        generated=True,
+        note="HA writes this paragraph on every run, from the model, after "
+        "any text of yours: the FPGA's scenarios, in the groups they are "
+        "filed in, as numbered headings (each group, then each scenario with "
+        "its description). Give a scenario its description in its Properties… "
+        "(Description); file and order the groups in HA 2's action list. "
+        "Only the FPGA's scenarios; state machines belong in the detailed "
+        "design (the user, 2026-12-15).",
     ),
     Paragraph(
         "4.3",
