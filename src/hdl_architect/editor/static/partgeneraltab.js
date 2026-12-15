@@ -10,6 +10,7 @@
 //   Name         SPI_MASTER_3WIRE                         [Rename…]
 //   Description  [3-wire SPI master for external device registers ]
 //   Kind         (•) Rtl  ( ) VendorIp  ( ) HardMacro  ...
+//   Development Status  [ New development (default) ▾ ]  (developmentstatus.js)
 //   Crossbar     [ ] its manager ports get memory map windows
 //   Package      SpiMaster3wireIp · IP
 //
@@ -30,6 +31,7 @@
 // warns when it is empty (the user, 2026-12-14: what the SDD warns about,
 // HA 2 shows where it is typed).
 import * as addresses from "./addresses.js";
+import * as development from "./developmentstatus.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
 import * as edits from "./edits.js";
@@ -88,6 +90,7 @@ function partDefRows(view, context) {
     settingRow("Name", nameCell(def, context)),
     settingRow("Description", markedDescriptionCell(view)),
     settingRow("Kind", kindCell(def)),
+    settingRow(development.LABEL, development.statusCell(def, true)),
     ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
     ...crossingRows(def).map(([label, cell]) => settingRow(label, cell)),
     settingRow("Package", packageCell(def)),
@@ -117,6 +120,7 @@ function readOnlyRows(def) {
     ["Name", dom.element("b", "", def)],
     ["Description", dom.element("span", "", model.partDef(def).doc || "")],
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
+    [development.LABEL, development.statusCell(def, false)],
     ...crossbarTextRows(def),
     ...crossingTextRows(def),
     ["Package", packageCell(def)],
