@@ -10,8 +10,9 @@ FPGA (a pin), or an output of a leaf part, at any depth. One that only
 passes through a subsystem is not one. Each is named by its path from the
 FPGA ("ps_ref_clk", "PS.sys_clk_100mhz", "CLK_RST_CTRL.RST_SYNC_100M.rst_out").
 
-What drives an input: the clock (or reset) of the design that reaches it,
-following the wires up out of subsystems and down into them.
+What one feeds: the leaf inputs it reaches, following the wires down into
+subsystems and up out of them. What drives an input: the clock (or reset)
+of the design that reaches it, the same walk backwards.
 """
 
 from __future__ import annotations
@@ -36,6 +37,14 @@ class Place:
 
     def path(self) -> str:
         return ".".join([part for _, part in self.chain] + [self.end])
+
+    def part_path(self) -> str:
+        """The part's path ("CLK_RST_CTRL.RST_SYNC_100M"), for a part's port."""
+        names = [part for _, part in self.chain]
+        return ".".join(names + [self.end.split(".", 1)[0]])
+
+    def port(self) -> str:
+        return self.end.rpartition(".")[2]
 
 
 @dataclass
@@ -163,6 +172,36 @@ class ClockNets:
                 found.append(Start(Place(level.chain, level.sheet, end), port, False))
         return found
 
+    # ---------------------------------------------------------- what it feeds
+
+    def feeds(self, place: Place) -> list[Place]:
+        """The leaf inputs its net reaches, down into and up out of subsystems."""
+        found: list[Place] = []
+        self.walk_sinks(place, found, set())
+        return found
+
+    def walk_sinks(self, place: Place, found: list, seen: set) -> None:
+        for end in self.net_of(place):
+            step = Place(place.chain, place.sheet, end)
+            if end == place.end or step in seen or self.info(place.sheet, end)[1]:
+                continue
+            seen.add(step)
+            self.follow_sink(step, found, seen)
+
+    def follow_sink(self, step: Place, found: list, seen: set) -> None:
+        if "." not in step.end:
+            if step.chain:  # a subsystem's output: on, on the sheet above
+                (above, part), chain = step.chain[-1], step.chain[:-1]
+                self.walk_sinks(Place(chain, above, f"{part}.{step.end}"), found, seen)
+            return
+        part, port = step.end.split(".", 1)
+        part_def = self.part_type(step.sheet, part)
+        if not self.is_sheet(part_def):
+            found.append(step)
+        elif len(step.chain) < MAX_DEPTH:
+            chain = step.chain + ((step.sheet, part),)
+            self.walk_sinks(Place(chain, part_def, port), found, seen)
+
     # ---------------------------------------------------------- what drives it
 
     def driver(self, place: Place) -> Place | None:
@@ -213,3 +252,13 @@ def root_of(group: dict, end: str) -> str:
 
 def join(group: dict, first: str, second: str) -> None:
     group[root_of(group, first)] = root_of(group, second)
+
+
+def frequency_text(hertz) -> str | None:
+    """As HA 2 prints it (nets.js fmtHz): "100 MHz"; None when not a number."""
+    if not isinstance(hertz, (int, float)):
+        return None
+    for scale, unit in ((1e9, "GHz"), (1e6, "MHz"), (1e3, "kHz")):
+        if hertz >= scale:
+            return f"{round(hertz / scale, 3):g} {unit}"
+    return f"{hertz:g} Hz"

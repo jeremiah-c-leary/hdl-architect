@@ -1,5 +1,7 @@
-"""Section 4's Clock tree and Reset tree tables (the user, 2026-12-14: the
-tree is the picture, the details are in the table; the pictures come later).
+"""Section 4's Clock tree and Reset tree: each a picture (drawing/
+clock_tree.py: where the clocks come from and what takes them, flat), then
+a table (the user, 2026-12-14: the tree is the picture, the details are in
+the table).
 
 One row per clock (or reset) of the design, named by its path from the
 FPGA, as the CDC window names it (core/clock_nets.py says which are). The
@@ -15,16 +17,27 @@ port ⚠ in its part def window's [Port usages] tab.
 
 from __future__ import annotations
 
-from hdl_architect.core.clock_nets import ClockNets, Place, Start
+from pathlib import Path
+
+from hdl_architect.core.clock_nets import ClockNets, Place, Start, frequency_text
 from hdl_architect.core.model import _JsonModel
+from hdl_architect.drawing.clock_tree import clock_tree_svg
 from hdl_architect.core.ops import short
 from hdl_architect.sdd.markdown import escaped
 
-CLOCK_LEAD = "Each clock of the design, by its path from the top."
-RESET_LEAD = (
-    "Each reset of the design, by its path from the top: how it is "
-    "asserted, and the clock it is synchronized to."
+CLOCK_LEAD = (
+    "The clock tree shows where each clock comes from: the FPGA's clock "
+    "pins on the left, then what generates clocks from them, then the part "
+    "usages each clock drives, grouped by the clocks they take and listed "
+    "by subsystem. The table gives each clock's settings."
 )
+RESET_LEAD = (
+    "The reset tree shows where each reset comes from, the same way: the "
+    "FPGA's reset pins, then what makes resets from them (such as a reset "
+    "synchronizer), then the part usages each reset drives. The table gives "
+    "how each reset is asserted, and the clock it is synchronized to."
+)
+PICTURES = {"clock": "sdd_clock_tree.svg", "reset": "sdd_reset_tree.svg"}
 CLOCK_HEADING = ("Clock", "Frequency", "Duty cycle")
 RESET_HEADING = ("Reset", "Active", "Reset style", "Synchronized to")
 NOT_SET = "not set"
@@ -34,7 +47,9 @@ DEFAULT_ACTIVE = "high"
 class ClockTables:
     """The two tables of the design under part def `top`, and the problems."""
 
-    def __init__(self, model: _JsonModel, top: str):
+    def __init__(self, model: _JsonModel, top: str, out: Path):
+        self.model = model
+        self.out = out
         self.nets = ClockNets(model, top)
         self.top = top
         self.problems: list[str] = []
@@ -42,16 +57,23 @@ class ClockTables:
     def markdown(self) -> str:
         clocks = [self.clock_row(start) for start in self.nets.starts("clock")]
         resets = [self.reset_row(start) for start in self.nets.starts("reset")]
-        return "\n\n".join(
-            [
-                "## Clock tree",
-                CLOCK_LEAD,
-                table(CLOCK_HEADING, clocks, "No clocks in the model yet."),
-                "## Reset tree",
-                RESET_LEAD,
-                table(RESET_HEADING, resets, "No resets in the model yet."),
-            ]
-        )
+        parts = ["## Clock tree", CLOCK_LEAD, *self.picture("clock")]
+        parts.append(table(CLOCK_HEADING, clocks, "No clocks in the model yet."))
+        parts += ["## Reset tree", RESET_LEAD, *self.picture("reset")]
+        parts.append(table(RESET_HEADING, resets, "No resets in the model yet."))
+        return "\n\n".join(parts)
+
+    def picture(self, category: str) -> list[str]:
+        """The tree's picture line, its file written into `out`; none (and
+        no file) when there is nothing to draw."""
+        picture = self.out / PICTURES[category]
+        drawing = clock_tree_svg(self.model, self.top, category)
+        if drawing is None:
+            picture.unlink(missing_ok=True)
+            return []
+        picture.write_text(drawing, encoding="utf-8")
+        caption = f"{category.capitalize()} tree of {escaped(self.top)}."
+        return [f"![{caption}]({picture.name})"]
 
     # ---------------------------------------------------------- clocks
 
@@ -107,9 +129,10 @@ class ClockTables:
         return short(self.nets.part_type(start.place.sheet, part))
 
 
-def clock_tables(model: _JsonModel, top: str) -> tuple[str, list[str]]:
-    """The Clock tree and Reset tree parts, as Markdown, and the problems."""
-    tables = ClockTables(model, top)
+def clock_tables(model: _JsonModel, top: str, out: Path) -> tuple[str, list[str]]:
+    """The Clock tree and Reset tree parts, as Markdown (their pictures
+    written into `out`), and the problems."""
+    tables = ClockTables(model, top, out)
     return tables.markdown(), tables.problems
 
 
@@ -126,13 +149,7 @@ def row_line(cells) -> str:
 
 
 def frequency(hertz) -> str:
-    """As HA 2 prints it (nets.js fmtHz): "100 MHz"."""
-    if not isinstance(hertz, (int, float)):
-        return NOT_SET
-    for scale, unit in ((1e9, "GHz"), (1e6, "MHz"), (1e3, "kHz")):
-        if hertz >= scale:
-            return f"{round(hertz / scale, 3):g} {unit}"
-    return f"{hertz:g} Hz"
+    return frequency_text(hertz) or NOT_SET
 
 
 def duty_cycle(value) -> str:

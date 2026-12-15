@@ -12,8 +12,10 @@
 // A subsystem opens in place (▶) to show how the clocks it gets reach the
 // parts inside it, and closes again (▼): the user, 2026-12-02, in place of
 // "flatten hierarchy". clocktreegraph.js builds each level, clocktreelayout.js
-// places it; this file draws it and its lines.
+// places it; this file draws it and its lines. That is the [View] "By
+// subsystem"; "Flat" is clocktreeflat.js's (the SDD's picture, drawn again here).
 import * as graphs from "./clocktreegraph.js";
+import * as flat from "./clocktreeflat.js";
 import * as layouts from "./clocktreelayout.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
@@ -26,6 +28,7 @@ export const TREE = {
   mode: "clock",
   sysref: true,
   opened: new Map(),
+  view: "subsystem",
 };
 
 const MARGIN = { x: 20, y: 30 };
@@ -75,13 +78,26 @@ function kindsShown() {
   return new Set(["clock"]);
 }
 
-/** Draw the open sheet's tree again. */
+/** Draw the open sheet's tree again, in the [View] chosen. */
 export function renderClockTree() {
   const sheet = state.editor.sheet;
   const canvas = svg.$("ctSvg");
   canvas.innerHTML = "";
   if (!sheet || !model.partDef(sheet)) return;
   showTitle(sheet);
+  if (TREE.view === "flat") renderFlatView(canvas, sheet);
+  else renderBySubsystem(canvas, sheet);
+}
+
+function renderFlatView(canvas, sheet) {
+  if (!flat.renderFlat(canvas, sheet, TREE.mode)) {
+    canvas.removeAttribute("viewBox");
+    drawNothing(canvas);
+  }
+}
+
+function renderBySubsystem(canvas, sheet) {
+  canvas.removeAttribute("viewBox");
   const graph = graphs.buildGraph(sheet, kindsShown(), openedOf(sheet));
   if (!graph.nodes.length) {
     drawNothing(canvas);
@@ -97,7 +113,7 @@ export function renderClockTree() {
 function showTitle(sheet) {
   const what = TREE.mode === "reset" ? "Reset" : "Clock";
   svg.$("ctTitle").textContent = `${what} tree: ${sheet}`;
-  svg.$("ctSysrefL").hidden = TREE.mode === "reset";
+  svg.$("ctSysrefL").hidden = TREE.mode === "reset" || TREE.view === "flat";
 }
 
 function drawNothing(canvas) {
@@ -532,6 +548,11 @@ function drawArrowHead(group, ends, color) {
 // ------------------------------------------------------------------ the controls
 
 svg.$("ctClose").onclick = closeClockTree;
+svg.$("ctView").value = TREE.view;
+svg.$("ctView").onchange = () => {
+  TREE.view = svg.$("ctView").value;
+  renderClockTree();
+};
 svg.$("ctSysref").checked = TREE.sysref;
 svg.$("ctSysref").onchange = () => {
   TREE.sysref = svg.$("ctSysref").checked;
