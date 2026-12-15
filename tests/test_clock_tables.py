@@ -4,12 +4,15 @@ with its settings; a reset's clock found through subsystems."""
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from hdl_architect.cli import main as ha
 from hdl_architect.core.clock_nets import ClockNets, Place
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
+from hdl_architect.drawing.clock_tree import clock_tree_svg
 from hdl_architect.sdd.clock_tables import active_level, clock_tables, duty_cycle
 
 TOP = "HubFpga"
@@ -67,7 +70,21 @@ def op(design, name: str, values: dict) -> None:
 
 
 def tables(design) -> tuple[str, list[str]]:
-    return clock_tables(_JsonModel([str(design / "sysml")]), TOP)
+    out = design / "gen" / "doc" / "sdd"
+    out.mkdir(parents=True, exist_ok=True)
+    return clock_tables(model_of(design), TOP, out)
+
+
+def model_of(design) -> _JsonModel:
+    return _JsonModel([str(design / "sysml")])
+
+
+def tree(design, category: str = "clock") -> str:
+    return clock_tree_svg(model_of(design), TOP, category)
+
+
+def texts(svg: str) -> list[str]:
+    return re.findall(r"<text[^>]*>([^<]*)</text>", svg)
 
 
 def rows_under(markdown: str, heading: str) -> list[str]:
@@ -141,3 +158,78 @@ def test_a_duty_cycle_is_printed_one_way(value, printed):
 )
 def test_an_active_level_is_printed_one_way(value, printed):
     assert active_level(value) == printed
+
+
+# ------------------------------------------------------------------ the trees
+
+
+def test_the_tables_come_under_their_tree_pictures(design):
+    markdown, _ = tables(design)
+    out = design / "gen" / "doc" / "sdd"
+    for category in ("clock", "reset"):
+        name = f"sdd_{category}_tree.svg"
+        assert f"![{category.capitalize()} tree of HubFpga.]({name})" in markdown
+        assert (out / name).read_text() == tree(design, category)
+
+
+def test_no_clocks_no_picture(tmp_path):
+    create_design(tmp_path, TOP, "XCZU1CG")
+    markdown, _ = tables(tmp_path)
+    assert "sdd_clock_tree.svg" not in markdown
+    assert not (tmp_path / "gen" / "doc" / "sdd" / "sdd_clock_tree.svg").exists()
+
+
+def test_the_tree_goes_pin_then_generator_then_what_takes_its_clock(design):
+    assert texts(tree(design)) == [
+        "ref_clk",
+        "FPGA pin · 50 MHz",
+        "PLL",
+        "clk_out",
+        "2 part usages",
+        "TAP_A",
+        "▾ SENSE",
+        "SENSE_TAP",
+    ]
+
+
+def test_the_reset_tree_is_drawn_the_same_way(design):
+    assert texts(tree(design, "reset")) == [
+        "rst_n",
+        "FPGA pin",
+        "PLL",
+        "rst_out",
+        "2 part usages",
+        "TAP_A",
+        "▾ SENSE",
+        "SENSE_TAP",
+    ]
+
+
+def test_a_part_on_two_clocks_is_its_own_group_with_a_line_from_each(design):
+    """CDC takes PLL.clk_out and a second pin, slow_clk."""
+    run(design, "add-part-def", "Cdc", "--kind", "Rtl", "--top", TOP)
+    run(design, "add-part-usage", f"{TOP}.CDC", "--def", "Cdc")
+    op(design, "add_port", {"def": TOP, "name": "slow_clk", "type": "ClockIn"})
+    op(design, "add_port", {"def": "Cdc", "name": "clk_b", "type": "ClockIn"})
+    for sink, source in (("CDC.clk", "PLL.clk_out"), ("CDC.clk_b", "slow_clk")):
+        op(design, "assign_net", {"sheet": TOP, "end": sink, "source": source})
+    svg = tree(design)
+    names = texts(svg)
+    assert "2 part usages" in names and "CDC" in names  # not in the stack
+    lines = svg.count("<polyline")
+    assert lines == 4  # into PLL, into the stack, and two into CDC
+
+
+def test_a_generator_taking_its_own_clock_is_listed_in_that_clock_s_group(design):
+    op(design, "add_port", {"def": "Pll", "name": "clk_fb", "type": "ClockIn"})
+    op(
+        design,
+        "assign_net",
+        {"sheet": TOP, "end": "PLL.clk_fb", "source": "PLL.clk_out"},
+    )
+    names = texts(tree(design))
+    assert names[names.index("3 part usages") + 1] == "PLL (clk_fb)"
+
+
+def test_the_same_model_draws_the_same_tree(design):
+    assert tree(design) == tree(design)

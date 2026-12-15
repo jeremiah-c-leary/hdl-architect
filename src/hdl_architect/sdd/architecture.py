@@ -169,7 +169,7 @@ def introduction(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
     the deployment diagram, the block diagrams, then the clock and reset
     tables; and the problems."""
     blocks, problems = block_diagrams(model, top, out)
-    tables, table_problems = clock_tables(model, top)
+    tables, table_problems = clock_tables(model, top, out)
     parts = [deployment(model, top, out), blocks, tables]
     return "\n\n".join(parts), problems + table_problems
 

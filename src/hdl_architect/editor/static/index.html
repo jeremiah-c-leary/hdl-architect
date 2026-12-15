@@ -225,6 +225,14 @@
     <div id="clockTree" hidden>
       <div class="ct-bar">
         <b id="ctTitle">Clock tree</b>
+        <label
+          title="By subsystem: subsystems open in place. Flat: where the clocks come from and what takes them, as in the SDD."
+          >View
+          <select id="ctView">
+            <option value="subsystem">By subsystem</option>
+            <option value="flat">Flat</option>
+          </select></label
+        >
         <label id="ctSysrefL"
           ><input type="checkbox" id="ctSysref" /> SYSREF</label
         >

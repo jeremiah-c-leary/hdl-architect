@@ -8,6 +8,7 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
     gen/doc/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
     gen/doc/sdd/sdd_deployment.svg  section 4's deployment diagram, every run
     gen/doc/sdd/sdd_block_*.svg  section 4's block diagrams, redrawn every run
+    gen/doc/sdd/sdd_clock_tree.svg, sdd_reset_tree.svg  section 4's trees
 
 So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4's introduction with its deployment and
