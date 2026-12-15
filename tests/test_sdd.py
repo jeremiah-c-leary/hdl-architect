@@ -453,13 +453,15 @@ def test_the_scaffold_starts_section_4_with_its_introduction(design):
     scaffold_sdd(design)
     section = section_4_file(design).read_text()
     assert section.startswith("# 4 CSCI architectural design\n")
-    assert "the block diagrams (how the parts are connected" in section
+    words = " ".join(section.split())
+    assert "HA writes the CSCI's components, from the model, in 4.1." in words
+    assert "then the block diagrams (how the parts are connected" in words
     for number in ("4.1 CSCI components", "4.2 Concept of", "4.3 Interface"):
         assert f"## {number}" in section
     assert "\nb. Show the static" in section  # the DID's list, one item a line
 
 
-def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
+def test_4_1_has_the_writer_s_text_then_the_deployment_and_block_diagrams(
     design, capsys
 ):
     fill_in(design)
@@ -469,21 +471,23 @@ def test_section_4_starts_with_the_writer_s_text_then_the_top_block_diagram(
         "# 4 CSCI architectural design\n\n"
         "The hub samples four ADCs and reports over AXI4-Lite.\n\n"
         "| Mode | Rate |\n|---|---|\n| normal | 1 kHz |\n\n"
-        "## Deployment diagram\n\n"
+        "## 4.1 CSCI components\n\n"
+        "The components.\n\n"
+        "### Deployment diagram\n\n"
         "The deployment diagram shows every part usage in the design and where "
         "it is: each subsystem is a frame holding its part usages, and each "
         "part usage is coloured by its kind, as in the block diagrams. A dashed "
         "frame is a component subsystem.\n\n"
         "![Deployment diagram of SensorHubFpga.](sdd_deployment.svg)\n\n"
-        "## Block diagram\n\n"
+        "### Block diagram\n\n"
         "The block diagrams show how the parts are connected: the top level "
         "first, then each subsystem inside it. Under each diagram, each part "
         "def in it is described once, with the part usages (the boxes) that "
         "are of it.\n\n"
-        "### SensorHubFpga block diagram\n\n"
+        "#### SensorHubFpga block diagram\n\n"
         "The sensor hub's FPGA: samples the ADCs.\n\n"
         "![Block diagram of SensorHubFpga.](sdd_block_SensorHubFpga.svg)\n\n"
-        "## Clock tree"
+        "### Clock tree"
     )
     assert expected in markdown
     assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
@@ -495,28 +499,28 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     add_subsystems(design)
     describe(design, "Sense", "Senses.")
     code, markdown, err = run_gen(design, capsys)
-    introduction = markdown.split("## Block diagram")[1].split("## Clock tree")[0]
+    introduction = markdown.split("### Block diagram")[1].split("### Clock tree")[0]
     headings = re.findall(r"^#+ .*$", introduction, flags=re.M)
     assert headings == [
-        "### SensorHubFpga block diagram",
-        "#### Sense",
-        "#### Filter",
-        "### Sense block diagram",
-        "#### Filter",
-        "### Filter block diagram",
-        "#### Tap",
+        "#### SensorHubFpga block diagram",
+        "##### Sense",
+        "##### Filter",
+        "#### Sense block diagram",
+        "##### Filter",
+        "#### Filter block diagram",
+        "##### Tap",
     ]
-    sense = introduction.split("#### Sense\n\n")[1].split("####")[0]
+    sense = introduction.split("##### Sense\n\n")[1].split("#####")[0]
     assert sense == "Part usage: SENSE\n\nSenses.\n\n"
-    sense_sheet = introduction.split("### Sense block diagram\n\n")[1]
+    sense_sheet = introduction.split("#### Sense block diagram\n\n")[1]
     assert sense_sheet.startswith("Senses.\n\n![Block diagram of Sense.]")
-    filter_sheet = introduction.split("### Filter block diagram\n\n")[1]
+    filter_sheet = introduction.split("#### Filter block diagram\n\n")[1]
     assert filter_sheet.startswith("\\[no description yet\\]\n\n![")
-    top_filter = introduction.split("#### Filter\n\n")[1].split("###")[0]
+    top_filter = introduction.split("##### Filter\n\n")[1].split("####")[0]
     assert top_filter.startswith("Part usage: SPARE\\_FILTER\n\n")
-    assert err.count("4: Filter has no description yet") == 1  # once, not per sheet
-    assert "4: Tap has no description yet" in err
-    assert "4: Sense has no description" not in err
+    assert err.count("4.1: Filter has no description yet") == 1  # once, not per sheet
+    assert "4.1: Tap has no description yet" in err
+    assert "4.1: Sense has no description" not in err
     out = design / "gen" / "doc" / "sdd"
     names = sorted(picture.name for picture in out.glob("sdd_block_*.svg"))
     assert names == [
@@ -537,8 +541,8 @@ def test_part_usages_of_one_part_def_share_its_entry(design, capsys):
     add_layouts(design, {"Sense": empty_sheet("FILTER", "TAP_2", "TAP_3")})
     describe(design, "Tap", "Taps the signal.")
     code, markdown, err = run_gen(design, capsys)
-    sense = markdown.split("### Sense block diagram")[1].split("\n### ")[0]
-    tap = sense.split("#### Tap\n\n")[1]
+    sense = markdown.split("#### Sense block diagram")[1].split("\n#### ")[0]
+    tap = sense.split("##### Tap\n\n")[1]
     assert (
         tap == "Part usages: TAP\\_2, TAP\\_3\n\nTaps the signal.\n\nTAP\\_3: Spare.\n"
     )
@@ -553,12 +557,12 @@ def test_a_block_diagram_of_a_part_def_no_longer_used_is_removed(design, capsys)
     assert not old.exists()
 
 
-def test_section_4_without_the_writer_s_text_is_named(design, capsys):
+def test_section_4_s_introduction_needs_no_text(design, capsys):
     fill_in(design)
     section_4_file(design).write_text(SECTION_4.split("The hub")[0] + "## 4.1 X\n\nY\n")
     code, markdown, err = run_gen(design, capsys)
-    assert "4: no text in sdd-section_4-CSCI_architectural_design.md yet" in err
-    assert "\\[not written yet\\]\n\n## Deployment diagram" in markdown
+    assert "4: no text" not in err
+    assert "# 4 CSCI architectural design\n\n## 4.1 CSCI components" in markdown
 
 
 def test_a_sheet_never_opened_in_ha_2_is_named_not_drawn(design, capsys):
@@ -570,7 +574,7 @@ def test_a_sheet_never_opened_in_ha_2_is_named_not_drawn(design, capsys):
     path.write_text(json.dumps(layout))
     code, markdown, err = run_gen(design, capsys)
     assert code == 1
-    assert "4: no block diagram of Filter: Filter has no layout yet" in err
-    assert "#### Filter" in markdown
+    assert "4.1: no block diagram of Filter: Filter has no layout yet" in err
+    assert "##### Filter" in markdown
     assert "\\[no block diagram yet\\]" in markdown
     assert not (design / "gen" / "doc" / "sdd" / "sdd_block_Filter.svg").exists()
