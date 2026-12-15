@@ -12,7 +12,9 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
 
 So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4.1 with its deployment and block diagrams,
-its clock and reset trees, clock groups and clock domain crossings.
+its clock and reset trees, clock groups and clock domain crossings, the
+units' status, library and resources; section 4.2 with the FPGA's
+scenarios in their groups.
 Every empty value the DID asks for, every paragraph still holding the
 scaffold's filler or a TBD, and every picture not found is a warning; the
 files are written anyway and the exit code is 1, so CI can tell a draft
@@ -40,6 +42,7 @@ from hdl_architect.sdd.facts import (
 )
 from hdl_architect.sdd.hand_text import read_hand_text
 from hdl_architect.sdd.markdown import SddMarkdown
+from hdl_architect.sdd.scenarios import scenarios_markdown
 from hdl_architect.sdd.settings import SddSettings, load_settings
 from hdl_architect.sdd.units import Places
 from hdl_architect.sdd.vendor_documents import vendor_table
@@ -61,8 +64,10 @@ def main(argv=None) -> int:
     table, table_problems = vendor_table(facts)
     places = Places(design.ip_paths, design.workspace)
     diagrams, diagram_problems = components(model, design.top, out, places)
-    problems += write_sdd(settings, out, {"2.3": table, "4.1": diagrams})
-    problems += table_problems + diagram_problems
+    scenarios, scenario_problems = scenarios_markdown(model, design.top)
+    generated = {"2.3": table, "4.1": diagrams, "4.2": scenarios}
+    problems += write_sdd(settings, out, generated)
+    problems += table_problems + diagram_problems + scenario_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0

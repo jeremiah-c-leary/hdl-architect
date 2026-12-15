@@ -211,6 +211,27 @@ def fill_in(design, tailored: str = "[]") -> None:
     section_4_file(design).write_text(SECTION_4)
     add_document(design, "Adc", ADC_SHEET)
     describe(design, "SensorHubFpga", TOP_DESCRIPTION)
+    add_scenario(design)
+
+
+def add_scenario(design) -> None:
+    """One scenario, filed in a group, with its description and a step (4.2
+    warns about a design without one)."""
+    path = design / "sysml" / "sensor_hub_fpga.json"
+    model = json.loads(path.read_text())
+    package = model["package"]
+    sample = {
+        "name": "Software_samples_the_adcs",
+        "doc": "The software asks for one sample of each ADC.",
+        "actions": [{"name": "sample", "type": "Software_samples_the_adcs"}],
+    }
+    operational = {"name": "Operational", "actionDefs": [sample]}
+    own = {"name": "SensorHubFpgaScenarios", "packages": [operational]}
+    package.setdefault("packages", []).append(own)
+    top = next(d for d in package["partDefs"] if d["name"] == "SensorHubFpga")
+    perform = {"name": "software_samples_the_adcs", "type": sample["name"]}
+    top.setdefault("performs", []).append(perform)
+    path.write_text(json.dumps(model, indent=2))
 
 
 def add_document(design, part_def: str, values: dict) -> None:
@@ -605,3 +626,13 @@ def test_the_resource_table_is_small_lined_right_aligned_and_headed_centred(
     assert set(re.findall(r'<w:jc w:val="(\w+)"', rows[1])) == {"right"}
     others = [table for table in tables if table not in small]
     assert not any('w:val="center"' in table for table in others)
+
+
+def test_4_2_has_the_writer_s_text_then_the_fpga_s_scenarios(design, capsys):
+    fill_in(design)
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, "")
+    part = markdown.split("## 4.2 Concept of execution\n\n")[1].split("## 4.3")[0]
+    assert part.startswith("Sample, then report.\n\nHow the parts of SensorHubFpga")
+    assert "### 4.2.1 Operational\n\n#### 4.2.1.1 Scenario: Software samples" in part
+    assert "The software asks for one sample of each ADC." in part
