@@ -1424,6 +1424,9 @@ svg text {
 .av-fixed {
   color: var(--muted);
 }
+.av-undescribed {
+  color: var(--warn);
+}
 .av-note {
   padding: 6px 8px;
 }

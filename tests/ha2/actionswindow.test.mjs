@@ -26,6 +26,7 @@ before(async () => {
   server = await startServer(FIXTURE);
   page = await openPage(server.url, TOP);
   await E(page, "refreshActions()");
+  await E(page, NAME_TEXT);
 });
 after(async () => {
   assert.deepEqual(page.errors, [], "no errors in the page");
@@ -51,19 +52,27 @@ function outline(sysmlPackage) {
   ];
 }
 
+/** A row's name as shown, without its "⚠ no description" (its own test is
+ * at the end). Defined in the page once it is open. */
+const NAME_TEXT = `window.nameText = (row) => {
+  const name = row.querySelector('.av-name').cloneNode(true);
+  name.querySelectorAll('.av-undescribed').forEach((note) => note.remove());
+  return name.textContent.replace(/^[▼▶]/, '');
+}`;
+
 /** The window's rows as shown: "1.0 Status and control" or "  Software arms motors". */
 const shownRows = () =>
   E(
     page,
     `[...document.querySelectorAll('#avTree .av-row[data-key]')].map((row) =>
       (row.classList.contains('av-group') ? '' : '  ') +
-      row.querySelector('.av-name').textContent.replace(/^[▼▶]/, ''))`,
+      nameText(row))`,
   );
 
 const selectedRow = () =>
   E(
     page,
-    "document.activeElement.closest('.av-row') && document.activeElement.closest('.av-row').querySelector('.av-name').textContent.replace(/^[▼▶]/, '')",
+    "document.activeElement.closest('.av-row') && nameText(document.activeElement.closest('.av-row'))",
   );
 
 /** The row whose name is `name` gets the keyboard. */
@@ -71,7 +80,7 @@ async function selectRow(name) {
   await E(
     page,
     `[...document.querySelectorAll('#avTree .av-row[data-key]')].find((row) =>
-      row.querySelector('.av-name').textContent.replace(/^[▼▶]/, '') === ${JSON.stringify(name)}).click()`,
+      nameText(row) === ${JSON.stringify(name)}).click()`,
   );
   assert.equal(await selectedRow(), name);
 }
@@ -341,4 +350,103 @@ test("Delete on a group deletes everything under it, after saying what", async (
     await E(page, "document.getElementById('actionsView').hidden"),
     true,
   );
+});
+
+// ------------------------------------------------ descriptions (SDD 4.2, slice 3)
+
+/** The scenario row's "⚠ no description", or "" without one. */
+const undescribedNote = (name) =>
+  E(
+    page,
+    `(() => {
+      const row = [...document.querySelectorAll('#avTree .av-row[data-key]')]
+        .find((each) => nameText(each).trim() === ${JSON.stringify(name)});
+      const note = row.querySelector('.av-undescribed');
+      return note ? note.textContent : '';
+    })()`,
+  );
+
+const rowTitle = (name) =>
+  E(
+    page,
+    `[...document.querySelectorAll('#avTree .av-row[data-key]')]
+      .find((each) => nameText(each).trim() === ${JSON.stringify(name)}).title`,
+  );
+
+async function describeInProperties(dialogClass, text) {
+  await press("F2");
+  await waitFor(
+    () => E(page, `document.querySelector('dialog.${dialogClass}') !== null`),
+    "the Properties window",
+  );
+  const fields = await tabTo("TEXTAREA");
+  await page.keyboard.type(text);
+  for (let back = 0; back < fields; back += 1) await press("Shift+Tab");
+  assert.equal(await focusedTag(), "INPUT", "back on the Name");
+  await press("Enter");
+  await saved(page);
+}
+
+const focusedTag = () => E(page, "document.activeElement.tagName");
+
+/** Tab to the next field of this tag (a scenario has Group before its
+ * Description); how many presses it took. */
+async function tabTo(tag) {
+  for (let presses = 1; presses <= 4; presses += 1) {
+    await press("Tab");
+    if ((await focusedTag()) === tag) return presses;
+  }
+  throw new Error(`no ${tag} in the window`);
+}
+
+test("a scenario without a description says so; F2 to describe it", async () => {
+  await E(page, "openActionsWindow()");
+  assert.equal(
+    await undescribedNote("Software arms motors"),
+    " ⚠ no description",
+  );
+  await selectRow("Software arms motors");
+  await describeInProperties(
+    "ap-dialog",
+    "When software arms\nThen the ESCs run",
+  );
+  await waitFor(
+    async () => (await undescribedNote("Software arms motors")) === "",
+    "the note gone",
+  );
+  assert.equal(
+    await rowTitle("Software arms motors"),
+    "When software arms\nThen the ESCs run",
+    "hovering shows the description",
+  );
+});
+
+test("a group's Properties… (F2) names and describes it: its package's doc", async () => {
+  await answerPrompt("Status and control");
+  await press("Enter");
+  await settledTo(
+    [PACKAGE, ["Software_arms_motors"], [["Status and control", [], []]]],
+    "the group on disk",
+  );
+  await describeInProperties("ap-dialog", "Indicators, buzzer and arming.");
+  const own = readModel(server.dir, FILE).package.packages.find(
+    (each) => each.name === PACKAGE,
+  );
+  assert.equal(own.packages[0].doc, "Indicators, buzzer and arming.");
+  await waitFor(
+    async () =>
+      (await rowTitle("1.0Status and control")) ===
+      "Indicators, buzzer and arming.",
+    "hovering the group shows its description",
+  );
+});
+
+test("the group's menu says Properties… (F2)", async () => {
+  await page.locator("#avTree .av-row.av-group").click({ button: "right" });
+  const labels = await E(
+    page,
+    "[...document.querySelectorAll('#menu .mi')].map((entry) => entry.textContent)",
+  );
+  assert.ok(labels.includes("Properties… (F2)"), labels.join(" | "));
+  await press("Escape");
 });

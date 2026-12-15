@@ -224,6 +224,28 @@ def test_properties_rename_the_action_def_describe_and_file_it(wifi):
     assert perform["type"] == "Software_sounds_the_buzzer"
 
 
+def test_group_properties_describe_and_rename_a_group(wifi):
+    """A group's description is its package's doc (SDD 4.2 prints it under
+    the group's heading); empty removes it."""
+    session = grouped(wifi)
+    result = session.run(
+        "set_action_group_properties",
+        sheet=TOP,
+        group=["Status and control", "External indicators"],
+        name="Indicators",
+        doc="  The LEDs and the buzzer.  \n  Each set by software.",
+    )
+    assert result.data == {"group": ["Status and control", "Indicators"]}
+    inner = sheet_groups(session)["packages"][0]["packages"][0]
+    assert inner["name"] == "Indicators"
+    assert inner["doc"] == "The LEDs and the buzzer.\nEach set by software."
+    text = "\n".join(sysml.package(fpga_package(session))[0])
+    assert "doc /* The LEDs and the buzzer." in text
+    path = ["Status and control", "Indicators"]
+    session.run("set_action_group_properties", sheet=TOP, group=path, doc="")
+    assert "doc" not in sheet_groups(session)["packages"][0]["packages"][0]
+
+
 def test_a_new_action_from_its_readable_name_in_a_group(wifi):
     session = grouped(wifi)
     result = session.run(

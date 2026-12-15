@@ -205,6 +205,33 @@ def rename_action_group(model: Model, sheet: str, path: list, name: str) -> Resu
     return Result([])
 
 
+def set_action_group_properties(
+    model: Model, sheet: str, path: list, properties: dict
+) -> Result:
+    """Properties… of a scenario group (slice 3 of SDD 4.2, 2026-12-15): its
+    name and its description (the group package's doc, printed under the
+    group's heading in the SDD; empty removes it). Each is changed only if
+    given."""
+    filing = filing_of(model, sheet)
+    _, group = parent_and_group(filing, path)
+    if "doc" in properties:
+        set_group_doc(group, properties["doc"])
+    name = properties.get("name")
+    if name is not None:
+        rename_action_group(model, sheet, path, name)
+    return Result([], data={"group": [*path[:-1], group["name"]]})
+
+
+def set_group_doc(group: dict, text: str | None) -> None:
+    """Each line trimmed, as set_doc does; empty removes the doc."""
+    lines = (line.strip() for line in (text or "").split("\n"))
+    trimmed = "\n".join(lines).strip()
+    if trimmed:
+        group["doc"] = trimmed
+    else:
+        group.pop("doc", None)
+
+
 def delete_action_group(model: Model, sheet: str, path: list) -> Result:
     """The group goes with everything under it (the user, 2026-12-12): its
     groups, and the scenarios filed in them, as Delete on a scenario does:
@@ -508,6 +535,16 @@ GROUP_OPERATIONS = {
         lambda m, a: rename_action_group(m, a["sheet"], a["group"], a["name"]),
         ["sheet", "group", "name"],
         [],
+    ),
+    "set_action_group_properties": (
+        lambda m, a: set_action_group_properties(
+            m,
+            a["sheet"],
+            a["group"],
+            {key: a[key] for key in ("name", "doc") if key in a},
+        ),
+        ["sheet", "group"],
+        ["name", "doc"],
     ),
     "delete_action_group": (
         lambda m, a: delete_action_group(m, a["sheet"], a["group"]),

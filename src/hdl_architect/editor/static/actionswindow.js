@@ -13,7 +13,9 @@
 // action (the window closes; the banner shows it with its steps and
 // footprint), Enter makes a group, Tab and Shift+Tab move in and out a level,
 // Alt+↑↓ move (an action walks through the outline, into and out of groups),
-// F2 renames a group or opens an action's Properties…, Delete deletes.
+// F2 opens a group's or an action's Properties…, Delete deletes. A scenario
+// without a description says so after its name; hovering a row shows its
+// description (slice 3 of SDD 4.2, 2026-12-15).
 // Every change is one operation, one undo step.
 import * as actionGroupsNote from "./actiongroupsnote.js";
 import * as actionProperties from "./actionproperties.js";
@@ -22,7 +24,9 @@ import * as actionTree from "./actiontree.js";
 import * as actions from "./actions.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
+import * as groupPropertiesWindow from "./groupproperties.js";
 import * as menus from "./menus.js";
+import * as model from "./model.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -206,6 +210,7 @@ function rowElement(row) {
   element.setAttribute("role", "treeitem");
   element.setAttribute("aria-level", String(row.depth + 1));
   element.append(...cellsOf(row));
+  element.title = descriptionOfRow(row);
   element.onclick = () => select(row.key);
   element.ondblclick = () => openRow(row);
   element.oncontextmenu = (event) => rowMenu(event, row);
@@ -242,6 +247,8 @@ function actionCells(row) {
   name.style.paddingLeft = `${indentOf(row) + 18}px`;
   if (row.entry.fixed)
     name.append(dom.element("small", "av-fixed", " (another file)"));
+  if (!actionDescription(row.entry))
+    name.append(dom.element("small", "av-undescribed", " ⚠ no description"));
   const status = actionStatus.statusOf(row.entry.perform);
   const statusCell = dom.element(
     "span",
@@ -254,6 +261,18 @@ function actionCells(row) {
     statusCell,
     dom.element("span", "av-steps", stepCount(row.entry)),
   ];
+}
+
+/** A scenario's description: its action def's doc ("" when none). */
+function actionDescription(entry) {
+  const definition = model.definition(entry.actionDef);
+  return (definition && definition.doc) || "";
+}
+
+/** The row's description, shown when the mouse rests on it. */
+function descriptionOfRow(row) {
+  if (row.kind === GROUP) return groupPropertiesWindow.descriptionOf(row.node);
+  return actionDescription(row.entry);
 }
 
 function indentOf(row) {
@@ -448,15 +467,15 @@ function renameOrProperties(row) {
     actionProperties.openProperties(row.entry, shown.tree);
     return;
   }
-  renameGroup(row);
+  groupProperties(row);
 }
 
-function renameGroup(row) {
-  const name = dialogs.askReadableName("Name of the group:", row.node.name);
-  if (!name) return;
-  const path = row.node.path;
-  change("rename_action_group", { group: path, name }, () =>
-    groupKey([...path.slice(0, -1), name]),
+async function groupProperties(row) {
+  const changed = await groupPropertiesWindow.askGroupProperties(row.node);
+  if (!changed) return;
+  const args = { group: row.node.path, ...changed };
+  change("set_action_group_properties", args, (result) =>
+    groupKey(result.data.group),
   );
 }
 
@@ -647,7 +666,7 @@ function groupMenu(row) {
     { head: `${row.node.number} ${row.node.name}` },
     { label: "New group after it (Enter)", act: () => newGroup(row) },
     { label: "New scenario in it", act: () => newAction(row) },
-    { label: "Rename… (F2)", act: () => renameGroup(row) },
+    { label: "Properties… (F2)", act: () => groupProperties(row) },
     { label: "Delete group (Delete)", act: () => deleteRow(row) },
   ];
 }
