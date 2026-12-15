@@ -31,6 +31,7 @@ from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd.cdc_sections import cdc_sections
 from hdl_architect.sdd.clock_tables import clock_tables
 from hdl_architect.sdd.markdown import escaped
+from hdl_architect.sdd.units import Places, Units
 
 DEPLOYMENT_FILE = "sdd_deployment.svg"
 DEPLOYMENT_LEAD = (
@@ -92,10 +93,11 @@ class BlockDiagrams:
     """The Block diagram part of section 4.1, with its pictures
     written into `out`, and the problems found on the way."""
 
-    def __init__(self, model: _JsonModel, top: str, out: Path):
+    def __init__(self, model: _JsonModel, top: str, out: Path, units: Units):
         self.model = model
         self.top = top
         self.out = out
+        self.units = units
         self.problems: list[str] = []
         self.undescribed: set[str] = set()
 
@@ -134,6 +136,7 @@ class BlockDiagrams:
         label = "Part usage" if len(entry.usages) == 1 else "Part usages"
         blocks = [f"#### {escaped(entry.definition['name'])}", f"{label}: {names}"]
         blocks.append(self.description(entry.definition))
+        blocks.append(self.units.lines(entry.definition))
         blocks += [
             f"{escaped(usage['name'])}: {escaped(usage['doc'].strip())}"
             for usage in entry.usages
@@ -168,17 +171,24 @@ class BlockDiagrams:
         return True
 
 
-def components(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
+def components(
+    model: _JsonModel, top: str, out: Path, places: Places | None = None
+) -> tuple[str, list]:
     """What HA writes in section 4.1, in the order it was built: the
-    deployment diagram, the block diagrams, the clock and reset trees, then
-    the clock groups and the clock domain crossings; and the problems. Each
-    part's heading is one level under 4.1's."""
-    blocks, problems = block_diagrams(model, top, out)
+    deployment diagram, the block diagrams (each part def with its
+    development status, library and resources), the clock and reset trees,
+    the clock groups, the clock domain crossings, then the resource
+    estimates; and the problems. Each part's heading is one level under
+    4.1's."""
+    units = Units(model, top, places or Places())
+    blocks, problems = block_diagrams(model, top, out, units)
     tables, table_problems = clock_tables(model, top, out)
     crossings, crossing_problems = cdc_sections(model, top)
     parts = [deployment(model, top, out), blocks, tables, crossings]
-    problems += table_problems + crossing_problems
-    return one_level_down("\n\n".join(parts)), problems
+    parts.append(units.markdown())
+    problems += table_problems + crossing_problems + units.problems
+    text = "\n\n".join(part for part in parts if part)
+    return one_level_down(text), problems
 
 
 def one_level_down(text: str) -> str:
@@ -193,10 +203,12 @@ def deployment(model: _JsonModel, top: str, out: Path) -> str:
     return "\n\n".join(["## Deployment diagram", DEPLOYMENT_LEAD, picture])
 
 
-def block_diagrams(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
+def block_diagrams(
+    model: _JsonModel, top: str, out: Path, units: Units
+) -> tuple[str, list]:
     """The Block diagram part of section 4.1, as Markdown, and
     the problems found."""
-    diagrams = BlockDiagrams(model, top, out)
+    diagrams = BlockDiagrams(model, top, out, units)
     text = diagrams.markdown()
     return text, diagrams.problems
 
