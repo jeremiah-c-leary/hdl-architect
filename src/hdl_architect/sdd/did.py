@@ -135,13 +135,16 @@ SECTION_3 = (
     ),
 )
 
-# Section 4's introduction (the text under "4", before 4.1) is the design's
-# architecture overview (the user, 2026-12-14; doc/sdd/section_4-outline.md
-# in the drone trial): the writer's prose, then what HA draws from the model
-# under unnumbered headings. The DID allows it: section 4 asks for "design
-# conventions needed to understand the design", presented once and
-# referenced from the other paragraphs. 4.1 to 4.3 are the writer's until HA
-# writes them too.
+# Section 4's introduction (the text under "4", before 4.1) needs no text
+# (the user, 2026-12-15: no "[not written yet]" there); any the writer
+# writes is shown. 4.1 is what HA draws from
+# the model (the user, 2026-12-15: everything generated moves from the
+# introduction to 4.1, in the order built; "We are free to adjust the DID
+# content as we see fit"). Its asks a (units), b ("consists of") and c
+# (purpose) are the deployment and block diagrams; c's allocated
+# requirements belong in section 6 (Requirements traceability); d, e
+# (resource estimates) and f are still to come. 4.2 and 4.3 are the
+# writer's until HA writes them too.
 LATER = "HA does not write this paragraph from the model yet: write it here for " "now."
 SECTION_4 = (
     Paragraph(
@@ -154,21 +157,10 @@ SECTION_4 = (
         "it may be presented once and referenced from the other paragraphs. "
         "Design conventions needed to understand the design shall be "
         "presented or referenced.",
-        written_by_hand=True,
-        generated=True,
-        note="Write what the FPGA is for and how it works, at a high level. "
-        "After your text, HA writes the rest of this introduction on every "
-        "run, from the model: the deployment diagram (every part usage and "
-        "where it is), then the block diagrams (how the parts are connected: "
-        "the top level, then every subsystem inside it, each followed by the "
-        "description of each part def on it), then the clock and reset "
-        "trees and tables (each clock and reset, and its settings), then the "
-        "clock groups (each with its justification) and the clock domain "
-        "crossings (each from where its signal starts to the part usage that "
-        "uses it, and how it is made safe). "
-        "Give each part def its description in its part def window's [Part "
-        "def] tab, and each clock group and crossing its justification in the "
-        "CDC window.",
+        written_by_hand=False,
+        note="No text is needed here (the user, 2026-12-15): HA writes the "
+        "CSCI's components, from the model, in 4.1. Any text you write here "
+        "comes before 4.1.",
     ),
     Paragraph(
         "4.1",
@@ -191,8 +183,20 @@ SECTION_4 = (
         "communications/network equipment capacity). [...] f. Identify the "
         "program library in which the software that implements each software "
         "unit is to be placed.",
-        written_by_hand=True,
-        note=LATER,
+        written_by_hand=False,
+        generated=True,
+        note="HA writes this paragraph on every run, from the model, after "
+        "any text of yours: the deployment diagram (every part usage and "
+        "where it is), then the block diagrams (how the parts are connected: "
+        "the top level, then every subsystem inside it, each followed by the "
+        "description of each part def on it), then the clock and reset "
+        "trees and tables (each clock and reset, and its settings), then the "
+        "clock groups (each with its justification) and the clock domain "
+        "crossings (each from where its signal starts to the part usage that "
+        "uses it, and how it is made safe). "
+        "Give each part def its description in its part def window's [Part "
+        "def] tab, and each clock group and crossing its justification in the "
+        "CDC window.",
     ),
     Paragraph(
         "4.2",

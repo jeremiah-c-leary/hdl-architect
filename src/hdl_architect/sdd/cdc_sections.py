@@ -95,7 +95,7 @@ class CdcSections:
     def group_lines(self, group, rows) -> list[str]:
         for problem in group_problems(group, rows):
             self.problems.append(
-                f"4: clock group {group.name}: {problem} ({GROUPS_WINDOW})"
+                f"4.1: clock group {group.name}: {problem} ({GROUPS_WINDOW})"
             )
         doc = " ".join(group.doc.split()) or NO_JUSTIFICATION
         lead = f"**{escaped(group.name)}**: {escaped(doc)}"
@@ -106,7 +106,7 @@ class CdcSections:
         alone = [row.path for row in rows if row.path not in grouped]
         for path in alone:
             self.problems.append(
-                f"4: clock {path} is in no clock group ({GROUPS_WINDOW})"
+                f"4.1: clock {path} is in no clock group ({GROUPS_WINDOW})"
             )
         return alone
 
@@ -215,7 +215,7 @@ class CdcSections:
             return "; ".join(self.claim_text(claim) for claim in claims)
         if crossing.status != "notNeeded":
             self.problems.append(
-                f"4: crossing {title}: nothing mitigates it ({CDC_WINDOW})"
+                f"4.1: crossing {title}: nothing mitigates it ({CDC_WINDOW})"
             )
         return "none"
 
@@ -232,12 +232,12 @@ class CdcSections:
         text = " ".join(crossing.review_doc.split())
         if crossing.status == "needsFix":
             self.problems.append(
-                f"4: crossing {title}: its review says it needs a fix ({CDC_WINDOW})"
+                f"4.1: crossing {title}: its review says it needs a fix ({CDC_WINDOW})"
             )
         if text:
             return text
         self.problems.append(
-            f"4: crossing {title}: no justification yet ({CDC_WINDOW})"
+            f"4.1: crossing {title}: no justification yet ({CDC_WINDOW})"
         )
         return NO_JUSTIFICATION
 
@@ -245,7 +245,7 @@ class CdcSections:
         for part in self.cdc.unmarked_parts():
             clocks = ", ".join(part["clocks"])
             self.problems.append(
-                f"4: {part['part']} takes clocks of different clock groups "
+                f"4.1: {part['part']} takes clocks of different clock groups "
                 f"({clocks}) but {part['def_name']} is not a ClockDomainCrossing "
                 f"part (its part def window)"
             )

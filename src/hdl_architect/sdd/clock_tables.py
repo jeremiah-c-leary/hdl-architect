@@ -117,7 +117,7 @@ class ClockTables:
         if synchronous is False:
             return "asynchronous"
         self.problems.append(
-            f"4: reset {start.place.path()}: its reset style is not set "
+            f"4.1: reset {start.place.path()}: its reset style is not set "
             f"({self.owner(start)}'s part def window, [Port usages] tab)"
         )
         return NOT_SET

@@ -126,7 +126,7 @@ def test_an_input_nothing_drives_has_no_clock(design):
 def test_a_reset_with_no_reset_style_is_a_warning(design):
     _, problems = tables(design)
     assert problems == [
-        "4: reset rst_n: its reset style is not set"
+        "4.1: reset rst_n: its reset style is not set"
         " (HubFpga's part def window, [Port usages] tab)"
     ]
 

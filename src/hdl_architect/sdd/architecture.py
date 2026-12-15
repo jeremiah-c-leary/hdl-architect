@@ -1,5 +1,7 @@
-"""Section 4's introduction: what HA writes after the writer's prose (the
-user, 2026-12-14; doc/sdd/section_4-outline.md in the drone trial).
+"""Section 4.1, CSCI components: what HA writes after any prose of the
+writer's (the user, 2026-12-14; moved from section 4's introduction to 4.1
+on 2026-12-15: "there is no other place for that information, but it is
+important to include it"; doc/sdd/section_4-outline.md in the drone trial).
 
 First the deployment diagram (drawing/deployment.py, written as
 sdd_deployment.svg): every part usage and where it is, the whole design in
@@ -18,6 +20,7 @@ once.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -86,7 +89,7 @@ def visit(model, name: str, depth: int, found: dict) -> None:
 
 
 class BlockDiagrams:
-    """The Block diagram part of section 4's introduction, with its pictures
+    """The Block diagram part of section 4.1, with its pictures
     written into `out`, and the problems found on the way."""
 
     def __init__(self, model: _JsonModel, top: str, out: Path):
@@ -146,7 +149,7 @@ class BlockDiagrams:
         if name not in self.undescribed:
             self.undescribed.add(name)
             self.problems.append(
-                f"4: {name} has no description yet ({WHERE_DESCRIBED})"
+                f"4.1: {name} has no description yet ({WHERE_DESCRIBED})"
             )
         return NO_DESCRIPTION
 
@@ -158,23 +161,29 @@ class BlockDiagrams:
             drawing = SheetDrawing(self.model, name).drawing()
         except ModelError as error:
             picture.unlink(missing_ok=True)
-            self.problems.append(f"4: no block diagram of {name}: {error}")
+            self.problems.append(f"4.1: no block diagram of {name}: {error}")
             return False
         picture.write_text(drawing.svg, encoding="utf-8")
         self.problems += [f"{picture.name}: {problem}" for problem in drawing.problems]
         return True
 
 
-def introduction(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
-    """What HA writes in section 4's introduction, after the writer's prose:
-    the deployment diagram, the block diagrams, the clock and reset trees,
-    then the clock groups and the clock domain crossings; and the problems."""
+def components(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
+    """What HA writes in section 4.1, in the order it was built: the
+    deployment diagram, the block diagrams, the clock and reset trees, then
+    the clock groups and the clock domain crossings; and the problems. Each
+    part's heading is one level under 4.1's."""
     blocks, problems = block_diagrams(model, top, out)
     tables, table_problems = clock_tables(model, top, out)
     crossings, crossing_problems = cdc_sections(model, top)
     parts = [deployment(model, top, out), blocks, tables, crossings]
     problems += table_problems + crossing_problems
-    return "\n\n".join(parts), problems
+    return one_level_down("\n\n".join(parts)), problems
+
+
+def one_level_down(text: str) -> str:
+    """Every Markdown heading one level deeper ("## X" becomes "### X")."""
+    return re.sub(r"^(#+) ", r"#\1 ", text, flags=re.M)
 
 
 def deployment(model: _JsonModel, top: str, out: Path) -> str:
@@ -185,7 +194,7 @@ def deployment(model: _JsonModel, top: str, out: Path) -> str:
 
 
 def block_diagrams(model: _JsonModel, top: str, out: Path) -> tuple[str, list]:
-    """The Block diagram part of section 4's introduction, as Markdown, and
+    """The Block diagram part of section 4.1, as Markdown, and
     the problems found."""
     diagrams = BlockDiagrams(model, top, out)
     text = diagrams.markdown()
