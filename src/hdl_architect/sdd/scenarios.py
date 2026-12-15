@@ -15,6 +15,11 @@ has its own heading down to level 5, so its scenarios fit at level 6; the
 groups below that join their parent's heading ("buzzer: alarms"), and the
 generator warns once.
 
+Under each scenario with steps, its sequence diagram (drawing/sequence.py,
+a copy of HA 2's, fully expanded), written as sdd_scenario_<perform>.svg;
+each ◌ (nothing takes an item, or nothing sends what a step waits for) is
+drawn and warned about: the reader sees the gap (the user, 2026-12-15).
+
 After the lead, a table maps the section (the user, 2026-12-15: the table
 of contents stops at level 3, and the reader needs a map): every group and
 scenario with its number, indented by depth.
@@ -26,8 +31,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from pathlib import Path
+
+from hdl_architect.core.actions import ActionWalk, performed_as_dict
 from hdl_architect.core.model import _JsonModel
-from hdl_architect.sdd.markdown import escaped
+from hdl_architect.core.resources import part_def
+from hdl_architect.drawing.sequence import (
+    gaps_of,
+    placed_order,
+    scene_of,
+    sequence_svg,
+)
+from hdl_architect.sdd.markdown import described, escaped
 
 SHEET_PACKAGE_SUFFIX = "Scenarios"  # as core/action_groups.py
 SECTION = "4.2"
@@ -36,6 +51,8 @@ LAST_LEVEL = 6  # Markdown's deepest heading
 LAST_GROUP_LEVEL = LAST_LEVEL - 1  # a group's scenarios go one deeper
 JOINER = ": "
 NO_STEPS = "\\[no steps yet\\]"
+NOT_DRAWN = "\\[not drawn: walked before the sequence diagram\\]"
+PICTURE_PREFIX = "sdd_scenario_"
 LEAD = (
     "How the parts of {top} work together, one scenario at a time, in the "
     "groups the scenarios are filed in (as in HA 2's list of {top}'s "
@@ -139,9 +156,13 @@ def short(name: str) -> str:
 class ScenarioSection:
     """4.2's generated text and the problems found on the way."""
 
-    def __init__(self, model: _JsonModel, top: str):
+    def __init__(self, model: _JsonModel, top: str, out: Path):
+        self.model = model
         self.top = top
+        self.out = out
         self.tree = scenario_tree(model, top)
+        self.walked = walked_scenarios(model, top)
+        self.pictures: set[str] = set()
         self.problems: list[str] = []
         self.joined_warned = False
         self.rows: list[str] = []  # the map, filled as the headings are made
@@ -211,7 +232,7 @@ class ScenarioSection:
         self.add_row(number, name, is_group=True)
         blocks = [heading(level, number, name)]
         if group.doc:
-            blocks.append(escaped(group.doc))
+            blocks.append(described(group.doc))
         return blocks + self.children(group, level + 1, number)
 
     def scenario_blocks(self, scenario: Scenario, level: int, number: str) -> list:
@@ -221,12 +242,36 @@ class ScenarioSection:
         blocks = [heading(level, number, f"Scenario: {title}")]
         doc = (definition.get("doc") or "").strip()
         if doc:
-            blocks.append(escaped(doc))
+            blocks.append(described(doc))
         has_steps = bool(definition.get("actions"))
         if not has_steps:
             blocks.append(NO_STEPS)
+        else:
+            blocks.append(self.diagram(scenario.perform, title))
         self.warn_scenario(title, doc, has_steps)
         return blocks
+
+    def diagram(self, perform: str, title: str) -> str:
+        """The scenario's sequence diagram, written into `out`; a note when
+        it was walked the older way (items, not the sequence diagram)."""
+        action = self.walked.get(perform)
+        if action is None or not action["tree"]:
+            self.problems.append(
+                f"{SECTION}: scenario {title} was not walked in the sequence "
+                "diagram: walk it again there to draw it"
+            )
+            return NOT_DRAWN
+        name = picture_name(perform)
+        svg = sequence_svg(self.model, self.top, action)
+        (self.out / name).write_text(svg, encoding="utf-8")
+        self.pictures.add(name)
+        self.warn_gaps(title, action)
+        return f"![Sequence diagram of {escaped(title)}.]({name})"
+
+    def warn_gaps(self, title: str, action: dict) -> None:
+        placed = placed_order(self.model, self.top, action["name"])
+        for gap in gaps_of(scene_of(action, placed)):
+            self.problems.append(f"{SECTION}: scenario {title}: {gap}")
 
     def warn_scenario(self, title: str, doc: str, has_steps: bool) -> None:
         checks = (("description", doc), ("steps", has_steps))
@@ -260,8 +305,32 @@ def readable(name: str) -> str:
     return name.replace("_", " ")
 
 
-def scenarios_markdown(model: _JsonModel, top: str) -> tuple[str, list[str]]:
-    """4.2's generated text, and its problems."""
-    section = ScenarioSection(model, top)
+def walked_scenarios(model: _JsonModel, top: str) -> dict[str, dict]:
+    """Each of the top's performed actions, as GET /api/actions sends it
+    (with its tree when it was walked in the sequence diagram)."""
+    walk = ActionWalk(model)
+    owner = part_def(model, top)
+    found = {}
+    for perform in owner.get("performs", []):
+        found[perform["name"]] = performed_as_dict(walk.performed(owner, perform))
+    return found
+
+
+def picture_name(perform: str) -> str:
+    return f"{PICTURE_PREFIX}{perform}.svg"
+
+
+def remove_old_pictures(out: Path, keep: set[str]) -> None:
+    """A scenario renamed or emptied leaves no picture behind."""
+    for picture in out.glob(f"{PICTURE_PREFIX}*.svg"):
+        if picture.name not in keep:
+            picture.unlink()
+
+
+def scenarios_markdown(model: _JsonModel, top: str, out: Path) -> tuple[str, list[str]]:
+    """4.2's generated text (its pictures written into `out`), and its
+    problems."""
+    section = ScenarioSection(model, top, out)
     text = section.markdown()
+    remove_old_pictures(out, section.pictures)
     return text, section.problems

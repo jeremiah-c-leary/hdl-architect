@@ -30,7 +30,7 @@ from hdl_architect.drawing.deployment import deployment_svg
 from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd.cdc_sections import cdc_sections
 from hdl_architect.sdd.clock_tables import clock_tables
-from hdl_architect.sdd.markdown import escaped
+from hdl_architect.sdd.markdown import described, escaped
 from hdl_architect.sdd.units import Places, Units
 
 DEPLOYMENT_FILE = "sdd_deployment.svg"
@@ -147,7 +147,7 @@ class BlockDiagrams:
     def description(self, definition: dict) -> str:
         text = (definition.get("doc") or "").strip()
         if text:
-            return escaped(text)
+            return described(text)
         name = definition["name"]
         if name not in self.undescribed:
             self.undescribed.add(name)
