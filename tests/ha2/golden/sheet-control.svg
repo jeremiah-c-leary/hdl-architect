@@ -297,6 +297,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .av-status.av-problems { color: #c0392b; }
 .av-steps { text-align: right; color: #6b7686; font-weight: 400; }
 .av-fixed { color: #6b7686; }
+.av-undescribed { color: #b8571b; }
 .av-note { padding: 6px 8px; }
 .av-note-shared { color: rgb(138, 75, 0); font-weight: 600; }
 .av-note button { margin: 0px 4px; }
