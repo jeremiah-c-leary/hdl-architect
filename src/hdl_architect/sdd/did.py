@@ -217,7 +217,9 @@ SECTION_4 = (
         note="HA writes this paragraph on every run, from the model, after "
         "any text of yours: the FPGA's scenarios, in the groups they are "
         "filed in, as numbered headings (each group, then each scenario with "
-        "its description). Give a scenario its description in its Properties… "
+        "its description and its sequence diagram, as HA 2 draws it with every "
+        "frame open; each ◌ is drawn and warned about). Give a scenario its "
+        "description in its Properties… "
         "(Description); file and order the groups in HA 2's action list. "
         "Only the FPGA's scenarios; state machines belong in the detailed "
         "design (the user, 2026-12-15).",

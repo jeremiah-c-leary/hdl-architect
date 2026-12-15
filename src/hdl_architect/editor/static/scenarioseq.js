@@ -357,7 +357,7 @@ function waitText(node) {
 }
 
 /** The lanes in drawing order: what comes in, the parts (each frame's together), what goes out. */
-function orderedLanes(scene, actionName) {
+export function orderedLanes(scene, actionName) {
   const all = [...scene.lanes.values()];
   const ofKind = (kind) =>
     all

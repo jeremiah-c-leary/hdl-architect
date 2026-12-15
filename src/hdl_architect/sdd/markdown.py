@@ -190,6 +190,20 @@ def escaped(text: str) -> str:
     return MARKDOWN_SPECIAL.sub(r"\\\1", text)
 
 
+def described(text: str) -> str:
+    """A description from the model as its writer typed it: each blank line
+    starts a new paragraph, and each other line break stays a line break
+    (Markdown would join the lines into one, as in a Given/When/Then)."""
+    paragraphs = re.split(r"\n\s*\n", text.strip())
+    return "\n\n".join(kept_lines(paragraph) for paragraph in paragraphs)
+
+
+def kept_lines(paragraph: str) -> str:
+    """One paragraph's lines, one Markdown hard line break per line."""
+    lines = [escaped(line.strip()) for line in paragraph.splitlines()]
+    return "\\\n".join(line for line in lines if line)
+
+
 def address_lines(address: str) -> str:
     """A multi-line address, one Markdown hard line break per line."""
     return "\\\n".join(escaped(line.strip()) for line in address.splitlines())

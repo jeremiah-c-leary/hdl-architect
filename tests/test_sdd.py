@@ -17,6 +17,8 @@ from hdl_architect.core.new_design import create_design
 from hdl_architect.sdd import generate, scaffold
 from hdl_architect.sdd.did import TAILORED_OUT
 
+FAMILY = "ZynqUltraScalePlusResources"  # the XCZU1CG's resources def
+
 FILLED = {
     "title": "Software Design Document (SDD) for the Sensor Hub FPGA",
     "subtitle": "Volume 1: the design",
@@ -215,22 +217,73 @@ def fill_in(design, tailored: str = "[]") -> None:
 
 
 def add_scenario(design) -> None:
-    """One scenario, filed in a group, with its description and a step (4.2
-    warns about a design without one)."""
+    """One scenario, filed in a group, with its description, walked in the
+    sequence diagram onto one step of a leaf (4.2 warns about a design
+    without one, and draws it)."""
+    sysml = str(design / "sysml")
+    add_leaf = ["add-part-def", "Leaf", "--kind", "Rtl", "--top", "SensorHubFpga"]
+    assert ha(add_leaf + ["--path", sysml]) == 0
+    usage = ["add-part-usage", "SensorHubFpga.leaf", "--def", "Leaf"]
+    assert ha(usage + ["--path", sysml]) == 0
     path = design / "sysml" / "sensor_hub_fpga.json"
     model = json.loads(path.read_text())
     package = model["package"]
     sample = {
         "name": "Software_samples_the_adcs",
         "doc": "The software asks for one sample of each ADC.",
-        "actions": [{"name": "sample", "type": "Software_samples_the_adcs"}],
     }
     operational = {"name": "Operational", "actionDefs": [sample]}
     own = {"name": "SensorHubFpgaScenarios", "packages": [operational]}
     package.setdefault("packages", []).append(own)
-    top = next(d for d in package["partDefs"] if d["name"] == "SensorHubFpga")
-    perform = {"name": "software_samples_the_adcs", "type": sample["name"]}
-    top.setdefault("performs", []).append(perform)
+    for definition in package["partDefs"]:
+        if definition["name"] == "Leaf":
+            definition["actionDefs"] = [{"name": "Sample"}]
+            definition["performs"] = [{"name": "sample", "type": "Sample"}]
+        if definition["name"] == "SensorHubFpga":
+            perform = {"name": "software_samples_the_adcs", "type": sample["name"]}
+            definition.setdefault("performs", []).append(perform)
+    path.write_text(json.dumps(model, indent=2))
+    walk = [
+        "op",
+        "walk_step",
+        "sheet=SensorHubFpga",
+        "perform=software_samples_the_adcs",
+        'from={"step": null, "port": null}',
+        'at={"part": "leaf", "port": null}',
+        "action=Sample",
+        "performedAs=sample",
+    ]
+    assert ha(walk + ["--path", sysml]) == 0
+    order_steps(path, "Software_samples_the_adcs", ["sample"])
+    fill_in_leaf(design)
+
+
+def fill_in_leaf(design) -> None:
+    """What 4.1 asks of the leaf: its place on the sheet, description,
+    library (a workspace core) and resource estimate."""
+    add_layouts(design, {"SensorHubFpga": empty_sheet("leaf")})
+    describe(design, "Leaf", "Samples the ADCs.")
+    settings = design / "ha.toml"
+    settings.write_text(settings.read_text() + '\n[scaffold]\nworkspace = "ws"\n')
+    core = design / "ws" / "leaf" / "leaf.core"
+    core.parent.mkdir(parents=True)
+    core.write_text(
+        "CAPI=2:\nname: hub:lib:leaf:1.0.0\nfilesets:\n  rtl:\n"
+        "    files: [leaf.vhd]\n    logical_name: hub_lib\n"
+    )
+    values = json.dumps({"lut": 40, "ff": 30})
+    estimate = ["op", "set_estimate", "def=Leaf", f"family={FAMILY}"]
+    sysml = str(design / "sysml")
+    assert ha(estimate + [f"values={values}", "--path", sysml]) == 0
+
+
+def order_steps(path, scenario: str, steps: list[str]) -> None:
+    """The scenario's order (0.17), as the walk writes it for steps whose
+    action defs have Steps of their own (Sample has none)."""
+    model = json.loads(path.read_text())
+    for definition in model["package"]["packages"][-1]["packages"][0]["actionDefs"]:
+        if definition["name"] == scenario:
+            definition["steps"] = [{"action": step} for step in steps]
     path.write_text(json.dumps(model, indent=2))
 
 
@@ -508,7 +561,7 @@ def test_4_1_has_the_writer_s_text_then_the_deployment_and_block_diagrams(
         "#### SensorHubFpga block diagram\n\n"
         "The sensor hub's FPGA: samples the ADCs.\n\n"
         "![Block diagram of SensorHubFpga.](sdd_block_SensorHubFpga.svg)\n\n"
-        "### Clock tree"
+        "##### Leaf\n\n"  # the part fill_in walks its scenario on
     )
     assert expected in markdown
     assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
@@ -524,6 +577,7 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     headings = re.findall(r"^#+ .*$", introduction, flags=re.M)
     assert headings == [
         "#### SensorHubFpga block diagram",
+        "##### Leaf",  # the part fill_in walks its scenario on
         "##### Sense",
         "##### Filter",
         "#### Sense block diagram",
@@ -636,3 +690,7 @@ def test_4_2_has_the_writer_s_text_then_the_fpga_s_scenarios(design, capsys):
     assert part.startswith("Sample, then report.\n\nHow the parts of SensorHubFpga")
     assert "### 4.2.1 Operational\n\n#### 4.2.1.1 Scenario: Software samples" in part
     assert "The software asks for one sample of each ADC." in part
+    picture = "sdd_scenario_software_samples_the_adcs.svg"
+    assert f"![Sequence diagram of Software samples the adcs.]({picture})" in part
+    drawn = (design / "gen" / "doc" / "sdd" / picture).read_text()
+    assert ">1 sample</text>" in drawn and ">leaf</text>" in drawn

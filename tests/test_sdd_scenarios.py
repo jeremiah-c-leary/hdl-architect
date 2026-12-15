@@ -69,7 +69,9 @@ def action_def_names(groups: list[dict]) -> list[str]:
 
 
 def section(sysml: Path) -> tuple[str, list[str]]:
-    return scenarios_markdown(_JsonModel([sysml]), TOP)
+    out = sysml.parent / "gen"
+    out.mkdir(exist_ok=True)
+    return scenarios_markdown(_JsonModel([sysml]), TOP, out)
 
 
 def headings(text: str) -> list[str]:
@@ -100,6 +102,8 @@ def test_groups_and_scenarios_are_numbered_headings_in_the_model_s_order(design)
 
 
 def test_a_scenario_shows_its_description_and_says_when_it_has_no_steps(design):
+    """Pps_asserts has steps but no order: walked before the sequence
+    diagram, so it is not drawn."""
     with_scenarios(
         design,
         [
@@ -118,8 +122,11 @@ def test_a_scenario_shows_its_description_and_says_when_it_has_no_steps(design):
     assert "no steps yet" not in first
     assert second.rstrip().endswith("\\[no steps yet\\]")
     assert problems == [
-        "4.2: scenario Software arms motors has no description and no steps yet"
+        "4.2: scenario Pps asserts was not walked in the sequence diagram: "
+        "walk it again there to draw it",
+        "4.2: scenario Software arms motors has no description and no steps yet",
     ]
+    assert "\\[not drawn: walked before the sequence diagram\\]" in first
 
 
 def test_scenarios_filed_nowhere_come_after_the_groups(design):
@@ -176,3 +183,16 @@ def test_a_map_of_the_section_follows_the_lead(design):
     ]
     assert text.index("| Section | Group or scenario |") < text.index("### 4.2.1")
     assert ": The scenarios of SensorHubFpga, by group (groups in bold)." in text
+
+
+def test_a_description_keeps_its_line_breaks(design):
+    """A Given/When/Then typed on separate lines stays on separate lines in
+    Word (Markdown would join them), and a blank line starts a paragraph."""
+    doc = "It arms.\n\nGiven:  ready\nWhen:  armed\nThen:  ARMED is high"
+    with_scenarios(
+        design,
+        [group("Operational", scenarios=[scenario("Arms", doc=doc, steps=True)])],
+    )
+    text, _ = section(design)
+    expected = "It arms.\n\nGiven:  ready\\\nWhen:  armed\\\nThen:  ARMED is high"
+    assert expected in text
