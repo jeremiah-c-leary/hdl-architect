@@ -84,6 +84,7 @@ class DesignSettings:
     paths: list[str]
     top: str
     ip_paths: list[str]
+    workspace: Path | None = None  # [scaffold] workspace, where the cores are
 
 
 def design_settings(config_path: str | None) -> DesignSettings:
@@ -96,7 +97,13 @@ def design_settings(config_path: str | None) -> DesignSettings:
         paths=model["paths"],
         top=model["top"],
         ip_paths=settings.get("ip", {}).get("paths", []),
+        workspace=workspace_of(settings),
     )
+
+
+def workspace_of(settings: dict) -> Path | None:
+    workspace = settings.get("scaffold", {}).get("workspace")
+    return Path(workspace) if workspace else None
 
 
 def design_facts(

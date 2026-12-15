@@ -41,6 +41,7 @@ from hdl_architect.sdd.facts import (
 from hdl_architect.sdd.hand_text import read_hand_text
 from hdl_architect.sdd.markdown import SddMarkdown
 from hdl_architect.sdd.settings import SddSettings, load_settings
+from hdl_architect.sdd.units import Places
 from hdl_architect.sdd.vendor_documents import vendor_table
 
 
@@ -58,7 +59,8 @@ def main(argv=None) -> int:
     facts = design_facts(model, design.top, design.ip_paths)
     problems = draw_context(model, design.top, out)
     table, table_problems = vendor_table(facts)
-    diagrams, diagram_problems = components(model, design.top, out)
+    places = Places(design.ip_paths, design.workspace)
+    diagrams, diagram_problems = components(model, design.top, out, places)
     problems += write_sdd(settings, out, {"2.3": table, "4.1": diagrams})
     problems += table_problems + diagram_problems
     for problem in problems:

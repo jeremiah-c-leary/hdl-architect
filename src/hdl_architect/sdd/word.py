@@ -15,6 +15,7 @@ from __future__ import annotations
 import datetime
 import io
 import os
+import re
 import subprocess
 import zipfile
 from pathlib import Path
@@ -38,6 +39,35 @@ def convert(markdown: Path, docx: Path, reference: Path, date: str) -> None:
     result = subprocess.run(command, env=environment, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"pandoc failed: {result.stderr.strip()}")
+    rewrite_part(docx, "word/document.xml", with_centred_headings)
+
+
+def rewrite_part(docx: Path, name: str, change) -> None:
+    """Apply `change` to one part of the Word file; every part keeps its
+    place and its date, so the file stays the same for the same model."""
+    with zipfile.ZipFile(docx) as source:
+        parts = [(item, source.read(item.filename)) for item in source.infolist()]
+    with zipfile.ZipFile(docx, "w", zipfile.ZIP_DEFLATED) as target:
+        for item, data in parts:
+            target.writestr(item, change(data) if item.filename == name else data)
+
+
+def with_centred_headings(data: bytes) -> bytes:
+    """In each small table, the heading row's right-aligned cells centred
+    (the user, 2026-12-15: the headings over the numbers). Pandoc aligns a
+    whole column, so this is done in the Word file."""
+    return TABLE.sub(centred_heading, data.decode("utf-8")).encode("utf-8")
+
+
+def centred_heading(table: re.Match) -> str:
+    text = table.group(0)
+    if f'<w:tblStyle w:val="{SMALL_TABLE}"' not in text:
+        return text
+    heading = ROW.search(text)
+    if heading is None:
+        return text
+    centred = RIGHT.sub('<w:jc w:val="center" />', heading.group(0))
+    return text[: heading.start()] + centred + text[heading.end() :]
 
 
 def epoch_of(date: str) -> int:
@@ -82,6 +112,7 @@ def changed_part(name: str, data: bytes) -> bytes:
         "word/_rels/document.xml.rels": relationships_with_header_and_footer,
         "[Content_Types].xml": types_with_header_and_footer,
         "word/settings.xml": settings_that_update_fields,
+        "word/styles.xml": styles_with_small_table,
     }
     change = changes.get(name)
     return change(data) if change else data
@@ -121,6 +152,30 @@ def settings_that_update_fields(data: bytes) -> bytes:
     return data.replace(
         b"</w:settings>", b'<w:updateFields w:val="true"/></w:settings>', 1
     )
+
+
+# A table style for wide tables of numbers (the user, 2026-12-15: the
+# resource estimates at 8 pt, so its columns need not wrap; a line between
+# rows, so a row is easy to follow). A Markdown table
+# takes it from its caption: `: Caption. {custom-style="SmallTable"}`.
+SMALL_TABLE = "SmallTable"
+TABLE = re.compile(r"<w:tbl>.*?</w:tbl>", re.S)
+ROW = re.compile(r"<w:tr[ >].*?</w:tr>", re.S)
+RIGHT = re.compile(r'<w:jc w:val="right"\s*/>')
+ROW_LINE = '<w:{edge} w:val="single" w:sz="4" w:space="0" w:color="BFBFBF"/>'
+SMALL_TABLE_STYLE = (
+    f'<w:style w:type="table" w:customStyle="1" w:styleId="{SMALL_TABLE}">'
+    '<w:name w:val="Small table"/><w:basedOn w:val="Table"/>'
+    '<w:rPr><w:sz w:val="16"/><w:szCs w:val="16"/></w:rPr>'
+    "<w:tblPr><w:tblBorders>"  # a thin line under each row (the user, 2026-12-15)
+    + ROW_LINE.format(edge="bottom")
+    + ROW_LINE.format(edge="insideH")
+    + "</w:tblBorders></w:tblPr></w:style>"
+)
+
+
+def styles_with_small_table(data: bytes) -> bytes:
+    return data.replace(b"</w:styles>", SMALL_TABLE_STYLE.encode() + b"</w:styles>", 1)
 
 
 def header_part(text: str) -> bytes:
