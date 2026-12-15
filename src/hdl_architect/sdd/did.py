@@ -162,9 +162,13 @@ SECTION_4 = (
         "where it is), then the block diagrams (how the parts are connected: "
         "the top level, then every subsystem inside it, each followed by the "
         "description of each part def on it), then the clock and reset "
-        "tables (each clock and reset, and its settings). "
+        "trees and tables (each clock and reset, and its settings), then the "
+        "clock groups (each with its justification) and the clock domain "
+        "crossings (each from where its signal starts to the part usage that "
+        "uses it, and how it is made safe). "
         "Give each part def its description in its part def window's [Part "
-        "def] tab.",
+        "def] tab, and each clock group and crossing its justification in the "
+        "CDC window.",
     ),
     Paragraph(
         "4.1",
