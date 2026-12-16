@@ -39,7 +39,7 @@ def convert(markdown: Path, docx: Path, reference: Path, date: str) -> None:
     result = subprocess.run(command, env=environment, capture_output=True, text=True)
     if result.returncode != 0:
         raise RuntimeError(f"pandoc failed: {result.stderr.strip()}")
-    rewrite_part(docx, "word/document.xml", with_centred_headings)
+    rewrite_part(docx, "word/document.xml", with_table_fixes)
 
 
 def rewrite_part(docx: Path, name: str, change) -> None:
@@ -52,14 +52,17 @@ def rewrite_part(docx: Path, name: str, change) -> None:
             target.writestr(item, change(data) if item.filename == name else data)
 
 
-def with_centred_headings(data: bytes) -> bytes:
-    """In each small table, the heading row's right-aligned cells centred
-    (the user, 2026-12-15: the headings over the numbers). Pandoc aligns a
-    whole column, so this is done in the Word file."""
-    return TABLE.sub(centred_heading, data.decode("utf-8")).encode("utf-8")
+def with_table_fixes(data: bytes) -> bytes:
+    """What Pandoc cannot say for a table: the small tables' headings
+    centred, and the grouped tables' lines between groups."""
+    text = TABLE.sub(centred_heading, data.decode("utf-8"))
+    return TABLE.sub(grouped_lines, text).encode("utf-8")
 
 
 def centred_heading(table: re.Match) -> str:
+    """In each small table, the heading row's right-aligned cells centred
+    (the user, 2026-12-15: the headings over the numbers). Pandoc aligns a
+    whole column, so this is done in the Word file."""
     text = table.group(0)
     if f'<w:tblStyle w:val="{SMALL_TABLE}"' not in text:
         return text
@@ -175,7 +178,43 @@ SMALL_TABLE_STYLE = (
 
 
 def styles_with_small_table(data: bytes) -> bytes:
-    return data.replace(b"</w:styles>", SMALL_TABLE_STYLE.encode() + b"</w:styles>", 1)
+    styles = SMALL_TABLE_STYLE + GROUPED_TABLE_STYLE
+    return data.replace(b"</w:styles>", styles.encode() + b"</w:styles>", 1)
+
+
+# A table whose rows come in groups, the group's name in the first cell of
+# its first row only (4.3.1: each HW device's interfaces; the user,
+# 2026-12-15: a line between devices, none inside one). A Markdown table
+# takes it from its caption: `: Caption. {custom-style="GroupedTable"}`.
+GROUPED_TABLE = "GroupedTable"
+GROUPED_TABLE_STYLE = (
+    f'<w:style w:type="table" w:customStyle="1" w:styleId="{GROUPED_TABLE}">'
+    '<w:name w:val="Grouped table"/><w:basedOn w:val="Table"/></w:style>'
+)
+CELL = re.compile(r"<w:tc>.*?</w:tc>", re.S)
+TEXT_RUN = re.compile(r"<w:t[ >]")
+EMPTY_CELL_PROPERTIES = "<w:tcPr />"
+LINE_ABOVE = (
+    "<w:tcPr><w:tcBorders>" + ROW_LINE.format(edge="top") + "</w:tcBorders></w:tcPr>"
+)
+
+
+def grouped_lines(table: re.Match) -> str:
+    """A line above each row that starts a group, but the first."""
+    text = table.group(0)
+    if f'<w:tblStyle w:val="{GROUPED_TABLE}"' not in text:
+        return text
+    rows = ROW.findall(text)
+    for row in rows[2:]:  # the heading row, then the first group
+        if starts_group(row):
+            text = text.replace(row, row.replace(EMPTY_CELL_PROPERTIES, LINE_ABOVE), 1)
+    return text
+
+
+def starts_group(row: str) -> bool:
+    """Its first cell has text."""
+    first = CELL.search(row)
+    return bool(first and TEXT_RUN.search(first.group(0)))
 
 
 def header_part(text: str) -> bytes:

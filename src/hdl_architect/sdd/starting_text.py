@@ -75,10 +75,9 @@ def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
 
 
 def section_4_text(facts: DesignFacts) -> dict[str, str]:
-    """Filler where the writer writes: 4.3 until HA writes it. The
-    introduction needs no text, and 4.1 and 4.2 are HA's (any prose of the
-    writer's comes before them)."""
-    return {"4.3": lines(FILLER_BEFORE)}
+    """No filler: the introduction needs no text, and 4.1 to 4.3 are HA's
+    (any prose of the writer's comes before them)."""
+    return {}
 
 
 def section_1_text(facts: DesignFacts) -> dict[str, str]:

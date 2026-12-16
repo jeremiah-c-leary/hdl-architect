@@ -14,7 +14,8 @@ So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4.1 with its deployment and block diagrams,
 its clock and reset trees, clock groups and clock domain crossings, the
 units' status, library and resources; section 4.2 with the FPGA's
-scenarios in their groups.
+scenarios in their groups; section 4.3 with the FPGA's external interfaces,
+one per FPGA port.
 Every empty value the DID asks for, every paragraph still holding the
 scaffold's filler or a TBD, and every picture not found is a warning; the
 files are written anyway and the exit code is 1, so CI can tell a draft
@@ -41,6 +42,7 @@ from hdl_architect.sdd.facts import (
     design_settings,
 )
 from hdl_architect.sdd.hand_text import read_hand_text
+from hdl_architect.sdd.interfaces import interfaces_markdown
 from hdl_architect.sdd.markdown import SddMarkdown
 from hdl_architect.sdd.scenarios import scenarios_markdown
 from hdl_architect.sdd.settings import SddSettings, load_settings
@@ -65,9 +67,11 @@ def main(argv=None) -> int:
     places = Places(design.ip_paths, design.workspace)
     diagrams, diagram_problems = components(model, design.top, out, places)
     scenarios, scenario_problems = scenarios_markdown(model, design.top, out)
-    generated = {"2.3": table, "4.1": diagrams, "4.2": scenarios}
+    interfaces, interface_problems = interfaces_markdown(model, design.top)
+    generated = {"2.3": table, "4.1": diagrams, "4.2": scenarios, "4.3": interfaces}
     problems += write_sdd(settings, out, generated)
     problems += table_problems + diagram_problems + scenario_problems
+    problems += interface_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0
