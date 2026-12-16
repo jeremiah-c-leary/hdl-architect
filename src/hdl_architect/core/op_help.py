@@ -118,6 +118,27 @@ HELP: dict[str, OpHelp] = {
         "The SDD lists every part's documents in 2.3 (ha gen sdd).",
         ("ha gen sdd",),
     ),
+    "set_interface_standard": OpHelp(
+        "say a port's interface standard, its document and whether it is fixed",
+        (
+            arg("def", "DEF", "the part def (a HwPart's port owns the interface)"),
+            arg("port", "PORT", "the port"),
+            arg("standardName", "TEXT", 'the short name: "PCIe Gen3", "DDR4-2400"'),
+            arg("documentNumber", "TEXT", "the standard's document number"),
+            arg("title", "TEXT", "the document's title"),
+            arg("revision", "TEXT", "the document's revision"),
+            arg("date", "DATE", "the document's date (YYYY-MM-DD)"),
+            arg("source", "TEXT", "where it comes from (its publisher or a URL)"),
+            arg("fixed", "BOOL", "true: the device cannot change the interface"),
+        ),
+        "ha op set_interface_standard def=DDR port=FPGA standardName=DDR4-2400 "
+        "documentNumber=JESD79-4C title='DDR4 SDRAM Standard' revision=C "
+        "fixed=true",
+        "Every field is set at once: one left out is not set; none takes the\n"
+        "standard off. The SDD's 4.3 shows the standard and Fixed; 2.3 lists\n"
+        "the document.",
+        ("ha gen sdd",),
+    ),
     # ------------------------------------------------------------ parts and ports
     "set_doc": OpHelp(
         "set the description (SysML doc) of a definition or one of its ports",

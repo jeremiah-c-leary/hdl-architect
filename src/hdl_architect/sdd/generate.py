@@ -42,6 +42,7 @@ from hdl_architect.sdd.facts import (
     design_settings,
 )
 from hdl_architect.sdd.hand_text import read_hand_text
+from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown
 from hdl_architect.sdd.markdown import SddMarkdown
 from hdl_architect.sdd.scenarios import scenarios_markdown
@@ -68,10 +69,17 @@ def main(argv=None) -> int:
     diagrams, diagram_problems = components(model, design.top, out, places)
     scenarios, scenario_problems = scenarios_markdown(model, design.top, out)
     interfaces, interface_problems = interfaces_markdown(model, design.top)
-    generated = {"2.3": table, "4.1": diagrams, "4.2": scenarios, "4.3": interfaces}
+    standards, standard_problems = industry_table(model, design.top)
+    generated = {
+        "2.2": standards,
+        "2.3": table,
+        "4.1": diagrams,
+        "4.2": scenarios,
+        "4.3": interfaces,
+    }
     problems += write_sdd(settings, out, generated)
     problems += table_problems + diagram_problems + scenario_problems
-    problems += interface_problems
+    problems += interface_problems + standard_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0

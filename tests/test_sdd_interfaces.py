@@ -12,6 +12,7 @@ import pytest
 
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
+from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown
 from hdl_architect.sdd.word import grouped_lines, TABLE
 
@@ -94,6 +95,32 @@ def section(sysml: Path) -> tuple[str, list[str]]:
     return interfaces_markdown(_JsonModel([sysml]), TOP)
 
 
+def not_about_standards(problems: list[str]) -> list[str]:
+    return [problem for problem in problems if "interface standard" not in problem]
+
+
+def with_standard(sysml: Path, definition: str, port: str, values: dict) -> None:
+    """@InterfaceStandard on part def `definition`'s port `port`."""
+    path = sysml / FILE
+    model = json.loads(path.read_text())
+    owner = next(d for d in model["package"]["partDefs"] if d["name"] == definition)
+    found = next(each for each in owner["ports"] if each["name"] == port)
+    applied = {"type": "InterfaceStandard", "values": values}
+    found.setdefault("metadata", []).append(applied)
+    path.write_text(json.dumps(model, indent=2))
+
+
+SPI = {
+    "standardName": "SPI mode 0",
+    "documentNumber": "AN-SPI-1",
+    "title": "SPI Block Guide",
+    "revision": "4",
+    "date": "2003-01-01",
+    "source": "NXP",
+    "fixed": True,
+}
+
+
 def table_rows(text: str) -> list[str]:
     return [line for line in text.splitlines() if line.startswith("| ")][1:]
 
@@ -121,7 +148,7 @@ def test_the_table_groups_ports_by_device_in_alphabetical_order(design):
 def test_a_port_with_nothing_on_the_system_sheet_is_warned_about(design):
     with_system(design)
     _, problems = section(design)
-    assert problems == [
+    assert not_about_standards(problems) == [
         "4.3: SensorHubFpga.SPARE is not connected to anything on the system "
         "sheet (SensorHub)"
     ]
@@ -165,7 +192,7 @@ def test_without_a_system_sheet_every_port_is_listed_with_one_warning(design):
     assert "There is no system sheet yet" in text
     assert "sdd_context.svg" not in text
     assert len(table_rows(text)) == 6
-    assert problems == [
+    assert not_about_standards(problems) == [
         "4.3: SensorHubFpga has no system sheet yet (a SystemPart holding it, "
         "drawn in HA 2): the hardware at the other end of each interface is "
         "not known"
@@ -224,3 +251,71 @@ def test_an_fpga_without_ports_says_so_instead_of_an_empty_table(design):
     text, _ = section(design)
     assert "SensorHubFpga has no ports with an interface yet." in text
     assert "| HW device |" not in text
+
+
+def test_the_hardware_port_s_standard_gives_type_and_fixed(design):
+    with_system(design)
+    with_standard(design, "Adc", "ADC_SPI", SPI)
+    with_standard(design, "Esc", "ESC_10", {"standardName": "DShot600", "fixed": False})
+    text, problems = section(design)
+    rows = table_rows(text)
+    assert rows[0] == "| ADC | ADC\\_SPI | SPI mode 0 | Yes |"
+    assert rows[4] == "| ESC10 | ESC\\_10 | DShot600 | No |"
+    assert interface(text, "ADC_SPI").startswith("Type: SPI mode 0\\\n")
+    assert not [problem for problem in problems if "Adc.ADC_SPI" in problem]
+
+
+def test_without_one_on_the_hardware_port_the_fpga_port_s_is_read(design):
+    with_system(design)
+    with_standard(design, TOP, "SPARE", {"standardName": "GPIO 3.3 V"})
+    text, problems = section(design)
+    assert (
+        table_rows(text)[-1] == "| (not on the system sheet) | SPARE | GPIO 3.3 V | ? |"
+    )
+    assert (
+        "4.3: SensorHubFpga.SPARE has no interface Fixed yet (ha op "
+        "set_interface_standard def=SensorHubFpga port=SPARE)"
+    ) in problems
+
+
+def test_one_warning_per_hardware_port_without_a_standard(design):
+    with_system(design)
+    _, problems = section(design)
+    esc = [problem for problem in problems if "Esc.ESC_10" in problem]
+    assert esc == [
+        "4.3: Esc.ESC_10 has no interface standard and no Fixed yet (ha op "
+        "set_interface_standard def=Esc port=ESC_10)"
+    ]
+
+
+def test_two_different_standards_at_the_two_ends_are_warned_about(design):
+    with_system(design)
+    with_standard(design, "Adc", "ADC_SPI", SPI)
+    with_standard(design, TOP, "ADC_SPI", {"standardName": "SPI mode 3"})
+    text, problems = section(design)
+    assert table_rows(text)[0].startswith("| ADC | ADC\\_SPI | SPI mode 0 |")
+    assert (
+        "4.3: SensorHubFpga.ADC_SPI and ADC.ADC_SPI name different interface "
+        "standards (4.3 shows the hardware part's)"
+    ) in problems
+
+
+def test_2_2_lists_each_standard_s_document_once(design):
+    with_system(design)
+    with_standard(design, "Adc", "ADC_SPI", SPI)
+    with_standard(design, "Adc", "ADC_DRDY", dict(SPI, date=""))
+    with_standard(design, "Esc", "ESC_10", {"standardName": "DShot600"})
+    text, problems = industry_table(_JsonModel([design]), TOP)
+    assert text.splitlines()[2:4] == [
+        "| AN-SPI-1 | SPI Block Guide | 4 | 2003-01-01 | NXP |",
+        "| AN-SPI-1 | SPI Block Guide | 4 | TBD | NXP |",
+    ]  # DShot600 names no document: no row
+    assert problems == [
+        "2.2: Adc.ADC_DRDY's standard SPI Block Guide has no date (ha op "
+        "set_interface_standard def=Adc port=ADC_DRDY)"
+    ]
+
+
+def test_2_2_has_no_table_when_no_standard_names_a_document(design):
+    with_system(design)
+    assert industry_table(_JsonModel([design]), TOP) == ("", [])

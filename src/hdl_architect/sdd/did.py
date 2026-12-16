@@ -90,9 +90,13 @@ SECTION_2 = (
         "2.2",
         "Industry documents",
         "",
-        written_by_hand=True,
+        written_by_hand=False,
+        generated=True,
         note="Industry standards and specifications. Give the source of each: "
-        "they are not available through Government stocking activities.",
+        "they are not available through Government stocking activities. HA "
+        "adds a table after your text, on every run: the standards the FPGA's "
+        "interfaces follow (each port's interface standard, as in 4.3). List "
+        "here the other industry documents this SDD references.",
     ),
     Paragraph(
         "2.3",
