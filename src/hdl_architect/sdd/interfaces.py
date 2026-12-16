@@ -19,8 +19,10 @@ not in HDL that has one stays (the processor's reference clock and reset:
 the user wanted them, R5).
 
 Type is the general port def the port's def specializes (for the other
-role, the one it mirrors; Clock, Reset or Sysref for those); Fixed is "?"
-until the model can say it (slice 2: `metadata def InterfaceStandard`).
+role, the one it mirrors; Clock, Reset or Sysref for those); Type and Fixed
+come from the port's `@InterfaceStandard` (core/interface_standard_ops.py):
+the hardware part's port first (it owns the interface), then the FPGA's;
+not said: the general port def and "?", with a warning.
 Direction is the data and control flow: the items the port def and its
 generals carry, turned round for the mirrored role; a clock or reset goes
 the way its role does.
@@ -32,6 +34,7 @@ import re
 from dataclasses import dataclass, field
 
 from hdl_architect.core.cdc import Cdc
+from hdl_architect.core.interface_standard_ops import interface_standard
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.ops import GLOBAL, short
 from hdl_architect.sdd.clock_tables import active_level, duty_cycle, frequency
@@ -60,6 +63,7 @@ DIRECTIONS = {
     frozenset({"in", "out"}): "BiDir",
 }
 TURNED = {"in": "out", "out": "in", "inout": "inout"}
+UNSAID_LABELS = {"standardName": "standard", "fixed": "Fixed"}
 SETTING_TEXTS = {
     "frequency_hz": ("frequency", frequency),
     "duty_cycle": ("duty cycle", duty_cycle),
@@ -70,10 +74,16 @@ SETTING_TEXTS = {
 @dataclass
 class Row:
     """One line of the 4.3.1 table: an FPGA port and a device at its other
-    end (None when nothing is)."""
+    end (None when nothing is), with the device's own port there; and the
+    interface standard that applies (the device's port's, else the FPGA
+    port's), said where (`owner`.`owner_port`)."""
 
     device: str | None
     port: dict
+    device_port: dict | None = None
+    standard: dict = field(default_factory=dict)
+    owner: str = ""
+    owner_port: str = ""
 
 
 @dataclass
@@ -94,8 +104,8 @@ class InterfaceSection:
     def markdown(self) -> str:
         rows = self.rows()
         blocks = [self.lead(), *self.identification(rows)]
-        for number, port in enumerate(ports_in_order(rows), start=2):
-            blocks += self.interface_blocks(f"{SECTION}.{number}", port)
+        for number, row in enumerate(first_rows(rows), start=2):
+            blocks += self.interface_blocks(f"{SECTION}.{number}", row)
         return "\n\n".join(blocks)
 
     def lead(self) -> str:
@@ -121,23 +131,25 @@ class InterfaceSection:
             device = row.device or NOT_ON_SHEET
             shown = escaped(device) if device != previous else ""
             previous = device
-            cells = [shown, escaped(row.port["name"]), self.type_of(row.port)]
-            lines.append("| " + " | ".join(cells + [UNKNOWN]) + " |")
+            cells = [shown, escaped(row.port["name"]), self.type_of(row)]
+            lines.append("| " + " | ".join(cells + [fixed_text(row)]) + " |")
         caption = f"The interfaces of {escaped(self.top)}, by HW device."
         lines += ["", f': {caption} {{custom-style="{TABLE_STYLE}"}}']
         return "\n".join(lines)
 
-    def interface_blocks(self, number: str, port: dict) -> list[str]:
+    def interface_blocks(self, number: str, row: Row) -> list[str]:
+        port = row.port
         blocks = [heading(number, f"Interface: {port['name']}")]
-        blocks.append("\\\n".join(self.fact_lines(port)))
+        blocks.append("\\\n".join(self.fact_lines(row)))
         doc = (port.get("doc") or "").strip()
         if doc:
             blocks.append(described(doc))
         return blocks
 
-    def fact_lines(self, port: dict) -> list[str]:
+    def fact_lines(self, row: Row) -> list[str]:
+        port = row.port
         lines = [
-            f"Type: {self.type_of(port)}",
+            f"Type: {self.type_of(row)}",
             f"Direction: {self.direction_of(port)}",
         ]
         clock = self.clock_of(port)
@@ -157,25 +169,79 @@ class InterfaceSection:
         ends = self.devices_by_port()
         found = []
         for device in sorted(devices_of(ends), key=natural):
-            found += [
-                Row(device, p) for p in ports if device in ends.get(p["name"], [])
-            ]
+            for port in ports:
+                found += self.rows_to(device, port, ends.get(port["name"], []))
         for port in ports:
             if not ends.get(port["name"]):
-                found.append(Row(None, port))
+                found.append(self.with_standard(Row(None, port)))
                 self.warn_not_on_sheet(port)
         return found
+
+    def rows_to(self, device: str, port: dict, ends: list[tuple]) -> list[Row]:
+        """A row for each of the port's wires to `device`."""
+        found = []
+        for other, other_port in ends:
+            if other == device:
+                row = Row(device, port, self.device_port(device, other_port))
+                found.append(self.with_standard(row))
+        return found
+
+    def device_port(self, device: str, name: str) -> dict | None:
+        ports = self.cdc.ports_of(self.cdc.part_type(self.sheet, device))
+        return next((port for port in ports if port["name"] == name), None)
+
+    def with_standard(self, row: Row) -> Row:
+        """The standard the device's port says, else the FPGA port's; a
+        warning when both say one and they differ, or when what 4.3 needs
+        (the standard, Fixed) is not said."""
+        own = interface_standard(row.port)
+        theirs = interface_standard(row.device_port) if row.device_port else None
+        if own and theirs and own != theirs:
+            self.warn_differ(row)
+        if theirs is not None or (own is None and row.device_port is not None):
+            row.standard = theirs or {}
+            row.owner = self.cdc.part_type(self.sheet, row.device) or row.device
+            row.owner_port = row.device_port["name"]
+        else:
+            row.standard, row.owner, row.owner_port = (
+                own or {},
+                self.top,
+                row.port["name"],
+            )
+        self.warn_unsaid(row)
+        return row
+
+    def warn_differ(self, row: Row) -> None:
+        self.problems.append(
+            f"{SECTION}: {self.top}.{row.port['name']} and {row.device}."
+            f"{row.device_port['name']} name different interface standards "
+            "(4.3 shows the hardware part's)"
+        )
+
+    def warn_unsaid(self, row: Row) -> None:
+        missing = [
+            label for name, label in UNSAID_LABELS.items() if name not in row.standard
+        ]
+        if not missing:
+            return
+        where = f"{row.owner}.{row.owner_port}"
+        said = " and no ".join(missing)
+        self.warn_once(
+            f"standard {where}",
+            f"{SECTION}: {where} has no interface {said} yet (ha op "
+            f"set_interface_standard def={row.owner} port={row.owner_port})",
+        )
 
     def top_ports(self) -> list[dict]:
         return [port for port in self.cdc.ports_of(self.top) if port.get("type")]
 
-    def devices_by_port(self) -> dict[str, list[str]]:
-        """For each FPGA port, the parts at the other end of its wires on the
-        system sheet."""
+    def devices_by_port(self) -> dict[str, list[tuple]]:
+        """For each FPGA port, the (part, its port) at the other end of each
+        of its wires on the system sheet."""
         if not self.sheet:
             return {}
         own = self.top_usages()
-        found: dict[str, list[str]] = {}
+        found: dict[str, list[tuple]] = {}
         for wire in self.cdc.definition(self.sheet).get("connections", []):
             add_wire_end(found, wire["ends"], own)
         return found
@@ -200,9 +266,15 @@ class InterfaceSection:
 
     # ------------------------------------------------------------ the facts
 
-    def type_of(self, port: dict) -> str:
-        """The general port def the port's def (or the one it mirrors)
-        specializes; its own name when it has none."""
+    def type_of(self, row: Row) -> str:
+        """The interface standard's name; not said: the general port def
+        the port's def (or the one it mirrors) specializes, or its own name
+        when it has none."""
+        if row.standard.get("standardName"):
+            return escaped(row.standard["standardName"])
+        return self.general_type(row.port)
+
+    def general_type(self, port: dict) -> str:
         category = GLOBAL.get(short(port["type"]))
         if category:
             return category[0].capitalize()  # Clock, Reset, Sysref
@@ -286,29 +358,39 @@ class InterfaceSection:
             self.problems.append(text)
 
 
-def add_wire_end(found: dict[str, list[str]], ends: list[str], own: set[str]) -> None:
-    """A wire from one of the FPGA's ports to a part on the system sheet."""
+def add_wire_end(found: dict[str, list[tuple]], ends: list[str], own: set[str]) -> None:
+    """A wire from one of the FPGA's ports to a part's port on the system
+    sheet."""
     first, second = (end.split(".", 1) for end in ends)
     for mine, other in ((first, second), (second, first)):
-        if len(mine) == 2 and mine[0] in own and other[0] not in own:
+        if len(mine) == 2 and len(other) == 2 and mine[0] in own:
+            if other[0] in own:
+                continue
             devices = found.setdefault(mine[1], [])
-            if other[0] not in devices:
-                devices.append(other[0])
+            if tuple(other) not in devices:
+                devices.append(tuple(other))
 
 
-def devices_of(ends: dict[str, list[str]]) -> set[str]:
-    return {device for devices in ends.values() for device in devices}
+def devices_of(ends: dict[str, list[tuple]]) -> set[str]:
+    return {device for devices in ends.values() for device, _ in devices}
 
 
-def ports_in_order(rows: list[Row]) -> list[dict]:
-    """Each port once, in the table's order (a port wired to two devices
-    has one section)."""
+def first_rows(rows: list[Row]) -> list[Row]:
+    """Each port's first row, in the table's order (a port wired to two
+    devices has one section)."""
     seen, found = set(), []
     for row in rows:
         if row.port["name"] not in seen:
             seen.add(row.port["name"])
-            found.append(row.port)
+            found.append(row)
     return found
+
+
+def fixed_text(row: Row) -> str:
+    fixed = row.standard.get("fixed")
+    if fixed is None:
+        return UNKNOWN
+    return "Yes" if fixed else "No"
 
 
 def natural(name: str) -> list:

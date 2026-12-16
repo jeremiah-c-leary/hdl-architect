@@ -1730,6 +1730,9 @@ def operations() -> dict:
     from hdl_architect.core.clock_group_ops import CLOCK_GROUP_OPERATIONS
     from hdl_architect.core.vendor_document_ops import VENDOR_DOCUMENT_OPERATIONS
     from hdl_architect.core.development_ops import DEVELOPMENT_OPERATIONS
+    from hdl_architect.core.interface_standard_ops import (
+        INTERFACE_STANDARD_OPERATIONS,
+    )
 
     return {
         **OPERATIONS,
@@ -1749,6 +1752,7 @@ def operations() -> dict:
         **CDC_REVIEW_OPERATIONS,
         **VENDOR_DOCUMENT_OPERATIONS,
         **DEVELOPMENT_OPERATIONS,
+        **INTERFACE_STANDARD_OPERATIONS,
     }
 
 

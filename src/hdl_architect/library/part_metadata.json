@@ -216,6 +216,47 @@
             "type": "DevelopmentStatus"
           }
         ]
+      },
+      {
+        "name": "InterfaceStandard",
+        "doc": "On a port: the standard its interface follows and whether the interface is fixed (the user, 2026-12-15, the SDD's 4.3). Set it on a hardware part's port, which owns the interface (the FPGA's port conforms to it); a hardware part kept in a library then gives everyone the same answer. It may be set on any port; the SDD reads the hardware part's port first, then the FPGA's. The standard's document is listed in the SDD's 2.3 with the data sheets.",
+        "attributes": [
+          {
+            "name": "standardName",
+            "type": "String",
+            "doc": "The standard's short name, as the SDD's 4.3 table shows it (not `standard`: a SysML keyword): \"PCIe Gen3\", \"SGMII\", \"DDR4-2400\", \"DShot600\"."
+          },
+          {
+            "name": "documentNumber",
+            "type": "String",
+            "doc": "The standard's document number: \"JESD79-4C\"."
+          },
+          {
+            "name": "title",
+            "type": "String",
+            "doc": "The standard's document title: \"DDR4 SDRAM Standard\"."
+          },
+          {
+            "name": "revision",
+            "type": "String",
+            "doc": "The document's revision."
+          },
+          {
+            "name": "date",
+            "type": "String",
+            "doc": "The document's date (YYYY-MM-DD)."
+          },
+          {
+            "name": "source",
+            "type": "String",
+            "doc": "Where the document comes from (its publisher or a URL)."
+          },
+          {
+            "name": "fixed",
+            "type": "Boolean",
+            "doc": "Whether the interface is fixed: true when the device at this end cannot change it (an ASIC's DDR), false when its owner can (another FPGA of the design)."
+          }
+        ]
       }
     ]
   }
