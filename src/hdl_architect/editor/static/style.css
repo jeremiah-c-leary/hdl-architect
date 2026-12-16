@@ -1185,7 +1185,7 @@ svg text {
   align-items: center;
   gap: 8px;
 }
-.pd-dialog .est-field input:not([type="checkbox"]),
+.pd-dialog .est-field input:not([type="checkbox"], [type="radio"]),
 .pd-dialog .est-field select {
   width: 100%;
   box-sizing: border-box;
@@ -1195,6 +1195,23 @@ svg text {
 .pd-dialog .est-field input[type="checkbox"] {
   justify-self: start;
   width: auto;
+}
+/* Fixed: Yes / No / Not said, side by side (portstandard.js). */
+.ps-fixed {
+  display: flex;
+  gap: 16px;
+  justify-self: start;
+}
+.ps-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.mm-dialog .est-field .ps-choice input {
+  width: auto;
+  margin: 0;
+  padding: 0;
 }
 .pd-check {
   display: flex;

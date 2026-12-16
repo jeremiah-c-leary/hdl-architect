@@ -12,6 +12,8 @@ from pathlib import Path
 import pytest
 
 from hdl_architect.cli import main as ha
+from hdl_architect.core import ops
+from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.new_design import create_design
 from hdl_architect.generators import sysml as sysml_text
 
@@ -97,3 +99,22 @@ def test_the_sysml_text_says_it_on_the_port(sysml):
         "port FPGA : BitIn {\n"
         '            @InterfaceStandard { standardName = "DDR4-2400"; fixed = true; }'
     ) in text
+
+
+def window_save(sysml, standard: dict) -> None:
+    """What the Properties… window's Save sends: set_port_properties."""
+    docs = read_model_files([Path(sysml)])
+    args = {"def": "Ddr", "port": "FPGA", "doc": "Memory", "standard": standard}
+    result = ops.run(ops.Model(docs), "set_port_properties", args)
+    for changed in result.changed:
+        write_model_file(changed, docs[changed])
+
+
+def test_the_port_window_s_save_carries_the_standard_too(sysml):
+    """set_port_properties takes `standard`: the same fields, all at once;
+    {} takes it off."""
+    window_save(sysml, {"standardName": "DDR4-2400", "fixed": "true"})
+    values = ddr_port(sysml)["metadata"][0]["values"]
+    assert values == {"standardName": "DDR4-2400", "fixed": True}
+    window_save(sysml, {})
+    assert "metadata" not in ddr_port(sysml)

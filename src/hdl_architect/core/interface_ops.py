@@ -80,11 +80,17 @@ def set_port_properties(
     settings: dict | None = None,
     exclude_from_hdl: bool | None = None,
     doc: str | None = None,
+    standard: dict | None = None,
 ) -> Result:
     """Set a port's settings ({name: value}; None removes a value, so the
-    interface's default applies) and, if given, @ExcludeFromHdl and its
-    description ("" removes it)."""
+    interface's default applies) and, if given, @ExcludeFromHdl, its
+    description ("" removes it) and its interface standard (the fields of
+    @InterfaceStandard, all at once: {} removes it)."""
     file, pkg, _, usage = _port(model, def_name, port)
+    if standard is not None:
+        from hdl_architect.core.interface_standard_ops import apply_standard
+
+        apply_standard(model, pkg, usage, standard)
     if settings:
         apply_settings(model, usage, settings, f"{def_name}.{port}")
     if exclude_from_hdl is not None:
@@ -757,9 +763,10 @@ INTERFACE_OPERATIONS = {
             a.get("settings"),
             a.get("excludeFromHdl"),
             a.get("doc"),
+            a.get("standard"),
         ),
         ["def", "port"],
-        ["settings", "excludeFromHdl", "doc"],
+        ["settings", "excludeFromHdl", "doc", "standard"],
     ),
     "add_interface": (
         lambda m, a: add_interface(m, a["top"], a),
