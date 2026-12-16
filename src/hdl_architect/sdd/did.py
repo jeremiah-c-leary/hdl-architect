@@ -144,9 +144,8 @@ SECTION_3 = (
 # (purpose) are the deployment and block diagrams; c's allocated
 # requirements belong in section 6 (Requirements traceability); d, e
 # (resource estimates) and f are done too. 4.2 is the FPGA's scenarios
-# (the user, 2026-12-15; sdd/scenarios.py). 4.3 is the writer's until HA
-# writes it too.
-LATER = "HA does not write this paragraph from the model yet: write it here for " "now."
+# (the user, 2026-12-15; sdd/scenarios.py). 4.3 is the FPGA's external
+# interfaces, one per FPGA port (sdd/interfaces.py).
 SECTION_4 = (
     Paragraph(
         "4",
@@ -234,8 +233,15 @@ SECTION_4 = (
         "items, and users. If part or all of this information is contained in "
         "Interface Design Descriptions (IDDs), in section 5 of the SDD, or "
         "elsewhere, these sources may be referenced.",
-        written_by_hand=True,
-        note=LATER,
+        written_by_hand=False,
+        generated=True,
+        note="HA writes this paragraph on every run, from the model, after "
+        "any text of yours: the FPGA's external interfaces, one per FPGA port "
+        "(4.3.1: the system sheet and a table by HW device; then each "
+        "interface: its type, direction, clock, settings and description). "
+        "The interfaces between the FPGA's own parts belong in section 5 (the "
+        "user, 2026-12-15). Wire each FPGA port to its hardware on the system "
+        "sheet; describe a port in the FPGA's Port usages.",
     ),
 )
 
