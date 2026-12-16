@@ -16,6 +16,7 @@ import * as formDialog from "./formdialog.js";
 import * as interfaces from "./interfaces.js";
 import * as layout from "./layout.js";
 import * as model from "./model.js";
+import * as portStandard from "./portstandard.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
@@ -91,14 +92,24 @@ export async function portProperties(def, portName) {
   const usage = model.portsOfDef(def).find((port) => port.name === portName);
   if (!usage) return null;
   const form = portForm({ def, type: usage.type || null, usage });
+  form.standard = portStandard.standardFields(usage);
   if ((await formDialog.askInDialog(portDialog(form))) !== "ok") return null;
-  return store.applyOp("set_port_properties", {
-    def,
+  return store.applyOp("set_port_properties", propertiesArgs(form, portName));
+}
+
+/** What the Save sends; the standard only when it changed (an older
+ * library has no InterfaceStandard, and a port left alone needs none). */
+function propertiesArgs(form, portName) {
+  const args = {
+    def: form.def,
     port: portName,
     settings: settingValues(form),
     excludeFromHdl: form.fields.excluded.checked,
     doc: form.fields.doc.value.trim(),
-  });
+  };
+  const standard = portStandard.changedStandard(form.standard);
+  if (standard) args.standard = standard;
+  return args;
 }
 
 // ------------------------------------------------------------------ the port window
@@ -164,8 +175,15 @@ function portBody(form, problem) {
     ...settingsBlock(form),
     excludedLine(form.fields.excluded),
     formDialog.labelled("Description", form.fields.doc),
+    ...standardRows(form),
     problem,
   ];
+}
+
+/** An existing port's interface standard (a new port gets it later). */
+function standardRows(form) {
+  if (!form.standard) return [];
+  return portStandard.standardBlock(form.def, form.standard);
 }
 
 function interfaceLine(type) {

@@ -52,6 +52,14 @@ def set_interface_standard(
     """Say the standard of part def `def_name`'s port `port_name`, its
     document and whether it is fixed; no field set takes it off."""
     file, pkg, _, port = _port(model, def_name, port_name)
+    apply_standard(model, pkg, port, fields)
+    return Result({file})
+
+
+def apply_standard(model: Model, pkg: dict, port: dict, fields: dict) -> None:
+    """Replace the port's @InterfaceStandard with `fields` (also used by
+    set_port_properties: the port's Properties… window saves it with the
+    description and settings, one undo step)."""
     check_library(model)
     values = checked_values(fields)
     remove_standard(port)
@@ -59,7 +67,6 @@ def set_interface_standard(
         ensure_metadata_import(model, pkg, INTERFACE_STANDARD)
         applied = {"type": INTERFACE_STANDARD, "values": values}
         port.setdefault("metadata", []).append(applied)
-    return Result({file})
 
 
 def checked_values(fields: dict) -> dict:

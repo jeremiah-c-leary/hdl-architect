@@ -250,8 +250,11 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .nd-create { align-self: flex-end; padding: 4px 16px; }
 .pd-dialog { width: min(620px, 94vw); }
 .pd-dialog .est-field { display: grid; grid-template-columns: 10em 1fr; align-items: center; gap: 8px; }
-.pd-dialog .est-field input:not([type="checkbox"]), .pd-dialog .est-field select { width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; }
+.pd-dialog .est-field input:not([type="checkbox"], [type="radio"]), .pd-dialog .est-field select { width: 100%; box-sizing: border-box; padding: 4px 6px; font: inherit; }
 .pd-dialog .est-field input[type="checkbox"] { justify-self: start; width: auto; }
+.ps-fixed { display: flex; gap: 16px; justify-self: start; }
+.ps-choice { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mm-dialog .est-field .ps-choice input { width: auto; margin: 0px; padding: 0px; }
 .pd-check { display: flex; gap: 6px; align-items: flex-start; }
 .pd-indent { margin-left: 2em; display: flex; flex-direction: column; gap: 8px; }
 .pd-block { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
