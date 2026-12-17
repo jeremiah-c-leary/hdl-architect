@@ -51,7 +51,9 @@ def design(tmp_path):
 
 
 def section(sysml: Path) -> str:
-    text, problems = detailed_design_markdown(_JsonModel([sysml]), TOP)
+    out = sysml.parent / "out"
+    out.mkdir(exist_ok=True)
+    text, problems = detailed_design_markdown(_JsonModel([sysml]), TOP, out)
     assert problems == []
     return text
 
@@ -68,15 +70,30 @@ def test_one_5_x_per_leaf_part_def_by_name_not_the_containers(design):
     assert headings(section(design)) == ["## 5.1 sync", "## 5.2 Uart"]
 
 
-def test_a_unit_has_its_description_and_no_part_usages(design):
+def test_a_unit_has_its_description_its_symbol_and_no_part_usages(design):
     """The user, 2026-12-17: leave the part usages out (4.1 has them)."""
     text = section(design)
-    assert unit(text, "## 5.2 Uart") == "Sends and receives bytes."
+    assert unit(text, "## 5.2 Uart").split("\n\n") == [
+        "Sends and receives bytes.",
+        "![Symbol of Uart.](sdd_symbol_Uart.svg)",
+    ]
     assert "UART" not in text and "PPS" not in text
 
 
 def test_a_unit_with_no_description_says_so(design):
-    assert unit(section(design), "## 5.1 sync") == "\\[no description yet\\]"
+    first = unit(section(design), "## 5.1 sync").split("\n\n")[0]
+    assert first == "\\[no description yet\\]"
+
+
+def test_each_unit_s_symbol_is_written_and_old_ones_go(design):
+    out = design.parent / "out"
+    out.mkdir()
+    (out / "sdd_symbol_Gone.svg").write_text("<svg/>")
+    section(design)
+    assert sorted(path.name for path in out.glob("sdd_symbol_*.svg")) == [
+        "sdd_symbol_Uart.svg",
+        "sdd_symbol_sync.svg",
+    ]
 
 
 def test_a_design_with_no_leaves_says_so(tmp_path):
