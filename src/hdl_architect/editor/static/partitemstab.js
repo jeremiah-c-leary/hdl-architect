@@ -84,8 +84,36 @@ function listedGeneral(name, names) {
     .find((general) => names.includes(general));
 }
 
+/**
+ * Nothing uses it yet: no interface a port is typed by carries it, and no
+ * action uses it. An interface no port uses yet (new on the Port defs tab)
+ * does not count, so its items stay listed here, like the interface stays
+ * on the Port defs tab (the user, 2026-12-17: items "gone" once given to a
+ * new port def).
+ */
 function isUnused(name) {
-  return !interfacesCarrying(name).length && !isUsedByAnAction(name);
+  const inUse = interfacesInUse();
+  const carriers = interfacesCarrying(name).filter((carrier) =>
+    inUse.has(carrier),
+  );
+  return !carriers.length && !isUsedByAnAction(name);
+}
+
+/** Every interface some port is typed by (either role), and those it specializes. */
+function interfacesInUse() {
+  const found = new Set();
+  for (const defName of model.partDefNames())
+    for (const port of model.portsOfDef(defName))
+      addWithGenerals(found, portItems.drivingRole(model.typeKey(port) || ""));
+  return found;
+}
+
+function addWithGenerals(found, name) {
+  if (!name || found.has(name)) return;
+  found.add(name);
+  const definition = model.portDef(name);
+  for (const general of (definition && definition.specializes) || [])
+    addWithGenerals(found, model.keyFor(general));
 }
 
 /** How many item defs have something to fix. */
@@ -158,7 +186,7 @@ function interfacesCarrying(itemDef) {
     .filter((definition) =>
       (definition.items || []).some((item) => model.typeKey(item) === itemDef),
     )
-    .map((definition) => definition.name);
+    .map((definition) => model.keyOf(definition));
 }
 
 function isUsedByAnAction(itemDef) {
