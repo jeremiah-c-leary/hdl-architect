@@ -15,7 +15,8 @@ sections 1 to 3, and section 4.1 with its deployment and block diagrams,
 its clock and reset trees, clock groups and clock domain crossings, the
 units' status, library and resources; section 4.2 with the FPGA's
 scenarios in their groups; section 4.3 with the FPGA's external interfaces,
-one per FPGA port.
+one per FPGA port; section 5 with one 5.x per software unit (each leaf part
+def, with its description).
 Every empty value the DID asks for, every paragraph still holding the
 scaffold's filler or a TBD, and every picture not found is a warning; the
 files are written anyway and the exit code is 1, so CI can tell a draft
@@ -41,6 +42,7 @@ from hdl_architect.sdd.facts import (
     design_facts,
     design_settings,
 )
+from hdl_architect.sdd.detailed_design import detailed_design_markdown
 from hdl_architect.sdd.hand_text import read_hand_text
 from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown
@@ -70,16 +72,18 @@ def main(argv=None) -> int:
     scenarios, scenario_problems = scenarios_markdown(model, design.top, out)
     interfaces, interface_problems = interfaces_markdown(model, design.top)
     standards, standard_problems = industry_table(model, design.top)
+    detailed, detailed_problems = detailed_design_markdown(model, design.top)
     generated = {
         "2.2": standards,
         "2.3": table,
         "4.1": diagrams,
         "4.2": scenarios,
         "4.3": interfaces,
+        "5": detailed,
     }
     problems += write_sdd(settings, out, generated)
     problems += table_problems + diagram_problems + scenario_problems
-    problems += interface_problems + standard_problems
+    problems += interface_problems + standard_problems + detailed_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0
