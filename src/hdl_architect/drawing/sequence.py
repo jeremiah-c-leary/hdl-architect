@@ -10,7 +10,8 @@ From the scenario's tree (core/scenario_tree.py, as GET /api/actions sends
 it): a lifeline for each sheet port something comes in or goes out by and
 for each part; each step a box where it first appears; an arrow per item;
 a divider where a path starts again ("forwardWriteM0 starts") or a step
-waits ("assertArmed waits: RegisterWrite on csr again (it repeats)"); ◌
+waits ("assertArmed waits: Assert on start"; not a looping step waiting
+again for its next item, which is how a leaf ends); ◌
 where an item arrives and nothing takes it yet, or nothing sends what a
 step waits for: the reader sees the gap (the user, 2026-12-15).
 
@@ -83,8 +84,7 @@ class SceneBuilder:
         for index, path in enumerate(self.tree["paths"]):
             self.add_path(path, index)
         for node in nodes_of(self.tree):
-            wait = node.get("wait")
-            if wait and not wait.get("continued"):
+            if is_open_wait(node.get("wait")):
                 self.add_wait(node)
 
     # ------------------------------------------------------------ lanes
@@ -240,6 +240,13 @@ def path_heading(path: dict, index: int) -> str | None:
     if index == 0:
         return None
     return f"{node['step']} starts"
+
+
+def is_open_wait(wait: dict | None) -> bool:
+    """A wait the scenario stops at. Not one a looping step goes back to
+    when it is done ("again"): that is how a leaf ends, nothing to do (the
+    user, 2026-12-16: five such dashed lines "shouldn't be there")."""
+    return bool(wait) and not wait.get("continued") and not wait.get("again")
 
 
 def wait_text(node: dict) -> str:

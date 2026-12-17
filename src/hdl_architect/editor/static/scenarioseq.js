@@ -310,7 +310,16 @@ function addPendingStart(scene, start) {
 /** At the end: what each step still waits for. */
 function addWaits(scene, tree) {
   for (const node of nodesOf(tree))
-    if (node.wait && !node.wait.continued) addWait(scene, node);
+    if (isOpenWait(node.wait)) addWait(scene, node);
+}
+
+/**
+ * A wait the scenario stops at. Not one a looping step goes back to when
+ * it is done ("again"): that is how a leaf ends, nothing to do (the user,
+ * 2026-12-16: five such dashed lines "shouldn't be there").
+ */
+function isOpenWait(wait) {
+  return Boolean(wait) && !wait.continued && !wait.again;
 }
 
 /** The divider; and the arrow from the part it waits on, if nothing there is picked yet. */
