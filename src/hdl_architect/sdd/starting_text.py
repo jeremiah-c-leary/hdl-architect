@@ -70,6 +70,7 @@ def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
         "2": section_2_text,
         "3": section_3_text,
         "4": section_4_text,
+        "5": section_5_text,
     }
     return writers[section](facts)
 
@@ -77,6 +78,12 @@ def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
 def section_4_text(facts: DesignFacts) -> dict[str, str]:
     """No filler: the introduction needs no text, and 4.1 to 4.3 are HA's
     (any prose of the writer's comes before them)."""
+    return {}
+
+
+def section_5_text(facts: DesignFacts) -> dict[str, str]:
+    """No filler: HA writes every 5.x; a unit's own design text goes in a
+    Markdown file next to its code (the user, 2026-12-17)."""
     return {}
 
 

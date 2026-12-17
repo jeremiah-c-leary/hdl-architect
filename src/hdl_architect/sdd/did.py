@@ -249,7 +249,42 @@ SECTION_4 = (
     ),
 )
 
-SECTIONS = {"1": SECTION_1, "2": SECTION_2, "3": SECTION_3, "4": SECTION_4}
+# Section 5 (the user, 2026-12-17; sdd/detailed_design.py): one 5.x per
+# software unit, a leaf part def, a flat list. HA writes the 5.x headings
+# itself, so 5 is one generated paragraph.
+SECTION_5 = (
+    Paragraph(
+        "5",
+        "CSCI detailed design",
+        "This section shall be divided into the following paragraphs to "
+        "describe each software unit of the CSCI. If part or all of the design "
+        "depends upon system states or modes, this dependency shall be "
+        "indicated. If design information falls into more than one paragraph, "
+        "it may be presented once and referenced from the other paragraphs. "
+        "Design conventions needed to understand the design shall be "
+        "presented or referenced. Interface characteristics of software units "
+        "may be described here, in Section 4, or in Interface Design "
+        "Descriptions (IDDs). Software units that are databases, or that are "
+        "used to access or manipulate databases, may be described here or in "
+        "Database Design Descriptions (DBDDs).",
+        written_by_hand=False,
+        generated=True,
+        note="HA writes this section on every run, from the model, after any "
+        "text of yours: one 5.x per software unit (each leaf part def, IPs "
+        "included, by name), with its description. Give each part def its "
+        "description in its part def window's [Part def] tab. A unit's own "
+        "design text (its block "
+        "diagram, how it works) belongs in a Markdown file next to its code.",
+    ),
+)
+
+SECTIONS = {
+    "1": SECTION_1,
+    "2": SECTION_2,
+    "3": SECTION_3,
+    "4": SECTION_4,
+    "5": SECTION_5,
+}
 # Sections whose "##" headings HA numbers itself.
 NUMBERED_BY_HA = {"3"}
 
