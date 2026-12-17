@@ -179,7 +179,29 @@ SMALL_TABLE_STYLE = (
 
 def styles_with_small_table(data: bytes) -> bytes:
     styles = SMALL_TABLE_STYLE + GROUPED_TABLE_STYLE
-    return data.replace(b"</w:styles>", styles.encode() + b"</w:styles>", 1)
+    data = data.replace(b"</w:styles>", styles.encode() + b"</w:styles>", 1)
+    return centred_figures(data)
+
+
+# Figures and their captions centred (the user, 2026-12-17: the SDD's
+# Symbols are narrow, and sat at the left). Pandoc's Figure and Image
+# Caption styles have no alignment; Captioned Figure is based on Figure.
+# Table captions (Caption) are left as they are.
+CENTRED_STYLES = ("Figure", "ImageCaption")
+CENTRE = '<w:pPr><w:jc w:val="center"/></w:pPr>'
+
+
+def centred_figures(data: bytes) -> bytes:
+    text = data.decode("utf-8")
+    for style in CENTRED_STYLES:
+        text = centred_style(text, style)
+    return text.encode("utf-8")
+
+
+def centred_style(text: str, style: str) -> str:
+    """The style, with its paragraphs centred (it has no pPr of its own)."""
+    pattern = re.compile(rf'(<w:style [^>]*w:styleId="{style}".*?)(</w:style>)', re.S)
+    return pattern.sub(rf"\g<1>{CENTRE}\g<2>", text, count=1)
 
 
 # A table whose rows come in groups, the group's name in the first cell of

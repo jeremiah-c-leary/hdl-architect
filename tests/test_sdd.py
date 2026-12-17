@@ -682,6 +682,19 @@ def test_the_resource_table_is_small_lined_right_aligned_and_headed_centred(
     assert not any('w:val="center"' in table for table in others)
 
 
+def test_figures_and_their_captions_are_centred_table_captions_not(design, capsys):
+    """The user, 2026-12-17: "center the symbol" (5.x's Symbols are narrow)."""
+    fill_in(design)
+    run_gen(design, capsys)
+    with zipfile.ZipFile(design / "gen" / "doc" / "sdd" / "sdd.docx") as word:
+        styles = word.read("word/styles.xml").decode()
+    for name, centred in (("Figure", True), ("ImageCaption", True), ("Caption", False)):
+        style = re.search(
+            rf'<w:style [^>]*w:styleId="{name}".*?</w:style>', styles, flags=re.S
+        )
+        assert ('<w:jc w:val="center"' in style.group(0)) is centred, name
+
+
 def test_4_2_has_the_writer_s_text_then_the_fpga_s_scenarios(design, capsys):
     fill_in(design)
     code, markdown, err = run_gen(design, capsys)

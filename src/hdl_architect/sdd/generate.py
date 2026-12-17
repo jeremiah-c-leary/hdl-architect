@@ -9,6 +9,7 @@ doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
     gen/doc/sdd/sdd_deployment.svg  section 4.1's deployment diagram, every run
     gen/doc/sdd/sdd_block_*.svg  section 4.1's block diagrams, redrawn every run
     gen/doc/sdd/sdd_clock_tree.svg, sdd_reset_tree.svg  section 4.1's trees
+    gen/doc/sdd/sdd_symbol_*.svg  section 5's Symbols, one per unit
 
 So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4.1 with its deployment and block diagrams,
@@ -72,7 +73,7 @@ def main(argv=None) -> int:
     scenarios, scenario_problems = scenarios_markdown(model, design.top, out)
     interfaces, interface_problems = interfaces_markdown(model, design.top)
     standards, standard_problems = industry_table(model, design.top)
-    detailed, detailed_problems = detailed_design_markdown(model, design.top)
+    detailed, detailed_problems = detailed_design_markdown(model, design.top, out)
     generated = {
         "2.2": standards,
         "2.3": table,
