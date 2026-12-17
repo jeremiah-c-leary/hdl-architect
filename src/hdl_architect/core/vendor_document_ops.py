@@ -65,7 +65,8 @@ def set_part_number(model: Model, def_name: str, number: str) -> Result:
         raise OpError(
             "old_library",
             f"no kind of {def_name} declares {PART_NUMBER}: the design's copy "
-            "of the library is older (copy part_kinds.json from HA's library)",
+            "of the library is older (run `ha update-library` in the design's "
+            "folder)",
         )
     values = owner.setdefault("redefines", {})
     if number.strip():

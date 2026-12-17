@@ -29,6 +29,7 @@ commands, activate it:
     ha new designs/my_design --top MyFpga         # start a new design (or HA 2's Start box)
     ha serve --path examples/wifi_router          # HA 2 without the launcher
     ha check --path examples/wifi_router          # check the model
+    ha update-library                             # after updating HA: refresh the design's library/ copy
 
     cd examples/fpga_one
     SP="--path lib --path ip --path subsystems --path fpgas"
