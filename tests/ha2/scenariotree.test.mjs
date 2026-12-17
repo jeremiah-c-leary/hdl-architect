@@ -135,8 +135,7 @@ test("picking the action draws its whole conversation, a divider at each When", 
     "Deassert",
     "stopWrite",
     "transmitOff",
-    "tuneDac waits: Assert on prepare_tune again (it repeats)",
-  ]);
+  ]); // not "tuneDac waits: Assert on prepare_tune again": how a leaf ends
   assert.equal((await page.$$("circle.seq-open")).length, 2, "◌ at RF twice");
   assert.match(await guide(), /choose what RF does with it/);
 });
