@@ -87,7 +87,7 @@ def check_library(model: Model) -> None:
         raise OpError(
             "old_library",
             "no DevelopmentStatus: the design's copy of the library is older "
-            "(copy part_metadata.json from HA's library)",
+            "(run `ha update-library` in the design's folder)",
         )
 
 

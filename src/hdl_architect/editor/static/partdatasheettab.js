@@ -43,7 +43,7 @@ const REQUIRED = ["documentNumber", "title", "revision", "date"];
 const DOCUMENT_TYPE = "VendorDocument";
 const NEW_ROW = "new";
 const OLD_LIBRARY =
-  "This design's copy of the standard library is older than the Datasheet tab: it has no VendorDocument (library/part_metadata.json) and its kinds declare no partNumber (library/part_kinds.json). Copy those two files from HA's standard library into the design's library folder, then reload.";
+  "This design's copy of the standard library is older than the Datasheet tab (no VendorDocument, or its kinds declare no partNumber). Run `ha update-library` in the design's folder, then reload.";
 
 /** Whether part def `def` has the tab: a board part, a vendor IP or the FPGA. */
 export function hasDatasheet(def) {

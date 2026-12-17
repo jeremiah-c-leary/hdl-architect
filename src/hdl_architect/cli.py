@@ -3,6 +3,7 @@
     ha new DIR --top NAME [--device D]         start a new design
     ha serve    --path DIR ...                 HA 2, the drawing editor
     ha check    --path DIR ...                 check the model (schema, names, imports)
+    ha update-library [--check]                bring the design's library/ up to date
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
     ha gen NAME ...                            run a generator (ha gen --list)
     ha scaffold ...                            create or update a workspace
@@ -491,6 +492,10 @@ def main(argv=None) -> int:
         return run(rest)
     if cmd == "check":
         return _check(rest)
+    if cmd == "update-library":
+        from hdl_architect.core.library_update import main as run
+
+        return run(rest)
     if cmd == "ir":
         from hdl_architect.core.model import main as run
 

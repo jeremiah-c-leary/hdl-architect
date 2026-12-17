@@ -38,7 +38,7 @@ Create writes these into the folder:
 |---|---|
 | `ha.toml` | The settings the `ha` commands read: where the model is (`sysml/`), and its top |
 | `sysml/my_design_fpga.json` | Your FPGA, empty |
-| `sysml/library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices |
+| `sysml/library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices. After updating HA, `ha update-library` refreshes it (old copies kept as `.json.old`) |
 
 HA 2 adds an `ha/` folder beside `sysml/` once you move something: the
 drawings (`ha/my_design_fpga.layout.json`).
