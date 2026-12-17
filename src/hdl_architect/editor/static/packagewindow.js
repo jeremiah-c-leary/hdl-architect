@@ -58,6 +58,7 @@ async function openOn(qualified) {
 
 export function closePackageWindow() {
   svg.$("packageView").hidden = true;
+  clearRefusal();
 }
 
 function isOpen() {
@@ -73,9 +74,26 @@ document.addEventListener("keydown", (event) => {
   closePackageWindow();
 });
 window.addEventListener(state.MODEL_SAVED_EVENT, redrawIfOpen);
+window.addEventListener(state.OP_REFUSED_EVENT, (event) =>
+  showRefusal(event.detail),
+);
+
+/** A refusal, in the window (the main window's hint line is behind it);
+ * the next change that goes through takes it away. */
+function showRefusal(message) {
+  if (!isOpen()) return;
+  const line = svg.$("pkMessage");
+  line.textContent = `Not done: ${message}`;
+  line.hidden = false;
+}
+
+function clearRefusal() {
+  svg.$("pkMessage").hidden = true;
+}
 
 async function redrawIfOpen() {
   if (!isOpen()) return;
+  clearRefusal();
   await refresh();
   drawWindow();
   if (isUncovered()) focusSelected();

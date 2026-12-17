@@ -1738,6 +1738,14 @@ svg text {
   border-bottom: 1px solid var(--line);
   font-size: 13px;
 }
+/* a refusal, shown in the window that asked (not behind it) */
+.pk-message {
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 13px;
+}
 .pk-split {
   display: flex;
   flex: 1;
