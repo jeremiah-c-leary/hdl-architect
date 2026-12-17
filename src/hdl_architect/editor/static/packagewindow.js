@@ -18,6 +18,7 @@ import * as dom from "./dom.js";
 import * as checks from "./packagechecks.js";
 import * as detail from "./packagedetail.js";
 import * as tree from "./packagetree.js";
+import * as standards from "./standards.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
@@ -192,7 +193,13 @@ function isFiltering() {
   return view.problemsOnly || view.unusedOnly || Boolean(view.filter);
 }
 
+/** Whether a definition's row is shown; null: an action row, shown unless filtering. */
 function matches(row) {
+  if (!row) return !isFiltering();
+  return matchesDefinition(row);
+}
+
+function matchesDefinition(row) {
   if (view.problemsOnly && !row.problems.length) return false;
   if (view.unusedOnly && !row.unused) return false;
   return !view.filter || row.name.toLowerCase().includes(view.filter);
@@ -213,6 +220,7 @@ function treeRow(node, depth) {
 
 /** "▼ item defs   ⚠1", "⚠ TimeStamp", "▷ Shared   not set up yet". */
 function rowText(node) {
+  if (node.action) return node.label;
   if (node.row) return `${node.row.problems.length ? "⚠ " : ""}${node.label}`;
   const count = tree.problemCount(node);
   const tail = [node.note, count ? `⚠${count}` : ""].filter(Boolean);
@@ -226,8 +234,18 @@ function foldMark(node) {
 }
 
 function pressRow(node) {
-  if (node.row) select(node.row.qualified);
+  if (node.action) newStandard();
+  else if (node.row) select(node.row.qualified);
   else toggle(node);
+}
+
+/** [New standard…]: its window; the new standard is then selected. */
+async function newStandard() {
+  const qualified = await standards.askNewStandard();
+  if (qualified) selectAfterChange(qualified);
+  await refresh();
+  drawWindow();
+  focusSelected();
 }
 
 function focusRow(node) {

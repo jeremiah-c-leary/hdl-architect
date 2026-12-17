@@ -1,8 +1,10 @@
-"""A port's interface standard (core/interface_standard_ops.py; the user,
-2026-12-15; the SDD's 4.3): @InterfaceStandard on the port, typed by the
-library's metadata def: the standard's short name, its document and
-whether the interface is fixed. `standardName`, not `standard`: that is a
-SysML keyword (found by the SysON check, 2026-12-15)."""
+"""Interface standards (core/interface_standard_ops.py; the user, 2026-12-15
+and 2026-12-17; the SDD's 4.3 and 2.2): each standard is defined once, a
+metadata def specializing InterfaceStandard with its document's values
+(schema 0.18), and a hardware part's port picks it by name, with Fixed
+beside it. `standardName`, not `standard`: a SysML keyword (SysON check,
+2026-12-15). Ports from before carry the fields themselves; the migration
+turns them into standards defined once."""
 
 from __future__ import annotations
 
@@ -13,108 +15,204 @@ import pytest
 
 from hdl_architect.cli import main as ha
 from hdl_architect.core import ops
+from hdl_architect.core.def_report import definitions_report, level_by_folders
 from hdl_architect.core.files import read_model_files, write_model_file
+from hdl_architect.core.interface_standard_ops import suggested_name
 from hdl_architect.core.new_design import create_design
 from hdl_architect.generators import sysml as sysml_text
 
 TOP = "SensorHubFpga"
-DDR = [
-    "standardName=DDR4-2400",
-    "documentNumber=JESD79-4C",
-    "title=DDR4 SDRAM Standard",
-    "revision=C",
-    "date=2020-06-01",
-    "source=JEDEC",
-    "fixed=true",
-]
+I2C = {
+    "standardName": "I2C",
+    "documentNumber": "UM10204",
+    "title": "I2C-bus specification and user manual",
+    "revision": "7.0",
+    "date": "2021-10-01",
+    "source": "NXP",
+}
 
 
 @pytest.fixture
 def sysml(tmp_path):
-    """A new design with a board part, Ddr, and its port FPGA."""
+    """A new design with two board parts, Baro and Mag, each with a port FPGA."""
     create_design(tmp_path, TOP, "XCZU1CG")
     folder = str(tmp_path / "sysml")
-    add = ["add-part-def", "Ddr", "--kind", "HwPart", "--top", TOP]
-    assert ha(add + ["--path", folder]) == 0
-    assert ha(["add-port", "Ddr.FPGA", "--type", "BitIn", "--path", folder]) == 0
+    for name in ("Baro", "Mag"):
+        add = ["add-part-def", name, "--kind", "HwPart", "--top", TOP]
+        assert ha(add + ["--path", folder]) == 0
+        port = ["add-port", f"{name}.FPGA", "--type", "BitIn", "--path", folder]
+        assert ha(port) == 0
     return folder
 
 
-def set_standard(sysml, *fields: str) -> int:
-    words = ["def=Ddr", "port=FPGA", *fields]
-    return ha(["op", "set_interface_standard", *words, "--path", sysml])
+def op(sysml, name: str, *words: str) -> int:
+    return ha(["op", name, *words, "--path", sysml])
+
+
+def define_i2c(sysml) -> int:
+    words = [f"{key}={value}" for key, value in I2C.items()]
+    return op(sysml, "define_interface_standard", f"top={TOP}", "name=UM10204", *words)
+
+
+def pick(sysml, definition: str, *words: str) -> int:
+    where = [f"def={definition}", "port=FPGA"]
+    return op(sysml, "set_interface_standard", *where, *words)
 
 
 def model_file(sysml) -> dict:
     return json.loads((Path(sysml) / "sensor_hub_fpga.json").read_text())
 
 
-def ddr_port(sysml) -> dict:
+def interfaces_file(sysml) -> dict:
+    return json.loads((Path(sysml) / "sensor_hub_fpga_interfaces.json").read_text())
+
+
+def port_of(sysml, definition: str) -> dict:
     definitions = model_file(sysml)["package"]["partDefs"]
-    ddr = next(d for d in definitions if d["name"] == "Ddr")
-    return ddr["ports"][0]
+    return next(d for d in definitions if d["name"] == definition)["ports"][0]
 
 
-def test_the_standard_is_set_as_metadata_on_the_port(sysml):
-    assert set_standard(sysml, *DDR) == 0
-    assert ddr_port(sysml)["metadata"] == [
-        {
-            "type": "InterfaceStandard",
-            "values": {
-                "standardName": "DDR4-2400",
-                "documentNumber": "JESD79-4C",
-                "title": "DDR4 SDRAM Standard",
-                "revision": "C",
-                "date": "2020-06-01",
-                "source": "JEDEC",
-                "fixed": True,
-            },
-        }
+def test_a_standard_is_defined_once_in_the_interfaces_package(sysml):
+    assert define_i2c(sysml) == 0
+    doc = interfaces_file(sysml)
+    assert doc["schemaVersion"] == "0.18"
+    assert doc["package"]["metadataDefs"] == [
+        {"name": "UM10204", "specializes": ["InterfaceStandard"], "redefines": I2C}
     ]
-    imports = [each["name"] for each in model_file(sysml)["package"]["imports"]]
-    assert "PartMetadata::*" in imports
+    assert "PartMetadata::*" in [each["name"] for each in doc["package"]["imports"]]
 
 
-def test_every_field_is_set_at_once_and_none_takes_it_off(sysml):
-    assert set_standard(sysml, *DDR) == 0
-    assert set_standard(sysml, "standardName=DDR4-3200", "fixed=no") == 0
-    values = ddr_port(sysml)["metadata"][0]["values"]
-    assert values == {"standardName": "DDR4-3200", "fixed": False}
-    assert set_standard(sysml) == 0
-    assert "metadata" not in ddr_port(sysml)
+def test_two_ports_pick_it_by_name_each_with_fixed(sysml):
+    assert define_i2c(sysml) == 0
+    assert pick(sysml, "Baro", "standard=UM10204", "fixed=true") == 0
+    assert pick(sysml, "Mag", "standard=UM10204") == 0
+    assert port_of(sysml, "Baro")["metadata"] == [
+        {"type": "UM10204", "values": {"fixed": True}}
+    ]
+    assert port_of(sysml, "Mag")["metadata"] == [{"type": "UM10204"}]
 
 
-def test_a_wrong_field_or_fixed_value_is_refused(sysml, capsys):
-    assert set_standard(sysml, "standard=DDR4") != 0
-    assert "unknown standard (takes def, port, standardName?" in capsys.readouterr().err
-    assert set_standard(sysml, "fixed=maybe") != 0
+def test_editing_a_standard_changes_it_for_every_port(sysml):
+    assert define_i2c(sysml) == 0
+    edit = ["name=UM10204", "standardName=I2C", "revision=6.0"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *edit) == 0
+    values = interfaces_file(sysml)["package"]["metadataDefs"][0]["redefines"]
+    assert values == {"standardName": "I2C", "revision": "6.0"}
+
+
+def test_none_takes_it_off_and_wrong_ones_are_refused(sysml, capsys):
+    assert define_i2c(sysml) == 0
+    assert pick(sysml, "Baro", "standard=UM10204") == 0
+    assert pick(sysml, "Baro") == 0
+    assert "metadata" not in port_of(sysml, "Baro")
+    capsys.readouterr()
+    assert pick(sysml, "Baro", "standard=NoSuch") != 0
+    assert "no interface standard NoSuch" in capsys.readouterr().err
+    assert pick(sysml, "Baro", "standard=UM10204", "fixed=maybe") != 0
     assert "'maybe' is not true or false" in capsys.readouterr().err
-    assert "metadata" not in ddr_port(sysml)
+    bad = ["name=JESD8C.01", "standardName=LVCMOS"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *bad) != 0
+    assert "JESD8C.01 becomes JESD8C_01" in capsys.readouterr().err
 
 
-def test_the_sysml_text_says_it_on_the_port(sysml):
-    assert set_standard(sysml, "standardName=DDR4-2400", "fixed=true") == 0
-    text = "\n".join(sysml_text.package(model_file(sysml)["package"])[0])
-    assert (
-        "port FPGA : BitIn {\n"
-        '            @InterfaceStandard { standardName = "DDR4-2400"; fixed = true; }'
-    ) in text
+def test_the_name_suggested_is_the_document_number():
+    assert suggested_name({"documentNumber": "JESD8C.01"}) == "JESD8C_01"
+    assert suggested_name({"documentNumber": "AN-1248"}) == "AN_1248"
+    named = {"standardName": "DShot600", "documentNumber": "N/A"}
+    assert suggested_name(named) == "DShot600"
+
+
+def test_the_sysml_text_defines_it_once_and_the_port_picks_it(sysml):
+    assert define_i2c(sysml) == 0
+    assert pick(sysml, "Baro", "standard=UM10204", "fixed=true") == 0
+    interfaces = "\n".join(sysml_text.package(interfaces_file(sysml)["package"])[0])
+    assert "metadata def UM10204 :> InterfaceStandard {" in interfaces
+    assert 'attribute :>> revision = "7.0";' in interfaces
+    design = "\n".join(sysml_text.package(model_file(sysml)["package"])[0])
+    assert "@UM10204 { fixed = true; }" in design
+
+
+def write_old_port(sysml, definition: str, values: dict) -> None:
+    """A port as written before 2026-12-17: the fields on the port."""
+    path = Path(sysml) / "sensor_hub_fpga.json"
+    doc = json.loads(path.read_text())
+    owner = next(d for d in doc["package"]["partDefs"] if d["name"] == definition)
+    applied = {"type": "InterfaceStandard", "values": values}
+    owner["ports"][0]["metadata"] = [applied]
+    if "PartMetadata::*" not in [each["name"] for each in doc["package"]["imports"]]:
+        doc["package"]["imports"].append({"name": "PartMetadata::*"})
+    path.write_text(json.dumps(doc, indent=2))
+
+
+def test_the_migration_merges_identical_old_ports_into_one_standard(sysml):
+    write_old_port(sysml, "Baro", dict(I2C, fixed=True))
+    write_old_port(sysml, "Mag", dict(I2C, fixed=False))
+    assert op(sysml, "migrate_interface_standards", f"top={TOP}") == 0
+    defs = interfaces_file(sysml)["package"]["metadataDefs"]
+    assert [d["name"] for d in defs] == ["UM10204"]
+    assert defs[0]["redefines"] == I2C
+    assert port_of(sysml, "Baro")["metadata"] == [
+        {"type": "UM10204", "values": {"fixed": True}}
+    ]
+    assert port_of(sysml, "Mag")["metadata"] == [
+        {"type": "UM10204", "values": {"fixed": False}}
+    ]
+    assert op(sysml, "migrate_interface_standards", f"top={TOP}") == 0
 
 
 def window_save(sysml, standard: dict) -> None:
     """What the Properties… window's Save sends: set_port_properties."""
     docs = read_model_files([Path(sysml)])
-    args = {"def": "Ddr", "port": "FPGA", "doc": "Memory", "standard": standard}
+    args = {"def": "Baro", "port": "FPGA", "doc": "Pressure", "standard": standard}
     result = ops.run(ops.Model(docs), "set_port_properties", args)
     for changed in result.changed:
         write_model_file(changed, docs[changed])
 
 
-def test_the_port_window_s_save_carries_the_standard_too(sysml):
-    """set_port_properties takes `standard`: the same fields, all at once;
-    {} takes it off."""
-    window_save(sysml, {"standardName": "DDR4-2400", "fixed": "true"})
-    values = ddr_port(sysml)["metadata"][0]["values"]
-    assert values == {"standardName": "DDR4-2400", "fixed": True}
-    window_save(sysml, {})
-    assert "metadata" not in ddr_port(sysml)
+def test_the_port_window_s_save_carries_the_pick_and_fixed(sysml):
+    assert define_i2c(sysml) == 0
+    window_save(sysml, {"standard": "UM10204", "fixed": "true"})
+    assert port_of(sysml, "Baro")["metadata"] == [
+        {"type": "UM10204", "values": {"fixed": True}}
+    ]
+    window_save(sysml, {"standard": "", "fixed": None})
+    assert "metadata" not in port_of(sysml, "Baro")
+
+
+def test_a_standard_is_deleted_only_when_no_port_picks_it(sysml, capsys):
+    assert define_i2c(sysml) == 0
+    assert pick(sysml, "Baro", "standard=UM10204") == 0
+    capsys.readouterr()
+    assert op(sysml, "delete_interface_standard", "name=UM10204") != 0
+    assert "picked by Baro.FPGA" in capsys.readouterr().err
+    assert pick(sysml, "Baro") == 0
+    assert op(sysml, "delete_interface_standard", "name=UM10204") == 0
+    assert "metadataDefs" not in interfaces_file(sysml)["package"]
+
+
+def report_row(sysml, name: str) -> dict:
+    docs = read_model_files([Path(sysml)])
+    report = definitions_report(ops.Model(docs), level_by_folders([]))
+    return next(row for row in report["definitions"] if row["name"] == name)
+
+
+def test_the_package_window_s_report_marks_a_standard_and_its_gaps(sysml):
+    fields = ["name=AN_1248", "standardName=SPI", "documentNumber=AN-1248"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *fields) == 0
+    assert pick(sysml, "Baro", "standard=AN_1248") == 0
+    row = report_row(sysml, "AN_1248")
+    assert row["standard"] is True
+    assert row["usedBy"][0]["where"].endswith("Baro.FPGA")
+    assert row["problems"] == [
+        "no title, no revision, no date yet (the SDD's 2.2 lists its document)"
+    ]
+    assert row["deletable"] and not row["unused"]
+
+
+def test_rename_carries_the_ports_with_it(sysml):
+    assert define_i2c(sysml) == 0
+    assert pick(sysml, "Baro", "standard=UM10204", "fixed=true") == 0
+    assert op(sysml, "rename_def", "old=UM10204", "new=I2cBus") == 0
+    assert port_of(sysml, "Baro")["metadata"] == [
+        {"type": "I2cBus", "values": {"fixed": True}}
+    ]

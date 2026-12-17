@@ -1,51 +1,94 @@
 // HA 2: a port's interface standard, in its Properties… window
-// (portdialogs.js; agreed with the user 2026-12-15, the SDD's 4.3 slice 3):
+// (portdialogs.js; agreed with the user 2026-12-17, M1-M3): the port picks
+// a standard defined once (standards.js) and says whether it is fixed.
 //
-//   Interface standard (on ESC: every ESC part):
-//   Standard   [DShot600                 ]
-//   Fixed      ( ) Yes  ( ) No  (•) Not said
-//   Its document:
-//   Number     [          ]  Title [                    ]
-//   Revision   [   ]  Date [YYYY-MM-DD]  Source [        ]
+//   Interface standard (on Barometer: every Barometer part):
+//   Standard   [UM10204: I2C, rev 7.0 (NXP)      ▾]
+//              Standards are defined in Package → interface standards.
+//   Fixed      (•) Yes  ( ) No  ( ) Not said
 //
-// The fields are the port's @InterfaceStandard (core/interface_standard_ops.py):
-// set on the part def's port, so every part of that def has it. Saved with
-// the rest of the window, one undo step; sent only when changed.
+// Set on the part def's port, so every part of that def has it. The pick
+// and Fixed are saved with the rest of the window, one undo step, and sent
+// only when changed. Standards are defined, edited and deleted in the
+// Package window (standards.js; the user, 2026-12-17). A port from before
+// 2026-12-17 that carries the standard's fields itself says so, with the
+// command that migrates it.
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
+import * as standards from "./standards.js";
 
-const METADATA = "InterfaceStandard";
-const DOCUMENT_FIELDS = [
-  ["documentNumber", "Number", "JESD79-4C"],
-  ["title", "Title", "DDR4 SDRAM Standard"],
-  ["revision", "Revision", "C"],
-  ["date", "Date", "YYYY-MM-DD"],
-  ["source", "Source", "its publisher or a URL"],
-];
+const NONE = "";
 const FIXED_CHOICES = [
   ["yes", "Yes", true],
   ["no", "No", false],
   ["unsaid", "Not said", null],
 ];
+const WHERE_DEFINED = "Standards are defined in Package → interface standards.";
+const OLD_PORT =
+  "This port carries its standard's fields itself (from before standards " +
+  "were defined once): run `ha op migrate_interface_standards top=…` to " +
+  "turn them into a standard it picks.";
 
-/** The port's standard as the window shows it: {values, inputs, fixed}. */
+/** The port's pick as the window shows it: {before, list, fixed, old}. */
 export function standardFields(usage) {
-  const values = standardOf(usage);
-  const inputs = {
-    standardName: dom.input("DShot600, PCIe Gen3", values.standardName || ""),
+  const applied = appliedStandard(usage);
+  const fixed = fixedOf(applied);
+  const name = pickedName(applied);
+  return {
+    before: { standard: name, fixed: fixedOrNull(fixed) },
+    list: standardList(name),
+    fixed: fixedChoice(fixed),
+    old: Boolean(applied && isOld(applied)),
   };
-  for (const [name, , example] of DOCUMENT_FIELDS)
-    inputs[name] = dom.input(example, values[name] || "");
-  return { values, inputs, fixed: fixedChoice(values.fixed) };
 }
 
-/** The port's @InterfaceStandard values ({} when it has none). */
-export function standardOf(usage) {
-  const applied = (usage.metadata || []).find(
-    (each) => each.type.split("::").pop() === METADATA,
+function appliedStandard(usage) {
+  return (usage.metadata || []).find((applied) =>
+    standards.isStandardName(applied.type),
   );
-  return (applied && applied.values) || {};
 }
+
+function fixedOf(applied) {
+  return applied && applied.values ? applied.values.fixed : undefined;
+}
+
+function pickedName(applied) {
+  if (!applied) return NONE;
+  const name = applied.type.split("::").pop();
+  return name === standards.BASE ? NONE : name;
+}
+
+function isOld(applied) {
+  const values = applied.values || {};
+  return Object.keys(values).some((key) => key !== "fixed");
+}
+
+function fixedOrNull(value) {
+  return value === true || value === false ? value : null;
+}
+
+// ------------------------------------------------------------------ the list
+
+function standardList(current) {
+  const list = dom.element("select", "ps-standard");
+  fillList(list, current);
+  return list;
+}
+
+function fillList(list, current) {
+  list.replaceChildren(option(NONE, "(none)"));
+  for (const name of standards.standardNames())
+    list.append(option(name, standards.label(name)));
+  list.value = current;
+}
+
+function option(value, text) {
+  const made = dom.element("option", "", text);
+  made.value = value;
+  return made;
+}
+
+// ------------------------------------------------------------------ Fixed
 
 function fixedChoice(current) {
   const group = dom.element("span", "ps-fixed");
@@ -71,55 +114,39 @@ function radio(name, choice) {
   return label;
 }
 
-/** The window's rows for the standard: a heading, then the fields. */
-export function standardBlock(def, fields) {
-  const heading = dom.element(
-    "div",
-    "hint-s",
-    `Interface standard (on ${def}: every ${def} part):`,
-  );
-  const rows = [
-    heading,
-    formDialog.labelled("Standard", fields.inputs.standardName),
-  ];
-  rows.push(fixedRow(fields.fixed));
-  rows.push(dom.element("div", "hint-s", "Its document:"));
-  for (const [name, label] of DOCUMENT_FIELDS)
-    rows.push(formDialog.labelled(label, fields.inputs[name]));
-  return rows;
-}
-
-/** Not a label, as labelled() makes: the radios have their own labels. */
-function fixedRow(group) {
-  const row = dom.element("div", "est-field");
-  row.append(document.createTextNode("Fixed"), group);
-  return row;
-}
-
-/** The fields to send, or null when nothing changed. */
-export function changedStandard(fields) {
-  const now = typedValues(fields);
-  return sameValues(now, fields.values) ? null : now;
-}
-
-function typedValues(fields) {
-  const now = {};
-  for (const [name, input] of Object.entries(fields.inputs)) {
-    const text = input.value.trim();
-    if (text) now[name] = text;
-  }
-  const fixed = chosenFixed(fields.fixed);
-  if (fixed !== null) now.fixed = fixed;
-  return now;
-}
-
 function chosenFixed(group) {
   const checked = group.querySelector("input:checked");
   const choice = FIXED_CHOICES.find(([id]) => checked && id === checked.value);
   return choice ? choice[2] : null;
 }
 
-function sameValues(now, before) {
-  const keys = new Set([...Object.keys(now), ...Object.keys(before)]);
-  return [...keys].every((key) => now[key] === before[key]);
+// ------------------------------------------------------------------ the window's rows
+
+/** The window's rows for the standard: a heading, the pick, Fixed. */
+export function standardBlock(def, fields) {
+  const heading = dom.element(
+    "div",
+    "hint-s",
+    `Interface standard (on ${def}: every ${def} part):`,
+  );
+  const rows = [heading, formDialog.labelled("Standard", fields.list)];
+  rows.push(dom.element("div", "hint-s ps-where", WHERE_DEFINED));
+  rows.push(plainRow("Fixed", fields.fixed));
+  if (fields.old) rows.push(dom.element("div", "hint-s ps-old", OLD_PORT));
+  return rows;
+}
+
+/** Not a label, as labelled() makes: what it holds has its own labels. */
+function plainRow(text, content) {
+  const row = dom.element("div", "est-field");
+  row.append(document.createTextNode(text), content);
+  return row;
+}
+
+/** {standard, fixed} to send, or null when neither changed. */
+export function changedStandard(fields) {
+  const now = { standard: fields.list.value, fixed: chosenFixed(fields.fixed) };
+  const before = fields.before;
+  const same = now.standard === before.standard && now.fixed === before.fixed;
+  return same ? null : now;
 }

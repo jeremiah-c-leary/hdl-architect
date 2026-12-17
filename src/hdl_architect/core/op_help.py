@@ -118,25 +118,61 @@ HELP: dict[str, OpHelp] = {
         "The SDD lists every part's documents in 2.3 (ha gen sdd).",
         ("ha gen sdd",),
     ),
-    "set_interface_standard": OpHelp(
-        "say a port's interface standard, its document and whether it is fixed",
+    "define_interface_standard": OpHelp(
+        "define an interface standard once (its document); edit one by its name",
         (
-            arg("def", "DEF", "the part def (a HwPart's port owns the interface)"),
-            arg("port", "PORT", "the port"),
-            arg("standardName", "TEXT", 'the short name: "PCIe Gen3", "DDR4-2400"'),
+            arg("top", "TOP", "the FPGA (its interfaces package holds the standard)"),
+            arg(
+                "name", "NAME", "what ports pick it by: its document number, as a name"
+            ),
+            arg(
+                "standardName",
+                "TEXT",
+                'the short name the SDD shows: "I2C", "DShot600"',
+            ),
             arg("documentNumber", "TEXT", "the standard's document number"),
             arg("title", "TEXT", "the document's title"),
             arg("revision", "TEXT", "the document's revision"),
             arg("date", "DATE", "the document's date (YYYY-MM-DD)"),
             arg("source", "TEXT", "where it comes from (its publisher or a URL)"),
+        ),
+        "ha op define_interface_standard top=DroneControlFPGA name=UM10204 "
+        "standardName=I2C documentNumber=UM10204 "
+        "title='I2C-bus specification and user manual' revision=7.0 "
+        "date=2021-10-01 source=NXP",
+        "A metadata def specializing InterfaceStandard, in the design's\n"
+        "interfaces package. An existing name gets the new values, and every\n"
+        "port that picks it follows. 2.2 lists the document.",
+        ("ha op set_interface_standard", "ha gen sdd"),
+    ),
+    "set_interface_standard": OpHelp(
+        "pick a hardware part's port's interface standard, and say if it is fixed",
+        (
+            arg("def", "DEF", "the part def (a HwPart's port owns the interface)"),
+            arg("port", "PORT", "the port"),
+            arg("standard", "NAME", "a standard defined once; leave out for none"),
             arg("fixed", "BOOL", "true: the device cannot change the interface"),
         ),
-        "ha op set_interface_standard def=DDR port=FPGA standardName=DDR4-2400 "
-        "documentNumber=JESD79-4C title='DDR4 SDRAM Standard' revision=C "
+        "ha op set_interface_standard def=Barometer port=FPGA standard=UM10204 "
         "fixed=true",
-        "Every field is set at once: one left out is not set; none takes the\n"
-        "standard off. The SDD's 4.3 shows the standard and Fixed; 2.3 lists\n"
-        "the document.",
+        "Every part of that part def shares it. Neither given takes it off.\n"
+        "The SDD's 4.3 shows the standard's short name and Fixed.",
+        ("ha op define_interface_standard", "ha gen sdd"),
+    ),
+    "delete_interface_standard": OpHelp(
+        "delete an interface standard no port picks",
+        (arg("name", "NAME", "the standard"),),
+        "ha op delete_interface_standard name=AN_1248",
+        "Refused while a port picks it; the message says which.",
+        ("ha op set_interface_standard",),
+    ),
+    "migrate_interface_standards": OpHelp(
+        "turn ports' own standard fields into standards defined once",
+        (arg("top", "TOP", "the FPGA (its interfaces package gets the standards)"),),
+        "ha op migrate_interface_standards top=DroneControlFPGA",
+        "For designs from before 2026-12-17, when each port carried the\n"
+        "standard's fields itself. Identical ones become one standard, named\n"
+        "by its document number; each port keeps its pick and Fixed.",
         ("ha gen sdd",),
     ),
     # ------------------------------------------------------------ parts and ports

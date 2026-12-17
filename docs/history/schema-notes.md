@@ -636,3 +636,30 @@ to the right owner at each level, three deep included
 its def (`part PS : PS;`) types itself and its chain does not resolve; with
 the qualified type HA already prints (`part PS : DroneControlFPGASys::PS;`)
 it resolves.
+
+## Version 0.18: an interface standard defined once (2026-12-17)
+
+The user decided (SDD 4.3, "Interface standards: where they live") that each
+standard is defined once and picked by name on a hardware part's port,
+instead of every port repeating the standard's fields. A standard is a
+metadata def specializing the library's `InterfaceStandard`, with its
+document's values redefined; a port applies it as metadata, with only
+`fixed` of its own (core/interface_standard_ops.py). A metadata def can now
+say what it specializes and redefine values, as part defs already could.
+
+| JSON | SysML |
+|---|---|
+| `"metadataDefs": [{"name": "UM10204", "specializes": ["InterfaceStandard"], "redefines": {"standardName": "I2C", "revision": "7.0"}}]` | `metadata def UM10204 :> InterfaceStandard { attribute :>> standardName = "I2C"; attribute :>> revision = "7.0"; }` |
+| `"metadata": [{"type": "UM10204", "values": {"fixed": true}}]` on a port | `port FPGA : I2cTarget { @UM10204 { fixed = true; } }` |
+
+SysON check (v2026.11, project "zz standard defs check", deleted): the
+metadata def above, with `@UM10204 { fixed = true; }` on Barometer.FPGA and
+`@UM10204;` on Magnetometer.FPGA, loaded; AQL read back the def's general
+(InterfaceStandard) and its six values, and each port's metadata usage
+(Barometer's with one value of its own, Magnetometer's with none).
+
+Ports written before carry the fields themselves
+(`@InterfaceStandard { standardName = ...; }`). Those still read, with a
+warning in the SDD; `ha op migrate_interface_standards top=TOP` makes a
+standard def for each distinct set of values and leaves each port its pick
+and Fixed.

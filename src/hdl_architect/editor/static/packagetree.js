@@ -22,7 +22,16 @@ export const KINDS = [
   ["actionDefs", "action defs", "action def"],
   ["partDefs", "part defs", "part def"],
   ["attributeDefs", "attribute defs", "attribute def"],
+  ["interfaceStandards", "interface standards", "interface standard"],
+  ["metadataDefs", "metadata defs", "metadata def"],
 ];
+
+const STANDARDS = "interfaceStandards";
+
+/** The tree's kind for a row: a standard is a metadata def, kept apart. */
+export function kindKeyOf(row) {
+  return row.standard ? STANDARDS : row.kind;
+}
 
 const LEVELS = ["Library", "Shared", "IP", "Design"];
 
@@ -48,7 +57,26 @@ function withTodo(row, todoRow) {
 
 /** The tree: [level node], each node {id, type, label, note, row?, children}. */
 export function buildTree(report, rows) {
-  return LEVELS.map((level) => levelNode(level, report, rows));
+  const levels = LEVELS.map((level) => levelNode(level, report, rows));
+  if (!hasPackage(report, standardsPackage()))
+    levels.at(-1).children.push(standardsWithoutPackage());
+  return levels;
+}
+
+function hasPackage(report, qualified) {
+  return report.packages.some((each) => each.qualified === qualified);
+}
+
+/** No interfaces package yet: the standards group goes under Design, and
+ * the first standard makes the package (core/interface_ops.py). */
+function standardsWithoutPackage() {
+  return {
+    id: `kind::${STANDARDS}`,
+    type: "kind",
+    label: "interface standards",
+    note: "",
+    children: [newStandardNode()],
+  };
 }
 
 function levelNode(level, report, rows) {
@@ -95,15 +123,35 @@ function kindNodes(packageName, rows) {
   );
 }
 
+/** The package [New standard…] adds to, so its "interface standards" is
+ * always there (the user, 2026-12-17: standards are managed here). */
+function standardsPackage() {
+  return `${model.fpgaSheet() || ""}Interfaces`;
+}
+
+function newStandardNode() {
+  return {
+    id: "action:newStandard",
+    type: "action",
+    label: "New standard…",
+    note: "",
+    action: "newStandard",
+    children: [],
+  };
+}
+
 /** `kind`: [key, plural label, singular label]. */
 function kindNode(packageName, [kind, label], here) {
-  const ofKind = here.filter((row) => row.kind === kind);
+  const ofKind = here.filter((row) => kindKeyOf(row) === kind);
+  const children = nested(ofKind).map((row) => definitionNode(row, ofKind));
+  if (kind === STANDARDS && packageName === standardsPackage())
+    children.push(newStandardNode());
   return {
     id: `kind:${packageName}:${kind}`,
     type: "kind",
     label,
     note: "",
-    children: nested(ofKind).map((row) => definitionNode(row, ofKind)),
+    children,
   };
 }
 
@@ -163,12 +211,13 @@ export function problemCount(node) {
   return node.children.reduce((sum, child) => sum + problemCount(child), own);
 }
 
-/** The node, keeping only what matches; null if nothing does. */
+/** The node, keeping only what matches; null if nothing does. An action
+ * row ([New standard…]) has no definition: matches(null) says if it stays. */
 export function filtered(node, matches) {
   const children = node.children
     .map((child) => filtered(child, matches))
     .filter(Boolean);
-  const self = node.row && matches(node.row);
+  const self = node.row ? matches(node.row) : node.action && matches(null);
   if (!self && !children.length) return null;
   return { ...node, children };
 }
