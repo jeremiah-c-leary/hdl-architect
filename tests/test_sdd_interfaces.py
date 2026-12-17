@@ -14,7 +14,7 @@ from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
 from hdl_architect.core.interface_standard_ops import suggested_name
 from hdl_architect.sdd.industry_documents import industry_table
-from hdl_architect.sdd.interfaces import interfaces_markdown
+from hdl_architect.sdd.interfaces import interfaces_markdown, setting
 from hdl_architect.sdd.word import grouped_lines, TABLE
 
 TOP = "SensorHubFpga"
@@ -368,3 +368,7 @@ def test_an_old_port_is_read_and_warned_to_be_migrated(design):
         "standards were defined once): run `ha op migrate_interface_standards "
         "top=SensorHubFpga`"
     ) in problems
+
+
+def test_an_address_setting_is_shown_in_hex():
+    assert setting("base", 0xA00000000) == "base 0xA00000000"
