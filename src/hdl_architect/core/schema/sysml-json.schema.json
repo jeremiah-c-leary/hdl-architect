@@ -25,7 +25,8 @@
         "0.14",
         "0.15",
         "0.16",
-        "0.17"
+        "0.17",
+        "0.18"
       ]
     },
     "package": {
@@ -479,11 +480,22 @@
         "doc": {
           "$ref": "#/$defs/Doc"
         },
+        "specializes": {
+          "description": "`:> A`: a kind of another metadata def (0.18: a standard defined once, `metadata def UM10204 :> InterfaceStandard`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/QualifiedName"
+          }
+        },
         "attributes": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Attribute"
           }
+        },
+        "redefines": {
+          "description": "`attribute :>> name = value;` in the metadata def's body: values for its general's attributes (0.18: a standard's document).",
+          "$ref": "#/$defs/Values"
         }
       }
     },

@@ -24,6 +24,7 @@ import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as generalTab from "./partgeneraltab.js";
 import * as packageTree from "./packagetree.js";
+import * as standards from "./standards.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
@@ -33,6 +34,7 @@ const DELETE_OPS = {
   itemDefs: "delete_item_def",
   portDefs: "delete_interface",
   actionDefs: "delete_action_def",
+  metadataDefs: "delete_interface_standard",
 };
 
 /**
@@ -48,6 +50,7 @@ export function detailPane(row, context) {
     dom.element("div", "hint-s", placeText(row)),
     descriptionLine(row),
     ...partDefLines(row),
+    ...standards.standardLines(row),
     usedByBlock(row),
     problemsBlock(row),
     buttonsLine(row, context),
@@ -57,7 +60,8 @@ export function detailPane(row, context) {
 
 /** "item def · Design · DroneControlFPGAInterfaces". */
 function placeText(row) {
-  const kind = packageTree.KINDS.find(([key]) => key === row.kind);
+  const key = packageTree.kindKeyOf(row);
+  const kind = packageTree.KINDS.find(([each]) => each === key);
   const owner = row.owner ? ` · owned by ${row.owner.split("::").pop()}` : "";
   return `${kind ? kind[2] : row.kind} · ${row.level} · ${row.package}${owner}`;
 }

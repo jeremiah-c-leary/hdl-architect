@@ -84,8 +84,8 @@ def set_port_properties(
 ) -> Result:
     """Set a port's settings ({name: value}; None removes a value, so the
     interface's default applies) and, if given, @ExcludeFromHdl, its
-    description ("" removes it) and its interface standard (the fields of
-    @InterfaceStandard, all at once: {} removes it)."""
+    description ("" removes it) and its interface standard ({standard:
+    a standard def's name or "", fixed}: core/interface_standard_ops.py)."""
     file, pkg, _, usage = _port(model, def_name, port)
     if standard is not None:
         from hdl_architect.core.interface_standard_ops import apply_standard

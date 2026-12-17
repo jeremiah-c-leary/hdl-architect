@@ -29,6 +29,12 @@ from hdl_architect.core.def_refs import (
     is_library_file,
     meanings,
     other_roles,
+    typed_usages,
+)
+from hdl_architect.core.interface_standard_ops import (
+    model_standard_defs,
+    standard_problems,
+    standard_values,
 )
 from hdl_architect.core.names import Entry, owner_of
 from hdl_architect.core.ops import Model
@@ -46,11 +52,20 @@ def definitions_report(model: Model, level_of) -> dict:
     ]
     by_qualified = {row["qualified"]: row for row in rows}
     shared = shared_component_parts(model, uses)
+    standards = model_standard_defs(model)
     for entry in model.names.entries():
         row = by_qualified[entry.qualified]
         row["problems"] = problems_of(model, entry, row, by_qualified)
         row["problems"] += shared.get(id(entry.definition), [])
+        row["standard"] = entry.definition["name"] in standards
+        if row["standard"] and row["level"] != "Library":
+            values = standard_values(entry.definition["name"], standards)
+            row["problems"] += standard_problems(values)
         row["deletable"] = is_deletable(entry, row)
+        if row["standard"]:
+            row["deletable"] = (
+                row["level"] != "Library" and row["name"] != "InterfaceStandard"
+            )
         row["unused"] = row["deletable"] and all(
             not each["usedBy"] for each in roles_of(row, by_qualified)
         )
@@ -132,7 +147,18 @@ def where_text(model: Model, site) -> str:
     owner = model.qualified_of(site.inside) or site.inside["name"]
     if isinstance(site.holder, list):
         return f"{owner} (specializes it)"
-    return f"{owner}.{site.holder.get('name', '')}"
+    return f"{owner}.{usage_name(site)}"
+
+
+def usage_name(site) -> str:
+    """The usage's name; for metadata (which has none), the usage it is on:
+    "Barometer.FPGA" for `@UM10204` on Barometer's port FPGA."""
+    if site.holder.get("name"):
+        return site.holder["name"]
+    for usage, _ in typed_usages(site.inside or {}):
+        if any(each is site.holder for each in usage.get("metadata", [])):
+            return usage.get("name", "")
+    return ""
 
 
 def generals_of(model: Model, entry: Entry, uses) -> list[str]:
@@ -315,6 +341,8 @@ def why_not_movable(row: dict) -> str:
         return "the library's: changed in the library"
     if row["owner"]:
         return f"belongs to {row['owner']}"
+    if row["kind"] == "metadataDefs":
+        return "a metadata def stays where it is defined"
     if row["kind"] not in MOVABLE_KINDS:
         return "a part def stays with its files (HDL, layout)"
     return ""

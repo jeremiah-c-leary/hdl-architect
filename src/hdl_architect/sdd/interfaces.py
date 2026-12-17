@@ -20,9 +20,12 @@ the user wanted them, R5).
 
 Type is the general port def the port's def specializes (for the other
 role, the one it mirrors; Clock, Reset or Sysref for those); Type and Fixed
-come from the port's `@InterfaceStandard` (core/interface_standard_ops.py):
-the hardware part's port first (it owns the interface), then the FPGA's;
-not said: the general port def and "?", with a warning.
+come from the standard the port picks (`@UM10204 { fixed = true; }`, a
+metadata def specializing InterfaceStandard: core/interface_standard_ops.py)
+on the hardware part's port first (it owns the interface), then the FPGA's;
+not said: the general port def and "?", with a warning. A port that still
+carries the standard's fields itself (before 2026-12-17) is read as it is,
+with a warning to migrate it.
 Direction is the data and control flow: the items the port def and its
 generals carry, turned round for the mirrored role; a clock or reset goes
 the way its role does.
@@ -34,7 +37,11 @@ import re
 from dataclasses import dataclass, field
 
 from hdl_architect.core.cdc import Cdc
-from hdl_architect.core.interface_standard_ops import interface_standard
+from hdl_architect.core.interface_standard_ops import (
+    has_own_fields,
+    interface_standard,
+    standard_defs,
+)
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.ops import GLOBAL, short
 from hdl_architect.sdd.clock_tables import active_level, duty_cycle, frequency
@@ -98,6 +105,8 @@ class InterfaceSection:
         self.cdc = Cdc(self.model, self.top)
         self.sheet = context_sheet(self.model, self.top)
         self.warned: set[str] = set()
+        packages = [pkg for pkg, _ in self.model.packages.values()]
+        self.standards = standard_defs(packages)
 
     # ------------------------------------------------------------ the text
 
@@ -194,8 +203,11 @@ class InterfaceSection:
         """The standard the device's port says, else the FPGA port's; a
         warning when both say one and they differ, or when what 4.3 needs
         (the standard, Fixed) is not said."""
-        own = interface_standard(row.port)
-        theirs = interface_standard(row.device_port) if row.device_port else None
+        own = self.standard_of(row.port, self.top)
+        theirs = None
+        if row.device_port:
+            device_def = self.cdc.part_type(self.sheet, row.device) or row.device
+            theirs = self.standard_of(row.device_port, device_def)
         if own and theirs and own != theirs:
             self.warn_differ(row)
         if theirs is not None or (own is None and row.device_port is not None):
@@ -210,6 +222,17 @@ class InterfaceSection:
             )
         self.warn_unsaid(row)
         return row
+
+    def standard_of(self, port: dict, owner: str) -> dict | None:
+        """What the port's standard says; an old port's own fields warn."""
+        if has_own_fields(port):
+            self.warn_once(
+                f"old {owner}.{port['name']}",
+                f"{SECTION}: {owner}.{port['name']} carries its standard's fields "
+                "itself (from before standards were defined once): run "
+                f"`ha op migrate_interface_standards top={self.top}`",
+            )
+        return interface_standard(port, self.standards)
 
     def warn_differ(self, row: Row) -> None:
         self.problems.append(
@@ -228,8 +251,9 @@ class InterfaceSection:
         said = " and no ".join(missing)
         self.warn_once(
             f"standard {where}",
-            f"{SECTION}: {where} has no interface {said} yet (ha op "
-            f"set_interface_standard def={row.owner} port={row.owner_port})",
+            f"{SECTION}: {where} has no interface {said} yet (pick one in the "
+            "port's Properties…, or ha op set_interface_standard "
+            f"def={row.owner} port={row.owner_port} standard=NAME fixed=true)",
         )
 
     def top_ports(self) -> list[dict]:

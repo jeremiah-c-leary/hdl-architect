@@ -12,6 +12,7 @@ import pytest
 
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
+from hdl_architect.core.interface_standard_ops import suggested_name
 from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown
 from hdl_architect.sdd.word import grouped_lines, TABLE
@@ -100,7 +101,41 @@ def not_about_standards(problems: list[str]) -> list[str]:
 
 
 def with_standard(sysml: Path, definition: str, port: str, values: dict) -> None:
-    """@InterfaceStandard on part def `definition`'s port `port`."""
+    """Part def `definition`'s port `port` picks a standard with these
+    values (`fixed` stays on the port), defined once in the design's
+    package: the one already there with the same values, or a new one
+    named by suggested_name."""
+    path = sysml / FILE
+    model = json.loads(path.read_text())
+    pkg = model["package"]
+    fields = {key: value for key, value in values.items() if key != "fixed"}
+    name = standard_named(pkg, fields)
+    owner = next(d for d in pkg["partDefs"] if d["name"] == definition)
+    found = next(each for each in owner["ports"] if each["name"] == port)
+    applied = {"type": name}
+    if "fixed" in values:
+        applied["values"] = {"fixed": values["fixed"]}
+    found.setdefault("metadata", []).append(applied)
+    model["schemaVersion"] = "0.18"
+    path.write_text(json.dumps(model, indent=2))
+
+
+def standard_named(pkg: dict, fields: dict) -> str:
+    defs = pkg.setdefault("metadataDefs", [])
+    for each in defs:
+        if each["redefines"] == fields:
+            return each["name"]
+    name = suggested_name(fields)
+    while any(each["name"] == name for each in defs):
+        name += "_2"
+    defs.append(
+        {"name": name, "specializes": ["InterfaceStandard"], "redefines": fields}
+    )
+    return name
+
+
+def with_old_standard(sysml: Path, definition: str, port: str, values: dict):
+    """A port as written before 2026-12-17: the standard's fields on it."""
     path = sysml / FILE
     model = json.loads(path.read_text())
     owner = next(d for d in model["package"]["partDefs"] if d["name"] == definition)
@@ -273,8 +308,9 @@ def test_without_one_on_the_hardware_port_the_fpga_port_s_is_read(design):
         table_rows(text)[-1] == "| (not on the system sheet) | SPARE | GPIO 3.3 V | ? |"
     )
     assert (
-        "4.3: SensorHubFpga.SPARE has no interface Fixed yet (ha op "
-        "set_interface_standard def=SensorHubFpga port=SPARE)"
+        "4.3: SensorHubFpga.SPARE has no interface Fixed yet (pick one in the "
+        "port's Properties…, or ha op set_interface_standard "
+        "def=SensorHubFpga port=SPARE standard=NAME fixed=true)"
     ) in problems
 
 
@@ -283,8 +319,9 @@ def test_one_warning_per_hardware_port_without_a_standard(design):
     _, problems = section(design)
     esc = [problem for problem in problems if "Esc.ESC_10" in problem]
     assert esc == [
-        "4.3: Esc.ESC_10 has no interface standard and no Fixed yet (ha op "
-        "set_interface_standard def=Esc port=ESC_10)"
+        "4.3: Esc.ESC_10 has no interface standard and no Fixed yet (pick one "
+        "in the port's Properties…, or ha op set_interface_standard def=Esc "
+        "port=ESC_10 standard=NAME fixed=true)"
     ]
 
 
@@ -311,11 +348,23 @@ def test_2_2_lists_each_standard_s_document_once(design):
         "| AN-SPI-1 | SPI Block Guide | 4 | TBD | NXP |",
     ]  # DShot600 names no document: no row
     assert problems == [
-        "2.2: Adc.ADC_DRDY's standard SPI Block Guide has no date (ha op "
-        "set_interface_standard def=Adc port=ADC_DRDY)"
+        "2.2: standard AN_SPI_1_2 has no date ([Edit AN_SPI_1_2…] in a "
+        "port's Properties…)"
     ]
 
 
 def test_2_2_has_no_table_when_no_standard_names_a_document(design):
     with_system(design)
     assert industry_table(_JsonModel([design]), TOP) == ("", [])
+
+
+def test_an_old_port_is_read_and_warned_to_be_migrated(design):
+    with_system(design)
+    with_old_standard(design, "Adc", "ADC_SPI", SPI)
+    text, problems = section(design)
+    assert table_rows(text)[0] == "| ADC | ADC\\_SPI | SPI mode 0 | Yes |"
+    assert (
+        "4.3: Adc.ADC_SPI carries its standard's fields itself (from before "
+        "standards were defined once): run `ha op migrate_interface_standards "
+        "top=SensorHubFpga`"
+    ) in problems

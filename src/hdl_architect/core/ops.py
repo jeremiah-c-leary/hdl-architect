@@ -120,6 +120,7 @@ _KIND_OF_INDEX = {
     "attributeDefs": "attribute_defs",
     "actionDefs": "action_defs",
     "itemDefs": "item_defs",
+    "metadataDefs": "metadata_defs",
 }
 
 
@@ -140,6 +141,7 @@ class Model:
         self.attribute_defs = KindIndex(self.names, "attributeDefs")
         self.action_defs = KindIndex(self.names, "actionDefs")
         self.item_defs = KindIndex(self.names, "itemDefs")
+        self.metadata_defs = KindIndex(self.names, "metadataDefs")
         # id(package dict) -> qualified name
         self.package_name: dict[int, str] = {}
         # id(package dict) -> its file's package (itself, for a file's own)
