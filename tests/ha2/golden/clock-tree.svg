@@ -366,6 +366,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pk-tab.pk-open { background: #ffffff; font-weight: bold; }
 .pk-tab.pk-todo { color: rgb(180, 83, 9); }
 .pk-tools { display: flex; gap: 8px; align-items: center; padding: 6px 12px; border-bottom: 1px solid #d8dde5; font-size: 13px; }
+.pk-message { padding: 4px 12px; border-bottom: 1px solid #d8dde5; background: rgb(254, 243, 199); color: rgb(146, 64, 14); font-size: 13px; }
 .pk-split { display: flex; flex: 1 1 0%; min-height: 0px; font-size: 13px; }
 .pk-tree { flex: 0 0 45%; overflow: auto; border-right: 1px solid #d8dde5; padding: 4px 0px; }
 .pk-node { display: block; width: 100%; text-align: left; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; padding: 2px 8px; white-space: pre; font: inherit; }

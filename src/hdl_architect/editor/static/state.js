@@ -10,6 +10,11 @@ export const NAME_RE = /^[A-Za-z](_?[A-Za-z0-9])*$/;
 export const KIND_COLORS = sheetStyle.kindColors;
 /** Sent on window when model files on disk change (an operation, or a save). */
 export const MODEL_SAVED_EVENT = "ha2:model-saved";
+/** Sent on window when the server refuses an operation; `detail`: why. A
+ * window drawn over the main one (Package) shows it, as the main window's
+ * hint line is hidden behind it (the user, 2026-12-17: a refused Rename…
+ * looked as if it had done nothing). */
+export const OP_REFUSED_EVENT = "ha2:op-refused";
 /**
  * Who forgets what is not in the history on undo and redo (the walk's
  * start; store.js tells them). Kept here, not in store.js: a module that

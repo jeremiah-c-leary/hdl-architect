@@ -1,5 +1,10 @@
 // HA 2: Changes, undo/redo, saving, the server check.
-import { MODEL_SAVED_EVENT, editor, undoListeners } from "./state.js";
+import {
+  MODEL_SAVED_EVENT,
+  OP_REFUSED_EVENT,
+  editor,
+  undoListeners,
+} from "./state.js";
 import { setStatus, showHint } from "./statusbar.js";
 import {
   addSysmlPackage,
@@ -178,6 +183,7 @@ export async function applyOp(op, args, after) {
     if (res.error.code === "interfaces") alert(res.error.message);
     render();
     showHint(res.error.code === "interfaces" ? "" : res.error.message);
+    announceRefusal(res.error.message);
     return null;
   }
   takeChanged(res.changed);
@@ -188,6 +194,9 @@ export async function applyOp(op, args, after) {
   changed();
   if (res.notes && res.notes.length) showHint(res.notes.join(" "));
   return res;
+}
+function announceRefusal(message) {
+  window.dispatchEvent(new CustomEvent(OP_REFUSED_EVENT, { detail: message }));
 }
 /** Save now if an edit is waiting, so the files on disk are the page's. */
 export async function flushSave() {

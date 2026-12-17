@@ -60,10 +60,8 @@ export function detailPane(row, context) {
 
 /** "item def · Design · DroneControlFPGAInterfaces". */
 function placeText(row) {
-  const key = packageTree.kindKeyOf(row);
-  const kind = packageTree.KINDS.find(([each]) => each === key);
   const owner = row.owner ? ` · owned by ${row.owner.split("::").pop()}` : "";
-  return `${kind ? kind[2] : row.kind} · ${row.level} · ${row.package}${owner}`;
+  return `${kindText(row)} · ${row.level} · ${row.package}${owner}`;
 }
 
 function descriptionLine(row) {
@@ -221,23 +219,58 @@ function openButton(row) {
 
 // ------------------------------------------------------------------ Rename…
 
-async function renameDialog(row) {
+async function renameDialog(row, report) {
   const field = dom.input("a new name", row.name);
+  const problem = dom.element("div", "mm-dlg-problem");
+  const problems = () => renameProblems(row, report, field.value.trim());
   const pressed = await formDialog.askInDialog({
     title: `Rename ${row.name}`,
     hint: "Everything that means it follows; nothing else of that name changes.",
-    body: [formDialog.labelled("Name", field)],
-    canSave: () => state.NAME_RE.test(field.value.trim()),
+    body: [formDialog.labelled("Name", field), problem],
+    canSave: () => problems().length === 0,
     focus: field,
     okText: "OK",
     className: "pa-dialog",
+    onInput: () => formDialog.showProblems(problem, problems()),
   });
   return pressed === "ok" ? field.value.trim() : null;
 }
 
+/** Why the new name will not do: not a name, or taken where it lives
+ * (as core/def_refs.rename_def refuses it). */
+function renameProblems(row, report, name) {
+  if (name === row.name) return [];
+  if (!state.NAME_RE.test(name))
+    return ["A name: a letter, then letters, digits and single underscores."];
+  const other = sameNameBeside(row, report, name);
+  if (!other) return [];
+  return [
+    `${name} is already defined in ${namespaceOf(row.qualified)} (${kindText(other)}).`,
+  ];
+}
+
+function sameNameBeside(row, report, name) {
+  const namespace = namespaceOf(row.qualified);
+  return report.definitions.find(
+    (other) =>
+      other.name === name && namespaceOf(other.qualified) === namespace,
+  );
+}
+
+function namespaceOf(qualified) {
+  return qualified.split("::").slice(0, -1).join("::");
+}
+
+/** "port def", "interface standard". */
+function kindText(row) {
+  const key = packageTree.kindKeyOf(row);
+  const kind = packageTree.KINDS.find(([each]) => each === key);
+  return kind ? kind[2] : row.kind;
+}
+
 function renameButton(row, context) {
   return dom.button("Rename…", `Rename ${row.name}`, async () => {
-    const name = await renameDialog(row);
+    const name = await renameDialog(row, context.report);
     if (!name || name === row.name) return;
     const done = await store.applyOp("rename_def", {
       old: row.qualified,
