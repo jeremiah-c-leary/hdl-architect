@@ -278,12 +278,34 @@ SECTION_5 = (
     ),
 )
 
+# Section 6 (the user, 2026-12-17; sdd/traceability.py): the DID's two
+# lists, each a table HA writes every run.
+SECTION_6 = (
+    Paragraph(
+        "6",
+        "Requirements traceability",
+        "This section shall contain: a. Traceability from each software unit "
+        "identified in this SDD to the CSCI requirements allocated to it. "
+        "(Alternatively, this traceability may be provided in 4.1.) "
+        "b. Traceability from each CSCI requirement to the software units to "
+        "which it is allocated.",
+        written_by_hand=False,
+        generated=True,
+        generated_table=True,
+        note="HA writes this section on every run, from the model, after any "
+        "text of yours: a table of each part usage's requirements, and one of "
+        "each requirement's part usages. Allocate the requirements in HA 2's "
+        "Requirements mode.",
+    ),
+)
+
 SECTIONS = {
     "1": SECTION_1,
     "2": SECTION_2,
     "3": SECTION_3,
     "4": SECTION_4,
     "5": SECTION_5,
+    "6": SECTION_6,
 }
 # Sections whose "##" headings HA numbers itself.
 NUMBERED_BY_HA = {"3"}

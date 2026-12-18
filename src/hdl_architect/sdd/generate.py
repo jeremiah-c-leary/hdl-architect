@@ -17,7 +17,8 @@ its clock and reset trees, clock groups and clock domain crossings, the
 units' status, library and resources; section 4.2 with the FPGA's
 scenarios in their groups; section 4.3 with the FPGA's external interfaces,
 one per FPGA port; section 5 with one 5.x per software unit (each leaf part
-def, with its description).
+def, with its description); section 6 with the requirements traced to the
+part usages, both ways.
 Every empty value the DID asks for, every paragraph still holding the
 scaffold's filler or a TBD, and every picture not found is a warning; the
 files are written anyway and the exit code is 1, so CI can tell a draft
@@ -50,6 +51,7 @@ from hdl_architect.sdd.interfaces import interfaces_markdown
 from hdl_architect.sdd.markdown import SddMarkdown
 from hdl_architect.sdd.scenarios import scenarios_markdown
 from hdl_architect.sdd.settings import SddSettings, load_settings
+from hdl_architect.sdd.traceability import traceability_markdown
 from hdl_architect.sdd.units import Places
 from hdl_architect.sdd.vendor_documents import vendor_table
 
@@ -76,6 +78,7 @@ def main(argv=None) -> int:
     detailed, detailed_problems = detailed_design_markdown(
         model, design.top, out, places
     )
+    traceability, trace_problems = traceability_markdown(model, design.top)
     generated = {
         "2.2": standards,
         "2.3": table,
@@ -83,10 +86,12 @@ def main(argv=None) -> int:
         "4.2": scenarios,
         "4.3": interfaces,
         "5": detailed,
+        "6": traceability,
     }
     problems += write_sdd(settings, out, generated)
     problems += table_problems + diagram_problems + scenario_problems
     problems += interface_problems + standard_problems + detailed_problems
+    problems += trace_problems
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0

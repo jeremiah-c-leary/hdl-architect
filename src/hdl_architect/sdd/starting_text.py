@@ -71,6 +71,7 @@ def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
         "3": section_3_text,
         "4": section_4_text,
         "5": section_5_text,
+        "6": section_6_text,
     }
     return writers[section](facts)
 
@@ -84,6 +85,12 @@ def section_4_text(facts: DesignFacts) -> dict[str, str]:
 def section_5_text(facts: DesignFacts) -> dict[str, str]:
     """No filler: HA writes every 5.x; a unit's own design text goes in a
     Markdown file next to its code (the user, 2026-12-17)."""
+    return {}
+
+
+def section_6_text(facts: DesignFacts) -> dict[str, str]:
+    """No filler: HA writes both tables from the allocations (the user,
+    2026-12-18)."""
     return {}
 
 
