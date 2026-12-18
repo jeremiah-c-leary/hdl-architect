@@ -72,6 +72,7 @@ DIRECTIONS = {
 TURNED = {"in": "out", "out": "in", "inout": "inout"}
 UNSAID_LABELS = {"standardName": "standard", "fixed": "Fixed"}
 SETTING_TEXTS = {
+    "base": ("base", lambda value: hex_text(value)),
     "frequency_hz": ("frequency", frequency),
     "duty_cycle": ("duty cycle", duty_cycle),
     "active": ("active", active_level),
@@ -100,6 +101,7 @@ class InterfaceSection:
     model: _JsonModel
     top: str
     problems: list[str] = field(default_factory=list)
+    section: str = SECTION  # 5 reuses the facts (sdd/unit_interfaces.py)
 
     def __post_init__(self):
         self.cdc = Cdc(self.model, self.top)
@@ -360,7 +362,7 @@ class InterfaceSection:
         name = short(port["type"])
         self.warn_once(
             name,
-            f"{SECTION}: port def {name} has no items yet, so the direction of "
+            f"{self.section}: port def {name} has no items yet, so the direction of "
             "its interfaces is not known (its items: what it carries)",
         )
 
@@ -440,6 +442,13 @@ def setting(name: str, value) -> str:
         label, text = SETTING_TEXTS[name]
         return f"{label} {text(value)}"
     return f"{name} {setting_text(value)}"
+
+
+def hex_text(value) -> str:
+    """An address as HA 2 shows it (0xA000000000); anything else as it is."""
+    if isinstance(value, int) and not isinstance(value, bool):
+        return f"0x{value:X}"
+    return setting_text(value)
 
 
 def setting_text(value) -> str:
