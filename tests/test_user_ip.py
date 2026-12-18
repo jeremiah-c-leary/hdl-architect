@@ -76,7 +76,7 @@ def test_part_def_moves_to_its_own_package(design):
     assert ip_doc["package"]["partDefs"][0]["specializes"] == ["UserIp"]
     design_doc = json.loads((design / "sysml/drone_fpga.json").read_text())
     names = [d["name"] for d in design_doc["package"]["partDefs"]]
-    assert names == [TOP]
+    assert names == [TOP, TOP + "System"]
     imports = [i["name"] for i in design_doc["package"]["imports"]]
     assert "SpiMasterIp::*" in imports
     check_model([design])

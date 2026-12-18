@@ -324,11 +324,21 @@ def test_the_scaffold_never_overwrites_the_writer_s_files(design, capsys):
 
 
 def test_without_a_system_sheet_the_scaffold_says_how_to_add_the_figure(design):
+    without_system(design)
     scaffold_sdd(design)
     section = section_file(design).read_text()
     assert "No system sheet yet" in section
     outside_comments = re.sub(r"<!--.*?-->", "", section, flags=re.S)
     assert LINK not in outside_comments
+
+
+def without_system(design) -> None:
+    """Take out the system part def `ha new` makes."""
+    path = design / "sysml" / "sensor_hub_fpga.json"
+    model = json.loads(path.read_text())
+    part_defs = model["package"]["partDefs"]
+    model["package"]["partDefs"] = [d for d in part_defs if "System" not in d["name"]]
+    path.write_text(json.dumps(model))
 
 
 def test_a_fresh_scaffold_makes_a_draft_that_says_what_is_missing(design, capsys):

@@ -169,11 +169,15 @@ def test_the_old_subsystem_folder_is_reported(project, capsys):
 
 
 def make_it_a_subsystem(part_defs: list) -> None:
-    part_defs[1]["specializes"] = ["Subsystem"]
+    composite_of(part_defs)["specializes"] = ["Subsystem"]
 
 
 def make_it_a_component_subsystem(part_defs: list) -> None:
-    part_defs[1]["specializes"] = ["ComponentSubsystem"]
+    composite_of(part_defs)["specializes"] = ["ComponentSubsystem"]
+
+
+def composite_of(part_defs: list) -> dict:
+    return next(each for each in part_defs if each["name"] == COMPOSITE)
 
 
 @pytest.mark.skipif(shutil.which("ghdl") is None, reason="needs GHDL")

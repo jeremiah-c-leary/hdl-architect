@@ -37,11 +37,11 @@ Create writes these into the folder:
 | File | What it is |
 |---|---|
 | `ha.toml` | The settings the `ha` commands read: where the model is (`sysml/`), and its top |
-| `sysml/my_design_fpga.json` | Your FPGA, empty |
+| `sysml/my_design_fpga.json` | Your FPGA, empty, and the system it sits in (`MyDesignFpgaSystem`, a `SystemPart` holding the FPGA as part usage `FPGA`): the sheet above the FPGA's (first in the breadcrumb), where the board's other parts go |
+| `ha/my_design_fpga.layout.json` | The drawings: so far the system sheet, with the FPGA in the middle column |
 | `sysml/library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices. After updating HA, `ha update-library` refreshes it (old copies kept as `.json.old`) |
 
-HA 2 adds an `ha/` folder beside `sysml/` once you move something: the
-drawings (`ha/my_design_fpga.layout.json`).
+HA 2 keeps every drawing in `ha/`, beside `sysml/`.
 
 Then the FPGA's sheet opens. From a terminal, the same step is (with the
 venv active: `source .venv/bin/activate`):
