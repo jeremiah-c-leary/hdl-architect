@@ -19,6 +19,7 @@ export const chosen = {
   selected: null,
   open: new Set(),
   scenarioWindow: false,
+  traceWindow: false,
 };
 
 export const SELF = "self";
@@ -179,4 +180,73 @@ export function joinPath(prefix, partName) {
 /** Whether a part def's allocation can be written: only in the FPGA's own file. */
 export function isInDesignFile(defName) {
   return model.packageOf(defName) === model.packageOf(topName());
+}
+
+// ------------------------------------------------------------------ the trace (6.a, 6.b)
+
+/**
+ * The part usages a requirement reaches, by path from the FPGA: allocated
+ * to it, through its part def (every usage), or through a scenario's steps
+ * (as the SDD's section 6 traces them, sdd/traceability.py).
+ */
+export function reachedPaths(requirement) {
+  const reached = new Set();
+  for (const allocation of allocationsOf(requirement))
+    for (const path of pathsOfAllocation(allocation)) reached.add(path);
+  return [...reached].sort(byLowerCase);
+}
+
+function pathsOfAllocation(allocation) {
+  if (allocation.kind === "part") return [allocation.target];
+  if (allocation.kind === "part def") return sheetPaths(allocation.target);
+  return scenarioReach(allocation.target);
+}
+
+/** The scenarios a requirement is allocated to whose steps reach no part. */
+export function scenariosWithNoSteps(requirement) {
+  return allocationsOf(requirement)
+    .filter((allocation) => allocation.kind === "scenario")
+    .map((allocation) => allocation.target)
+    .filter((scenario) => !scenarioReach(scenario).length);
+}
+
+/** How many requirements reach at least one part usage. */
+export function tracedCount() {
+  return allRequirements().filter((each) => reachedPaths(each.name).length)
+    .length;
+}
+
+/** Every leaf part usage under the FPGA, by path. */
+export function leafPaths() {
+  const top = topName();
+  return top ? leavesBelow(top, "").sort(byLowerCase) : [];
+}
+
+function leavesBelow(defName, prefix) {
+  const found = [];
+  for (const part of model.partDef(defName).parts || []) {
+    const path = joinPath(prefix, part.name);
+    const definition = model.partDef(model.typeKey(part));
+    if (definition && (definition.parts || []).length)
+      found.push(...leavesBelow(model.typeKey(part), path));
+    else found.push(path);
+  }
+  return found;
+}
+
+function byLowerCase(first, second) {
+  return first.toLowerCase().localeCompare(second.toLowerCase());
+}
+
+/** The sheet a part usage is drawn on: its parent's part def, or the FPGA. */
+export function sheetOfPath(path) {
+  let sheet = topName();
+  for (const name of path.split(".").slice(0, -1)) {
+    const part = (model.partDef(sheet).parts || []).find(
+      (each) => each.name === name,
+    );
+    if (!part) return null;
+    sheet = model.typeKey(part);
+  }
+  return sheet;
 }

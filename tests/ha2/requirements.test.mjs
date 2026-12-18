@@ -83,7 +83,7 @@ async function menuChoice(text) {
 test("the pane lists the requirements, none allocated yet", async () => {
   await page.waitForSelector(ROW);
   const banner = await page.locator("#modeBanner").textContent();
-  assert.match(banner, /2 requirements · 0 allocated · 2 not yet ◌/);
+  assert.match(banner, /2 requirements · 0 allocated · 0 traced/);
   assert.equal(await page.locator("#sheets").isVisible(), false);
 });
 
@@ -143,6 +143,27 @@ test("the scenario window ticks a scenario", async () => {
   );
   await page.click(".rs-close");
   assert.equal(await page.locator("#reqScenarios").isHidden(), true);
+});
+
+test("the trace table lists each part usage and each requirement", async () => {
+  const banner = await page.locator("#modeBanner").textContent();
+  assert.match(banner, /2 requirements · 1 allocated · 1 traced/);
+  await page.click(".rb-trace");
+  const control = page.locator('#reqTrace tr[data-key="Control"]');
+  assert.match(await control.textContent(), /WR-01/);
+  assert.ok((await page.locator("#reqTrace tr.rt-gap").count()) > 0);
+  await page.click('.rt-tab[data-tab="requirements"]');
+  const second = page.locator('#reqTrace tr[data-key="WR_02"]');
+  assert.match(await second.textContent(), /◌ not allocated/);
+  await page.click('#reqTrace tr[data-key="WR_02"] .rt-link');
+  assert.equal(
+    await page.locator(".rq-row.cur").getAttribute("data-requirement"),
+    "WR_02",
+  );
+  await page.click('.rt-tab[data-tab="units"]');
+  await page.click('#reqTrace tr[data-key="Control"] td.rt-path .rt-link');
+  assert.equal(await page.locator("#reqTrace").isHidden(), true);
+  await page.click('.rq-row[data-requirement="WR_01"]');
 });
 
 test("a double-click opens a part and allocates nothing", async () => {

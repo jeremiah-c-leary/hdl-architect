@@ -27,6 +27,7 @@ requirementsPane.onAddScenario(openWindow);
 
 export function openWindow() {
   chosen.scenarioWindow = true;
+  chosen.traceWindow = false;
   settings.filter = "";
   render.render();
 }

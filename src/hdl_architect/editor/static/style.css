@@ -2266,7 +2266,8 @@ aside#side.rq-mode > section:not(#reqPane) {
 #work {
   position: relative;
 }
-#reqScenarios {
+#reqScenarios,
+#reqTrace {
   position: absolute;
   inset: 0;
   z-index: 20;
@@ -2316,4 +2317,68 @@ aside#side.rq-mode > section:not(#reqPane) {
 }
 .rs-ticked td {
   background: #dff3f1;
+}
+
+.rt-tab {
+  border: 1px solid #ccc;
+  border-radius: 3px;
+  background: #f6f7f9;
+  margin-left: 6px;
+}
+.rt-tab.cur,
+.rb-trace.cur {
+  background: #2a7de1;
+  border-color: #2a7de1;
+  color: #fff;
+}
+.rs-title .rv-spacer {
+  flex: 1;
+}
+.rt-table td {
+  border-bottom: 1px solid #eee;
+  white-space: normal;
+  vertical-align: top;
+}
+.rt-table td.rt-path {
+  white-space: nowrap;
+}
+.rt-table td.rt-id {
+  font-weight: bold;
+  width: 70px;
+}
+.rt-table tr.rt-gap td {
+  background: #fff8ef;
+}
+.rt-table tr.cur td {
+  background: #dff3f1;
+}
+.rt-link {
+  cursor: pointer;
+}
+.rt-link:hover {
+  text-decoration: underline;
+}
+.rt-chip {
+  border: 1px solid #0b7a75;
+  border-radius: 9px;
+  background: #fff;
+  color: #0b7a75;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 0 7px;
+  margin: 1px 2px;
+  cursor: pointer;
+}
+.rt-chip.cur {
+  background: #0b7a75;
+  color: #fff;
+}
+.rt-part {
+  display: inline-block;
+  border: 1px solid #bbb;
+  border-radius: 3px;
+  background: #fafafa;
+  font-size: 12px;
+  padding: 0 5px;
+  margin: 1px 2px;
 }
