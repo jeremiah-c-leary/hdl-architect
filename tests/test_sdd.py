@@ -275,6 +275,9 @@ def fill_in_leaf(design) -> None:
     estimate = ["op", "set_estimate", "def=Leaf", f"family={FAMILY}"]
     sysml = str(design / "sysml")
     assert ha(estimate + [f"values={values}", "--path", sysml]) == 0
+    text = design / "ws" / "leaf" / "doc" / "sdd" / "leaf.md"  # 5.x's (designer)
+    text.parent.mkdir(parents=True)
+    text.write_text("# Block diagram\n\nOne sampler per ADC.\n")
 
 
 def order_steps(path, scenario: str, steps: list[str]) -> None:

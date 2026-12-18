@@ -3,6 +3,10 @@
     doc/sdd/sdd_config.yaml   the title page, Word template, tailoring
     doc/sdd/<section file>    one per section (did.section_file_name), with
                               starting text from the model
+    <unit's folder>/doc/sdd/<entity>.md
+                              each software unit's design text, for a unit
+                              scaffolded before `ha scaffold` wrote it (not
+                              an IP's: its folder is not the design's)
 
 The folder is next to ha.toml. A file that is already there is never
 overwritten: it belongs to the person writing the SDD (delete it to start
@@ -17,6 +21,8 @@ import textwrap
 from pathlib import Path
 
 from hdl_architect.core.model import ModelError, _JsonModel
+from hdl_architect.sdd.designer_text import DesignerTexts, missing_files
+from hdl_architect.sdd.detailed_design import units_of
 from hdl_architect.sdd.did import (
     DID,
     NUMBERED_BY_HA,
@@ -28,6 +34,7 @@ from hdl_architect.sdd.facts import FOLDER, DesignFacts, design_facts, design_se
 from hdl_architect.sdd.hand_text import section_file
 from hdl_architect.sdd.settings import FIELDS, FILE_NAME
 from hdl_architect.sdd.starting_text import sentence_lines, starting_text
+from hdl_architect.sdd.units import Places
 
 CONFIG_HEADER = f"""\
 # The Software Design Description's settings ({DID}): what the SDD needs
@@ -76,6 +83,8 @@ def main(argv=None) -> int:
         return 1
     for path, text in scaffold_files(design.folder / FOLDER, facts).items():
         print(write_once(path, text))
+    for path, text in designer_files(model, design).items():
+        print(write_once(path, text))
     print("next: fill them in, then ha gen sdd")
     return 0
 
@@ -100,6 +109,13 @@ def scaffold_files(folder: Path, facts: DesignFacts) -> dict[Path, str]:
             for section, paragraphs in SECTIONS.items()
         },
     }
+
+
+def designer_files(model: _JsonModel, design) -> dict[Path, str]:
+    """Each unit's own design text (sdd/designer_text.py), for a unit whose
+    folder was made before `ha scaffold` wrote one."""
+    texts = DesignerTexts(model, Places(design.ip_paths, design.workspace))
+    return missing_files(texts, units_of(model, design.top))
 
 
 def write_once(path: Path, text: str) -> str:

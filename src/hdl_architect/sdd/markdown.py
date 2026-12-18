@@ -171,18 +171,27 @@ class SddMarkdown:
 
     def with_pictures(self, number: str, text: str) -> str:
         """Each picture linked from the output folder; a missing one named."""
+        text, missing = relinked_pictures(text, self.settings.folder, self.out)
+        self.problems += [f"{number}: no picture {link} (yet)" for link in missing]
+        return text
 
-        def relinked(match: re.Match) -> str:
-            link = match.group(2)
-            if "://" in link or Path(link).is_absolute():
-                return match.group(0)
-            picture = (self.settings.folder / link).resolve()
-            if not picture.is_file():
-                self.problems.append(f"{number}: no picture {link} (yet)")
-            moved = Path(os.path.relpath(picture, self.out.resolve())).as_posix()
-            return match.group(1) + moved + match.group(3)
 
-        return PICTURE.sub(relinked, text)
+def relinked_pictures(text: str, folder: Path, out: Path) -> tuple[str, list[str]]:
+    """`text`, written in `folder`, with each picture linked from `out`; and
+    the links of the pictures not found."""
+    missing: list[str] = []
+
+    def relinked(match: re.Match) -> str:
+        link = match.group(2)
+        if "://" in link or Path(link).is_absolute():
+            return match.group(0)
+        picture = (folder / link).resolve()
+        if not picture.is_file():
+            missing.append(link)
+        moved = Path(os.path.relpath(picture, out.resolve())).as_posix()
+        return match.group(1) + moved + match.group(3)
+
+    return PICTURE.sub(relinked, text), missing
 
 
 def escaped(text: str) -> str:

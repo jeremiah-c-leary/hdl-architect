@@ -12,6 +12,7 @@ Block `{{ entity }}` (VHDL library `{{ logical_name }}`).
 | `gen/rtl/{{ entity }}_regs*.vhd`, `gen/rtl/reg_utils.vhd` | The register block | `ha regs`, from the .rdl: do not edit |
 {%- endif %}
 | `{{ entity }}.core` | The block's files and VHDL library (FuseSoC) | `ha scaffold` once; then you |
+| `doc/sdd/{{ entity }}.md` | Your design text: the SDD's 5.x shows it after its generated parts | `ha scaffold` once (filler text); then you |
 
 `gen/` is derived output: everything in it can be made again, and nobody
 edits it.{% if has_registers %} Instantiate `{{ entity }}_regs` in the architecture and

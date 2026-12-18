@@ -71,8 +71,20 @@ def design(tmp_path):
 
 def section(sysml: Path) -> str:
     text, problems = generated(sysml)
-    assert problems == [NO_PORT_DEF]
+    assert problems == [NO_PORT_DEF, no_folder("sync"), no_folder("Uart")]
     return text
+
+
+NO_TEXT = "\n\n\\[no design text yet\\]"  # the end of each 5.x here
+
+
+def no_folder(unit: str) -> str:
+    """No workspace in these tests: no unit has a folder (its design text is
+    tests/test_sdd_designer_text.py's)."""
+    return (
+        f"5: {unit} has no folder yet, so no design text (ha scaffold makes the "
+        "folder, and the file in it)"
+    )
 
 
 def generated(sysml: Path) -> tuple[str, list[str]]:
@@ -136,6 +148,7 @@ def test_the_interfaces_table_clocks_and_resets_first_then_port_order(design):
     """The user, 2026-12-17: Interface, Type, Direction, Settings, Clock; the
     port def says what it is (no Protocol column)."""
     part = unit(section(design), "## 5.2 Uart").split("### Interfaces\n\n")[1]
+    part = part.removesuffix(NO_TEXT)
     assert part.split("\n") == [
         "| Interface | Type | Direction | Settings | Clock |",
         "|-----------|------|-----------|----------|-------|",
@@ -150,5 +163,5 @@ def test_the_interfaces_table_clocks_and_resets_first_then_port_order(design):
 
 def test_a_unit_with_no_ports_says_so(design):
     assert unit(section(design), "## 5.1 sync").endswith(
-        "### Interfaces\n\nsync has no ports yet."
+        "### Interfaces\n\nsync has no ports yet." + NO_TEXT
     )

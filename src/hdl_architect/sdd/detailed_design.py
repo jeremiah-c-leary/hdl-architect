@@ -16,7 +16,8 @@ def, direction, settings and clock.
 
 Features and a generated Concept of execution were tried and left out
 (the user, 2026-12-17): how the part works is the designer's to tell, in
-their own file (`<leaf folder>/doc/<entity>.md`, still to come).
+their own file, shown last (sdd/designer_text.py:
+`<unit's folder>/doc/sdd/<entity>.md`).
 
 A part def with no description shows "[no description yet]"; 4.1 already
 warns about it, so 5 does not warn again.
@@ -28,8 +29,10 @@ from pathlib import Path
 
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.drawing.symbol import symbol_svg
+from hdl_architect.sdd.designer_text import DesignerTexts
 from hdl_architect.sdd.markdown import described, escaped
 from hdl_architect.sdd.unit_interfaces import UnitInterfaces
+from hdl_architect.sdd.units import Places
 
 SECTION = "5"
 LEAD = (
@@ -43,7 +46,7 @@ SYMBOL_PREFIX = "sdd_symbol_"
 
 
 def detailed_design_markdown(
-    model: _JsonModel, top: str, out: Path
+    model: _JsonModel, top: str, out: Path, places: Places | None = None
 ) -> tuple[str, list[str]]:
     """Section 5's generated text, its Symbols written into `out`, and its
     problems (port defs with no items, so no direction)."""
@@ -52,11 +55,13 @@ def detailed_design_markdown(
     if not units:
         return NO_UNITS.format(top=escaped(top)), []
     blocks, interfaces = [LEAD], UnitInterfaces(model, top)
+    texts = DesignerTexts(model, places or Places())
     for number, unit in enumerate(units, start=1):
         blocks += unit_blocks(f"{SECTION}.{number}", unit)
         draw_symbol(model, unit, out)
         blocks += interfaces.blocks(unit)
-    return "\n\n".join(blocks), interfaces.problems
+        blocks += texts.blocks(unit, out)
+    return "\n\n".join(blocks), interfaces.problems + texts.problems
 
 
 def units_of(model: _JsonModel, top: str) -> list[dict]:

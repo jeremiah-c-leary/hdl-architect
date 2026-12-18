@@ -78,6 +78,7 @@ class Core:
     name: str
     version: str
     library: str | None
+    file: Path | None = None  # where it is: the block's folder is its folder
 
 
 @dataclass
@@ -194,9 +195,7 @@ class Units:
     # ---------------------------------------------------------- kinds and cores
 
     def is_company_ip(self, definition: dict) -> bool:
-        file = self.model_file(definition)
-        folders = [Path(folder).resolve() for folder in self.places.ip_paths]
-        return any(file.is_relative_to(folder) for folder in folders)
+        return in_ip_paths(self.model_file(definition), self.places.ip_paths)
 
     def is_container(self, definition: dict) -> bool:
         if definition.get("parts"):
@@ -328,6 +327,12 @@ def percent(used: int, capacity: int) -> str:
     return f"{round(100 * used / capacity)}%"
 
 
+def in_ip_paths(model_file: Path, ip_paths: list[str]) -> bool:
+    """Is the model file a company IP's (under one of ha.toml's [ip] paths)?"""
+    folders = [Path(folder).resolve() for folder in ip_paths]
+    return any(model_file.is_relative_to(folder) for folder in folders)
+
+
 def block_folder(model_file: Path) -> Path:
     """A block's folder: its model file's, or the one above sysml/."""
     folder = model_file.parent
@@ -363,7 +368,7 @@ def read_core(file: Path) -> Core | None:
     fields = str(data.get("name", "")).split(":")
     if len(fields) < 4:
         return None
-    return Core(":".join(fields[:3]), fields[3], logical_name(data))
+    return Core(":".join(fields[:3]), fields[3], logical_name(data), file)
 
 
 def logical_name(data: dict) -> str | None:
