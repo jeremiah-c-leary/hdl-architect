@@ -663,3 +663,34 @@ Ports written before carry the fields themselves
 warning in the SDD; `ha op migrate_interface_standards top=TOP` makes a
 standard def for each distinct set of values and leaves each port its pick
 and Fixed.
+
+## Version 0.19: requirements (2026-12-17)
+
+SDD section 6 (Requirements traceability) needs the requirements in the
+model. The user decided (doc/sdd/section_6-structure.md in the drone design
+round) that they come from the team's requirements tool through ReqIF, keep
+the tool's ID, and keep only its text; the hierarchy is headings only, so a
+requirement owns no requirements. A package (or a package inside one: a
+heading) may now hold requirement usages.
+
+| JSON | SysML |
+|---|---|
+| `"requirements": [{"name": "FC_10", "shortName": "FC-10", "doc": "The motor outputs send ..."}]` in a package | `requirement <'FC-10'> FC_10 { doc /* The motor outputs send ... */ }` |
+
+Nothing stores a `satisfy`: the FPGA satisfies every requirement, so
+`ha gen sysml` writes `<Top>RequirementsSatisfied.sysml`, one
+`satisfy <requirement> by <system part def>::<FPGA usage>;` per requirement
+(core/satisfy.py). With no usage of the top part def, or several, it
+writes none and warns (exit code 1).
+
+SysON checks (v2026.11, scratch projects, deleted):
+
+- `requirement <'FC-10'> name { doc /* */ }` keeps FC-10 as the short name,
+  and SysML's `reqId` reads FC-10.
+- `satisfy R by self;` inside the FPGA's part def, or inside its part usage,
+  resolves `self` to the requirement's own self, not the FPGA: so the
+  `satisfy` names the FPGA's part usage from a package of its own.
+- The generated text for the drone (12 requirements under three headings,
+  `'Motor safety'` and so on, and the 12 `satisfy` lines by
+  `DroneControlFPGASys::DroneSystem::Drone_Control_FPGA`): every `satisfy`
+  resolved to the part usage.
