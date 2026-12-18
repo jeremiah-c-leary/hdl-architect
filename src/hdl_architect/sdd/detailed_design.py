@@ -14,6 +14,9 @@ names, written as sdd_symbol_<part def>.svg.
 Then its Interfaces table (sdd/unit_interfaces.py): every port, its port
 def, direction, settings and clock.
 
+Then, for a unit with a .rdl, its Memory map (sdd/unit_registers.py):
+PeakRDL-Markdown's text for it, adjusted to fit.
+
 Features and a generated Concept of execution were tried and left out
 (the user, 2026-12-17): how the part works is the designer's to tell, in
 their own file, shown last (sdd/designer_text.py:
@@ -32,6 +35,7 @@ from hdl_architect.drawing.symbol import symbol_svg
 from hdl_architect.sdd.designer_text import DesignerTexts
 from hdl_architect.sdd.markdown import described, escaped
 from hdl_architect.sdd.unit_interfaces import UnitInterfaces
+from hdl_architect.sdd.unit_registers import UnitRegisters
 from hdl_architect.sdd.units import Places
 
 SECTION = "5"
@@ -56,12 +60,15 @@ def detailed_design_markdown(
         return NO_UNITS.format(top=escaped(top)), []
     blocks, interfaces = [LEAD], UnitInterfaces(model, top)
     texts = DesignerTexts(model, places or Places())
+    registers = UnitRegisters(texts)
     for number, unit in enumerate(units, start=1):
         blocks += unit_blocks(f"{SECTION}.{number}", unit)
         draw_symbol(model, unit, out)
         blocks += interfaces.blocks(unit)
+        blocks += registers.blocks(unit)
         blocks += texts.blocks(unit, out)
-    return "\n\n".join(blocks), interfaces.problems + texts.problems
+    problems = interfaces.problems + registers.problems + texts.problems
+    return "\n\n".join(blocks), problems
 
 
 def units_of(model: _JsonModel, top: str) -> list[dict]:

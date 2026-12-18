@@ -6,8 +6,8 @@ depends on the IP's core and never writes in the IP's folder."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
-import shutil
 from pathlib import Path
 
 import pytest
@@ -341,8 +341,8 @@ def test_a_design_never_builds_an_ips_registers(project, capsys, peakrdl_or_not)
 
 
 def test_regs_ip_builds_it_in_its_own_folder(project, capsys):
-    if shutil.which("peakrdl") is None:
-        pytest.skip("PeakRDL is not installed")
+    if importlib.util.find_spec("peakrdl_regblock_vhdl") is None:
+        pytest.skip("PeakRDL's regblock-vhdl is not installed (the regs extra)")
     give_the_ip_registers(project)
     assert scaffold_ip(project, IP) == 0
     assert register_vhdl.main_ip([IP, "--config", ha_toml(project)]) == 0
