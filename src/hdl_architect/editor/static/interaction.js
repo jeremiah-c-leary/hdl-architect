@@ -306,7 +306,8 @@ window.addEventListener("mouseup", (ev) => {
 });
 /** Who else wants a click on a port or a part (the walk, while the dock is open). */
 let portClickTaker = null;
-let partClickTaker = null;
+/** Each one sees a part click in turn (the walk, the Requirements mode). */
+const partClickTakers = [];
 
 /** `taker(end)` sees each plain click on a port first; true: it took it. */
 export function onPortClick(taker) {
@@ -315,12 +316,11 @@ export function onPortClick(taker) {
 
 /** `taker(partName, event)` sees each plain click on a part first; true: it took it. */
 export function onPartClick(taker) {
-  partClickTaker = taker;
+  partClickTakers.push(taker);
 }
 
 function takesPartClick(partName, event) {
-  if (!partClickTaker) return false;
-  return partClickTaker(partName, event);
+  return partClickTakers.some((taker) => taker(partName, event));
 }
 
 function takesPortClick(drag) {

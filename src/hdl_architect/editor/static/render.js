@@ -10,6 +10,7 @@
 import * as clockTree from "./clocktree.js";
 import * as edits from "./edits.js";
 import * as footprint from "./footprint.js";
+import * as requirementMarks from "./requirementmarks.js";
 import * as interaction from "./interaction.js";
 import * as layout from "./layout.js";
 import * as menus from "./menus.js";
@@ -437,13 +438,15 @@ function componentOf(sheet, part) {
 }
 
 function drawComponent(sheet, component) {
+  const mark = requirementMarks.markOf(sheet.name, component.part);
   const group = svg.el(
     "g",
-    footprintPartAttributes(sheet, component),
+    partAttributes(sheet, component, mark),
     sheet.canvas,
   );
   const drawn = { ...component, group };
   drawComponentBox(sheet, drawn);
+  drawRequirementMark(sheet, drawn, mark);
   drawResizeGrips(drawn);
   if (!model.partDef(drawn.defName)) {
     drawDefNotFound(drawn);
@@ -948,6 +951,33 @@ function footprintWireClass(sheet, wire) {
   const key = footprint.endsKey(model.endStr(wire.a), model.endStr(wire.b));
   if (sheet.footprint.wires.has(key)) return " fp-used";
   return " fp-dim";
+}
+
+/** Dimmed by the footprint, or by the Requirements mode. */
+function partAttributes(sheet, component, mark) {
+  if (mark === "dim") return { class: "fp-dim" };
+  return footprintPartAttributes(sheet, component);
+}
+
+/** The Requirements mode's outline and badge (requirementmarks.js). */
+function drawRequirementMark(sheet, component, mark) {
+  const badge = requirementMarks.badgeOf(mark);
+  if (!badge) return;
+  const { place, column } = component;
+  const outline = {
+    x: column.x0 - 3,
+    y: place.y - 3,
+    width: SIZE.COMP_W + 6,
+    height: place.h + 6,
+    class: `rq-mark rq-${mark}`,
+  };
+  svg.el("rect", outline, component.group);
+  const text = {
+    x: column.x0 + SIZE.COMP_W,
+    y: place.y - 7,
+    class: "rq-badge",
+  };
+  svg.el("text", { ...text, "text-anchor": "end" }, component.group, badge);
 }
 
 /** With a footprint shown, a part that performs none of its steps is dimmed. */

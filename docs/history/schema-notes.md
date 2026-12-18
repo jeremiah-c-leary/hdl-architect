@@ -694,3 +694,32 @@ SysON checks (v2026.11, scratch projects, deleted):
   `'Motor safety'` and so on, and the 12 `satisfy` lines by
   `DroneControlFPGASys::DroneSystem::Drone_Control_FPGA`): every `satisfy`
   resolved to the part usage.
+
+## Version 0.20: requirement allocations and recursive imports (2026-12-17)
+
+SDD section 6 traces each requirement to the part usages it is allocated
+to. The user decided (doc/sdd/section_6-structure.md, Decided 3 and 14, in
+the drone design round) that a requirement is allocated to a scenario, a
+part usage or a part def (every usage), in HA 2's Requirements mode. No new
+construct: it is SysML `allocate`, the same as a scenario step's. What is
+new is that `from` may be a requirement, and that a package may import
+another with the packages inside it.
+
+| JSON | SysML |
+|---|---|
+| `{"from": "FC_14", "to": "receiverLost"}` in the FPGA part def's `allocations` | `allocate FC_14 to receiverLost;` (a scenario: the FPGA's perform usage) |
+| `{"from": "FC_20", "to": "SENSORS.GNSS_SYNC"}` in the FPGA part def | `allocate FC_20 to SENSORS.GNSS_SYNC;` (a part usage, by its path from the FPGA) |
+| `{"from": "FC_03", "to": "self"}` in a part def | `allocate FC_03 to self;` (every usage of the part def) |
+| `"imports": [{"name": "DroneRequirements::**"}]` | `private import DroneRequirements::**;` |
+
+The requirements are filed in a package per specification (with spaces in
+its name), so the design imports their file's package recursively and
+names a requirement bare. A part def's own allocation is written in the
+part def, so HA takes one only for a part def in the design's own file
+(core/requirement_allocations.py); a library or IP part def is shared with
+other designs.
+
+SysON check (v2026.11, a scratch project, deleted): with
+`private import DroneReqs::**;` and the requirements in
+`package 'Spec A - Section 5'` inside DroneReqs, all three forms resolved:
+the requirement, the perform usage, the chain `sub.s1`, and `self`.
