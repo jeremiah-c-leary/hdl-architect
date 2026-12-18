@@ -58,6 +58,7 @@ def with_table_fixes(data: bytes) -> bytes:
     tables' column widths."""
     text = TABLE.sub(centred_heading, data.decode("utf-8"))
     text = TABLE.sub(grouped_lines, text)
+    text = TABLE.sub(full_width, text)
     return TABLE.sub(trace_widths, text).encode("utf-8")
 
 
@@ -181,6 +182,7 @@ SMALL_TABLE_STYLE = (
 
 def styles_with_small_table(data: bytes) -> bytes:
     styles = SMALL_TABLE_STYLE + GROUPED_TABLE_STYLE + TRACE_TABLE_STYLE
+    styles += MAP_TABLE_STYLE
     data = data.replace(b"</w:styles>", styles.encode() + b"</w:styles>", 1)
     return centred_figures(data)
 
@@ -338,3 +340,32 @@ def with_cell_width(cell: str, sized: str) -> str:
     if EMPTY_CELL_PROPERTIES in cell:
         return cell.replace(EMPTY_CELL_PROPERTIES, f"<w:tcPr>{sized}</w:tcPr>", 1)
     return cell.replace("<w:tcPr>", f"<w:tcPr>{sized}", 1)
+
+
+# A table that spans the page with its heading row shaded (the user,
+# 2026-12-18, memory_maps-structure.md: the memory maps of 4.1 and of each
+# unit). The shading is the style's, for its first row (Pandoc marks the
+# heading row with tblLook firstRow); the width is each table's own.
+MAP_TABLE = "MapTable"
+SHADE = "D9D9D9"
+MAP_TABLE_STYLE = (
+    f'<w:style w:type="table" w:customStyle="1" w:styleId="{MAP_TABLE}">'
+    '<w:name w:val="Map table"/><w:basedOn w:val="Table"/>'
+    "<w:tblPr><w:tblBorders>"
+    + ROW_LINE.format(edge="bottom")
+    + ROW_LINE.format(edge="insideH")
+    + "</w:tblBorders></w:tblPr>"
+    '<w:tblStylePr w:type="firstRow"><w:tcPr>'
+    f'<w:shd w:val="clear" w:color="auto" w:fill="{SHADE}"/>'
+    "</w:tcPr></w:tblStylePr></w:style>"
+)
+TABLE_WIDTH = re.compile(r"<w:tblW [^>]*/>")
+PAGE_WIDE = f'<w:tblW w:w="{FULL_WIDTH_PCT}" w:type="pct"/>'
+
+
+def full_width(table: re.Match) -> str:
+    """A map table across the whole text width."""
+    text = table.group(0)
+    if f'<w:tblStyle w:val="{MAP_TABLE}"' not in text:
+        return text
+    return TABLE_WIDTH.sub(PAGE_WIDE, text, count=1)

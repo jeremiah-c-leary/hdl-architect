@@ -82,7 +82,7 @@ class CdcSections:
 
     def groups_part(self) -> list[str]:
         rows = self.cdc.clock_rows()
-        parts = ["## Clock groups", GROUPS_LEAD]
+        parts = ["## Clock domain crossing", "### Clock groups", GROUPS_LEAD]
         if not rows:
             return parts + ["No clocks in the model yet."]
         for group in self.cdc.groups:
@@ -113,7 +113,7 @@ class CdcSections:
     # ---------------------------------------------------------- crossings
 
     def crossings_part(self) -> list[str]:
-        parts = ["## Clock domain crossings", CROSSINGS_LEAD]
+        parts = ["### Crossings", CROSSINGS_LEAD]
         crossings = self.cdc.crossings()
         self.warn_unmarked()
         if not crossings:
@@ -133,7 +133,7 @@ class CdcSections:
             f"- Mitigation: {escaped(self.mitigation(crossing, title))}",
             f"- Justification: {escaped(self.justification(crossing, title))}",
         ]
-        return [f"### {escaped(title)}", "\n".join(lines)]
+        return [f"#### {escaped(title)}", "\n".join(lines)]
 
     def sources(self, crossing: Crossing) -> list[Destination]:
         """Where the crossing starts: the launch; inside a CDC part, the

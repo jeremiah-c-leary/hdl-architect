@@ -124,7 +124,11 @@ class Place:
 
 def address_report(search_path, top: str) -> AddressReport:
     """Every memory map of `top`, from each of its roots."""
-    model = _JsonModel(search_path)
+    return address_report_of(_JsonModel(search_path), top)
+
+
+def address_report_of(model: _JsonModel, top: str) -> AddressReport:
+    """The same, for a model already read (the SDD's 4.1)."""
     report = AddressReport([], [], [])
     walk = MapWalk(model, report)
     top_place = Place(part_def(model, top), top)

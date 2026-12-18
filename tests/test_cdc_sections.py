@@ -155,7 +155,7 @@ def part_of(text: str, heading: str) -> str:
 
 def test_each_group_has_its_justification_and_its_clocks(folder):
     text, problems = sections(folder)
-    groups = part_of(text, "## Clock groups")
+    groups = part_of(text, "### Clock groups")
     assert "**MAIN**: The board's one oscillator.\n\n- clk\\_pin" in groups
     assert "Not in a clock group" not in groups
     assert not [each for each in problems if "clock group" in each]
@@ -164,7 +164,7 @@ def test_each_group_has_its_justification_and_its_clocks(folder):
 def test_a_clock_in_no_group_is_listed_last_and_warned(folder):
     edit_top(folder, lambda top: top["attributes"].remove(GROUP))
     text, problems = sections(folder)
-    groups = part_of(text, "## Clock groups")
+    groups = part_of(text, "### Clock groups")
     assert "**Not in a clock group**\n\n- clk\\_pin" in groups
     assert any("clock clk_pin is in no clock group" in each for each in problems)
 
@@ -181,9 +181,9 @@ def test_a_group_without_a_justification_says_so(folder):
 
 def test_a_crossing_runs_past_its_synchronizer_to_the_part_that_uses_it(folder):
     text, _ = sections(folder)
-    table = part_of(text, "## Clock domain crossings")
+    table = part_of(text, "### Crossings")
     assert "| pps\\_pin | sense.ctrl.pps |" in table
-    heading = "### pps\\_pin to sense.ctrl.pps"
+    heading = "#### pps\\_pin to sense.ctrl.pps"
     assert part_of(text, heading).strip().splitlines() == [
         "- From: pps\\_pin, asynchronous",
         "- To: sense.ctrl.pps, on clk\\_pin",
@@ -195,10 +195,10 @@ def test_a_crossing_runs_past_its_synchronizer_to_the_part_that_uses_it(folder):
 
 def test_a_reset_synchronizer_names_its_reset_and_how_many_it_feeds(folder):
     text, _ = sections(folder)
-    table = part_of(text, "## Clock domain crossings")
+    table = part_of(text, "### Crossings")
     row = "| rst\\_pin | rsync.rst\\_out (1 part usage; see the Reset tree) |"
     assert row in table
-    lines = part_of(text, "### rst\\_pin to rsync.rst\\_out").strip().splitlines()
+    lines = part_of(text, "#### rst\\_pin to rsync.rst\\_out").strip().splitlines()
     assert lines[1] == (
         "- To: rsync.rst\\_out (1 part usage; see the Reset tree), on clk\\_pin"
     )
@@ -206,7 +206,7 @@ def test_a_reset_synchronizer_names_its_reset_and_how_many_it_feeds(folder):
 
 def test_a_crossing_without_a_justification_says_so(folder):
     text, problems = sections(folder)
-    lines = part_of(text, "### rst\\_pin to rsync.rst\\_out").strip().splitlines()
+    lines = part_of(text, "#### rst\\_pin to rsync.rst\\_out").strip().splitlines()
     assert lines[-1] == "- Justification: \\[no justification yet\\]"
     assert any(
         "crossing rst_pin to rsync.rst_out: no justification yet" in each
@@ -233,7 +233,7 @@ def test_nothing_that_mitigates_it_is_a_warning(folder):
     edit_top(folder, unwire)
     text, problems = sections(folder)
     assert "| pps\\_pin | sense.ctrl.pps |" in text
-    assert "- Mitigation: none" in part_of(text, "### pps\\_pin to sense.ctrl.pps")
+    assert "- Mitigation: none" in part_of(text, "#### pps\\_pin to sense.ctrl.pps")
     assert any("nothing mitigates it" in each for each in problems)
 
 
