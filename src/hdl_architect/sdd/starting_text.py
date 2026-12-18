@@ -72,6 +72,7 @@ def starting_text(section: str, facts: DesignFacts) -> dict[str, str]:
         "4": section_4_text,
         "5": section_5_text,
         "6": section_6_text,
+        "7": section_7_text,
     }
     return writers[section](facts)
 
@@ -92,6 +93,54 @@ def section_6_text(facts: DesignFacts) -> dict[str, str]:
     """No filler: HA writes both tables from the allocations (the user,
     2026-12-18)."""
     return {}
+
+
+def section_7_text(facts: DesignFacts) -> dict[str, str]:
+    """An opening sentence, the acronyms HA's own text uses, and the terms a
+    reader of HA's sections needs: real rows to keep, edit or add to."""
+    opening = "This section lists the acronyms and terms used in this document."
+    acronyms = table(("Acronym", "Meaning"), STARTING_ACRONYMS)
+    terms = table(("Term", "Definition"), starting_terms(facts))
+    return {
+        "7": "\n\n".join(
+            [
+                opening,
+                f"## Acronyms and abbreviations\n\n{acronyms}",
+                f"## Terms and definitions\n\n{terms}",
+            ]
+        )
+    }
+
+
+# The acronyms HA's sentences use (sorted by HA anyway).
+STARTING_ACRONYMS = (
+    ("CSCI", "Computer Software Configuration Item"),
+    ("DID", "Data Item Description"),
+    ("FPGA", "Field-Programmable Gate Array"),
+    ("HDL", "Hardware Description Language"),
+    ("SDD", "Software Design Description"),
+    ("TBD", "To Be Determined"),
+)
+
+
+def starting_terms(facts: DesignFacts) -> tuple[tuple[str, str], ...]:
+    """The words HA's sections use for the model's elements."""
+    return (
+        ("CSCI", f"The FPGA design this document describes: the {facts.top}."),
+        (
+            "Software unit",
+            "A part def with no parts inside it (a leaf): each has its own "
+            "paragraph in section 5.",
+        ),
+        ("Part def", "A kind of block: its ports and what is inside it."),
+        ("Part usage", "One instance of a part def, by its path from the FPGA."),
+        ("Port", "A named point on a block where an interface connects."),
+        (
+            "Scenario",
+            "A sequence of steps the FPGA performs, allocated to the part "
+            "usages that perform them (section 4.2).",
+        ),
+    )
 
 
 def section_1_text(facts: DesignFacts) -> dict[str, str]:

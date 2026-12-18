@@ -720,3 +720,55 @@ def test_4_2_has_the_writer_s_text_then_the_fpga_s_scenarios(design, capsys):
     assert f"![Sequence diagram of Software samples the adcs.]({picture})" in part
     drawn = (design / "gen" / "doc" / "sdd" / picture).read_text()
     assert ">1 sample</text>" in drawn and ">leaf</text>" in drawn
+
+
+# ---------------------------------------------------------------- section 7
+
+
+def section_7_file(design):
+    return sdd_folder(design) / "sdd-section_7-Notes.md"
+
+
+def test_the_scaffold_starts_section_7_with_acronyms_and_terms(design):
+    """Section 7 is written by hand for now (section_7-structure.md,
+    Decided 1): the scaffold starts it with real rows, not filler."""
+    scaffold_sdd(design)
+    section = section_7_file(design).read_text()
+    assert section.startswith("# 7 Notes\n")
+    assert "## Acronyms and abbreviations" in section
+    assert "| CSCI | Computer Software Configuration Item |" in section
+    assert "## Terms and definitions" in section
+    assert "| Software unit |" in section
+
+
+def test_ha_numbers_section_7_and_sorts_its_acronyms(design, capsys):
+    fill_in(design)
+    section_7_file(design).write_text(
+        "# 7 Notes\n\nBackground.\n\n"
+        "## Acronyms and abbreviations\n\n"
+        "| Acronym | Meaning |\n|---|---|\n"
+        "| TBD | To Be Determined |\n| GNSS | Global Navigation Satellite System |\n"
+        "| fpga | Field-Programmable Gate Array |\n\n"
+        "## Terms and definitions\n\n"
+        "| Term | Definition |\n|---|---|\n| Zeta | last |\n| Alpha | first |\n"
+    )
+    code, markdown, err = run_gen(design, capsys)
+    assert (code, err) == (0, ""), "TBD in the acronym table is not filler"
+    expected = (
+        "# 7 Notes\n\nBackground.\n\n"
+        "## 7.1 Acronyms and abbreviations\n\n"
+        "| Acronym | Meaning |\n|---|---|\n"
+        "| fpga | Field-Programmable Gate Array |\n"
+        "| GNSS | Global Navigation Satellite System |\n| TBD | To Be Determined |\n\n"
+        "## 7.2 Terms and definitions\n\n"
+        "| Term | Definition |\n|---|---|\n| Zeta | last |\n| Alpha | first |"
+    )
+    assert expected in markdown, "terms keep the writer's order"
+
+
+def test_tbd_outside_the_acronym_table_is_still_filler(design, capsys):
+    fill_in(design)
+    section_7_file(design).write_text("# 7 Notes\n\nThe program name is TBD.\n")
+    code, _, err = run_gen(design, capsys)
+    assert code == 1
+    assert "sdd-section_7-Notes.md: 7 still has the scaffold's filler text" in err

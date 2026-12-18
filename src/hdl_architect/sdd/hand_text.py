@@ -110,8 +110,21 @@ def filler_left_in_subparagraphs(hand: HandText, section: str, name: str) -> lis
         f"{name}: {where} still has the scaffold's filler text (Lorem ipsum ... "
         "or TBD)"
         for where, body in subparagraphs(section, hand.text(section))
-        if any(filler in body for filler in FILLERS)
+        if any(filler in without_acronym_rows(body) for filler in FILLERS)
     ]
+
+
+def without_acronym_rows(text: str) -> str:
+    """`text` without its acronym tables: "TBD" there is an acronym, not
+    something left to decide."""
+    kept, in_table = [], False
+    for line in text.split("\n"):
+        in_table = bool(ACRONYM_HEADING.match(line)) or (
+            in_table and line.lstrip().startswith("|")
+        )
+        if not in_table:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 def subparagraphs(section: str, text: str) -> list[tuple[str, str]]:
@@ -123,6 +136,31 @@ def subparagraphs(section: str, text: str) -> list[tuple[str, str]]:
         number = f"{section}.{index // 2 + 1}"
         found.append((f"{number} {pieces[index]}", pieces[index + 1]))
     return found
+
+
+ACRONYM_HEADING = re.compile(r"^\|\s*Acronym\s*\|", re.I)
+
+
+def with_acronyms_sorted(text: str) -> str:
+    """`text` with each acronym table's rows in alphabetical order (the DID's
+    7 asks for an alphabetical listing); the writer adds rows anywhere."""
+    lines = text.split("\n")
+    for start, line in enumerate(lines):
+        if ACRONYM_HEADING.match(line):
+            sort_table_rows(lines, start + 2)
+    return "\n".join(lines)
+
+
+def sort_table_rows(lines: list[str], first: int) -> None:
+    """Sort the table rows from `first` to the first line that is not a row."""
+    end = first
+    while end < len(lines) and lines[end].lstrip().startswith("|"):
+        end += 1
+    lines[first:end] = sorted(lines[first:end], key=first_cell)
+
+
+def first_cell(row: str) -> str:
+    return row.strip().strip("|").split("|")[0].strip().casefold()
 
 
 def numbered(section: str, text: str) -> str:

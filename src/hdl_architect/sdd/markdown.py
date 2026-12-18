@@ -14,6 +14,7 @@ import yaml
 
 from hdl_architect.sdd.did import NUMBERED_BY_HA, SECTIONS, TAILORED_OUT, Paragraph
 from hdl_architect.sdd.hand_text import HandText, numbered, section_file
+from hdl_architect.sdd.hand_text import with_acronyms_sorted
 from hdl_architect.sdd.settings import FIELDS, SddSettings
 
 TABLE_LINE = re.compile(r"^\s*\|", re.M)
@@ -42,6 +43,8 @@ TITLE_PAGE_ORDER = (
     ("prepared_for", "Prepared for"),
     ("prepared_by", "Prepared by"),
 )
+
+NOTES = "7"  # the section whose acronym tables HA sorts
 
 
 class SddMarkdown:
@@ -140,6 +143,8 @@ class SddMarkdown:
         text = self.hands[section].text(paragraph.number)
         if text and section in NUMBERED_BY_HA:
             text = numbered(section, text)
+        if text and section == NOTES:
+            text = with_acronyms_sorted(text)
         if paragraph.generated:
             return self.with_generated(section, paragraph, text)
         if text:
