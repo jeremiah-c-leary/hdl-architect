@@ -12,6 +12,11 @@
     [ip]
     paths = ["ip"]                   # IP folders (HA 2's IP mode; the user, 2026-12-04)
 
+    [requirements]                   # ha import-requirements (SDD section 6)
+    file = "requirements.reqif"      # the requirements tool's ReqIF
+    id = "External ID"               # the attribute holding a requirement's ID
+    text = "Requirement Text"        # the attribute holding its text
+
 Paths are relative to the file. The [ip] paths are part of the model, so
 every command reads them with [model] paths (each IP is a model file).
 
@@ -38,6 +43,7 @@ KEYS = {
         "project": (str, False),
     },
     "ip": {"paths": (list, True)},
+    "requirements": {"file": (str, True), "id": (str, False), "text": (str, False)},
 }
 
 

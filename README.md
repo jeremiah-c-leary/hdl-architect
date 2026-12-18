@@ -30,6 +30,7 @@ commands, activate it:
     ha serve --path examples/wifi_router          # HA 2 without the launcher
     ha check --path examples/wifi_router          # check the model
     ha update-library                             # after updating HA: refresh the design's library/ copy
+    ha import-requirements                        # requirements from ReqIF ([requirements] in ha.toml)
 
     cd examples/fpga_one
     SP="--path lib --path ip --path subsystems --path fpgas"
