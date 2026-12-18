@@ -4,7 +4,7 @@ into its gen/rtl/. The reset style comes from the model."""
 
 from __future__ import annotations
 
-import shutil
+import importlib.util
 from types import SimpleNamespace
 
 import pytest
@@ -54,8 +54,8 @@ def test_the_designers_options_come_after_the_reset(tmp_path):
 
 def test_every_block_gets_its_register_vhdl(project):  # noqa: F811
     """PeakRDL itself, when installed: the files each core lists."""
-    if shutil.which("peakrdl") is None:
-        pytest.skip("PeakRDL is not installed")
+    if importlib.util.find_spec("peakrdl_regblock_vhdl") is None:
+        pytest.skip("PeakRDL's regblock-vhdl is not installed (the regs extra)")
     config = str(project / "design" / "ha.toml")
     assert register_vhdl.main(["--config", config]) == 0
     regs = project / "ws" / "components" / "leaf" / "gen" / "rtl" / "leaf_regs.vhd"
