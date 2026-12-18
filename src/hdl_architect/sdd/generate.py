@@ -73,7 +73,9 @@ def main(argv=None) -> int:
     scenarios, scenario_problems = scenarios_markdown(model, design.top, out)
     interfaces, interface_problems = interfaces_markdown(model, design.top)
     standards, standard_problems = industry_table(model, design.top)
-    detailed, detailed_problems = detailed_design_markdown(model, design.top, out)
+    detailed, detailed_problems = detailed_design_markdown(
+        model, design.top, out, places
+    )
     generated = {
         "2.2": standards,
         "2.3": table,

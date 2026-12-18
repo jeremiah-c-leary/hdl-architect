@@ -13,6 +13,7 @@ description are yours.
 | `vendor/` | The IP itself: the vendor tool's output, or the user IP's HDL, untouched | You |
 | `regs/{{ entity }}.rdl` | Its registers, if it has a bus port: `addrmap {{ entity }}_regs` (SystemRDL) | The scaffolder once (an example); then you, from the IP's documentation |
 | `{{ entity }}.core` | The wrapper's files, the IP's and the register description (FuseSoC) | The scaffolder once; then you |
+| `doc/sdd/{{ entity }}.md` | Your design text: the SDD's 5.x shows it after its generated parts | The scaffolder once (filler text); then you |
 
 `gen/` is derived output: everything in it can be made again, and nobody
 edits it.
