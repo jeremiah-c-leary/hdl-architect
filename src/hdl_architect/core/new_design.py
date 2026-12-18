@@ -7,7 +7,14 @@ HA 2's Start box (POST /api/new-design) calls the same function. It writes:
     ha.toml                       the settings: model paths, top
     sysml/library/*.json          a copy of the standard library (kinds, port
                                   defs, metadata, devices); the design's own
-    sysml/<top in snake case>.json  the FPGA part def, empty (and its device)
+    sysml/<top in snake case>.json  the FPGA part def, empty (and its device),
+                                  and the system part def that holds it
+    ha/<top in snake case>.layout.json  the system sheet: the FPGA in the
+                                  middle column (so the SDD can draw it at once)
+
+The system part def (<Top>System, a SystemPart with one part usage of the
+FPGA) is where the board's other parts go later; `satisfy` and the SDD's
+system sheet need the FPGA to have one usage (the user, 2026-12-18).
 
 The model goes in sysml/ and HA 2's drawings in ha/ (core/files.py), as an
 IP's do: a block can move from a design to the IP folder as it is.
@@ -23,7 +30,7 @@ import re
 import shutil
 from pathlib import Path
 
-from hdl_architect.core.files import MODEL_FOLDER, read_model_files
+from hdl_architect.core.files import MODEL_FOLDER, layout_file, read_model_files
 from hdl_architect.core.files import write_model_file
 
 STANDARD_LIBRARY = Path(__file__).resolve().parent.parent / "library"
@@ -32,6 +39,15 @@ SETTINGS_FILE = "ha.toml"
 SCHEMA_VERSION = "0.11"
 NAME_PATTERN = re.compile(r"^[A-Za-z](_?[A-Za-z0-9])*$")  # the schema's Name
 DEVICE_FAMILY_ROOT = "FpgaDevice"
+SYSTEM_SUFFIX = "System"
+FPGA_USAGE = "FPGA"
+# The FPGA in the middle of three columns, the board's parts to go either
+# side; y and h as HA 2 places a new part (sheet_style.json TOP + CGAP, MINH).
+SYSTEM_LAYOUT = {
+    "columns": 3,
+    "edge": {},
+    "parts": {FPGA_USAGE: {"col": 1, "y": 88, "h": 70}},
+}
 LIBRARY_IMPORTS = ["PartKinds::*", "FpgaDevices::*", "PortDefs::*"]
 
 
@@ -55,9 +71,23 @@ def create_design(folder, top: str, device: str | None = None) -> list[str]:
     (folder / SETTINGS_FILE).write_text(settings_text(top), encoding="utf-8")
     top_file = f"{MODEL_FOLDER}/{top_file_name(top)}"
     write_model_file(folder / top_file, top_document(top, None))
+    drawing = write_system_layout(folder / top_file, top)
     if device:
         give_device(folder, top, device)
-    return [SETTINGS_FILE] + written + [top_file]
+    return [SETTINGS_FILE] + written + [top_file, drawing]
+
+
+def write_system_layout(top_file: Path, top: str) -> str:
+    """HA 2's drawing of the system sheet: the FPGA alone, in the middle."""
+    path = layout_file(top_file)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    layout = {
+        "layoutVersion": 1,
+        "sheets": {system_name(top): SYSTEM_LAYOUT},
+        "ports": {},
+    }
+    path.write_text(json.dumps(layout, indent=2) + "\n", encoding="utf-8")
+    return path.relative_to(top_file.parent.parent).as_posix()
 
 
 def give_device(folder: Path, top: str, device: str) -> None:
@@ -112,9 +142,25 @@ def top_document(top: str, device: str | None) -> dict:
             "name": f"{top}Sys",
             "doc": f"The {top} FPGA: its boundary and what is inside it.",
             "imports": [{"name": name} for name in LIBRARY_IMPORTS],
-            "partDefs": [part_def],
+            "partDefs": [part_def, system_part_def(top)],
         },
     }
+
+
+def system_part_def(top: str) -> dict:
+    """The system the FPGA sits in: HA 2's sheet above the FPGA's."""
+    return {
+        "name": system_name(top),
+        "specializes": ["SystemPart"],
+        "doc": f"The system around the {top} FPGA: the FPGA and the board's "
+        "other parts.",
+        "parts": [{"name": FPGA_USAGE, "type": top}],
+    }
+
+
+def system_name(top: str) -> str:
+    """DroneGncFpga -> DroneGncFpgaSystem"""
+    return top + SYSTEM_SUFFIX
 
 
 def device_attribute(device: str) -> dict:

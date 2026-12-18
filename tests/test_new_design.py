@@ -23,6 +23,7 @@ def test_creates_settings_library_and_an_empty_fpga(tmp_path):
         "sysml/library/part_metadata.json",
         "sysml/library/port_defs.json",
         "sysml/drone_gnc_fpga.json",
+        "ha/drone_gnc_fpga.layout.json",
     ]
     for name in written:
         assert (folder / name).is_file()
@@ -175,3 +176,17 @@ def test_ha_new_twice_is_an_error(tmp_path, capsys):
 def test_ha_new_lists_devices(capsys):
     assert new_design.main(["--list-devices"]) == 0
     assert "XCZU3EG" in capsys.readouterr().out.split()
+
+
+def test_a_new_design_has_a_system_holding_the_fpga(tmp_path):
+    """The user, 2026-12-18 (section 6, Decided 12): the system sheet is
+    there from the start, drawn, so `satisfy` and the SDD have the FPGA's
+    one part usage, and the board's parts have a place to go."""
+    create_design(tmp_path, "DroneGncFpga")
+    top = json.loads((tmp_path / "sysml" / "drone_gnc_fpga.json").read_text())
+    system = top["package"]["partDefs"][1]
+    assert system["name"] == "DroneGncFpgaSystem"
+    assert system["specializes"] == ["SystemPart"]
+    assert system["parts"] == [{"name": "FPGA", "type": "DroneGncFpga"}]
+    layout = json.loads((tmp_path / "ha" / "drone_gnc_fpga.layout.json").read_text())
+    assert layout["sheets"]["DroneGncFpgaSystem"]["parts"]["FPGA"]["col"] == 1

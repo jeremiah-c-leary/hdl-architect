@@ -42,7 +42,7 @@ def test_one_part_def_and_four_part_usages(sysml, tmp_path):
     assert [child.definition for child in top.children] == ["AdcSpi"] * 4
     package = json.loads((tmp_path / "sysml" / "sp_fpga.json").read_text())
     names = [d["name"] for d in package["package"]["partDefs"]]
-    assert names == ["SpFpga", "AdcSpi"]
+    assert names == ["SpFpga", "SpFpgaSystem", "AdcSpi"]
 
 
 def test_a_part_def_name_already_taken_is_refused(sysml, capsys):

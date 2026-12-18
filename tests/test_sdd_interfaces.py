@@ -62,9 +62,13 @@ def with_system(sysml: Path, system: bool = True) -> None:
     top = next(d for d in package["partDefs"] if d["name"] == TOP)
     top["ports"] = PORTS
     package["imports"].append({"name": "PartMetadata::*"})  # @Asynchronous
+    package["partDefs"] = [d for d in package["partDefs"] if d["name"] != NEW_SYSTEM]
     if system:
         package["partDefs"] += hardware_defs() + [system_def()]
     path.write_text(json.dumps(model, indent=2))
+
+
+NEW_SYSTEM = TOP + "System"  # the system `ha new` makes, replaced here
 
 
 def hardware_defs() -> list[dict]:

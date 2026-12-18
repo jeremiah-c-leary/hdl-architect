@@ -70,8 +70,9 @@ def test_the_kinds_are_listed_for_a_part_def(design, capsys):
 def test_the_part_defs_are_listed_for_a_part_usage(design, capsys):
     out = listed(capsys, ["add-part-usage", "--list", "--path", design])
     assert out.startswith("Part defs, for a part usage: give one as --def.")
-    assert "  ADC0    Rtl" in out
-    assert "  LsFpga  FpgaPart" in out
+    assert "  ADC0          Rtl" in out
+    assert "  LsFpga        FpgaPart" in out
+    assert "  LsFpgaSystem  SystemPart" in out
 
 
 def test_set_kind_lists_the_same(design, capsys):
