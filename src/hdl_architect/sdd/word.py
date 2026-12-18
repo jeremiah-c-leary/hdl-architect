@@ -54,9 +54,11 @@ def rewrite_part(docx: Path, name: str, change) -> None:
 
 def with_table_fixes(data: bytes) -> bytes:
     """What Pandoc cannot say for a table: the small tables' headings
-    centred, and the grouped tables' lines between groups."""
+    centred, the grouped tables' lines between groups, and the trace
+    tables' column widths."""
     text = TABLE.sub(centred_heading, data.decode("utf-8"))
-    return TABLE.sub(grouped_lines, text).encode("utf-8")
+    text = TABLE.sub(grouped_lines, text)
+    return TABLE.sub(trace_widths, text).encode("utf-8")
 
 
 def centred_heading(table: re.Match) -> str:
@@ -178,7 +180,7 @@ SMALL_TABLE_STYLE = (
 
 
 def styles_with_small_table(data: bytes) -> bytes:
-    styles = SMALL_TABLE_STYLE + GROUPED_TABLE_STYLE
+    styles = SMALL_TABLE_STYLE + GROUPED_TABLE_STYLE + TRACE_TABLE_STYLE
     data = data.replace(b"</w:styles>", styles.encode() + b"</w:styles>", 1)
     return centred_figures(data)
 
@@ -224,7 +226,7 @@ LINE_ABOVE = (
 def grouped_lines(table: re.Match) -> str:
     """A line above each row that starts a group, but the first."""
     text = table.group(0)
-    if f'<w:tblStyle w:val="{GROUPED_TABLE}"' not in text:
+    if not any(f'<w:tblStyle w:val="{style}"' in text for style in GROUPED_STYLES):
         return text
     rows = ROW.findall(text)
     for row in rows[2:]:  # the heading row, then the first group
@@ -270,3 +272,69 @@ def page_number_field() -> str:
         "<w:r><w:t>1</w:t></w:r>"
         '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
     )
+
+
+# Section 6's tables (the user, 2026-12-18, in Word): grouped like
+# GroupedTable, at 10 pt, the Requirement column just wide enough for an
+# ID, so the Part usage paths get the rest of the line and do not wrap.
+# Pandoc gives every column the same width; this sets them in the Word file.
+TRACE_TABLE = "TraceTable"
+GROUPED_STYLES = (GROUPED_TABLE, TRACE_TABLE)
+TRACE_TABLE_STYLE = (
+    f'<w:style w:type="table" w:customStyle="1" w:styleId="{TRACE_TABLE}">'
+    '<w:name w:val="Trace table"/><w:basedOn w:val="Table"/>'
+    '<w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>'
+)
+NARROW_HEADING = ">Requirement<"
+FULL_WIDTH_PCT = 5000  # a Word percentage is in fiftieths of a percent
+NARROW_PCT = 800  # 16 %: the user's 1531 of 9469
+TEXT_WIDTH_DXA = 9360  # 6.5 in, for the grid: Word sizes the table by percent
+TABLE_WIDTH = re.compile(r"<w:tblW [^>]*/>")
+GRID = re.compile(r"<w:tblGrid>.*?</w:tblGrid>", re.S)
+CELL_WIDTH = re.compile(r"<w:tcW [^>]*/>")
+
+
+def trace_widths(table: re.Match) -> str:
+    """A trace table: fixed layout, its Requirement column narrow."""
+    text = table.group(0)
+    if f'<w:tblStyle w:val="{TRACE_TABLE}"' not in text:
+        return text
+    widths = column_widths(ROW.search(text).group(0))
+    fixed = f'<w:tblW w:w="{FULL_WIDTH_PCT}" w:type="pct"/>'
+    if "<w:tblLayout " not in text:
+        fixed += '<w:tblLayout w:type="fixed"/>'
+    text = TABLE_WIDTH.sub(fixed, text, count=1)
+    text = GRID.sub(grid_text(widths), text, count=1)
+    return ROW.sub(lambda row: row_with_widths(row.group(0), widths), text)
+
+
+def column_widths(heading: str) -> list[int]:
+    """Each column's share, in fiftieths of a percent."""
+    cells = CELL.findall(heading)
+    narrow = [NARROW_HEADING in cell for cell in cells]
+    wide = (FULL_WIDTH_PCT - NARROW_PCT * sum(narrow)) // max(1, narrow.count(False))
+    return [NARROW_PCT if is_narrow else wide for is_narrow in narrow]
+
+
+def grid_text(widths: list[int]) -> str:
+    columns = "".join(
+        f'<w:gridCol w:w="{width * TEXT_WIDTH_DXA // FULL_WIDTH_PCT}"/>'
+        for width in widths
+    )
+    return f"<w:tblGrid>{columns}</w:tblGrid>"
+
+
+def row_with_widths(row: str, widths: list[int]) -> str:
+    cells = CELL.findall(row)
+    for cell, width in zip(cells, widths):
+        sized = f'<w:tcW w:w="{width}" w:type="pct"/>'
+        row = row.replace(cell, with_cell_width(cell, sized), 1)
+    return row
+
+
+def with_cell_width(cell: str, sized: str) -> str:
+    if CELL_WIDTH.search(cell):
+        return CELL_WIDTH.sub(sized, cell, count=1)
+    if EMPTY_CELL_PROPERTIES in cell:
+        return cell.replace(EMPTY_CELL_PROPERTIES, f"<w:tcPr>{sized}</w:tcPr>", 1)
+    return cell.replace("<w:tcPr>", f"<w:tcPr>{sized}", 1)
