@@ -1,7 +1,7 @@
 """Generate SysML v2 text from the model's SysML-shaped JSON (`ha gen sysml`).
 
     ha gen sysml --path lib --path ip --path subsystems --path fpgas [--out gen/sysml]
-    ha gen sysml FILE.json [...] --out DIR
+    ha gen sysml FILE.json [...] --out DIR [--top FpgaOne]
 
 The JSON is the source of truth; the SysML text is an output (for SysON,
 for readers, and for anyone who wants SysML). Writes <out>/<package>.sysml
@@ -10,6 +10,12 @@ A pretty-printer: one JSON object becomes one SysML
 element, in the order given, with no reasoning. The one expansion:
 `conjugateOf` is written out as explicit features (attributes and items) with
 in and out swapped (convention: no ~ in the text).
+
+One file more when the model has requirements (0.19):
+<out>/<Top>RequirementsSatisfied.sysml, a `satisfy` for each requirement by
+the FPGA's one part usage (core/satisfy.py). The FPGA satisfies every
+requirement, so the model stores none of these. The top is --top, or
+[model] top in ha.toml. No usage of it, or several: a warning, exit code 1.
 
 Each input is validated against the schema first. Problems are reported as
 errors and the exit code is 1; nothing is written for an invalid input.
@@ -27,9 +33,12 @@ from pathlib import Path
 import jsonschema
 
 from hdl_architect.core.model import JSON_SCHEMA as SCHEMA  # noqa: E402
-from hdl_architect.core.model import definition_entries
+from hdl_architect.core.model import definition_entries, requirement_entries
 from hdl_architect.core.names import Ambiguous, Clash, NameIndex
 from hdl_architect.core.port_items import interface_items
+from hdl_architect.core import config
+from hdl_architect.core.model import ModelError
+from hdl_architect.core.satisfy import quote, satisfy_package
 
 SWAP = {"in": "out", "out": "in", "inout": "inout"}
 NAME_RE = re.compile(r"^[A-Za-z]\w*$")
@@ -587,6 +596,7 @@ def package(pkg: dict) -> tuple[list[str], list[str]]:
         lines += [""] + part_def(pd, IND)
     for ad in pkg.get("actionDefs", []):
         lines += [""] + action_def(ad, IND)
+    lines += requirements(pkg, IND)
     for inner in pkg.get("packages", []):
         inner_lines, inner_errors = nested_package(inner, IND)
         lines += [""] + inner_lines
@@ -669,7 +679,53 @@ def nested_definitions(pkg: dict, indent: str) -> list[str]:
         lines += [""] + part_def(pd, indent)
     for ad in pkg.get("actionDefs", []):
         lines += [""] + action_def(ad, indent)
+    lines += requirements(pkg, indent)
     return lines[1:] if lines and lines[0] == "" else lines
+
+
+def requirements(pkg: dict, indent: str) -> list[str]:
+    """A package's requirements (0.19), each after a blank line."""
+    lines = []
+    for each in pkg.get("requirements", []):
+        lines += [""] + requirement(each, indent)
+    return lines
+
+
+def requirement(r: dict, indent: str) -> list[str]:
+    """`requirement <'FC-10'> FC_10 { doc /* text */ }`: the short name is the
+    requirements tool's ID, kept exactly."""
+    head = f"{indent}requirement <{quote(r['shortName'])}> {r['name']}"
+    if "doc" not in r:
+        return [head + ";"]
+    return [head + " {"] + doc(r["doc"], indent + IND) + [indent + "}"]
+
+
+def top_of(given: str | None) -> str | None:
+    """The top part def: --top, or [model] top in ha.toml when there is one."""
+    if given:
+        return given
+    try:
+        settings, _ = config.load()
+    except ModelError:
+        return None
+    return settings.get("model", {}).get("top")
+
+
+def part_def_entries() -> list:
+    return [entry for entry in INDEX.entries() if entry.kind == "partDefs"]
+
+
+def write_satisfy(top: str | None, names: list[str], out: Path) -> bool:
+    """Write the `satisfy` package (core/satisfy.py); False on a problem."""
+    satisfied = satisfy_package(top, names, part_def_entries())
+    for problem in satisfied.problems:
+        print(f"warning: {problem}")
+    if satisfied.lines:
+        out.mkdir(parents=True, exist_ok=True)
+        target = out / f"{satisfied.name}.sysml"
+        target.write_text("\n".join(satisfied.lines) + "\n", encoding="utf-8")
+        print(f"wrote {target}")
+    return not satisfied.problems
 
 
 def main(argv=None) -> int:
@@ -687,6 +743,11 @@ def main(argv=None) -> int:
     ap.add_argument(
         "--out", default="gen/sysml", help="output directory (default: gen/sysml)"
     )
+    ap.add_argument(
+        "--top",
+        help="the FPGA part def, which satisfies every requirement "
+        "(default: [model] top in ha.toml)",
+    )
     args = ap.parse_args(argv)
     validator = jsonschema.Draft202012Validator(
         json.loads(SCHEMA.read_text(encoding="utf-8"))
@@ -698,6 +759,7 @@ def main(argv=None) -> int:
     if not files:
         ap.error("no model files: give JSON files or --path")
     failed = False
+    requirement_list: list[str] = []
     reset()
     for f in files:  # first pass: every definition, for references
         model = json.loads(Path(f).read_text(encoding="utf-8"))
@@ -720,6 +782,9 @@ def main(argv=None) -> int:
         ]
         if not errors:
             lines, errors = package(model["package"])
+            requirement_list += [
+                entry.qualified for entry in requirement_entries(model["package"], f)
+            ]
         if errors:
             failed = True
             for e in errors:
@@ -729,6 +794,8 @@ def main(argv=None) -> int:
         target = out / f"{model['package']['name']}.sysml"
         target.write_text("\n".join(lines) + "\n", encoding="utf-8")
         print(f"wrote {target}")
+    if not write_satisfy(top_of(args.top), requirement_list, out):
+        failed = True
     return 1 if failed else 0
 
 

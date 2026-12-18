@@ -249,6 +249,54 @@ def definition_entries(pkg: dict, file, prefix: str = "", root: str = ""):
         yield from definition_entries(inner, file, qualified + "::", root)
 
 
+@dataclass(frozen=True)
+class RequirementEntry:
+    """One requirement (0.19) and where it is."""
+
+    qualified: str  # e.g. "DroneRequirements::Timing::FC_01"
+    requirement: dict
+    file: Path
+
+    @property
+    def identifier(self) -> str:
+        return self.requirement["shortName"]
+
+
+def requirement_entries(pkg: dict, file, prefix: str = "") -> list[RequirementEntry]:
+    """Every requirement of a file's package, those of the packages inside
+    it too, in file order."""
+    qualified = prefix + pkg["name"]
+    found = [
+        RequirementEntry(f"{qualified}::{each['name']}", each, file)
+        for each in pkg.get("requirements", [])
+    ]
+    for inner in pkg.get("packages", []):
+        found += requirement_entries(inner, file, qualified + "::")
+    return found
+
+
+def check_requirements(requirements: list[RequirementEntry]) -> None:
+    """A requirement's ID, and its name, are the model's only once: an
+    allocation names a requirement by them."""
+    problems = repeated(requirements, lambda entry: entry.identifier, "ID")
+    problems += repeated(requirements, lambda entry: entry.requirement["name"], "name")
+    if problems:
+        raise ModelError("the model's requirements:\n  " + "\n  ".join(problems))
+
+
+def repeated(requirements: list[RequirementEntry], key, what: str) -> list[str]:
+    seen: dict[str, RequirementEntry] = {}
+    problems = []
+    for entry in requirements:
+        first = seen.setdefault(key(entry), entry)
+        if first is not entry:
+            problems.append(
+                f"requirement {what} {key(entry)} is used twice: "
+                f"{first.qualified} and {entry.qualified}"
+            )
+    return problems
+
+
 def _owned_entries(part_def: dict, owner: str, root: str, file):
     for definition in part_def.get("actionDefs", []):
         name = f"{owner}::{definition['name']}"
@@ -357,6 +405,7 @@ class _JsonModel:
         self.index = NameIndex()
         self.defs = _Defs(self.index)  # name -> (kind, def, package, file)
         self.packages: dict[str, tuple[dict, Path]] = {}
+        self.requirements: list[RequirementEntry] = []
         for f in _json_files(search_path):
             doc = json.loads(f.read_text(encoding="utf-8"))
             if not isinstance(doc, dict) or "schemaVersion" not in doc:
@@ -381,6 +430,7 @@ class _JsonModel:
                     f"{self.packages[pkg['name']][1]} and {f}"
                 )
             self.packages[pkg["name"]] = (pkg, f)
+            self.requirements += requirement_entries(pkg, f)
             for entry in definition_entries(pkg, f):
                 try:
                     self.index.add(entry)
@@ -392,6 +442,7 @@ class _JsonModel:
                 "start a design with `ha new` or HA 2's Start box"
             )
         self._check_symbols()
+        check_requirements(self.requirements)
 
     def imports_of(self, package: str) -> tuple[set[str], set[str]]:
         """What a package may use besides its own definitions: the packages
