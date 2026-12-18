@@ -30,6 +30,7 @@ from hdl_architect.drawing.deployment import deployment_svg
 from hdl_architect.drawing.sheet import SheetDrawing
 from hdl_architect.sdd.cdc_sections import cdc_sections
 from hdl_architect.sdd.clock_tables import clock_tables
+from hdl_architect.sdd.memory_map import memory_map_markdown
 from hdl_architect.sdd.markdown import described, escaped
 from hdl_architect.sdd.units import Places, Units
 
@@ -177,16 +178,18 @@ def components(
     """What HA writes in section 4.1, in the order it was built: the
     deployment diagram, the block diagrams (each part def with its
     development status, library and resources), the clock and reset trees,
-    the clock groups, the clock domain crossings, then the resource
-    estimates; and the problems. Each part's heading is one level under
-    4.1's."""
+    the clock domain crossing part (clock groups, crossings), the memory
+    map, then the resource estimates; and the problems. Each part's
+    heading is one level under 4.1's."""
     units = Units(model, top, places or Places())
     blocks, problems = block_diagrams(model, top, out, units)
     tables, table_problems = clock_tables(model, top, out)
     crossings, crossing_problems = cdc_sections(model, top)
-    parts = [deployment(model, top, out), blocks, tables, crossings]
+    memory_map, map_problems = memory_map_markdown(model, top)
+    parts = [deployment(model, top, out), blocks, tables, crossings, memory_map]
     parts.append(units.markdown())
-    problems += table_problems + crossing_problems + units.problems
+    problems += table_problems + crossing_problems + map_problems
+    problems += units.problems
     text = "\n\n".join(part for part in parts if part)
     return one_level_down(text), problems
 
