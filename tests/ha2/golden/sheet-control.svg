@@ -455,7 +455,41 @@ textarea.grow { resize: none; overflow: hidden; font-family: inherit; font-size:
 #seqSvg .seq-moving { cursor: grabbing; opacity: 0.6; }
 .pd-part-number { padding: 4px 0px 6px 24px; }
 .pd-documents input { width: 9em; }
-.pd-documents .pd-title, .pd-documents .pd-source { width: 18em; }</style><rect x="0" y="0" width="1022" height="420" fill="#f6f7f9"/><rect x="16" y="44" width="120" height="366" class="band-edge"/><rect x="886" y="44" width="120" height="366" class="band-edge"/><rect x="136" y="44" width="60" height="366" class="band-gutter"/><rect x="366" y="44" width="60" height="366" class="band-gutter"/><rect x="596" y="44" width="60" height="366" class="band-gutter"/><rect x="826" y="44" width="60" height="366" class="band-gutter"/><rect x="196" y="44" width="170" height="366" class="band-col" data-col="0"/><rect x="426" y="44" width="170" height="366" class="band-col" data-col="1"/><rect x="656" y="44" width="170" height="366" class="band-col" data-col="2"/><text x="16" y="22" class="title">Control</text><text x="16" y="38" class="subtitle">Subsystem · package WifiPacketRouterFpgaSys</text><text x="20" y="58" class="subtitle">ports</text><text x="890" y="58" class="subtitle">ports</text><rect x="128" y="80" width="8" height="12" class="edge-port" data-edge="uart"><title>UART CSR
+.pd-documents .pd-title, .pd-documents .pd-source { width: 18em; }
+aside#side.rq-mode { width: 345px; }
+aside#side.rq-mode &gt; section:not(#reqPane) { display: none; }
+#reqFilter { width: 100%; box-sizing: border-box; margin-bottom: 4px; }
+.rq-spec { color: #6b7686; font-size: 12px; margin: 6px 0px 2px; }
+.rq-row { display: flex; gap: 6px; align-items: baseline; padding: 2px 4px; cursor: pointer; white-space: nowrap; }
+.rq-row:hover { background: rgb(238, 244, 244); }
+.rq-row.cur { background: rgb(223, 243, 241); border-left: 3px solid rgb(11, 122, 117); }
+.rq-toggle { width: 12px; color: rgb(85, 85, 85); }
+.rq-count { color: rgb(11, 122, 117); font-weight: bold; min-width: 12px; }
+.rq-start { overflow: hidden; text-overflow: ellipsis; }
+.rq-none { color: rgb(180, 83, 9); }
+.rq-text { padding: 2px 6px 4px 26px; font-size: 12.5px; white-space: pre-wrap; }
+.rq-alloc { display: flex; align-items: center; gap: 6px; padding: 1px 4px 1px 26px; font-size: 12.5px; }
+.rq-kind { flex: 0 0 auto; min-width: 46px; text-align: center; color: rgb(119, 119, 119); font-size: 11px; border: 1px solid rgb(204, 204, 204); border-radius: 3px; background: rgb(250, 250, 250); }
+.rq-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0px; }
+.rq-note { flex: 0 0 auto; color: rgb(136, 136, 136); font-size: 12px; }
+.rq-remove { margin-left: auto; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; color: rgb(153, 153, 153); cursor: pointer; }
+.rq-add { padding: 3px 4px 6px 26px; display: flex; gap: 6px; }
+.rq-add-button { border: 1px dashed rgb(11, 122, 117); border-radius: 10px; background: rgb(255, 255, 255); font-size: 12px; }
+.rq-legend, .rq-empty { margin-top: 12px; color: #6b7686; font-size: 12px; white-space: normal; }
+.rq-mark { fill: none; stroke: rgb(11, 122, 117); stroke-width: 3; pointer-events: none; }
+.rq-dashed { stroke-dasharray: 6, 4; }
+.rq-badge { font-size: 11px; font-weight: bold; fill: rgb(11, 122, 117); pointer-events: none; }
+.rb-totals { margin-left: 16px; }
+#work { position: relative; }
+#reqScenarios { position: absolute; inset: 0px; z-index: 20; background: rgb(255, 255, 255); overflow: auto; border-left: 1px solid #d8dde5; }
+.rs-title { display: flex; justify-content: space-between; padding: 8px 14px; border-bottom: 1px solid #d8dde5; }
+.rs-text { padding: 8px 14px 4px; }
+.rs-controls { display: flex; gap: 16px; align-items: center; padding: 4px 14px 8px; color: rgb(85, 85, 85); }
+.rs-table { border-collapse: collapse; width: calc(100% - 28px); margin: 0px 14px 14px; }
+.rs-table th { text-align: left; font-weight: normal; color: #6b7686; border-bottom: 1px solid #d8dde5; position: sticky; top: 0px; background: rgb(255, 255, 255); }
+.rs-table td, .rs-table th { padding: 2px 10px; white-space: nowrap; }
+.rs-group td { font-weight: bold; color: rgb(68, 68, 68); padding-top: 5px; }
+.rs-ticked td { background: rgb(223, 243, 241); }</style><rect x="0" y="0" width="1022" height="420" fill="#f6f7f9"/><rect x="16" y="44" width="120" height="366" class="band-edge"/><rect x="886" y="44" width="120" height="366" class="band-edge"/><rect x="136" y="44" width="60" height="366" class="band-gutter"/><rect x="366" y="44" width="60" height="366" class="band-gutter"/><rect x="596" y="44" width="60" height="366" class="band-gutter"/><rect x="826" y="44" width="60" height="366" class="band-gutter"/><rect x="196" y="44" width="170" height="366" class="band-col" data-col="0"/><rect x="426" y="44" width="170" height="366" class="band-col" data-col="1"/><rect x="656" y="44" width="170" height="366" class="band-col" data-col="2"/><text x="16" y="22" class="title">Control</text><text x="16" y="38" class="subtitle">Subsystem · package WifiPacketRouterFpgaSys</text><text x="20" y="58" class="subtitle">ports</text><text x="890" y="58" class="subtitle">ports</text><rect x="128" y="80" width="8" height="12" class="edge-port" data-edge="uart"><title>UART CSR
 uart : Axi4LiteManager</title></rect><text x="124" y="85" text-anchor="end" class="port-label">UART CSR</text><text x="124" y="96" text-anchor="end" class="port-type">Axi4LiteManager</text><rect x="128" y="102" width="8" height="12" class="edge-port" data-edge="ethernet"><title>ETH CSR
 ethernet : Axi4LiteManager</title></rect><text x="124" y="107" text-anchor="end" class="port-label">ETH CSR</text><text x="124" y="118" text-anchor="end" class="port-type">Axi4LiteManager</text><rect x="128" y="124" width="8" height="12" class="edge-port" data-edge="adc_if"><title>ADC_CSR
 adc_if : Axi4LiteManager</title></rect><text x="124" y="129" text-anchor="end" class="port-label">ADC_CSR</text><text x="124" y="140" text-anchor="end" class="port-type">Axi4LiteManager</text><rect x="128" y="146" width="8" height="12" class="edge-port" data-edge="temp_if"><title>TEMP_CSR

@@ -450,6 +450,9 @@ class _JsonModel:
         (X::Name, qualified)."""
         whole, single = set(), set()
         for imp in self.packages[package][0].get("imports", []):
+            if imp["name"].endswith("::**"):
+                whole.add(self.recursive_import(imp["name"], package))
+                continue
             target = imp["name"].removesuffix("::*")
             if target in self.packages:
                 whole.add(target)
@@ -463,6 +466,16 @@ class _JsonModel:
             else:
                 single.add(self.index.find(target).qualified)
         return whole, single
+
+    def recursive_import(self, name: str, package: str) -> str:
+        """`X::**` (0.20): X and the packages inside it (a file's nested
+        packages are indexed under its own package, so X is enough)."""
+        target = name.removesuffix("::**")
+        if target not in self.packages:
+            raise ModelError(
+                f"package {package}: import {name}: no such package on the search path"
+            )
+        return target
 
     def _check_symbols(self) -> None:
         """Fail on unresolved references, e.g. a subsystem missing an IP import,

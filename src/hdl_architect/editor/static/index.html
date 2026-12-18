@@ -16,6 +16,13 @@
       <button id="redo" title="Redo (Ctrl+Shift+Z)">↷</button>
       <span id="status">loading…</span>
       <button
+        id="requirementsModeBtn"
+        class="mode"
+        title="Requirements: allocate each requirement to scenarios and parts"
+      >
+        Requirements
+      </button>
+      <button
         id="scenariosModeBtn"
         class="mode"
         title="Scenarios: walk and read the sheet's scenarios"
@@ -67,6 +74,11 @@
     <div id="modeBanner"></div>
     <main>
       <aside id="side">
+        <section id="reqPane" hidden>
+          <h2>Requirements</h2>
+          <input id="reqFilter" placeholder="filter (ID or words)" />
+          <div id="reqList"></div>
+        </section>
         <section>
           <h2>Sheets</h2>
           <div id="sheets"></div>
@@ -82,6 +94,8 @@
         </section>
       </aside>
       <div id="work">
+        <!-- the Requirements mode's scenario window, over the drawing only -->
+        <div id="reqScenarios" hidden></div>
         <div id="canvasWrap">
           <div id="startBox" hidden></div>
           <svg id="canvas" xmlns="http://www.w3.org/2000/svg"></svg>

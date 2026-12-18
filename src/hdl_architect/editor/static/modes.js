@@ -9,6 +9,9 @@
 //   IP               ipbanner.js: Load IP and Create IP; the IP's window is
 //                    the part def window, on the IP alone (ipdrawing.js)
 //
+//   Requirements     requirementsbanner.js: the requirements in the left
+//                    pane, allocated by clicking parts and ticking scenarios
+//
 // A mode stays open from sheet to sheet.
 import * as actionsBanner from "./actionsbanner.js";
 import * as clocksBanner from "./clocksbanner.js";
@@ -18,11 +21,13 @@ import * as memoryMap from "./memorymap.js";
 import * as nets from "./nets.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as render from "./render.js";
+import * as requirementsBanner from "./requirementsbanner.js";
 import * as sequenceView from "./sequenceview.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 
 const MODE_BUTTONS = {
+  requirements: "requirementsModeBtn",
   scenarios: "scenariosModeBtn",
   clocks: "clocksModeBtn",
   memory: "memoryMapBtn",
@@ -38,6 +43,7 @@ export function refreshModeBanner() {
   if (state.editor.mode === "clocks") clocksBanner.refreshBanner();
   if (state.editor.mode === "memory") memoryBanner.refreshBanner();
   if (state.editor.mode === "ip") ipBanner.refreshBanner();
+  requirementsBanner.refreshBanner();
 }
 
 /** The top bar's button: open the mode, or close it if it is open. */
