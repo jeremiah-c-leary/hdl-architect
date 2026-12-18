@@ -1,17 +1,21 @@
 // HA 2: the Requirements mode's bar (the user, 2026-12-17,
 // section_6-structure.md Round 9), under the resource banner:
 //
-//   FC-14 selected   12 requirements · 11 allocated · 1 not yet ◌
-//                                        [Next not allocated] [✕]
+//   FC-14 selected   12 requirements · 10 allocated · 3 traced
+//                          [Next not allocated] [Trace table] [✕]
+//
+// Traced: the requirement reaches a part usage (an allocation to a scenario
+// with no steps does not; the user, 2026-12-18: the gap shows here too).
 //
 // The mode also shows the requirements in the left pane
 // (requirementspane.js), the scenario window (requirementscenarios.js) and
-// the marks on the sheet (requirementmarks.js). The two section 6 tables
-// ([Trace table]) come with slice 4.
+// the marks on the sheet (requirementmarks.js), and the SDD's section 6
+// tables (requirementstrace.js).
 import * as dom from "./dom.js";
 import * as render from "./render.js";
 import * as requirementScenarios from "./requirementscenarios.js";
 import * as requirementsPane from "./requirementspane.js";
+import * as requirementsTrace from "./requirementstrace.js";
 import * as requirements from "./requirements.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
@@ -23,11 +27,12 @@ export function refreshBanner() {
   const open = state.editor.mode === "requirements";
   requirementsPane.renderPane(open);
   requirementScenarios.renderWindow(open);
+  requirementsTrace.renderTrace(open);
   if (!open) return;
   const banner = svg.$("modeBanner");
   banner.innerHTML = "";
   banner.append(selectedText(), totalsText(), dom.element("span", "rv-spacer"));
-  banner.append(nextButton(), closeButton());
+  banner.append(nextButton(), traceButton(), closeButton());
 }
 
 function selectedText() {
@@ -45,24 +50,31 @@ function selectedText() {
   );
 }
 
-/** "12 requirements · 11 allocated · 1 not yet ◌". */
+/** "12 requirements · 10 allocated · 3 traced", the gaps in orange. */
 function totalsText() {
   const total = requirements.allRequirements().length;
-  const allocated = requirements.allocatedCount();
-  const text = dom.element(
-    "span",
-    "rb-totals",
-    `${total} requirements · ${allocated} allocated`,
-  );
-  if (total > allocated) {
-    const left = dom.element(
-      "span",
-      "rq-none",
-      ` · ${total - allocated} not yet ◌`,
-    );
-    text.append(left);
-  }
+  const text = dom.element("span", "rb-totals", `${total} requirements`);
+  text.append(countText(requirements.allocatedCount(), total, "allocated"));
+  text.append(countText(requirements.tracedCount(), total, "traced"));
   return text;
+}
+
+function countText(count, total, word) {
+  const part = dom.element("span", "", ` · ${count} ${word}`);
+  if (count < total) part.className = "rq-none";
+  return part;
+}
+
+function traceButton() {
+  const button = dom.element("button", "rb-trace", "Trace table");
+  button.title =
+    "The SDD's section 6: each part usage's requirements, and each requirement's part usages";
+  button.classList.toggle("cur", chosen.traceWindow);
+  button.onclick = () =>
+    chosen.traceWindow
+      ? requirementsTrace.closeTrace()
+      : requirementsTrace.openTrace();
+  return button;
 }
 
 /** Select the next requirement with no allocation, after the selected one. */
