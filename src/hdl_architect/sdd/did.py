@@ -299,6 +299,24 @@ SECTION_6 = (
     ),
 )
 
+SECTION_7 = (
+    Paragraph(
+        "7",
+        "Notes",
+        "This section shall contain any general information that aids in "
+        "understanding this document (e.g., background information, glossary, "
+        "rationale). This section shall include an alphabetical listing of all "
+        "acronyms, abbreviations, and their meanings as used in this document "
+        "and a list of any terms and definitions needed to understand this "
+        "document.",
+        written_by_hand=True,
+        note='HA numbers the "##" headings 7.1, 7.2, ... and sorts the '
+        'acronym table (the one whose first column is "Acronym"), so add '
+        "rows in any order. Written by hand for now (section_7-structure.md, "
+        "Decided 1).",
+    ),
+)
+
 SECTIONS = {
     "1": SECTION_1,
     "2": SECTION_2,
@@ -306,9 +324,10 @@ SECTIONS = {
     "4": SECTION_4,
     "5": SECTION_5,
     "6": SECTION_6,
+    "7": SECTION_7,
 }
 # Sections whose "##" headings HA numbers itself.
-NUMBERED_BY_HA = {"3"}
+NUMBERED_BY_HA = {"3", "7"}
 
 SECTION_TITLES = {
     "1": "Scope",
