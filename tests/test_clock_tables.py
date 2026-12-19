@@ -14,6 +14,7 @@ from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
 from hdl_architect.drawing.clock_tree import clock_tree_svg
 from hdl_architect.sdd.clock_tables import active_level, clock_tables, duty_cycle
+from rule_findings import findings
 
 TOP = "HubFpga"
 
@@ -123,11 +124,11 @@ def test_an_input_nothing_drives_has_no_clock(design):
     assert nets.driver(inside) is None
 
 
-def test_a_reset_with_no_reset_style_is_a_warning(design):
+def test_a_reset_with_no_reset_style_is_the_rule_reset_002_s(design):
     _, problems = tables(design)
-    assert problems == [
-        "4.1: reset rst_n: its reset style is not set"
-        " (HubFpga's part def window, [Port usages] tab)"
+    assert problems == []
+    assert findings([design / "sysml"], TOP, "reset_002") == [
+        "rst_n: no reset style yet (HubFpga's part def window)"
     ]
 
 

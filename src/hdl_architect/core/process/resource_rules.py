@@ -1,0 +1,105 @@
+"""Estimate and Select FPGA Device: every leaf estimated, a target device
+chosen, and the design fitting it within its margins."""
+
+from __future__ import annotations
+
+from hdl_architect.core.model import ModelError
+from hdl_architect.core.process.design import Design
+from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.resources import (
+    ESTIMATED,
+    NOT_ESTIMATED,
+    NoTargetDevice,
+    ResourceReport,
+    leaves,
+    part_def,
+    target_of,
+    walk_report,
+)
+
+NO_DEVICE = "no target device yet (device_001)"
+
+
+def report_of(design: Design) -> ResourceReport | None:
+    """The resource roll-up on the target device; None without one."""
+    top = part_def(design.model, design.top)
+    try:
+        target = target_of(design.model, top)
+    except NoTargetDevice:
+        return None
+    return walk_report(design.model, top, target)
+
+
+@rule(
+    id="estimate_001",
+    title="Every leaf has an estimate",
+    step="estimate",
+    checks="each leaf part usage for an estimate in the target device's "
+    "family (its resources: LUTs, flip-flops, ...).",
+    why="the FPGA's resources are the sum of its leaves': a leaf without an "
+    "estimate counts as nothing, and the device may not fit.",
+    fix="the part def window's [Estimate] tab (estimates are made outside "
+    "HA; HA stores the counts and adds them up).",
+)
+def leaves_are_estimated(design: Design) -> Checked:
+    try:
+        report = report_of(design)
+    except ModelError as error:
+        return Checked(0, blocked=str(error))
+    if report is None:
+        return Checked(0, blocked=NO_DEVICE)
+    blocks = [
+        block
+        for block in leaves(report.top)
+        if block.status in (ESTIMATED, NOT_ESTIMATED)
+    ]
+    found = [Finding(path, "no estimate yet") for path in report.not_estimated()]
+    return counted(found, len(blocks))
+
+
+@rule(
+    id="device_001",
+    title="The FPGA has a target device",
+    step="select-fpga-device",
+    checks="the FPGA part def for a target device from HA's device library.",
+    why="the resources, the margins and the vendor's documents all come "
+    "from the device.",
+    fix="[Devices…] in HA 2's banner: choose one from a family.",
+)
+def fpga_has_a_device(design: Design) -> Checked:
+    if design.facts.device:
+        return Checked(1)
+    return counted([Finding(design.top, "no target device yet")], 1)
+
+
+@rule(
+    id="device_002",
+    title="The design fits its device within the margins",
+    step="select-fpga-device",
+    checks="each resource the design uses against the device's capacity "
+    "less its margin.",
+    why="the margins keep room for changes and for timing closure.",
+    fix="[Devices…]: choose a larger device, or reduce the design.",
+)
+def design_fits_the_device(design: Design) -> Checked:
+    try:
+        report = report_of(design)
+    except ModelError as error:
+        return Checked(0, blocked=str(error))
+    if report is None:
+        return Checked(0, blocked=NO_DEVICE)
+    target = report.target
+    found = [
+        Finding(f"{design.top} {name}", usage_text(report, name))
+        for name in report.over_capacity() + report.over_budget()
+    ]
+    return counted(found, len(target.resource_names))
+
+
+def usage_text(report: ResourceReport, name: str) -> str:
+    target = report.target
+    used = report.top.used[name]
+    return (
+        f"uses {used} of {target.capacity[name]} "
+        f"(with its margin: {target.budget(name)})"
+    )

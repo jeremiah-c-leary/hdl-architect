@@ -109,6 +109,7 @@ class AddressReport:
     unreached: list[str] = field(default_factory=list)  # blocks no map reaches
     unreached_places: list[tuple] = field(default_factory=list)  # (sheet, part)
     overlaps: list[tuple] = field(default_factory=list)  # (path, path)
+    outside: list[str] = field(default_factory=list)  # windows past their crossbar's
 
 
 @dataclass
@@ -427,6 +428,7 @@ def check_inside(crossbar: Block, child: Block, report: AddressReport) -> None:
             f"{crossbar.path}'s own ({span_text(crossbar)})"
         )
         report.flagged.append(child.path)
+        report.outside.append(child.path)
 
 
 def check_aligned(crossbar: Block, child: Block, report: AddressReport) -> None:

@@ -114,8 +114,7 @@ class CdcSections:
 
     def crossings_part(self) -> list[str]:
         parts = ["### Crossings", CROSSINGS_LEAD]
-        crossings = self.cdc.crossings()
-        self.warn_unmarked()
+        crossings = self.cdc.crossings()  # unmarked parts: the rule cdc_005
         if not crossings:
             return parts + ["No clock domain crossings in the model."]
         rows = [(self.sources(each), self.destinations(each)) for each in crossings]
@@ -240,15 +239,6 @@ class CdcSections:
             f"4.1: crossing {title}: no justification yet ({CDC_WINDOW})"
         )
         return NO_JUSTIFICATION
-
-    def warn_unmarked(self) -> None:
-        for part in self.cdc.unmarked_parts():
-            clocks = ", ".join(part["clocks"])
-            self.problems.append(
-                f"4.1: {part['part']} takes clocks of different clock groups "
-                f"({clocks}) but {part['def_name']} is not a ClockDomainCrossing "
-                f"part (its part def window)"
-            )
 
 
 # ------------------------------------------------------------------ helpers

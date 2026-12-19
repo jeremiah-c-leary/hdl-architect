@@ -16,6 +16,7 @@ from hdl_architect.core.interface_standard_ops import suggested_name
 from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown, setting
 from hdl_architect.sdd.word import grouped_lines, TABLE
+from rule_findings import findings
 
 TOP = "SensorHubFpga"
 FILE = "sensor_hub_fpga.json"
@@ -255,11 +256,8 @@ def test_a_port_def_without_items_has_no_direction_and_one_warning(design):
     path.write_text(json.dumps(model, indent=2))
     text, problems = section(design)
     assert "Type: Pwm\\\nDirection: ?" in interface(text, "PWM_1")
-    no_items = [problem for problem in problems if "no items" in problem]
-    assert no_items == [
-        "4.3: port def Pwm has no items yet, so the direction of its "
-        "interfaces is not known (its items: what it carries)"
-    ]
+    assert not [problem for problem in problems if "no items" in problem]
+    assert findings([design], TOP, "port_002") == ["Pwm: carries no items yet"]
 
 
 def cell(text: str = "") -> str:
@@ -311,22 +309,17 @@ def test_without_one_on_the_hardware_port_the_fpga_port_s_is_read(design):
     assert (
         table_rows(text)[-1] == "| (not on the system sheet) | SPARE | GPIO 3.3 V | ? |"
     )
-    assert (
-        "4.3: SensorHubFpga.SPARE has no interface Fixed yet (pick one in the "
-        "port's Properties…, or ha op set_interface_standard "
-        "def=SensorHubFpga port=SPARE standard=NAME fixed=true)"
-    ) in problems
+    assert "SensorHubFpga.SPARE: no Fixed yet" in findings(
+        [design], TOP, "standard_001"
+    )
 
 
-def test_one_warning_per_hardware_port_without_a_standard(design):
+def test_one_finding_per_hardware_port_without_a_standard(design):
     with_system(design)
     _, problems = section(design)
-    esc = [problem for problem in problems if "Esc.ESC_10" in problem]
-    assert esc == [
-        "4.3: Esc.ESC_10 has no interface standard and no Fixed yet (pick one "
-        "in the port's Properties…, or ha op set_interface_standard def=Esc "
-        "port=ESC_10 standard=NAME fixed=true)"
-    ]
+    assert not [problem for problem in problems if "Esc.ESC_10" in problem]
+    esc = [text for text in findings([design], TOP, "standard_001") if "ESC_10" in text]
+    assert esc == ["Esc.ESC_10: no standard and no Fixed yet"]
 
 
 def test_two_different_standards_at_the_two_ends_are_warned_about(design):
@@ -351,10 +344,8 @@ def test_2_2_lists_each_standard_s_document_once(design):
         "| AN-SPI-1 | SPI Block Guide | 4 | 2003-01-01 | NXP |",
         "| AN-SPI-1 | SPI Block Guide | 4 | TBD | NXP |",
     ]  # DShot600 names no document: no row
-    assert problems == [
-        "2.2: standard AN_SPI_1_2 has no date ([Edit AN_SPI_1_2…] in a "
-        "port's Properties…)"
-    ]
+    assert problems == []
+    assert findings([design], TOP, "standard_002") == ["AN_SPI_1_2: no date yet"]
 
 
 def test_2_2_has_no_table_when_no_standard_names_a_document(design):

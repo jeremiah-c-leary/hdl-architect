@@ -71,7 +71,7 @@ def design(tmp_path):
 
 def section(sysml: Path) -> str:
     text, problems = generated(sysml)
-    assert problems == [NO_PORT_DEF, no_folder("sync"), no_folder("Uart")]
+    assert problems == [no_folder("sync"), no_folder("Uart")]
     return text
 
 
@@ -91,12 +91,6 @@ def generated(sysml: Path) -> tuple[str, list[str]]:
     out = sysml.parent / "out"
     out.mkdir(exist_ok=True)
     return detailed_design_markdown(_JsonModel([sysml]), TOP, out)
-
-
-NO_PORT_DEF = (
-    "5: Uart.spare has no port def yet, so its direction is not known "
-    "(pick one in its part def window's [Port usages] tab)"
-)
 
 
 def headings(text: str) -> list[str]:

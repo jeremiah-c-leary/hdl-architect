@@ -36,10 +36,6 @@ TABLE_HEADING = (
 NO_PORTS = "{unit} has no ports yet."
 CLOCK_ITSELF = "--"
 UNKNOWN = "?"
-NO_PORT_DEF = (
-    "5: {unit}.{port} has no port def yet, so its direction is not known "
-    "(pick one in its part def window's [Port usages] tab)"
-)
 
 
 class UnitInterfaces:
@@ -72,10 +68,10 @@ class UnitInterfaces:
         return "| " + " | ".join(cells) + " |"
 
     def direction_text(self, unit: str, port: dict) -> str:
-        """As 4.3 reads it; "?" and a warning for a port with no port def."""
+        """As 4.3 reads it; "?" for a port with no port def (the rule
+        port_001 warns)."""
         if port.get("type"):
             return self.facts.direction_of(port)
-        self.problems.append(NO_PORT_DEF.format(unit=unit, port=port["name"]))
         return UNKNOWN
 
     def clock_text(self, port: dict) -> str:

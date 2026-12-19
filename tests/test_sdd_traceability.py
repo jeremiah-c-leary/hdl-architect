@@ -15,6 +15,8 @@ from hdl_architect.core.new_design import create_design
 from hdl_architect.sdd.traceability import traceability_markdown
 from hdl_architect.sdd.word import TABLE, trace_widths
 
+from rule_findings import findings
+
 TOP = "SensorHubFpga"
 FILE = "sensor_hub_fpga.json"
 REQUIREMENTS = "sensor_hub_fpga_requirements.json"
@@ -83,6 +85,11 @@ def generated(sysml: Path) -> tuple[str, list[str]]:
     return traceability_markdown(_JsonModel([sysml]), TOP)
 
 
+def unreached(sysml: Path) -> list[str]:
+    """The rule requirement_002's findings (it used to be 6's warning)."""
+    return findings([sysml], TOP, "requirement_002")
+
+
 def table_rows(text: str, heading: str) -> list[str]:
     lines = text.splitlines()
     start = lines.index(heading) + 2
@@ -107,7 +114,8 @@ def test_every_leaf_part_usage_is_listed_with_none_until_allocated(design):
         "| SPARE | *none* |",
     ]
     assert table_rows(text, BY_REQUIREMENT)[0] == "| HR-1 | *not allocated* |"
-    assert problems == [f"6: HR-{n} reaches no part usage" for n in (1, 2, 3, 4)]
+    assert problems == []
+    assert unreached(design) == [f"HR-{n}: reaches no part usage" for n in range(1, 5)]
 
 
 def test_the_three_ways_a_requirement_reaches_a_part(design):
@@ -130,7 +138,8 @@ def test_the_three_ways_a_requirement_reaches_a_part(design):
         "| HR-3 | COMM.UART |",
         "| HR-4 | *not allocated* |",
     ]
-    assert problems == ["6: HR-4 reaches no part usage"]
+    assert problems == []
+    assert unreached(design) == ["HR-4: reaches no part usage"]
 
 
 def test_a_scenario_with_no_steps_is_not_traced(design):
@@ -138,7 +147,7 @@ def test_a_scenario_with_no_steps_is_not_traced(design):
     text, problems = generated(design)
     rows = table_rows(text, BY_REQUIREMENT)
     assert rows[0] == "| HR-1 | *not traced*: lost has no steps |"
-    assert "6: HR-1 reaches no part usage" in problems
+    assert "HR-1: reaches no part usage" in unreached(design)
 
 
 def test_a_container_is_listed_only_when_allocated(design):

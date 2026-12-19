@@ -81,7 +81,10 @@ SysML element it makes.
   design's source of truth. Box positions go in a `.layout.json` file in
   `ha/`, one for each model file, never in the model.
 - From the design's folder, with the venv active, `ha check --path .`
-  checks the model, and `ha report addresses`, `ha report resources` and
+  checks the model files; `ha check --step` lists the process's steps
+  and what each still needs (`ha check --step define-resets` for one
+  step, `--json` for agents, `ha check --explain reset_002` for one rule;
+  every rule is in docs/rules.md); and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
 - `ha add-port --list` lists the interfaces (port defs) by family, as
   HA 2's **Add a port ▸** menu does; `ha add-part-def --list` lists the
