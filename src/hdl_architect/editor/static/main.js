@@ -24,6 +24,7 @@ import * as edits from "./edits.js";
 import * as menus from "./menus.js";
 import * as render from "./render.js";
 import * as sidePanel from "./sidepanel.js";
+import * as processPane from "./processpane.js";
 import * as problems from "./problems.js";
 import * as interaction from "./interaction.js";
 import * as clocktree from "./clocktree.js";
@@ -116,6 +117,7 @@ window.ha2 = Object.assign(
   portItems,
   interfaceItems,
   sequenceView,
+  processPane,
   actionWalk,
   scenarioFrames,
   scenarioSeq,
@@ -149,6 +151,7 @@ function wireButtons() {
   svg.$("back").onclick = interaction.goBack;
   svg.$("checkBtn").onclick = store.checkModel;
   sidePanel.makeFoldable(svg.$("sheetsHeading"), svg.$("sheets"));
+  sidePanel.makeFoldable(svg.$("processHeading"), svg.$("process"));
 }
 
 /** Load the model, open the first sheet and draw it. */
@@ -161,6 +164,7 @@ async function start() {
   statusbar.showDefaultHint();
   store.checkModel(); // the server checks the whole model; problems appear under the sheet
   estimates.startResources();
+  processPane.startProcess();
   actions.startActions();
 }
 

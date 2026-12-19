@@ -49,6 +49,13 @@ with no model files, so it never overwrites anything. From a terminal:
   under the sheets that have it as a part; ▾ folds a branch, and the
   Sheets heading folds the whole section. Port defs are in the Package
   window.
+- **See what to do next:** the Process section, under Sheets, draws the
+  process's steps (BPMN: start, steps, end; sub-processes inside frames).
+  Each step's badge is its number of findings, ✓ when there are none, or ?
+  when a rule cannot check yet; greyed steps have no rules yet. Click a
+  sub-process's name to fold it: it shows ⊞ and the sum of its findings.
+  The badges follow every change. `ha check --step` prints the same, and
+  `ha check --step <step>` lists the findings (`docs/rules.md`).
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.
 - **Wire two existing ports:** click one port (it turns orange), then click

@@ -17,6 +17,7 @@ this server is an editor for them, like SysON is for its model. It:
   - gives a part def's estimates in every device family (core.estimate_table,
     GET /api/estimates?def=...&top=...).
   - shows every memory map of the FPGA (core.addresses, GET /api/addresses).
+  - shows the process's steps and badges (core.process, GET /api/process).
   - says what a part def performs, step by step (core.actions, GET
     /api/actions?def=...).
   - starts a new design in an empty folder (core.new_design, GET and POST
@@ -50,6 +51,7 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 SCHEMA = json.loads(core_model.JSON_SCHEMA.read_text(encoding="utf-8"))
 LOCK = threading.Lock()
+REPORTS = ("/api/resources", "/api/devices", "/api/addresses", "/api/process")
 
 
 # ---------------------------------------------------------------- canonical form
@@ -358,6 +360,20 @@ class Store:
             return {"error": str(e)}
         return addresses.report_as_dict(report)
 
+    def process(self, top: str) -> dict:
+        """The process's steps and badges for `top` (core.process, the PROCESS
+        pane; the same as `ha check --step --json`), or {"error": ...}."""
+        from hdl_architect.core.process.design import Design
+        from hdl_architect.core.process.results import Results
+        from hdl_architect.core.process.steps import PROCESS
+        from hdl_architect.core.process.text import step_json
+
+        try:
+            model = core_model._JsonModel(self.paths)
+            return step_json(Results(Design(model, top)).of_step(PROCESS))
+        except core_model.ModelError as e:
+            return {"error": str(e)}
+
     def devices(self, top: str) -> dict:
         """`top` on every device of its family, or of every family with no
         target yet (core.resources), or {"error"}."""
@@ -488,12 +504,13 @@ class Handler(BaseHTTPRequestHandler):
             top = query.get("top", [""])[0]
             with LOCK:
                 return self._json(self.store.estimates(def_name, top))
-        if path in ("/api/resources", "/api/devices", "/api/addresses"):
+        if path in REPORTS:
             top = parse_qs(urlsplit(self.path).query).get("top", [""])[0]
             report = {
                 "/api/resources": self.store.resources,
                 "/api/devices": self.store.devices,
                 "/api/addresses": self.store.addresses,
+                "/api/process": self.store.process,
             }[path]
             with LOCK:
                 return self._json(report(top))

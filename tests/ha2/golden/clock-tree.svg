@@ -24,6 +24,27 @@ aside input { width: 100%; padding: 3px 6px; border: 1px solid #d8dde5; border-r
 aside h2.foldable { cursor: pointer; user-select: none; }
 .tree-row { display: flex; align-items: center; }
 .tree-row .item { flex: 1 1 0%; min-width: 0px; }
+svg.process { display: block; font-size: 11.5px; }
+.pr-event { fill: #ffffff; stroke: #34495e; stroke-width: 1.3; }
+.pr-end { stroke-width: 2.8; }
+.pr-flow { stroke: #34495e; marker-end: url("#prArrow"); }
+.pr-arrow { fill: #34495e; }
+.pr-task rect, .pr-folded &gt; rect:first-of-type { fill: #ffffff; stroke: #34495e; stroke-width: 1.1; }
+.pr-name { text-anchor: middle; fill: #1d2430; }
+.pr-sub-name, .pr-header { fill: #1d2430; font-weight: 600; }
+.pr-greyed rect { fill: #f6f7f9; stroke: #d8dde5; }
+.pr-greyed .pr-name { fill: #6b7686; }
+.pr-sub &gt; rect:first-of-type { stroke: #34495e; stroke-width: 1.3; }
+.pr-depth-0 &gt; rect:first-of-type { fill: #f1f3f6; }
+.pr-depth-1 &gt; rect:first-of-type { fill: #e9edf3; }
+.pr-plus { fill: #ffffff; stroke: #34495e; }
+.pr-plus-sign { fill: #1d2430; text-anchor: middle; font-size: 12px; font-weight: 700; }
+.pr-fold { cursor: pointer; user-select: none; }
+.pr-badge text { text-anchor: middle; font-size: 9.5px; font-weight: 700; fill: rgb(255, 255, 255); }
+.pr-count circle { fill: rgb(194, 124, 14); }
+.pr-done circle { fill: rgb(47, 143, 87); }
+.pr-unknown circle { fill: rgb(138, 148, 166); }
+.pr-error { color: #6b7686; font-size: 12px; }
 .twisty { flex: 0 0 auto; width: 12px; color: #6b7686; font-size: 10px; cursor: pointer; user-select: none; }
 #work { flex: 1 1 0%; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
 #canvasWrap { flex: 1 1 0%; min-height: 0px; overflow: auto; position: relative; }

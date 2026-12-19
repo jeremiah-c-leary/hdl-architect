@@ -160,6 +160,91 @@ aside h2.foldable {
   flex: 1;
   min-width: 0;
 }
+/* the PROCESS pane (processpane.js): BPMN steps with badges */
+svg.process {
+  display: block;
+  font-size: 11.5px;
+}
+.pr-event {
+  fill: var(--panel);
+  stroke: var(--wire);
+  stroke-width: 1.3;
+}
+.pr-end {
+  stroke-width: 2.8;
+}
+.pr-flow {
+  stroke: var(--wire);
+  marker-end: url(#prArrow);
+}
+.pr-arrow {
+  fill: var(--wire);
+}
+.pr-task rect,
+.pr-folded > rect:first-of-type {
+  fill: var(--panel);
+  stroke: var(--wire);
+  stroke-width: 1.1;
+}
+.pr-name {
+  text-anchor: middle;
+  fill: var(--ink);
+}
+.pr-sub-name,
+.pr-header {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.pr-greyed rect {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+.pr-greyed .pr-name {
+  fill: var(--muted);
+}
+.pr-sub > rect:first-of-type {
+  stroke: var(--wire);
+  stroke-width: 1.3;
+}
+.pr-depth-0 > rect:first-of-type {
+  fill: var(--gutter);
+}
+.pr-depth-1 > rect:first-of-type {
+  fill: var(--edge);
+}
+.pr-plus {
+  fill: var(--panel);
+  stroke: var(--wire);
+}
+.pr-plus-sign {
+  fill: var(--ink);
+  text-anchor: middle;
+  font-size: 12px;
+  font-weight: 700;
+}
+.pr-fold {
+  cursor: pointer;
+  user-select: none;
+}
+.pr-badge text {
+  text-anchor: middle;
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #fff;
+}
+.pr-count circle {
+  fill: #c27c0e;
+}
+.pr-done circle {
+  fill: #2f8f57;
+}
+.pr-unknown circle {
+  fill: #8a94a6;
+}
+.pr-error {
+  color: var(--muted);
+  font-size: 12px;
+}
 .twisty {
   flex: none;
   width: 12px;
