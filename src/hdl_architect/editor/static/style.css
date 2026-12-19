@@ -618,6 +618,24 @@ svg text {
 .dv-smallest .dv-device {
   font-weight: 600;
 }
+.dv-vendor td {
+  padding-top: 10px;
+  font-weight: 600;
+}
+.dv-family {
+  border-top: 1px solid var(--line);
+}
+.dv-open {
+  border: none;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 0;
+}
+.dv-range {
+  margin-left: 6px;
+  color: var(--muted);
+}
 .dv-tag {
   margin-left: 8px;
   padding: 0 5px;

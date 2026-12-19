@@ -68,7 +68,7 @@ test("the view: every device of the family, smallest first, as bars", async () =
   await waitFor(async () => (await rowCount()) === 25, "25 devices");
   assert.match(
     await E(page, "document.getElementById('dvTitle').textContent"),
-    /WifiPacketRouterFpga on ZynqUltraScalePlusResources/,
+    /Devices: WifiPacketRouterFpga on XCZU9EG, by family/,
   );
   const first = await deviceRow("XCZU1CG");
   assert.equal(first.bars, 7);

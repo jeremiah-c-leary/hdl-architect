@@ -1,6 +1,7 @@
 """`ha report devices`: the design against every device of its target's
 family, smallest first: each resource's share of the device, and whether the
-design fits within its margins. Uses the FPGA's own margins for every device."""
+design fits within its margins. Uses the FPGA's own margins for every device.
+With no target yet, one table per family in the library, by vendor."""
 
 from __future__ import annotations
 
@@ -12,8 +13,11 @@ from hdl_architect.core.resources import (
     IN_MARGIN,
     PAST_DEVICE,
     DeviceFit,
+    FamilyComparison,
     ResourceReport,
-    device_fits,
+    family_comparisons,
+    family_label,
+    shown_comparisons,
     smallest_fit,
 )
 from hdl_architect.reports.resources import model_settings
@@ -25,12 +29,27 @@ def main(argv=None) -> int:
     args = parse_arguments(argv)
     try:
         paths, top = model_settings(args)
-        report, fits = device_fits(paths, top)
+        comparisons = shown_comparisons(family_comparisons(paths, top))
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    print("\n".join(report_lines(report, fits)))
+    print("\n".join(comparison_lines(comparisons)))
     return 0
+
+
+def comparison_lines(comparisons: list[FamilyComparison]) -> list[str]:
+    """One table, or with no target yet one per family under its vendor."""
+    if len(comparisons) == 1:
+        only = comparisons[0]
+        return report_lines(only.report, only.fits)
+    lines = ["No target device yet: every family in the library, by vendor."]
+    vendor = None
+    for comparison in comparisons:
+        if comparison.vendor != vendor:
+            vendor = comparison.vendor
+            lines += ["", f"== {vendor} =="]
+        lines += [""] + report_lines(comparison.report, comparison.fits)
+    return lines
 
 
 def parse_arguments(argv) -> argparse.Namespace:
@@ -47,7 +66,8 @@ def parse_arguments(argv) -> argparse.Namespace:
 
 def report_lines(report: ResourceReport, fits: list[DeviceFit]) -> list[str]:
     names = report.target.resource_names
-    lines = [f"Device fit ({report.target.family}), smallest first", ""]
+    family = family_label(report.target.family)
+    lines = [f"Device fit ({family}), smallest first", ""]
     lines.append(row("device", names, "fit"))
     lines += [device_row(report, fit) for fit in fits]
     lines += legend_lines(report, fits)

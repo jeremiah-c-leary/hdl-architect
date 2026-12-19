@@ -359,14 +359,15 @@ class Store:
         return addresses.report_as_dict(report)
 
     def devices(self, top: str) -> dict:
-        """`top` on every device of its family (core.resources), or {"error"}."""
+        """`top` on every device of its family, or of every family with no
+        target yet (core.resources), or {"error"}."""
         from hdl_architect.core import resources
 
         try:
-            report, fits = resources.device_fits(self.paths, top)
+            comparisons = resources.family_comparisons(self.paths, top)
         except core_model.ModelError as e:
             return {"error": str(e)}
-        return resources.device_fits_as_dict(report, fits)
+        return resources.comparisons_as_dict(comparisons)
 
     def check(self) -> list[str]:
         try:
