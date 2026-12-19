@@ -1,11 +1,17 @@
-"""Define Resets and Clock Domain Crossing (the rules that live in HA 2's
-CDC window and problem line are added with slice 2b)."""
+"""Define Clocks, Define Resets and Clock Domain Crossing. HA 2 shows the
+same checks live as you edit (its problem line, the [Port usages] tab, the
+CDC window): tests/ha2/processagree.test.mjs checks both find the same."""
 
 from __future__ import annotations
 
+from hdl_architect.core.cdc import TO_REVIEW, group_of, is_excluded, port_id
+from hdl_architect.core.clock_nets import Place
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.synchronous_ops import is_asynchronous, synchronous_to
+
+CDC_WINDOW = "HA 2's [CDC] window"
 
 
 @rule(
@@ -60,3 +66,240 @@ def crossing_parts_are_marked(design: Design) -> Checked:
     ]
     leaves = {".".join(chain) for chain, _ in cdc.leaves}
     return counted(found, len(leaves))
+
+
+# ---------------------------------------------------------------- nets
+
+
+def unwired_ends(design: Design, categories: tuple[str, ...]) -> Checked:
+    """Each sheet's clock (or reset) ends that are on no net: joined to no
+    other end of their kind, and not a source (an input of the sheet, an
+    output of a part) left feeding nothing, which is only worth a look."""
+    nets = design.clock_nets
+    checked, found = 0, []
+    for sheet in design.sheets:
+        for end in nets.global_ends(sheet):
+            category, is_source = nets.info(sheet, end)
+            if category not in categories:
+                continue
+            checked += 1
+            alone = len(nets.net_of(Place((), sheet, end))) == 1
+            if alone and not is_source:
+                found.append(Finding(f"{sheet}: {end}", "on no net"))
+    return counted(found, checked)
+
+
+@rule(
+    id="clock_001",
+    title="Every clock and SYSREF port is on a net",
+    step="define-clocks",
+    checks="on each sheet, every clock and SYSREF input of a part (and "
+    "every clock output of the sheet) for a wire to the net it is on.",
+    why="a clock input on no net has no clock: nothing it does is timed.",
+    fix="wire it on its sheet (click the port, then its source).",
+)
+def clock_ports_are_on_a_net(design: Design) -> Checked:
+    return unwired_ends(design, ("clock", "sysref"))
+
+
+@rule(
+    id="reset_001",
+    title="Every reset port is on a net",
+    step="define-resets",
+    checks="on each sheet, every reset input of a part (and every reset "
+    "output of the sheet) for a wire to the net it is on.",
+    why="a reset input on no net never resets its part.",
+    fix="wire it on its sheet (click the port, then its source).",
+)
+def reset_ports_are_on_a_net(design: Design) -> Checked:
+    return unwired_ends(design, ("reset",))
+
+
+# ---------------------------------------------------------------- port clocks
+
+
+@rule(
+    id="clock_002",
+    title="Every port says the clock it is synchronous to",
+    step="define-clocks",
+    checks="every port but a clock, reset or SYSREF (and one not in the "
+    "HDL) for Synchronous to: one of its part def's clocks, or asynchronous.",
+    why="the clocks of the ports are what the CDC review finds crossings " "from.",
+    fix="the part def window's [Port usages] tab, Synchronous to.",
+)
+def ports_name_their_clock(design: Design) -> Checked:
+    checked, found = 0, []
+    for definition in design.part_defs:
+        clocks = clock_names(design, definition)
+        for port in definition.get("ports", []):
+            if design.cdc.category(port) or is_excluded(port):
+                continue
+            checked += 1
+            problem = clock_problem(port, clocks)
+            if problem:
+                found.append(Finding(f"{definition['name']}.{port_id(port)}", problem))
+    return counted(found, checked)
+
+
+def clock_names(design: Design, definition: dict) -> set[str]:
+    """The clocks its ports may name: its clock ports; for the FPGA, also
+    every clock made inside it, by path."""
+    own = {
+        port_id(port)
+        for port in definition.get("ports", [])
+        if design.cdc.category(port) == "clock"
+    }
+    if definition["name"] != design.top:
+        return own
+    starts = design.clock_nets.starts("clock")
+    return own | {start.place.path() for start in starts if not start.is_pin}
+
+
+def clock_problem(port: dict, clocks: set[str]) -> str:
+    if is_asynchronous(port):
+        return ""
+    clock = synchronous_to(port)
+    if not clock:
+        return "not synchronous to a clock yet"
+    if clock not in clocks:
+        return f"synchronous to {clock}, which is not a clock here"
+    return ""
+
+
+@rule(
+    id="clock_003",
+    title="Every SYSREF and synchronous reset port has its sampling clock",
+    step="define-clocks",
+    checks="every SYSREF port, and every reset port whose reset style is "
+    "synchronous, for the clock that samples it.",
+    why="a synchronous reset or a SYSREF means nothing without the clock "
+    "it is timed by; the CDC review and the reset tree read it.",
+    fix="click the port on its sheet: Sampled by…",
+)
+def sampled_ports_name_their_clock(design: Design) -> Checked:
+    cdc = design.cdc
+    ports = [
+        (definition["name"], port)
+        for definition in design.part_defs
+        for port in definition.get("ports", [])
+        if needs_pair(cdc, port)
+    ]
+    found = [
+        Finding(f"{owner}.{port_id(port)}", "no sampling clock yet")
+        for owner, port in ports
+        if not isinstance((port.get("redefines") or {}).get("clock_port"), str)
+    ]
+    return counted(found, len(ports))
+
+
+def needs_pair(cdc, port: dict) -> bool:
+    """A SYSREF always; a reset only when synchronous (HA 2's nets.js)."""
+    if not cdc.pairable(port):
+        return False
+    if cdc.category(port) == "sysref":
+        return True
+    values = port.get("redefines") or {}
+    if "synchronous" in values:
+        return values["synchronous"] is True
+    return cdc.parameter(port.get("type"), "synchronous")[1] is True
+
+
+# ---------------------------------------------------------------- the CDC window
+
+
+@rule(
+    id="cdc_001",
+    title="Every clock is in a clock group",
+    step="clock-domain-crossing",
+    checks="each clock of the FPGA (a pin, or a leaf's clock output) for "
+    "the clock group it is in.",
+    why="the groups say which clocks are synchronous to each other: a "
+    "crossing is between groups.",
+    fix=CDC_WINDOW + ", [Clock groups].",
+)
+def clocks_are_grouped(design: Design) -> Checked:
+    rows = design.cdc.clock_rows()
+    found = [
+        Finding(row.path, "not in a clock group")
+        for row in rows
+        if not group_of(design.cdc.groups, row.path)
+    ]
+    return counted(found, len(rows))
+
+
+@rule(
+    id="cdc_002",
+    title="Every clock group has a justification",
+    step="clock-domain-crossing",
+    checks="each clock group for its description: why its clocks are " "synchronous.",
+    why="a group is a claim the clocks never cross: the review needs the " "reason.",
+    fix=CDC_WINDOW + ", [Clock groups]: the group's justification.",
+)
+def groups_are_justified(design: Design) -> Checked:
+    groups = design.cdc.groups
+    found = [
+        Finding(group.name, "no justification yet")
+        for group in groups
+        if not group.doc.strip()
+    ]
+    return counted(found, len(groups))
+
+
+@rule(
+    id="cdc_003",
+    title="Every crossing is reviewed",
+    step="clock-domain-crossing",
+    checks="each clock domain crossing for a review that accepts it, with "
+    "a justification.",
+    why="each crossing is a place data can be lost or corrupted: someone "
+    "must say why it is safe.",
+    fix=CDC_WINDOW + ", [Crossings]: review it.",
+)
+def crossings_are_reviewed(design: Design) -> Checked:
+    crossings = design.crossings
+    found = [
+        Finding(crossing.key, problem)
+        for crossing in crossings
+        if (problem := review_problem(crossing))
+    ]
+    return counted(found, len(crossings))
+
+
+def review_problem(crossing) -> str:
+    if crossing.status == TO_REVIEW:
+        return "not reviewed yet"
+    if crossing.status == "needsFix":
+        return "its review says it needs a fix"
+    if not crossing.review_doc.strip():
+        return "accepted without a justification"
+    return ""
+
+
+@rule(
+    id="cdc_004",
+    title="Every asynchronous port says how it copes",
+    step="clock-domain-crossing",
+    checks="each asynchronous port a crossing captures on (but a "
+    "ClockDomainCrossing part's) for how its part copes: its mitigation.",
+    why="an asynchronous input needs a synchronizer or a handshake; the "
+    "review needs to know which.",
+    fix="the part def window's [Port usages] tab: how it copes.",
+)
+def asynchronous_ports_cope(design: Design) -> Checked:
+    cdc = design.cdc
+    claims: dict[str, str] = {}
+    for crossing in design.crossings:
+        if cdc.is_crossing_part(crossing.capture.def_name):
+            continue  # a ClockDomainCrossing part copes: that is what it is
+        for claim in crossing.mitigations:
+            if claim.short == "asynchronous port":
+                port = claim.text.split(" is asynchronous", 1)[0]
+                claims.setdefault(port, "does not say how it copes")
+    found = [Finding(port, text) for port, text in claims.items()]
+    captured = {
+        f"{crossing.capture.def_name}.{port_id(crossing.capture.port)}"
+        for crossing in design.crossings
+        if is_asynchronous(crossing.capture.port)
+        and not cdc.is_crossing_part(crossing.capture.def_name)
+    }
+    return counted(found, len(captured | claims.keys()))

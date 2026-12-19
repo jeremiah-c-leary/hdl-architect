@@ -113,6 +113,52 @@ def test_a_subsystem_without_parts_is_to_be_broken_down(design):
     )
 
 
+def run_ha(folder: Path, *words: str) -> None:
+    assert ha([*words, "--path", str(folder / "sysml")]) == 0
+
+
+def found(folder: Path, rule_id: str) -> list[str]:
+    return findings([folder / "sysml"], TOP, rule_id)
+
+
+def test_unwired_clock_and_reset_inputs_are_on_no_net(design):
+    add_subsystem(design)
+    assert found(design, "clock_001") == ["HubFpga: SENSE.clk: on no net"]
+    assert found(design, "reset_001") == ["HubFpga: SENSE.rst: on no net"]
+
+
+def test_a_sheet_port_wired_to_nothing_inside_is_found(design):
+    add_subsystem(design)
+    run_ha(design, "add-port", "Sense.data_in", "--type", "BitIn")
+    assert found(design, "port_003") == ["Sense.data_in: not wired inside"]
+
+
+def test_a_port_with_two_clocks_to_choose_from_needs_one(design):
+    add_subsystem(design)
+    run_ha(design, "add-port", "Sense.clk_2", "--type", "ClockIn")
+    run_ha(design, "add-port", "Sense.data_in", "--type", "BitIn")
+    assert found(design, "clock_002") == [
+        "Sense.data_in: not synchronous to a clock yet"
+    ]
+
+
+def test_clocks_go_in_groups_and_groups_say_why(design):
+    run_ha(design, "add-port", f"{TOP}.sys_clk", "--type", "ClockIn")
+    assert found(design, "cdc_001") == ["sys_clk: not in a clock group"]
+    run_ha(design, "op", "add_clock_group", f"def={TOP}", "name=board")
+    assert found(design, "cdc_002") == ["board: no justification yet"]
+
+
+def test_an_item_of_a_part_s_own_action_travels_by_a_port(design):
+    run_ha(design, "add-part-def", "Leaf", "--kind", "Rtl", "--top", TOP)
+    run_ha(design, "add-part-usage", f"{TOP}.LEAF", "--def", "Leaf")
+    run_ha(design, "op", "add_action_def", "def=Leaf", "name=Measure")
+    item = ["action=Measure", "name=sample", "direction=in", "type=Level"]
+    run_ha(design, "op", "add_action_item", *item)
+    run_ha(design, "op", "add_perform", "def=Leaf", "action=Measure")
+    assert found(design, "item_001") == ["Leaf.measure.sample: travels by no port"]
+
+
 def test_a_sub_process_s_badge_sums_its_steps(design):
     add_subsystem(design)
     outcome = results(design)

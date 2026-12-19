@@ -3,12 +3,14 @@ broken down, every port typed by a port def that says what it carries."""
 
 from __future__ import annotations
 
+from hdl_architect.core.cdc import port_id
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
 from hdl_architect.core.resources import (
     ROLL_UP_KINDS,
     concrete_parts,
+    part_def,
     part_generals,
 )
 
@@ -76,7 +78,7 @@ def ports_have_port_defs(design: Design) -> Checked:
         for port in definition.get("ports", [])
     ]
     found = [
-        Finding(f"{owner}.{port['name']}", "no port def yet")
+        Finding(f"{owner}.{port_id(port)}", "no port def yet")
         for owner, port in ports
         if not port.get("type")
     ]
@@ -111,3 +113,32 @@ def port_defs_carry_items(design: Design) -> Checked:
         if not design.interfaces.items_of(role)
     ]
     return counted(found, len(known))
+
+
+@rule(
+    id="port_003",
+    title="Every sheet port is wired inside",
+    step=STEP,
+    checks="each sheet's own ports (clocks, resets and SYSREF aside: they "
+    "are nets) for a wire to a part inside.",
+    why="a sheet port wired to nothing inside goes nowhere: the container's "
+    "VHDL would leave it open.",
+    fix="open the sheet in HA 2 and wire the edge port to a part.",
+)
+def sheet_ports_are_wired(design: Design) -> Checked:
+    checked, found = 0, []
+    for sheet in design.sheets:
+        definition = part_def(design.model, sheet)
+        used = wired_ends(definition)
+        for port in definition.get("ports", []):
+            if design.cdc.category(port):
+                continue
+            checked += 1
+            if port_id(port) not in used:
+                found.append(Finding(f"{sheet}.{port_id(port)}", "not wired inside"))
+    return counted(found, checked)
+
+
+def wired_ends(definition: dict) -> set[str]:
+    wires = definition.get("connections", []) + definition.get("bindings", [])
+    return {end for wire in wires for end in wire.get("ends", [])}
