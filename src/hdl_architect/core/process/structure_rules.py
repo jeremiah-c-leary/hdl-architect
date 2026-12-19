@@ -3,7 +3,8 @@ broken down, every port typed by a port def that says what it carries."""
 
 from __future__ import annotations
 
-from hdl_architect.core.cdc import port_id
+from hdl_architect.core.cdc import is_excluded, port_id
+from hdl_architect.core.model import is_generic, snake_name
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
@@ -13,6 +14,7 @@ from hdl_architect.core.resources import (
     part_def,
     part_generals,
 )
+from hdl_architect.core.vhdl_names import name_problem, prefix_problem
 
 STEP = "decompose-fpga"
 
@@ -142,3 +144,49 @@ def sheet_ports_are_wired(design: Design) -> Checked:
 def wired_ends(definition: dict) -> set[str]:
     wires = definition.get("connections", []) + definition.get("bindings", [])
     return {end for wire in wires for end in wire.get("ends", [])}
+
+
+@rule(
+    id="name_001",
+    title="Every name is a legal VHDL identifier",
+    step=STEP,
+    checks="the names the generated VHDL uses as they are: each part def's "
+    "(as its entity, snake_case), each part usage's, each port's (its "
+    "short name when it has one; not a port left out of the HDL) and each "
+    "generic's (an attribute of a scalar type). The schema already keeps "
+    "most names to letters, digits and single underscores; this adds the "
+    "VHDL reserved words, and port names with no short name.",
+    why="`ha scaffold` and `ha gen vhdl` write these names into the VHDL: "
+    "one that is not a legal identifier, or is a reserved word, does not "
+    "compile.",
+    fix="rename it in HA 2, or give it a short name (the port's " "Properties…).",
+)
+def names_are_legal_vhdl(design: Design) -> Checked:
+    names = [each for definition in design.part_defs for each in vhdl_names(definition)]
+    found = [Finding(element, problem) for element, problem in names if problem]
+    return counted(found, len(names))
+
+
+def vhdl_names(definition: dict) -> list[tuple[str, str]]:
+    """(element, problem) for each name of the part def the VHDL uses."""
+    owner = definition["name"]
+    found = [(owner, name_problem(snake_name(owner)))]
+    found += [
+        (f"{owner}.{usage_id(part)}", prefix_problem(usage_id(part)))
+        for part in definition.get("parts", [])
+    ]
+    found += [
+        (f"{owner}.{port_id(port)}", name_problem(port_id(port)))
+        for port in definition.get("ports", [])
+        if not is_excluded(port)
+    ]
+    found += [
+        (f"{owner}.{attribute['name']}", name_problem(attribute["name"]))
+        for attribute in definition.get("attributes", [])
+        if "type" in attribute and is_generic(attribute)
+    ]
+    return found
+
+
+def usage_id(part: dict) -> str:
+    return part.get("shortName") or part["name"]

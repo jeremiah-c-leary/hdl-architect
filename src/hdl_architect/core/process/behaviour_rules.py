@@ -129,6 +129,22 @@ def flow_end(flow: dict, ref: str, direction: str | None) -> str | None:
 
 
 @rule(
+    id="requirement_001",
+    title="The design has requirements",
+    step="import-requirements",
+    checks="that the model holds at least one requirement.",
+    why="the requirements are what the design is traced to (6) and what "
+    "its scenarios satisfy.",
+    fix="`ha import-requirements FILE.reqif` (from the requirements tool's "
+    "ReqIF export).",
+)
+def design_has_requirements(design: Design) -> Checked:
+    if design.model.requirements:
+        return Checked(1)
+    return counted([Finding(design.top, "no requirements yet")], 1)
+
+
+@rule(
     id="requirement_002",
     title="Every requirement reaches a part usage",
     step="trace-requirements",

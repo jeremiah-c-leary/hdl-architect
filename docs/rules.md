@@ -25,6 +25,18 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the system sheet is where the FPGA meets the hardware it talks to; the interfaces (4.3) and the SDD's context diagram come from it.
 - Fix: `ha new` makes one; or add a SystemPart part def holding the FPGA and draw it in HA 2.
 
+### system_002: Every FPGA port is connected on the system sheet
+
+- Checks: each port of the FPGA part def for a wire on the system sheet (to a HW part, usually).
+- Why: an FPGA port no hardware is connected to has no interface in the SDD (4.3), and no pin.
+- Fix: open the system sheet in HA 2 and wire the FPGA's port to the hardware it talks to.
+
+### system_003: Every HW part connects to the FPGA
+
+- Checks: each HW part usage on the system sheet for a wire to the FPGA.
+- Why: the system sheet shows the hardware the FPGA talks to: a part not wired to it says nothing about the FPGA's interfaces.
+- Fix: wire one of its ports to the FPGA on the system sheet, or delete it from the sheet.
+
 ### vendor_001: Every vendor part has its documents
 
 - Checks: the FPGA's device, each vendor IP and each hardware part for vendor documents with a number, title, revision and date.
@@ -38,6 +50,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Checks: the FPGA's part def and every part def used inside it for a description (its doc).
 - Why: the SDD describes each part def (4.1, 5.x); a reader of the model learns what each part is for.
 - Fix: the part def window's [Part def] tab, Description.
+
+### name_001: Every name is a legal VHDL identifier
+
+- Checks: the names the generated VHDL uses as they are: each part def's (as its entity, snake_case), each part usage's, each port's (its short name when it has one; not a port left out of the HDL) and each generic's (an attribute of a scalar type). The schema already keeps most names to letters, digits and single underscores; this adds the VHDL reserved words, and port names with no short name.
+- Why: `ha scaffold` and `ha gen vhdl` write these names into the VHDL: one that is not a legal identifier, or is a reserved word, does not compile.
+- Fix: rename it in HA 2, or give it a short name (the port's Properties…).
 
 ### part_001: Every subsystem is broken down into parts
 
@@ -84,6 +102,14 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Checks: each resource the design uses against the device's capacity less its margin.
 - Why: the margins keep room for changes and for timing closure.
 - Fix: [Devices…]: choose a larger device, or reduce the design.
+
+## Develop › Import Requirements
+
+### requirement_001: The design has requirements
+
+- Checks: that the model holds at least one requirement.
+- Why: the requirements are what the design is traced to (6) and what its scenarios satisfy.
+- Fix: `ha import-requirements FILE.reqif` (from the requirements tool's ReqIF export).
 
 ## Develop › Detail Architecture › Define Clocks
 

@@ -745,7 +745,7 @@ def _jvalue(v):
     return v["expr"] if isinstance(v, dict) else v
 
 
-def _is_generic(attribute: dict) -> bool:
+def is_generic(attribute: dict) -> bool:
     """A part def's attribute that becomes a VHDL generic: one of a scalar type."""
     is_scalar = attribute["type"].split("::")[-1] in SCALAR_TYPES
     return is_scalar and attribute["name"] not in RESOURCE_ATTRS
@@ -753,7 +753,7 @@ def _is_generic(attribute: dict) -> bool:
 
 def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instance:
     defn, source_file = entry.definition, entry.file
-    gen_attrs = [a for a in defn.get("attributes", []) if _is_generic(a)]
+    gen_attrs = [a for a in defn.get("attributes", []) if is_generic(a)]
     spec = defn.get("specializes", [])
     inst = Instance(
         name=name,
