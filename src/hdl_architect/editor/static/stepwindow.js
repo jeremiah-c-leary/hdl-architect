@@ -1,0 +1,264 @@
+// HA 2: a process step's window (the process outline, slice 5,
+// 2026-12-19). Clicking a step in the PROCESS pane opens it: what the step
+// is for; its coverage (how many of its checks pass); To do, each failing
+// rule with "n of m", why and how to fix, and its findings with [Go]; and
+// Done, the rules that pass. The results are the core's (GET /api/process,
+// via processpane.js); [Go] is stepgo.js's.
+import * as dom from "./dom.js";
+import * as stepGo from "./stepgo.js";
+import * as svg from "./svg.js";
+
+const SHOWN_FINDINGS = 5; // a rule's findings shown before "▸ n more"
+/** The pane redraws on it, to unmark the step. */
+export const STEP_CLOSED_EVENT = "ha2:step-closed";
+
+/** The step shown: its result (core.process step_json) and its path. */
+let shown = null;
+/** Rules whose findings are all shown ("▸ n more" clicked), by id. */
+const unfolded = new Set();
+
+// ------------------------------------------------------------------ open and close
+
+/** Open the window on a step: `step` is its result, `path` the steps above it. */
+export function openStep(step, path) {
+  shown = { step, path };
+  unfolded.clear();
+  svg.$("stepView").hidden = false;
+  drawWindow();
+  focusFirst();
+}
+
+/** New results (after a change): show the same step's. */
+export function refreshStep(findStep) {
+  if (!shown || svg.$("stepView").hidden) return;
+  const step = findStep(shown.step.step);
+  if (!step) return closeStep();
+  shown = { ...shown, step };
+  drawWindow();
+}
+
+export function closeStep() {
+  svg.$("stepView").hidden = true;
+  shown = null;
+  window.dispatchEvent(new Event(STEP_CLOSED_EVENT));
+}
+
+export function shownStep() {
+  return shown ? shown.step.step : null;
+}
+
+svg.$("stepClose").onclick = closeStep;
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !shown) return;
+  if (document.querySelector("dialog[open]")) return;
+  closeStep();
+});
+
+function focusFirst() {
+  const first = svg.$("stepBody").querySelector("button");
+  (first || svg.$("stepClose")).focus();
+}
+
+// ------------------------------------------------------------------ the window
+
+function drawWindow() {
+  svg.$("stepTitle").textContent = shown.step.name;
+  const body = svg.$("stepBody");
+  body.replaceChildren(purposeLine());
+  if (shown.step.greyed) body.append(greyedNote());
+  else body.append(...ruleSections());
+  body.append(commandLine());
+}
+
+/** "Create Quote › Create System Model: what it is for." */
+function purposeLine() {
+  const line = dom.element("div", "sw-purpose");
+  const above = shown.path.map((each) => `${each} › `).join("");
+  line.append(above, dom.element("b", "", shown.step.name));
+  line.append(`: ${shown.step.purpose}`);
+  return line;
+}
+
+function greyedNote() {
+  return dom.element("p", "sw-greyed", "HA has no rules for this step yet.");
+}
+
+function ruleSections() {
+  const rules = shown.step.rules;
+  const toDo = rules.filter((each) => each.findings.length || each.blocked);
+  const done = rules.filter((each) => !each.findings.length && !each.blocked);
+  return [
+    coverageLine(rules, toDo, done),
+    toDoSection(toDo),
+    doneSection(done),
+  ];
+}
+
+// ------------------------------------------------------------------ coverage
+
+/** "62 of 78 checks pass (79%) · 16 to do in 2 rules · 4 rules done". */
+function coverageLine(rules, toDo, done) {
+  const passed = sum(rules, "passed");
+  const checked = sum(rules, "checked");
+  const line = dom.element("div", "sw-coverage");
+  line.append(dom.element("b", "", "Coverage"), coverageBar(passed, checked));
+  line.append(dom.element("b", "", countText(passed, checked)));
+  const rest = `· ${shown.step.findings} to do in ${toDo.length} rules · ${done.length} rules done`;
+  line.append(dom.element("span", "sw-muted", rest));
+  return line;
+}
+
+function sum(rules, key) {
+  return rules.reduce((total, each) => total + each[key], 0);
+}
+
+function countText(passed, checked) {
+  if (!checked) return "nothing to check yet";
+  const percent = Math.round((100 * passed) / checked);
+  return `${passed} of ${checked} checks pass (${percent}%)`;
+}
+
+function coverageBar(passed, checked) {
+  const bar = dom.element("span", "sw-bar");
+  const fill = dom.element("span", "sw-bar-fill");
+  fill.style.width = `${checked ? (100 * passed) / checked : 0}%`;
+  bar.append(fill);
+  return bar;
+}
+
+// ------------------------------------------------------------------ to do
+
+function toDoSection(rules) {
+  const section = dom.element("section", "sw-todo");
+  const heading = dom.element("h3", "", "To do ");
+  heading.append(dom.element("span", "sw-count", `(${shown.step.findings})`));
+  section.append(heading, ...rules.map(ruleBlock));
+  return section;
+}
+
+/** A failing rule: its title, id and "n of m"; why and fix; its findings. */
+function ruleBlock(rule) {
+  const block = dom.element("div", "sw-rule");
+  block.dataset.rule = rule.id;
+  block.append(ruleHeading(rule), whyAndFix(rule));
+  if (rule.blocked) block.append(blockedLine(rule));
+  else block.append(findingsTable(rule));
+  return block;
+}
+
+function ruleHeading(rule) {
+  const heading = dom.element("div", "sw-rule-heading");
+  const mark = rule.blocked ? "? " : "⚠ ";
+  heading.append(dom.element("b", "", mark + rule.title));
+  if (!rule.blocked)
+    heading.append(dom.element("span", "sw-pill", rule.findings.length));
+  heading.append(ruleCount(rule));
+  return heading;
+}
+
+/** "standard_001 ▬▬▬ 5 of 20", at the right. */
+function ruleCount(rule) {
+  const count = dom.element("span", "sw-rule-count");
+  count.append(dom.element("code", "", rule.id));
+  if (rule.checked) count.append(coverageBar(rule.passed, rule.checked));
+  if (rule.checked) count.append(`${rule.passed} of ${rule.checked}`);
+  return count;
+}
+
+function whyAndFix(rule) {
+  return dom.element(
+    "div",
+    "sw-muted sw-why",
+    `Why: ${rule.why}  Fix: ${rule.fix}`,
+  );
+}
+
+function blockedLine(rule) {
+  return dom.element("div", "sw-blocked", `Cannot check yet: ${rule.blocked}`);
+}
+
+function findingsTable(rule) {
+  const table = dom.element("table", "sw-findings");
+  const all = unfolded.has(rule.id);
+  const shownFindings = all
+    ? rule.findings
+    : rule.findings.slice(0, SHOWN_FINDINGS);
+  for (const finding of shownFindings) table.append(findingRow(rule, finding));
+  const hidden = rule.findings.length - shownFindings.length;
+  if (hidden > 0) table.append(moreRow(rule, hidden));
+  return table;
+}
+
+function findingRow(rule, finding) {
+  const row = dom.element("tr", "sw-finding");
+  row.append(dom.element("td", "sw-element", finding.element));
+  row.append(dom.element("td", "sw-muted", finding.detail));
+  row.append(dom.element("td", "sw-muted", placeOf(rule, finding)));
+  row.append(goCell(rule, finding));
+  return row;
+}
+
+function placeOf(rule, finding) {
+  return rule.go ? stepGo.placeText(rule.go, finding.target) : "";
+}
+
+function goCell(rule, finding) {
+  const cell = dom.element("td", "sw-go");
+  if (!rule.go) return cell;
+  const goThere = () => {
+    closeStep();
+    stepGo.goToPlace(rule.go, finding.target);
+  };
+  cell.append(dom.button("Go", `Open ${placeOf(rule, finding)}`, goThere));
+  return cell;
+}
+
+function moreRow(rule, hidden) {
+  const row = dom.element("tr");
+  const cell = dom.element("td", "", "");
+  cell.colSpan = 4;
+  const more = dom.button(`▸ ${hidden} more`, "Show them all", () => {
+    unfolded.add(rule.id);
+    drawWindow();
+  });
+  more.className = "sw-more";
+  cell.append(more);
+  row.append(cell);
+  return row;
+}
+
+// ------------------------------------------------------------------ done
+
+function doneSection(rules) {
+  const section = dom.element("section", "sw-done");
+  const heading = dom.element("h3", "", "Done ");
+  heading.append(
+    dom.element("span", "sw-done-count", `(${rules.length} rules)`),
+  );
+  section.append(heading, ...rules.map(doneRow));
+  return section;
+}
+
+function doneRow(rule) {
+  const row = dom.element("div", "sw-done-rule");
+  row.dataset.rule = rule.id;
+  row.append(dom.element("span", "sw-done-title", `✓ ${rule.title}`));
+  const count = dom.element("span", "sw-rule-count");
+  count.append(
+    dom.element("code", "", rule.id),
+    ` ${rule.passed} of ${rule.checked}`,
+  );
+  row.append(count);
+  return row;
+}
+
+function commandLine() {
+  const line = dom.element(
+    "div",
+    "sw-muted sw-command",
+    "For agents and scripts: ",
+  );
+  line.append(dom.element("code", "", `ha check --step ${shown.step.step}`));
+  line.append(" (", dom.element("code", "", "--json"), ")");
+  return line;
+}

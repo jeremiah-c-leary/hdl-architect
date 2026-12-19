@@ -38,8 +38,9 @@ def report_of(design: Design) -> ResourceReport | None:
     "family (its resources: LUTs, flip-flops, ...).",
     why="the FPGA's resources are the sum of its leaves': a leaf without an "
     "estimate counts as nothing, and the device may not fit.",
-    fix="the part def window's [Estimate] tab (estimates are made outside "
-    "HA; HA stores the counts and adds them up).",
+    fix="the part def window's [Attributes] tab, the estimate (estimates "
+    "are made outside HA; HA stores the counts and adds them up).",
+    go="part-def/attributes",
 )
 def leaves_are_estimated(design: Design) -> Checked:
     try:
@@ -53,7 +54,11 @@ def leaves_are_estimated(design: Design) -> Checked:
         for block in leaves(report.top)
         if block.status in (ESTIMATED, NOT_ESTIMATED)
     ]
-    found = [Finding(path, "no estimate yet") for path in report.not_estimated()]
+    found = [
+        Finding(block.path, "no estimate yet", {"def": block.definition})
+        for block in blocks
+        if block.status == NOT_ESTIMATED
+    ]
     return counted(found, len(blocks))
 
 

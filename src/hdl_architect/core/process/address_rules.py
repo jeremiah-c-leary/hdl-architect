@@ -57,15 +57,19 @@ def checked_report(design: Design):
     why="software reaches registers by address: the generated .rdl and the "
     "SDD's memory map need every block's window.",
     fix="wire its bus port to a crossbar or a root; then " + FIX,
+    go="memory-map",
 )
 def register_parts_have_windows(design: Design) -> Checked:
     report, error = checked_report(design)
     if report is None:
         return Checked(0, blocked=error)
     registers = [block for block in blocks_of(report) if block.role == REGISTERS]
-    found = [Finding(path, "no memory map reaches it") for path in report.unreached]
+    found = [
+        Finding(path, "no memory map reaches it", {"name": path})
+        for path in report.unreached
+    ]
     found += [
-        Finding(block.path, "its window is not set yet")
+        Finding(block.path, "its window is not set yet", {"name": block.path})
         for block in registers
         if not block.window_set
     ]
@@ -79,6 +83,7 @@ def register_parts_have_windows(design: Design) -> Checked:
     checks="the windows of each crossbar against each other.",
     why="two blocks at one address: software would reach the wrong one.",
     fix=FIX,
+    go="memory-map",
 )
 def windows_do_not_overlap(design: Design) -> Checked:
     report, error = checked_report(design)
@@ -88,7 +93,7 @@ def windows_do_not_overlap(design: Design) -> Checked:
     for first, second in report.overlaps:
         overlapping.setdefault(first, f"overlaps {second}")
         overlapping.setdefault(second, f"overlaps {first}")
-    found = [Finding(path, text) for path, text in overlapping.items()]
+    found = [Finding(path, text, {"name": path}) for path, text in overlapping.items()]
     return counted(found, len(windowed(report)))
 
 
@@ -99,13 +104,14 @@ def windows_do_not_overlap(design: Design) -> Checked:
     checks="each window against the window of the crossbar it is in.",
     why="a window past its crossbar's own cannot be reached.",
     fix=FIX,
+    go="memory-map",
 )
 def windows_fit(design: Design) -> Checked:
     report, error = checked_report(design)
     if report is None:
         return Checked(0, blocked=error)
     found = [
-        Finding(path, "its window ends outside its crossbar's")
+        Finding(path, "its window ends outside its crossbar's", {"name": path})
         for path in dict.fromkeys(report.outside)
     ]
     return counted(found, len(windowed(report)))

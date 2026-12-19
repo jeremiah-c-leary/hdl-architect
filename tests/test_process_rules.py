@@ -232,9 +232,29 @@ def test_check_step_json_is_for_agents(design, capsys):
     assert (result["step"], result["badge"]) == ("decompose-fpga", "2")
     assert description["id"] == "description_001"
     assert description["findings"] == [
-        {"element": "HubFpga", "detail": "no description yet"}
+        {
+            "element": "HubFpga",
+            "detail": "no description yet",
+            "target": {"def": "HubFpga"},
+        }
     ]
     assert description["checked"] == description["passed"] + 1
+    assert description["go"] == "part-def/partDef"
+    assert result["purpose"].startswith("the FPGA broken down")
+
+
+def test_every_rule_with_a_place_to_go_gives_its_findings_a_target(design):
+    add_subsystem(design)
+    run_ha(design, "add-port", "Sense.data_in", "--type", "BitIn")
+    run_ha(design, "add-port", f"{TOP}.led", "--type", "BitOut")
+    model = _JsonModel([str(design / "sysml")])
+    for each in Results(Design(model, TOP)).of_step(PROCESS).all_rules():
+        for finding in each.checked.findings:
+            assert bool(finding.target) == bool(each.rule.go), each.rule.id
+
+
+def test_every_step_says_what_it_is_for():
+    assert all(step.purpose for step in PROCESS.walk() if step is not PROCESS)
 
 
 def test_explain_says_what_a_rule_checks_and_where_to_fix_it(capsys):

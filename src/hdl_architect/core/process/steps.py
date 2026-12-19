@@ -17,6 +17,7 @@ class Step:
     name: str
     steps: tuple[Step, ...] = ()
     greyed: bool = False
+    purpose: str = ""  # what the step is for, one line (its window says it)
 
     def walk(self):
         """This step and every step inside it, depth first."""
@@ -26,7 +27,42 @@ class Step:
 
 
 def step(name: str, *steps: Step, greyed: bool = False) -> Step:
-    return Step(slug_of(name), name, tuple(steps), greyed)
+    slug = slug_of(name)
+    return Step(slug, name, tuple(steps), greyed, PURPOSES.get(slug, ""))
+
+
+# What each step is for: the first line of its window.
+PURPOSES = {
+    "create-quote": "enough of the design to price it: the system, the "
+    "FPGA's blocks, their size and a device.",
+    "create-system-model": "the FPGA in its system: the hardware it talks "
+    "to, the interfaces between them, and their standards and documents.",
+    "decompose-fpga": "the FPGA broken down into subsystems and blocks, "
+    "each described, with ports that say their interfaces.",
+    "estimate": "each block's resources, so the FPGA's total is known.",
+    "select-fpga-device": "the device the design is for, with room to spare.",
+    "develop": "the design detailed enough to build: its requirements, "
+    "architecture, behaviour and documents.",
+    "import-requirements": "the requirements the design must meet, from "
+    "the requirements tool.",
+    "detail-architecture": "the clocks, resets, clock domain crossings and "
+    "memory map: the structure the RTL is written to.",
+    "define-clocks": "every clock on a net, and every port saying the "
+    "clock it is synchronous to.",
+    "define-resets": "every reset on a net, with its reset style.",
+    "clock-domain-crossing": "the clocks in groups, and every crossing "
+    "between them reviewed.",
+    "memory-map": "every block with registers at its address, with no " "overlaps.",
+    "define-behaviour": "what the FPGA does: scenarios, and the actions "
+    "and items each part performs.",
+    "trace-requirements": "every requirement reaching a part that meets it.",
+    "scaffold-design": "the design's files and cores written from the "
+    "model (not checked by HA yet).",
+    "implement": "the RTL written and verified (not checked by HA yet).",
+    "build": "the bitstream built for the device (not checked by HA yet).",
+    "document": "the design's documents, generated from the model.",
+    "sdd": "the Software Design Description (not checked by HA yet).",
+}
 
 
 def slug_of(name: str) -> str:

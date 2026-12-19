@@ -67,6 +67,7 @@ def step_json(result: StepResult) -> dict:
         "step": result.step.slug,
         "name": result.step.name,
         "greyed": result.step.greyed,
+        "purpose": result.step.purpose,
         "badge": result.badge(),
         "findings": len(result.findings()),
         "rules": [rule_json(each) for each in result.rules],
@@ -79,11 +80,14 @@ def rule_json(result: RuleResult) -> dict:
     return {
         "id": result.rule.id,
         "title": result.rule.title,
+        "why": result.rule.why,
+        "fix": result.rule.fix,
+        "go": result.rule.go,
         "passed": checked.passed,
         "checked": checked.count,
         "blocked": checked.blocked,
         "findings": [
-            {"element": each.element, "detail": each.detail}
+            {"element": each.element, "detail": each.detail, "target": each.target}
             for each in checked.findings
         ],
     }

@@ -28,10 +28,11 @@ STEP = "decompose-fpga"
     why="the SDD describes each part def (4.1, 5.x); a reader of the model "
     "learns what each part is for.",
     fix="the part def window's [Part def] tab, Description.",
+    go="part-def/partDef",
 )
 def part_defs_are_described(design: Design) -> Checked:
     found = [
-        Finding(definition["name"], "no description yet")
+        Finding(definition["name"], "no description yet", {"def": definition["name"]})
         for definition in design.part_defs
         if not (definition.get("doc") or "").strip()
     ]
@@ -46,6 +47,7 @@ def part_defs_are_described(design: Design) -> Checked:
     why="a subsystem is the sum of its parts: it has no estimate or RTL of "
     "its own until it is broken down.",
     fix="open its sheet in HA 2 and add parts (right-click a column).",
+    go="sheet",
 )
 def subsystems_are_broken_down(design: Design) -> Checked:
     roll_ups = [
@@ -55,7 +57,7 @@ def subsystems_are_broken_down(design: Design) -> Checked:
         and definition["name"] not in ROLL_UP_KINDS
     ]
     found = [
-        Finding(definition["name"], "no parts yet")
+        Finding(definition["name"], "no parts yet", {"sheet": definition["name"]})
         for definition in roll_ups
         if not concrete_parts(definition)
     ]
@@ -72,6 +74,7 @@ def subsystems_are_broken_down(design: Design) -> Checked:
     "needs it for the VHDL port, the SDD for the interface tables.",
     fix="right-click the port, Set interface; or the part def window's "
     "[Port usages] tab.",
+    go="part-def/ports",
 )
 def ports_have_port_defs(design: Design) -> Checked:
     ports = [
@@ -80,7 +83,7 @@ def ports_have_port_defs(design: Design) -> Checked:
         for port in definition.get("ports", [])
     ]
     found = [
-        Finding(f"{owner}.{port_id(port)}", "no port def yet")
+        Finding(f"{owner}.{port_id(port)}", "no port def yet", port_target(owner, port))
         for owner, port in ports
         if not port.get("type")
     ]
@@ -96,6 +99,7 @@ def ports_have_port_defs(design: Design) -> Checked:
     why="the items give an interface its direction (the SDD's 4.3 and 5.x) "
     "and are what the Actions window can send over the port.",
     fix="the Package window: select the port def, [Items] tab.",
+    go="package",
 )
 def port_defs_carry_items(design: Design) -> Checked:
     cdc = design.cdc
@@ -110,7 +114,7 @@ def port_defs_carry_items(design: Design) -> Checked:
     roles = [cdc.base_port_def(name) for name in names]
     known = {role["name"]: role for role in roles if role is not None}
     found = [
-        Finding(name, "carries no items yet")
+        Finding(name, "carries no items yet", {"name": name})
         for name, role in known.items()
         if not design.interfaces.items_of(role)
     ]
@@ -126,6 +130,7 @@ def port_defs_carry_items(design: Design) -> Checked:
     why="a sheet port wired to nothing inside goes nowhere: the container's "
     "VHDL would leave it open.",
     fix="open the sheet in HA 2 and wire the edge port to a part.",
+    go="sheet",
 )
 def sheet_ports_are_wired(design: Design) -> Checked:
     checked, found = 0, []
@@ -137,7 +142,8 @@ def sheet_ports_are_wired(design: Design) -> Checked:
                 continue
             checked += 1
             if port_id(port) not in used:
-                found.append(Finding(f"{sheet}.{port_id(port)}", "not wired inside"))
+                element = f"{sheet}.{port_id(port)}"
+                found.append(Finding(element, "not wired inside", {"sheet": sheet}))
     return counted(found, checked)
 
 
@@ -159,29 +165,40 @@ def wired_ends(definition: dict) -> set[str]:
     why="`ha scaffold` and `ha gen vhdl` write these names into the VHDL: "
     "one that is not a legal identifier, or is a reserved word, does not "
     "compile.",
-    fix="rename it in HA 2, or give it a short name (the port's " "Properties…).",
+    fix="rename it in HA 2, or give it a short name (the port's Properties…).",
+    go="part-def/ports",
 )
 def names_are_legal_vhdl(design: Design) -> Checked:
     names = [each for definition in design.part_defs for each in vhdl_names(definition)]
-    found = [Finding(element, problem) for element, problem in names if problem]
+    found = [
+        Finding(element, problem, target)
+        for element, problem, target in names
+        if problem
+    ]
     return counted(found, len(names))
 
 
-def vhdl_names(definition: dict) -> list[tuple[str, str]]:
-    """(element, problem) for each name of the part def the VHDL uses."""
+def vhdl_names(definition: dict) -> list[tuple[str, str, dict]]:
+    """(element, problem, target) for each name of the part def the VHDL
+    uses: a port's target is its row in [Port usages]."""
     owner = definition["name"]
-    found = [(owner, name_problem(snake_name(owner)))]
+    here = {"def": owner}
+    found = [(owner, name_problem(snake_name(owner)), here)]
     found += [
-        (f"{owner}.{usage_id(part)}", prefix_problem(usage_id(part)))
+        (f"{owner}.{usage_id(part)}", prefix_problem(usage_id(part)), here)
         for part in definition.get("parts", [])
     ]
     found += [
-        (f"{owner}.{port_id(port)}", name_problem(port_id(port)))
+        (
+            f"{owner}.{port_id(port)}",
+            name_problem(port_id(port)),
+            port_target(owner, port),
+        )
         for port in definition.get("ports", [])
         if not is_excluded(port)
     ]
     found += [
-        (f"{owner}.{attribute['name']}", name_problem(attribute["name"]))
+        (f"{owner}.{attribute['name']}", name_problem(attribute["name"]), here)
         for attribute in definition.get("attributes", [])
         if "type" in attribute and is_generic(attribute)
     ]
@@ -190,3 +207,8 @@ def vhdl_names(definition: dict) -> list[tuple[str, str]]:
 
 def usage_id(part: dict) -> str:
     return part.get("shortName") or part["name"]
+
+
+def port_target(owner: str, port: dict) -> dict:
+    """A port's row in its part def's [Port usages]."""
+    return {"def": owner, "port": port_id(port)}
