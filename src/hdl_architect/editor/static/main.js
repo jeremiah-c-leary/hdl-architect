@@ -142,13 +142,13 @@ window.ha2 = Object.assign(
 wireButtons();
 start();
 
-/** The top bar's buttons and the library filter. */
+/** The top bar's buttons and the side panel's fold. */
 function wireButtons() {
   svg.$("undo").onclick = store.undo;
   svg.$("redo").onclick = store.redo;
   svg.$("back").onclick = interaction.goBack;
   svg.$("checkBtn").onclick = store.checkModel;
-  svg.$("libFilter").oninput = sidePanel.renderSide;
+  sidePanel.makeFoldable(svg.$("sheetsHeading"), svg.$("sheets"));
 }
 
 /** Load the model, open the first sheet and draw it. */

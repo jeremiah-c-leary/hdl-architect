@@ -44,8 +44,11 @@ with no model files, so it never overwrites anything. From a terminal:
 ## Doing things
 
 - **Add a component:** right-click a column, then pick a kind (it gets its
-  own new part def) or "Add an instance of a library part"; or drag a part
-  from the Library panel onto a column.
+  own new part def) or "Add an instance of a library part".
+- **Open a sheet:** click it in the Sheets tree on the left. Each sheet sits
+  under the sheets that have it as a part; ▾ folds a branch, and the
+  Sheets heading folds the whole section. Port defs are in the Package
+  window.
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.
 - **Wire two existing ports:** click one port (it turns orange), then click

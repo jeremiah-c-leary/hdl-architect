@@ -147,10 +147,26 @@ aside input {
   background: var(--bg);
   font-weight: 600;
 }
-.group {
+aside h2.foldable {
+  cursor: pointer;
+  user-select: none;
+}
+/* the sheet tree: a fold toggle, then the sheet */
+.tree-row {
+  display: flex;
+  align-items: center;
+}
+.tree-row .item {
+  flex: 1;
+  min-width: 0;
+}
+.twisty {
+  flex: none;
+  width: 12px;
   color: var(--muted);
-  font-size: 11px;
-  margin-top: 6px;
+  font-size: 10px;
+  cursor: pointer;
+  user-select: none;
 }
 /* the sheet, and under it the docked sequence view when one is open */
 #work {
