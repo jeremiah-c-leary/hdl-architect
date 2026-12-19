@@ -22,7 +22,6 @@ from pathlib import Path
 from hdl_architect.core.clock_nets import ClockNets, Place, Start, frequency_text
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.drawing.clock_tree import clock_tree_svg
-from hdl_architect.core.ops import short
 from hdl_architect.sdd.markdown import escaped
 
 CLOCK_LEAD = (
@@ -116,17 +115,7 @@ class ClockTables:
             return "synchronous"
         if synchronous is False:
             return "asynchronous"
-        self.problems.append(
-            f"4.1: reset {start.place.path()}: its reset style is not set "
-            f"({self.owner(start)}'s part def window, [Port usages] tab)"
-        )
-        return NOT_SET
-
-    def owner(self, start: Start) -> str:
-        if start.is_pin:
-            return self.top
-        part = start.place.end.split(".", 1)[0]
-        return short(self.nets.part_type(start.place.sheet, part))
+        return NOT_SET  # the rule reset_002 warns
 
 
 def clock_tables(model: _JsonModel, top: str, out: Path) -> tuple[str, list[str]]:

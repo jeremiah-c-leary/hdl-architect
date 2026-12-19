@@ -12,20 +12,17 @@ from hdl_architect.sdd.facts import DesignFacts, Document, VendorPart
 
 COLUMNS = ("Number", "Title", "Revision", "Date", "Source")
 TO_BE_DECIDED = "TBD"
-WHERE = "its part def window's [Datasheet] tab"
-FROM_LIBRARY = "the device library (HA's standard library: an admin adds them)"
-REQUIRED = ("number", "title", "revision", "date")
 
 
 def vendor_table(facts: DesignFacts) -> tuple[str, list[str]]:
-    """The table, as Markdown, and what is missing from it."""
+    """The table, as Markdown, and no problems: what its documents miss is
+    the rule vendor_001's."""
     rows: list[tuple[str, ...]] = []
-    problems: list[str] = []
     for part in parts_in_order(facts):
-        for row in rows_of(part, facts, problems):
+        for row in rows_of(part, facts):
             if row not in rows:
                 rows.append(row)
-    return table(rows), problems
+    return table(rows), []
 
 
 def parts_in_order(facts: DesignFacts) -> list[VendorPart]:
@@ -35,21 +32,9 @@ def parts_in_order(facts: DesignFacts) -> list[VendorPart]:
     return parts
 
 
-def rows_of(
-    part: VendorPart, facts: DesignFacts, problems: list[str]
-) -> list[tuple[str, ...]]:
+def rows_of(part: VendorPart, facts: DesignFacts) -> list[tuple[str, ...]]:
     if not part.documents:
-        if part.kind == "FpgaPart":
-            device = facts.device or "no device chosen"
-            problems.append(
-                f"2.3: {part.name}'s device ({device}) has no documents in "
-                f"{FROM_LIBRARY}"
-            )
-        else:
-            problems.append(f"2.3: {part.name} has no vendor documents yet ({WHERE})")
         return [missing_row(part, facts)]
-    for document in part.documents:
-        problems += gaps_of(part, document)
     return [row_of(document) for document in part.documents]
 
 
@@ -60,16 +45,6 @@ def missing_row(part: VendorPart, facts: DesignFacts) -> tuple[str, ...]:
         name = f"{name} ({part.part_number})"
     kind = "product guide" if part.kind == "VendorIp" else "data sheet"
     return (TO_BE_DECIDED, f"{name} {kind}", TO_BE_DECIDED, TO_BE_DECIDED, "")
-
-
-def gaps_of(part: VendorPart, document: Document) -> list[str]:
-    """A document without its number, title, revision or date. (No source
-    is allowed: a Government document needs none.)"""
-    named = document.title or document.number or "a document"
-    missing = [field for field in REQUIRED if not getattr(document, field)]
-    if not missing:
-        return []
-    return [f"2.3: {part.name}'s {named} has no {', '.join(missing)} ({WHERE})"]
 
 
 def row_of(document: Document) -> tuple[str, ...]:

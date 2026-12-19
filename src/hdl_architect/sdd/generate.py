@@ -34,6 +34,8 @@ from pathlib import Path
 
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.drawing.sheet import SheetDrawing
+from hdl_architect.core.process.design import Design
+from hdl_architect.core.process.rules import rule_named, run
 from hdl_architect.sdd import word
 from hdl_architect.sdd.architecture import components
 from hdl_architect.sdd.did import SECTIONS
@@ -54,6 +56,21 @@ from hdl_architect.sdd.settings import SddSettings, load_settings
 from hdl_architect.sdd.traceability import traceability_markdown
 from hdl_architect.sdd.units import Places
 from hdl_architect.sdd.vendor_documents import vendor_table
+
+# The rules whose findings leave a gap in the SDD, in the SDD's order.
+SDD_RULES = (
+    "vendor_001",  # 2.3
+    "standard_002",  # 2.2
+    "description_001",  # 4.1, 5.x
+    "reset_002",  # 4.1
+    "cdc_005",  # 4.1
+    "scenario_001",  # 4.2
+    "scenario_002",  # 4.2
+    "standard_001",  # 4.3
+    "port_001",  # 4.3, 5.x
+    "port_002",  # 4.3, 5.x
+    "requirement_002",  # 6
+)
 
 
 def main(argv=None) -> int:
@@ -91,10 +108,22 @@ def main(argv=None) -> int:
     problems += write_sdd(settings, out, generated)
     problems += table_problems + diagram_problems + scenario_problems
     problems += interface_problems + standard_problems + detailed_problems
-    problems += trace_problems
+    problems += trace_problems + rule_problems(model, design.top)
     for problem in problems:
         print(f"warning: {problem}", file=sys.stderr)
     return 1 if problems else 0
+
+
+def rule_problems(model: _JsonModel, top: str) -> list[str]:
+    """The process rules whose findings leave a gap in the SDD (the process
+    outline's Decided 8), as warnings named by rule: "reset_002: ps_rst_n:
+    no reset style yet". `ha check --explain <id>` says where to fix one."""
+    design = Design(model, top)
+    found = []
+    for rule_id in SDD_RULES:
+        checked = run(rule_named(rule_id), design)
+        found += [f"{rule_id}: {finding.text()}" for finding in checked.findings]
+    return found
 
 
 def parse_arguments(argv) -> argparse.Namespace:

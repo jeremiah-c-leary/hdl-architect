@@ -248,7 +248,7 @@ class ScenarioSection:
             blocks.append(NO_STEPS)
         else:
             blocks.append(self.diagram(scenario.perform, title))
-        self.warn_scenario(title, doc, has_steps)
+        # no description or no steps: the rules scenario_001 and scenario_002
         return blocks
 
     def diagram(self, perform: str, title: str) -> str:
@@ -272,14 +272,6 @@ class ScenarioSection:
         placed = placed_order(self.model, self.top, action["name"])
         for gap in gaps_of(scene_of(action, placed)):
             self.problems.append(f"{SECTION}: scenario {title}: {gap}")
-
-    def warn_scenario(self, title: str, doc: str, has_steps: bool) -> None:
-        checks = (("description", doc), ("steps", has_steps))
-        missing = [what for what, present in checks if not present]
-        if missing:
-            self.problems.append(
-                f"{SECTION}: scenario {title} has no {' and no '.join(missing)} yet"
-            )
 
 
 def flattened(group: Group, name: str) -> list[tuple[str, Group]]:

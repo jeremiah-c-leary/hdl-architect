@@ -1,0 +1,188 @@
+"""The process rules (the process outline, slice 2a, 2026-12-19): the
+registry, the steps, `ha check --step/--explain/--rules`, and
+docs/rules.md."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from hdl_architect.cli import main as ha
+from hdl_architect.core.model import _JsonModel
+from hdl_architect.core.new_design import create_design
+from hdl_architect.core.process.design import Design
+from hdl_architect.core.process.results import Results
+from hdl_architect.core.process.rules import all_rules
+from hdl_architect.core.process.steps import PROCESS, step_named
+from hdl_architect.core.process.text import rules_markdown
+from rule_findings import findings
+
+TOP = "HubFpga"
+DOCS = Path(__file__).resolve().parents[1] / "docs" / "rules.md"
+
+
+@pytest.fixture
+def design(tmp_path, monkeypatch):
+    """A new design (`ha new`): the FPGA on its system sheet, a device."""
+    create_design(tmp_path, TOP, "XCZU1CG")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+@pytest.fixture
+def no_device(tmp_path, monkeypatch):
+    create_design(tmp_path, TOP)
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def add_subsystem(folder: Path) -> None:
+    """A subsystem Sense, as part usage SENSE of the FPGA, with no parts."""
+    sysml = str(folder / "sysml")
+    new_def = ["add-part-def", "Sense", "--kind", "Subsystem", "--top", TOP]
+    assert ha([*new_def, "--path", sysml]) == 0
+    usage = ["add-part-usage", f"{TOP}.SENSE", "--def", "Sense"]
+    assert ha([*usage, "--path", sysml]) == 0
+
+
+def results(folder: Path):
+    return Results(Design(_JsonModel([str(folder / "sysml")]), TOP))
+
+
+# ---------------------------------------------------------------- the registry
+
+
+def test_every_rule_has_an_id_by_topic_and_says_what_why_and_how():
+    for each in all_rules():
+        assert re.fullmatch(r"[a-z]+_\d{3}", each.id), each.id
+        assert each.title and each.checks and each.why and each.fix, each.id
+
+
+def test_every_rule_belongs_to_a_step_that_is_not_greyed():
+    for each in all_rules():
+        step = step_named(each.step)
+        assert step is not None and not step.greyed and not step.steps, each.id
+
+
+def test_the_steps_are_the_outline_s():
+    assert [step.name for step in PROCESS.steps] == ["Create Quote", "Develop"]
+    develop = step_named("develop")
+    assert [step.name for step in develop.steps] == [
+        "Import Requirements",
+        "Detail Architecture",
+        "Define Behaviour",
+        "Trace Requirements",
+        "Scaffold Design",
+        "Implement",
+        "Build",
+        "Document",
+    ]
+
+
+def test_docs_rules_md_is_up_to_date():
+    """Regenerate with: ha check --rules > docs/rules.md"""
+    assert DOCS.read_text(encoding="utf-8") == rules_markdown()
+
+
+# ---------------------------------------------------------------- results
+
+
+def test_a_new_design_has_its_system_and_device(design):
+    assert findings([design / "sysml"], TOP, "system_001") == []
+    assert findings([design / "sysml"], TOP, "device_001") == []
+
+
+def test_without_a_device_the_estimates_cannot_be_checked(no_device):
+    assert findings([no_device / "sysml"], TOP, "device_001") == [
+        "HubFpga: no target device yet"
+    ]
+    estimate = results(no_device).of_step(step_named("estimate"))
+    assert estimate.badge() == "?"
+    assert estimate.rules[0].checked.blocked.startswith("no target device")
+
+
+def test_a_subsystem_without_parts_is_to_be_broken_down(design):
+    add_subsystem(design)
+    assert findings([design / "sysml"], TOP, "part_001") == ["Sense: no parts yet"]
+    # (the FPGA has a part now, so only Sense is left to break down)
+    assert "Sense: no description yet" in findings(
+        [design / "sysml"], TOP, "description_001"
+    )
+
+
+def test_a_sub_process_s_badge_sums_its_steps(design):
+    add_subsystem(design)
+    outcome = results(design)
+    decompose = outcome.of_step(step_named("decompose-fpga"))
+    quote = outcome.of_step(step_named("create-quote"))
+    inner = sum(len(step.findings()) for step in quote.steps)
+    assert len(quote.findings()) == inner >= len(decompose.findings()) > 0
+    assert quote.badge() == str(inner)
+
+
+def test_a_greyed_step_runs_no_rules(design):
+    build = results(design).of_step(step_named("build"))
+    assert build.rules == () and build.badge() == "–"
+
+
+# ---------------------------------------------------------------- ha check
+
+
+def test_check_step_lists_the_steps_and_fails_with_findings(design, capsys):
+    code = ha(["check", "--step"])
+    out = capsys.readouterr().out
+    assert code == 1  # a new design's FPGA has no description and no parts yet
+    lines = out.splitlines()
+    assert lines[0] == "Create Quote"
+    assert re.fullmatch(r"  Select FPGA Device +✓", lines[4])
+    assert "    Define Resets" in out and "  Build                      –" in out
+
+
+def test_check_one_step_lists_its_rules_and_findings(design, capsys):
+    code = ha(["check", "--step", "decompose-fpga"])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert out.startswith("Decompose FPGA (Create Quote): 2 findings\n")
+    assert "  ✗ description_001  Every part def has a description   " in out
+    assert "        HubFpga: no description yet" in out
+    assert "        HubFpga: no parts yet" in out
+
+
+def test_check_a_step_without_findings_exits_0(design, capsys):
+    assert ha(["check", "--step", "select-fpga-device"]) == 0
+    assert "no findings" in capsys.readouterr().out
+
+
+def test_check_step_json_is_for_agents(design, capsys):
+    ha(["check", "--step", "decompose-fpga", "--json"])
+    result = json.loads(capsys.readouterr().out)
+    description = result["rules"][0]
+    assert (result["step"], result["badge"]) == ("decompose-fpga", "2")
+    assert description["id"] == "description_001"
+    assert description["findings"] == [
+        {"element": "HubFpga", "detail": "no description yet"}
+    ]
+    assert description["checked"] == description["passed"] + 1
+
+
+def test_explain_says_what_a_rule_checks_and_where_to_fix_it(capsys):
+    assert ha(["check", "--explain", "reset_002"]) == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "reset_002: Every reset has a reset style"
+    assert lines[1] == "Step:   Develop › Detail Architecture › Define Resets"
+    assert [line[:8] for line in lines[2:]] == ["Checks: ", "Why:    ", "Fix:    "]
+
+
+def test_unknown_steps_and_rules_are_refused(design, capsys):
+    assert ha(["check", "--explain", "nothing_001"]) == 2
+    assert ha(["check", "--step", "nowhere"]) == 2
+    err = capsys.readouterr().err
+    assert "no rule nothing_001" in err and "no step nowhere" in err
+
+
+def test_check_path_still_checks_the_files(design, capsys):
+    assert ha(["check", "--path", str(design / "sysml")]) == 0
+    assert capsys.readouterr().out == "model ok\n"

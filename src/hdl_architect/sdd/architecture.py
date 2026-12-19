@@ -50,7 +50,6 @@ BLOCK_LEAD = (
 COMPONENT_NOTE = "A component subsystem: one part def, the same wherever it is used."
 NO_DESCRIPTION = "\\[no description yet\\]"
 NOT_DRAWN = "\\[no block diagram yet\\]"
-WHERE_DESCRIBED = "its part def window's [Part def] tab"
 
 
 @dataclass
@@ -100,7 +99,6 @@ class BlockDiagrams:
         self.out = out
         self.units = units
         self.problems: list[str] = []
-        self.undescribed: set[str] = set()
 
     def markdown(self) -> str:
         sheets = containers(self.model, self.top)
@@ -146,16 +144,9 @@ class BlockDiagrams:
         return blocks
 
     def description(self, definition: dict) -> str:
+        """The part def's description; the rule description_001 warns."""
         text = (definition.get("doc") or "").strip()
-        if text:
-            return described(text)
-        name = definition["name"]
-        if name not in self.undescribed:
-            self.undescribed.add(name)
-            self.problems.append(
-                f"4.1: {name} has no description yet ({WHERE_DESCRIBED})"
-            )
-        return NO_DESCRIPTION
+        return described(text) if text else NO_DESCRIPTION
 
     def draw(self, name: str) -> bool:
         """Write the sheet's picture; False (and why) when it can't be drawn,

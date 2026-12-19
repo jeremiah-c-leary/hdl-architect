@@ -29,6 +29,7 @@ commands, activate it:
     ha new designs/my_design --top MyFpga         # start a new design (or HA 2's Start box)
     ha serve --path examples/wifi_router          # HA 2 without the launcher
     ha check --path examples/wifi_router          # check the model
+    ha check --step                               # what each process step still needs (docs/rules.md)
     ha update-library                             # after updating HA: refresh the design's library/ copy
     ha import-requirements                        # requirements from ReqIF ([requirements] in ha.toml)
 

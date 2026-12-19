@@ -457,7 +457,7 @@ def test_a_part_with_no_documents_is_a_tbd_row_and_a_warning(design, capsys):
     code, markdown, err = run_gen(design, capsys)
     assert code == 1
     assert "| TBD | Adc (EX-ADC8) data sheet | TBD | TBD |  |" in markdown
-    assert "2.3: Adc has no vendor documents yet" in err
+    assert "vendor_001: Adc: no vendor documents yet" in err
 
 
 def test_a_hand_written_2_3_table_is_named(design, capsys):
@@ -611,9 +611,9 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     assert filter_sheet.startswith("\\[no description yet\\]\n\n![")
     top_filter = introduction.split("##### Filter\n\n")[1].split("####")[0]
     assert top_filter.startswith("Part usage: SPARE\\_FILTER\n\n")
-    assert err.count("4.1: Filter has no description yet") == 1  # once, not per sheet
-    assert "4.1: Tap has no description yet" in err
-    assert "4.1: Sense has no description" not in err
+    assert err.count("description_001: Filter: no description yet") == 1
+    assert "description_001: Tap: no description yet" in err
+    assert "description_001: Sense:" not in err
     out = design / "gen" / "doc" / "sdd"
     names = sorted(picture.name for picture in out.glob("sdd_block_*.svg"))
     assert names == [

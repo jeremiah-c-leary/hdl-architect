@@ -3,6 +3,7 @@
     ha new DIR --top NAME [--device D]         start a new design
     ha serve    --path DIR ...                 HA 2, the drawing editor
     ha check    --path DIR ...                 check the model (schema, names, imports)
+    ha check    --step [STEP] | --explain RULE | --rules   the process rules
     ha update-library [--check]                bring the design's library/ up to date
     ha import-requirements                     the requirements (ReqIF) into the model
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
@@ -50,22 +51,96 @@ def _generators() -> dict:
 
 def _check(argv) -> int:
     import argparse
-    from hdl_architect.core.model import ModelError, check_model
 
     ap = argparse.ArgumentParser(
-        prog="ha check", description="Check every model file on the search path."
+        prog="ha check",
+        description="Check every model file on the search path (--path); or "
+        "check the design against the process rules (--step, --explain, "
+        "--rules), with ha.toml's [model] paths and top.",
     )
+    ap.add_argument("--path", action="append", dest="paths", metavar="DIR")
     ap.add_argument(
-        "--path", action="append", dest="paths", metavar="DIR", required=True
+        "--step",
+        nargs="?",
+        const="",
+        metavar="STEP",
+        help="the steps and their findings; with STEP (e.g. define-resets), "
+        "that step's rules and findings. Exit 1 when there are findings.",
     )
+    ap.add_argument("--explain", metavar="RULE", help="what a rule checks, and why")
+    ap.add_argument("--rules", action="store_true", help="every rule (docs/rules.md)")
+    ap.add_argument("--json", action="store_true", help="--step's results as JSON")
+    ap.add_argument("--config", help="settings file (default: ha.toml here or above)")
     a = ap.parse_args(argv)
+    if a.explain:
+        return _explain_rule(a.explain)
+    if a.rules:
+        from hdl_architect.core.process.text import rules_markdown
+
+        print(rules_markdown(), end="")
+        return 0
+    if a.step is not None:
+        return _check_step(a)
+    if not a.paths:
+        ap.error("needs --path (or --step, --explain, --rules)")
+    return _check_files(a.paths)
+
+
+def _check_files(paths) -> int:
+    from hdl_architect.core.model import ModelError, check_model
+
     try:
-        check_model(a.paths)
+        check_model(paths)
     except ModelError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     print("model ok")
     return 0
+
+
+def _explain_rule(rule_id: str) -> int:
+    from hdl_architect.core.process.rules import all_rules, rule_named
+    from hdl_architect.core.process.text import explain_lines
+
+    found = rule_named(rule_id)
+    if found is None:
+        known = ", ".join(each.id for each in all_rules())
+        print(f"error: no rule {rule_id} (the rules: {known})", file=sys.stderr)
+        return 2
+    print("\n".join(explain_lines(found)))
+    return 0
+
+
+def _check_step(a) -> int:
+    """`ha check --step [STEP]`: exit 1 when the step (or any) has findings."""
+    import json
+
+    from hdl_architect.core.design_facts import design_settings
+    from hdl_architect.core.model import ModelError, _JsonModel
+    from hdl_architect.core.process.design import Design
+    from hdl_architect.core.process.results import Results
+    from hdl_architect.core.process.steps import PROCESS, step_named
+    from hdl_architect.core.process.text import overview_lines, step_json, step_lines
+
+    step = step_named(a.step) if a.step else PROCESS
+    if step is None:
+        slugs = ", ".join(each.slug for each in PROCESS.walk() if each is not PROCESS)
+        print(f"error: no step {a.step} (the steps: {slugs})", file=sys.stderr)
+        return 2
+    try:
+        settings = design_settings(a.config)
+        model = _JsonModel(a.paths or settings.paths)
+    except ModelError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    result = Results(Design(model, settings.top)).of_step(step)
+    if a.json:
+        print(json.dumps(step_json(result), indent=2, ensure_ascii=False))
+    elif step is PROCESS:
+        print("\n".join(overview_lines(result)))
+    else:
+        print("\n".join(step_lines(result)))
+    return 1 if result.findings() else 0
 
 
 # ---------------------------------------------------------------- model operations

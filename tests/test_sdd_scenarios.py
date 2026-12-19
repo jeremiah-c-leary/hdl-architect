@@ -15,6 +15,8 @@ from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
 from hdl_architect.sdd.scenarios import scenarios_markdown
 
+from rule_findings import findings
+
 TOP = "SensorHubFpga"
 FILE = "sensor_hub_fpga.json"
 
@@ -124,7 +126,11 @@ def test_a_scenario_shows_its_description_and_says_when_it_has_no_steps(design):
     assert problems == [
         "4.2: scenario Pps asserts was not walked in the sequence diagram: "
         "walk it again there to draw it",
-        "4.2: scenario Software arms motors has no description and no steps yet",
+    ]
+    missing = ["Software arms motors: no description yet"]
+    assert findings([design], TOP, "scenario_001") == missing
+    assert findings([design], TOP, "scenario_002") == [
+        "Software arms motors: no steps yet"
     ]
     assert "\\[not drawn: walked before the sequence diagram\\]" in first
 
