@@ -57,6 +57,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the items give an interface its direction (the SDD's 4.3 and 5.x) and are what the Actions window can send over the port.
 - Fix: the Package window: select the port def, [Items] tab.
 
+### port_003: Every sheet port is wired inside
+
+- Checks: each sheet's own ports (clocks, resets and SYSREF aside: they are nets) for a wire to a part inside.
+- Why: a sheet port wired to nothing inside goes nowhere: the container's VHDL would leave it open.
+- Fix: open the sheet in HA 2 and wire the edge port to a part.
+
 ## Create Quote › Estimate
 
 ### estimate_001: Every leaf has an estimate
@@ -79,7 +85,33 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the margins keep room for changes and for timing closure.
 - Fix: [Devices…]: choose a larger device, or reduce the design.
 
+## Develop › Detail Architecture › Define Clocks
+
+### clock_001: Every clock and SYSREF port is on a net
+
+- Checks: on each sheet, every clock and SYSREF input of a part (and every clock output of the sheet) for a wire to the net it is on.
+- Why: a clock input on no net has no clock: nothing it does is timed.
+- Fix: wire it on its sheet (click the port, then its source).
+
+### clock_002: Every port says the clock it is synchronous to
+
+- Checks: every port but a clock, reset or SYSREF (and one not in the HDL) for Synchronous to: one of its part def's clocks, or asynchronous.
+- Why: the clocks of the ports are what the CDC review finds crossings from.
+- Fix: the part def window's [Port usages] tab, Synchronous to.
+
+### clock_003: Every SYSREF and synchronous reset port has its sampling clock
+
+- Checks: every SYSREF port, and every reset port whose reset style is synchronous, for the clock that samples it.
+- Why: a synchronous reset or a SYSREF means nothing without the clock it is timed by; the CDC review and the reset tree read it.
+- Fix: click the port on its sheet: Sampled by…
+
 ## Develop › Detail Architecture › Define Resets
+
+### reset_001: Every reset port is on a net
+
+- Checks: on each sheet, every reset input of a part (and every reset output of the sheet) for a wire to the net it is on.
+- Why: a reset input on no net never resets its part.
+- Fix: wire it on its sheet (click the port, then its source).
 
 ### reset_002: Every reset has a reset style
 
@@ -88,6 +120,30 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Fix: the owner's part def window, [Port usages] tab, Reset style.
 
 ## Develop › Detail Architecture › Clock Domain Crossing
+
+### cdc_001: Every clock is in a clock group
+
+- Checks: each clock of the FPGA (a pin, or a leaf's clock output) for the clock group it is in.
+- Why: the groups say which clocks are synchronous to each other: a crossing is between groups.
+- Fix: HA 2's [CDC] window, [Clock groups].
+
+### cdc_002: Every clock group has a justification
+
+- Checks: each clock group for its description: why its clocks are synchronous.
+- Why: a group is a claim the clocks never cross: the review needs the reason.
+- Fix: HA 2's [CDC] window, [Clock groups]: the group's justification.
+
+### cdc_003: Every crossing is reviewed
+
+- Checks: each clock domain crossing for a review that accepts it, with a justification.
+- Why: each crossing is a place data can be lost or corrupted: someone must say why it is safe.
+- Fix: HA 2's [CDC] window, [Crossings]: review it.
+
+### cdc_004: Every asynchronous port says how it copes
+
+- Checks: each asynchronous port a crossing captures on (but a ClockDomainCrossing part's) for how its part copes: its mitigation.
+- Why: an asynchronous input needs a synchronizer or a handshake; the review needs to know which.
+- Fix: the part def window's [Port usages] tab: how it copes.
 
 ### cdc_005: A part taking clocks of different groups is a ClockDomainCrossing part
 
@@ -116,6 +172,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Fix: HA 2's [Memory map]: set each window's offset and size.
 
 ## Develop › Define Behaviour
+
+### item_001: Every item a part's actions use travels by a port
+
+- Checks: each item of each action a leaf part def performs for the port it comes in or goes out by.
+- Why: an item that travels by no port cannot reach the part: the scenario's steps would not hold.
+- Fix: the part def window's [Actions] tab: pick the item's port.
 
 ### scenario_001: Every scenario has a description
 

@@ -28,6 +28,16 @@ class Design:
         return used_part_defs(self.model, self.top)
 
     @cached_property
+    def sheets(self) -> list[str]:
+        """The part defs drawn as sheets (HA 2's isSheet: with parts, or a
+        container kind)."""
+        return [d["name"] for d in self.part_defs if self.cdc.is_sheet(d["name"])]
+
+    @cached_property
+    def crossings(self) -> list:
+        return self.cdc.crossings()
+
+    @cached_property
     def cdc(self) -> Cdc:
         return Cdc(self.model, self.top)
 

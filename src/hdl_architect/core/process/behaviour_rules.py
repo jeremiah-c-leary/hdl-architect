@@ -3,6 +3,8 @@ and walked into steps, and every requirement reaching a part usage."""
 
 from __future__ import annotations
 
+from hdl_architect.core.cdc import port_id
+from hdl_architect.core.model import ModelError
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
@@ -64,6 +66,66 @@ def scenarios_have_steps(design: Design) -> Checked:
         if not scenario.get("actions")
     ]
     return counted(found, len(scenarios))
+
+
+@rule(
+    id="item_001",
+    title="Every item a part's actions use travels by a port",
+    step="define-behaviour",
+    checks="each item of each action a leaf part def performs for the port "
+    "it comes in or goes out by.",
+    why="an item that travels by no port cannot reach the part: the "
+    "scenario's steps would not hold.",
+    fix="the part def window's [Actions] tab: pick the item's port.",
+)
+def items_travel_by_ports(design: Design) -> Checked:
+    checked, found = 0, []
+    for definition in design.part_defs:
+        if definition.get("isAbstract") or definition.get("parts"):
+            continue
+        for perform, item in performed_items(design, definition):
+            checked += 1
+            if not item_port_end(definition, perform, item):
+                ref = f"{definition['name']}.{perform['name']}.{item['name']}"
+                found.append(Finding(ref, "travels by no port"))
+    return counted(found, checked)
+
+
+def performed_items(design: Design, definition: dict):
+    """(perform, item) for each item of each action the part def performs
+    (its own action defs first, 0.13)."""
+    for perform in definition.get("performs", []):
+        for item in performed_def(design, definition, perform).get("parameters", []):
+            yield perform, item
+
+
+def performed_def(design: Design, definition: dict, perform: dict) -> dict:
+    try:
+        return design.model.resolve(
+            perform["type"], "actionDefs", definition
+        ).definition
+    except ModelError:
+        return {}  # the schema check reports a reference that does not resolve
+
+
+def item_port_end(definition: dict, perform: dict, item: dict) -> str:
+    """The port end the item flows from (in) or to (out); "" if none (HA
+    2's portitems.js itemPortEnd)."""
+    ref = f"{perform['name']}.{item['name']}"
+    ports = {port_id(port) for port in definition.get("ports", [])}
+    for flow in definition.get("flows", []):
+        end = flow_end(flow, ref, item.get("direction"))
+        if end and end.split(".")[0] in ports:
+            return end
+    return ""
+
+
+def flow_end(flow: dict, ref: str, direction: str | None) -> str | None:
+    if direction == "in" and flow.get("to") == ref:
+        return flow.get("from")
+    if direction == "out" and flow.get("from") == ref:
+        return flow.get("to")
+    return None
 
 
 @rule(
