@@ -441,31 +441,73 @@ class DeviceFit:
         return FITS
 
 
-def device_fits(search_path, top: str) -> tuple[ResourceReport, list[DeviceFit]]:
-    """The design against every device of its target's family, smallest first.
-    With no target yet, against every device of the library's one family, so
-    that a first target can be chosen (its report's target device is "")."""
+@dataclass
+class FamilyComparison:
+    """The design on every device of one family, smallest first."""
+
+    vendor: str  # e.g. "AMD", from the family's general resources def
+    report: ResourceReport  # the roll-up in this family's resources
+    fits: list[DeviceFit]
+
+
+def family_comparisons(search_path, top: str) -> list[FamilyComparison]:
+    """The design against every device of every family in the library, by
+    vendor and then family, so that a target can be chosen or changed. The
+    target's family is compared on the target; the others, and every family
+    while there is no target yet, on no device (their target device is "")."""
     model = _JsonModel(search_path)
-    top_definition = part_def(model, top)
-    report = walk_report(
-        model, top_definition, comparison_target(model, top_definition)
-    )
-    devices = family_devices(model, report.target.family)
+    fpga = part_def(model, top)
+    return [
+        compare_on_family(model, fpga, target)
+        for target in comparison_targets(model, fpga)
+    ]
+
+
+def device_fits(search_path, top: str) -> tuple[ResourceReport, list[DeviceFit]]:
+    """The comparison on one family: the target's, or the library's only one."""
+    comparisons = shown_comparisons(family_comparisons(search_path, top))
+    if len(comparisons) != 1:
+        raise ModelError(
+            f"{top} has no target device and the library has "
+            f"{len(comparisons)} device families: use family_comparisons"
+        )
+    return comparisons[0].report, comparisons[0].fits
+
+
+def shown_comparisons(comparisons: list[FamilyComparison]) -> list[FamilyComparison]:
+    """The target's family alone once there is a target; else every family."""
+    targeted = [c for c in comparisons if c.report.target.device]
+    return targeted or comparisons
+
+
+def compare_on_family(
+    model: _JsonModel, fpga: dict, target: Target
+) -> FamilyComparison:
+    report = walk_report(model, fpga, target)
+    devices = family_devices(model, target.family)
     fits = [device_fit(model, report, device) for device in devices]
-    return report, sorted(fits, key=lambda fit: (size_of(fit), fit.device))
+    ordered = sorted(fits, key=lambda fit: (size_of(fit), fit.device))
+    return FamilyComparison(vendor_of(model, target.family), report, ordered)
 
 
-def comparison_target(model: _JsonModel, fpga: dict) -> Target:
-    """The FPGA's target, or, if it has none yet, an empty one in the only family."""
+def comparison_targets(model: _JsonModel, fpga: dict) -> list[Target]:
+    """One per family: the FPGA's target in its family, an empty one elsewhere."""
     try:
-        return target_of(model, fpga)
+        target = target_of(model, fpga)
     except NoTargetDevice:
-        return untargeted(model, fpga)
+        target = None
+    return [
+        (
+            target
+            if target and target.family == family
+            else untargeted(model, fpga, family)
+        )
+        for family in library_families(model)
+    ]
 
 
-def untargeted(model: _JsonModel, fpga: dict) -> Target:
-    """No device yet: the library's one family, with no capacity of its own."""
-    family = only_family(model)
+def untargeted(model: _JsonModel, fpga: dict, family: str) -> Target:
+    """No device yet: one of the library's families, with no capacity of its own."""
     names = resource_names(model, family)
     return Target(
         device="",
@@ -476,22 +518,29 @@ def untargeted(model: _JsonModel, fpga: dict) -> Target:
     )
 
 
-def only_family(model: _JsonModel) -> str:
-    """The family of every device in the library; an error if none or several."""
-    families = sorted(
-        {
-            unqualified(family_attribute(model, name)["type"])
-            for name in all_devices(model)
-        }
-    )
-    if len(families) == 1:
-        return families[0]
-    found = ", ".join(families) if families else "none"
-    raise ModelError(
-        f"cannot offer devices to choose from: the device library has one family "
-        f"per design, and has {found}. Set the device with "
-        "`ha op set_device def=<FPGA> device=<device>`."
-    )
+def library_families(model: _JsonModel) -> list[str]:
+    """Every family with a device in the library, by vendor and then by name."""
+    families = {
+        unqualified(family_attribute(model, name)["type"])
+        for name in all_devices(model)
+    }
+    if not families:
+        raise ModelError("cannot offer devices to choose from: the library has none")
+    return sorted(families, key=lambda family: (vendor_of(model, family), family))
+
+
+def vendor_of(model: _JsonModel, family: str) -> str:
+    """The vendor a family's resources def specializes: AMDResources -> "AMD"."""
+    for general in generals(model, family):
+        name = unqualified(general)
+        if name not in (family, RESOURCES_ROOT):
+            return name.removesuffix("Resources")
+    return ""
+
+
+def family_label(family: str) -> str:
+    """How a family is shown: Artix7Resources -> Artix7."""
+    return family.removesuffix("Resources")
 
 
 def all_devices(model: _JsonModel) -> list[str]:
@@ -543,20 +592,29 @@ def smallest_fit(fits: list[DeviceFit]) -> str | None:
     return fitting[0]
 
 
-def device_fits_as_dict(report: ResourceReport, fits: list[DeviceFit]) -> dict:
-    """The device comparison as JSON for HA 2."""
-    target = report.target
+def comparisons_as_dict(comparisons: list[FamilyComparison]) -> dict:
+    """The device comparison as JSON for HA 2: one entry per family shown."""
+    first = shown_comparisons(comparisons)[0].report
     return {
-        "top": report.top.definition,
-        "target": target.device,
-        "family": target.family,
+        "top": first.top.definition,
+        "target": first.target.device,
+        "families": [family_as_dict(comparison) for comparison in comparisons],
+        "toBreakDown": first.to_break_down(),
+        "notEstimated": first.not_estimated(),
+    }
+
+
+def family_as_dict(comparison: FamilyComparison) -> dict:
+    target = comparison.report.target
+    return {
+        "vendor": comparison.vendor,
+        "family": family_label(target.family),
+        "isTarget": bool(target.device),
         "resourceNames": target.resource_names,
         "margins": target.margins,
-        "used": report.top.used,
-        "smallestFit": smallest_fit(fits),
-        "devices": [fit_as_dict(fit) for fit in fits],
-        "toBreakDown": report.to_break_down(),
-        "notEstimated": report.not_estimated(),
+        "used": comparison.report.top.used,
+        "smallestFit": smallest_fit(comparison.fits),
+        "devices": [fit_as_dict(fit) for fit in comparison.fits],
     }
 
 

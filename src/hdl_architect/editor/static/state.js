@@ -10,6 +10,9 @@ export const NAME_RE = /^[A-Za-z](_?[A-Za-z0-9])*$/;
 export const KIND_COLORS = sheetStyle.kindColors;
 /** Sent on window when model files on disk change (an operation, or a save). */
 export const MODEL_SAVED_EVENT = "ha2:model-saved";
+/** Sent on window when another sheet is opened (views that follow the open
+ * sheet's FPGA, such as the device view and the resource banner, refresh). */
+export const SHEET_OPENED_EVENT = "ha2:sheet-opened";
 /** Sent on window when the server refuses an operation; `detail`: why. A
  * window drawn over the main one (Package) shows it, as the main window's
  * hint line is hidden behind it (the user, 2026-12-17: a refused Rename…

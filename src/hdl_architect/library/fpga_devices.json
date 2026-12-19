@@ -630,6 +630,246 @@
             "gty": 0
           }
         }
+      },
+      {
+        "name": "Artix7Resources",
+        "doc": "AMD Artix-7 resources.",
+        "specializes": [
+          "AMDResources"
+        ],
+        "attributes": [
+          {
+            "name": "lut",
+            "type": "Integer",
+            "default": 0,
+            "doc": "CLB look-up tables (LUT6); four per slice."
+          },
+          {
+            "name": "ff",
+            "type": "Integer",
+            "default": 0,
+            "doc": "CLB flip-flops; eight per slice."
+          },
+          {
+            "name": "bram36",
+            "type": "Integer",
+            "default": 0,
+            "doc": "36 Kb block RAMs (each usable as two 18 Kb)."
+          },
+          {
+            "name": "dsp48",
+            "type": "Integer",
+            "default": 0,
+            "doc": "DSP48E1 slices."
+          },
+          {
+            "name": "gtp",
+            "type": "Integer",
+            "default": 0,
+            "doc": "GTP transceivers (6.6 Gb/s)."
+          }
+        ]
+      },
+      {
+        "name": "Artix7Margins",
+        "doc": "AMD Artix-7 resource margins, in percent; the defaults apply unless a design gives its own. Transceivers default to no margin: a design has the lanes it needs, or not.",
+        "specializes": [
+          "FpgaResourceMargins"
+        ],
+        "attributes": [
+          {
+            "name": "lut",
+            "type": "Integer",
+            "default": 30
+          },
+          {
+            "name": "ff",
+            "type": "Integer",
+            "default": 30
+          },
+          {
+            "name": "bram36",
+            "type": "Integer",
+            "default": 30
+          },
+          {
+            "name": "dsp48",
+            "type": "Integer",
+            "default": 30
+          },
+          {
+            "name": "gtp",
+            "type": "Integer",
+            "default": 0
+          }
+        ]
+      },
+      {
+        "name": "Artix7Device",
+        "doc": "An AMD Artix-7 device.",
+        "isAbstract": true,
+        "specializes": [
+          "FpgaDevice"
+        ],
+        "attributes": [
+          {
+            "name": "capacity",
+            "type": "Artix7Resources",
+            "doc": "What the device has."
+          },
+          {
+            "name": "dataSheetOverview",
+            "type": "VendorDocument",
+            "doc": "A vendor document for every device of the family (read on AMD's site 2026-12-18); the SDD lists it in 2.3 for an FPGA on any of these devices.",
+            "redefines": {
+              "documentNumber": "DS180",
+              "title": "7 Series FPGAs Data Sheet: Overview",
+              "revision": "2.6.1",
+              "date": "2020-09-08",
+              "source": "AMD, docs.amd.com/v/u/en-US/ds180_7Series_Overview"
+            }
+          },
+          {
+            "name": "dataSheetSwitching",
+            "type": "VendorDocument",
+            "doc": "A vendor document for every device of the family (read on AMD's site 2026-12-18); the SDD lists it in 2.3 for an FPGA on any of these devices.",
+            "redefines": {
+              "documentNumber": "DS181",
+              "title": "Artix 7 FPGAs Data Sheet: DC and AC Switching Characteristics",
+              "revision": "1.27.1",
+              "date": "2024-07-03",
+              "source": "AMD, docs.amd.com/v/u/en-US/ds181_Artix_7_Data_Sheet"
+            }
+          }
+        ]
+      },
+      {
+        "name": "XC7A12T",
+        "doc": "AMD Artix-7 XC7A12T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 8000,
+            "ff": 16000,
+            "bram36": 20,
+            "dsp48": 40,
+            "gtp": 2
+          }
+        }
+      },
+      {
+        "name": "XC7A15T",
+        "doc": "AMD Artix-7 XC7A15T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 10400,
+            "ff": 20800,
+            "bram36": 25,
+            "dsp48": 45,
+            "gtp": 4
+          }
+        }
+      },
+      {
+        "name": "XC7A25T",
+        "doc": "AMD Artix-7 XC7A25T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 14600,
+            "ff": 29200,
+            "bram36": 45,
+            "dsp48": 80,
+            "gtp": 4
+          }
+        }
+      },
+      {
+        "name": "XC7A35T",
+        "doc": "AMD Artix-7 XC7A35T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 20800,
+            "ff": 41600,
+            "bram36": 50,
+            "dsp48": 90,
+            "gtp": 4
+          }
+        }
+      },
+      {
+        "name": "XC7A50T",
+        "doc": "AMD Artix-7 XC7A50T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 32600,
+            "ff": 65200,
+            "bram36": 75,
+            "dsp48": 120,
+            "gtp": 4
+          }
+        }
+      },
+      {
+        "name": "XC7A75T",
+        "doc": "AMD Artix-7 XC7A75T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 47200,
+            "ff": 94400,
+            "bram36": 105,
+            "dsp48": 180,
+            "gtp": 8
+          }
+        }
+      },
+      {
+        "name": "XC7A100T",
+        "doc": "AMD Artix-7 XC7A100T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 63400,
+            "ff": 126800,
+            "bram36": 135,
+            "dsp48": 240,
+            "gtp": 8
+          }
+        }
+      },
+      {
+        "name": "XC7A200T",
+        "doc": "AMD Artix-7 XC7A200T. Capacity from AMD DS180 v2.6.1 (2020-09-08), Table 4: LUTs and flip-flops from its slices (note 1); transceivers are the device's maximum (a package may bond out fewer).",
+        "specializes": [
+          "Artix7Device"
+        ],
+        "redefines": {
+          "capacity": {
+            "lut": 134600,
+            "ff": 269200,
+            "bram36": 365,
+            "dsp48": 740,
+            "gtp": 16
+          }
+        }
       }
     ]
   }

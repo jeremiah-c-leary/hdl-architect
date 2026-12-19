@@ -123,6 +123,10 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .dv-row { border-top: 1px solid #d8dde5; }
 .dv-target { background: #f6f7f9; font-weight: 600; }
 .dv-smallest .dv-device { font-weight: 600; }
+.dv-vendor td { padding-top: 10px; font-weight: 600; }
+.dv-family { border-top: 1px solid #d8dde5; }
+.dv-open { border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: none; cursor: pointer; font: inherit; padding: 2px 0px; }
+.dv-range { margin-left: 6px; color: #6b7686; }
 .dv-tag { margin-left: 8px; padding: 0px 5px; border: 1px solid rgb(47, 143, 87); color: rgb(47, 143, 87); font-size: 11px; font-weight: 400; }
 .dv-fits { color: rgb(47, 143, 87); }
 .dv-uses-margin { color: rgb(154, 103, 0); }

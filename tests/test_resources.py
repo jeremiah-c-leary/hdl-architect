@@ -491,9 +491,10 @@ def test_the_server_compares_the_devices():
 
     report = Store([WIFI]).devices(TOP)
     assert report["target"] == "XCZU9EG"
-    assert report["smallestFit"] == "XCZU1CG"
-    assert len(report["devices"]) == 25
-    first = report["devices"][0]
+    (family,) = report["families"]  # the target's family only
+    assert family["smallestFit"] == "XCZU1CG"
+    assert len(family["devices"]) == 25
+    first = family["devices"][0]
     assert first["device"] == "XCZU1CG"
     assert first["verdict"] == "fits"
     assert first["levels"]["lut"] == "ok"

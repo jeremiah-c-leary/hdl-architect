@@ -605,6 +605,13 @@ export function fpgaSheet() {
   return sheetNames().find((name) => isFpga(name) && !isKindName(name));
 }
 
+/** The FPGA a sheet belongs to: the sheet itself if it is an FPGA part def,
+ * else the first FPGA (a subsystem's own FPGA is not looked up yet). */
+export function fpgaOf(sheet) {
+  if (sheet && isFpga(sheet) && !isKindName(sheet)) return sheet;
+  return fpgaSheet();
+}
+
 function isFpga(name) {
   return ["Fpga", "FpgaPart"].includes(kindOf(name));
 }

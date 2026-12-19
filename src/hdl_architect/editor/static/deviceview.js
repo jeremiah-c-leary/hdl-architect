@@ -1,8 +1,10 @@
 // HA 2: the device view: the design on every device of its target's family,
 // smallest first, as the same bars as the banner (resourcebar.js), with the
 // FPGA's own margins. The smallest device that fits is marked; "Use" makes a
-// device the target (the set_device operation). The comparison is the core's
-// (GET /api/devices).
+// device the target (the set_device operation). Every family in the library
+// is listed by vendor, the target's open and the others closed, so another
+// family can be chosen. The FPGA is the open sheet's, else the first one.
+// The comparison is the core's (GET /api/devices).
 import * as model from "./model.js";
 import * as resourceBar from "./resourcebar.js";
 import * as state from "./state.js";
@@ -10,9 +12,10 @@ import * as store from "./store.js";
 import * as svg from "./svg.js";
 
 let shownFits = null;
+const openFamilies = new Set(); // the families shown open
 
 const NO_TARGET_NOTE =
-  "No target device yet: Use one to make it the target (undo takes it back).";
+  "No target device yet: open a family and Use one of its devices to make it the target (undo takes it back).";
 
 const VERDICT_CLASSES = {
   fits: "dv-fits",
@@ -24,13 +27,15 @@ const VERDICT_CLASSES = {
 
 export async function openDeviceView() {
   svg.$("deviceView").hidden = false;
+  openFamilies.clear();
   await refreshDeviceView();
-  if (shownFits && !shownFits.error && !shownFits.target) focusFirstUse();
+  if (shownFits && !shownFits.error && !shownFits.target)
+    focusFirst(".dv-open");
 }
 
-/** Choosing a first device from the keyboard: Tab on from the first Use. */
-function focusFirstUse() {
-  const first = svg.$("dvTable").querySelector(".dv-use button");
+/** Choosing a first device from the keyboard: focus a family, or a Use. */
+function focusFirst(selector) {
+  const first = svg.$("dvTable").querySelector(selector);
   if (first) first.focus();
 }
 
@@ -45,11 +50,18 @@ function isOpen() {
 /** Fetch the comparison again and redraw. */
 export async function refreshDeviceView() {
   shownFits = await fetchFits();
+  openTargetFamily();
   drawDeviceView();
 }
 
+/** The target's family is shown open (the others stay as the user left them). */
+function openTargetFamily() {
+  const target = (shownFits.families || []).find((family) => family.isTarget);
+  if (target) openFamilies.add(target.family);
+}
+
 async function fetchFits() {
-  const top = model.fpgaSheet();
+  const top = model.fpgaOf(state.editor.sheet);
   if (!top) return { error: "No FPGA sheet: nothing to compare." };
   const response = await fetch(`/api/devices?top=${encodeURIComponent(top)}`);
   return response.json();
@@ -62,6 +74,9 @@ document.addEventListener("keydown", (event) => {
 window.addEventListener(state.MODEL_SAVED_EVENT, () => {
   if (isOpen()) refreshDeviceView();
 });
+window.addEventListener(state.SHEET_OPENED_EVENT, () => {
+  if (isOpen()) refreshDeviceView();
+});
 
 // ------------------------------------------------------------------ the table
 
@@ -71,57 +86,118 @@ function drawDeviceView() {
   svg.$("dvNote").textContent = noteText();
   if (shownFits.error) return;
   svg.$("dvTitle").textContent = titleText();
-  table.append(headerRow(), ...shownFits.devices.map(deviceRow));
+  table.append(...groupedRows());
 }
 
-function headerRow() {
+/** Each vendor, then its families, closed unless opened. */
+function groupedRows() {
+  const rows = [];
+  let vendor = null;
+  for (const family of shownFits.families) {
+    if (family.vendor !== vendor) rows.push(vendorRow(family.vendor));
+    vendor = family.vendor;
+    rows.push(familyHeading(family));
+    if (openFamilies.has(family.family)) rows.push(...familyRows(family));
+  }
+  return rows;
+}
+
+function vendorRow(vendor) {
+  const row = document.createElement("tr");
+  row.className = "dv-vendor";
+  row.append(spanningCell(vendor));
+  return row;
+}
+
+/** "▶ Artix7  8 devices, XC7A12T to XC7A200T": opens or closes the family. */
+function familyHeading(family) {
+  const isOpen = openFamilies.has(family.family);
+  const button = document.createElement("button");
+  button.className = "dv-open";
+  button.textContent = `${isOpen ? "▼" : "▶"} ${family.family}`;
+  button.title = `${isOpen ? "Close" : "Open"} the ${family.family} devices`;
+  button.onclick = () => toggleFamily(family.family);
+  const holder = spanningCell("");
+  holder.append(button, tag(rangeText(family), "dv-range"));
+  const row = document.createElement("tr");
+  row.className = "dv-family";
+  row.append(holder);
+  return row;
+}
+
+function rangeText(family) {
+  const names = family.devices.map((fit) => fit.device);
+  const count = `${names.length} device${names.length === 1 ? "" : "s"}`;
+  if (names.length < 2) return `${count}, ${names.join("")}`;
+  return `${count}, ${names[0]} to ${names[names.length - 1]}`;
+}
+
+function toggleFamily(name) {
+  if (openFamilies.has(name)) openFamilies.delete(name);
+  else openFamilies.add(name);
+  drawDeviceView();
+  if (openFamilies.has(name))
+    focusFirst(`tr[data-family="${name}"] .dv-use button`);
+  else focusFirst(".dv-open");
+}
+
+/** A family's header row and one row per device. */
+function familyRows(family) {
+  return [
+    headerRow(family),
+    ...family.devices.map((fit) => deviceRow(family, fit)),
+  ];
+}
+
+function headerRow(family) {
   const row = document.createElement("tr");
   row.className = "dv-head";
-  const names = shownFits.resourceNames;
+  const names = family.resourceNames;
   row.append(...["", "Fit", "Device", ...names].map((text) => cell(text)));
   return row;
 }
 
-function deviceRow(fit) {
+function deviceRow(family, fit) {
   const row = document.createElement("tr");
-  row.className = rowClasses(fit);
+  row.className = rowClasses(family, fit);
   row.dataset.device = fit.device;
+  row.dataset.family = family.family;
   row.append(
     useCell(fit),
     cell(fit.verdict, VERDICT_CLASSES[fit.verdict]),
-    deviceCell(fit),
-    ...shownFits.resourceNames.map((name) => barCell(fit, name)),
+    deviceCell(family, fit),
+    ...family.resourceNames.map((name) => barCell(family, fit, name)),
   );
   return row;
 }
 
-function rowClasses(fit) {
+function rowClasses(family, fit) {
   const classes = ["dv-row"];
   if (fit.device === shownFits.target) classes.push("dv-target");
-  if (fit.device === shownFits.smallestFit) classes.push("dv-smallest");
+  if (fit.device === family.smallestFit) classes.push("dv-smallest");
   return classes.join(" ");
 }
 
-function deviceCell(fit) {
+function deviceCell(family, fit) {
   const nameCell = cell(fit.device, "dv-device");
-  if (fit.device === shownFits.smallestFit)
-    nameCell.append(tag("smallest that fits"));
+  if (fit.device === family.smallestFit)
+    nameCell.append(tag("smallest that fits", "dv-tag"));
   return nameCell;
 }
 
-function barCell(fit, name) {
+function barCell(family, fit, name) {
   const barHolder = cell("", "dv-bar");
-  barHolder.append(resourceBar.resourceBar(useOn(fit, name)));
+  barHolder.append(resourceBar.resourceBar(useOn(family, fit, name)));
   return barHolder;
 }
 
 /** What the design uses of one resource on one device. */
-function useOn(fit, name) {
+function useOn(family, fit, name) {
   return {
     name,
-    used: shownFits.used[name],
+    used: family.used[name],
     capacity: fit.capacity[name],
-    margin: shownFits.margins[name],
+    margin: family.margins[name],
     budget: fit.budget[name],
     level: fit.levels[name],
   };
@@ -147,9 +223,9 @@ export function useDevice(device) {
 }
 
 function titleText() {
-  const where = `${shownFits.top} on ${shownFits.family}, smallest first`;
-  if (!shownFits.target) return `Choose a target device: ${where}`;
-  return `Devices: ${where}`;
+  if (!shownFits.target)
+    return `Choose a target device: ${shownFits.top}, by family`;
+  return `Devices: ${shownFits.top} on ${shownFits.target}, by family`;
 }
 
 /** The error, or what the comparison does not know yet. */
@@ -165,11 +241,18 @@ function noteText() {
   return notes.join(" ");
 }
 
-function tag(text) {
+function tag(text, className) {
   const label = document.createElement("span");
-  label.className = "dv-tag";
+  label.className = className;
   label.textContent = text;
   return label;
+}
+
+/** A cell across the whole table (vendor and family headings). */
+function spanningCell(text) {
+  const made = cell(text);
+  made.colSpan = 12;
+  return made;
 }
 
 function cell(text, className) {

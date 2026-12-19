@@ -1,5 +1,5 @@
 // HA 2: Mouse, drag and drop, and keyboard.
-import { GEOMETRY as G, editor } from "./state.js";
+import { GEOMETRY as G, SHEET_OPENED_EVENT, editor } from "./state.js";
 import { $ } from "./svg.js";
 import { showDefaultHint, showHint } from "./statusbar.js";
 import { endStr, isSheet, partDef, portsOfDef } from "./model.js";
@@ -55,8 +55,12 @@ export function openSheet(n) {
   history.replaceState(null, "", "#" + n);
   layOutSheet(n);
   render();
+  announceSheet();
   if (assigningHint()) showHint(assigningHint());
   else showDefaultHint();
+}
+function announceSheet() {
+  window.dispatchEvent(new CustomEvent(SHEET_OPENED_EVENT));
 }
 export function goBack() {
   const b = editor.back.pop();
@@ -68,6 +72,7 @@ export function goBack() {
     history.replaceState(null, "", "#" + b);
     layOutSheet(b);
     render();
+    announceSheet();
   }
 }
 export function svgPoint(ev) {
