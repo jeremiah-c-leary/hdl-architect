@@ -23,15 +23,30 @@ CDC_WINDOW = "HA 2's [CDC] window"
     why="the scaffold's skeletons and the SDD's reset table need it, and "
     "the CDC review reads it.",
     fix="the owner's part def window, [Port usages] tab, Reset style.",
+    go="part-def/ports",
 )
 def resets_have_a_style(design: Design) -> Checked:
     starts = design.clock_nets.starts("reset")
     found = [
-        Finding(start.place.path(), f"no reset style yet ({owner_of(design, start)})")
+        Finding(
+            start.place.path(),
+            f"no reset style yet ({owner_of(design, start)})",
+            reset_target(design, start),
+        )
         for start in starts
         if not isinstance(start.usage.get("redefines", {}).get("synchronous"), bool)
     ]
     return counted(found, len(starts))
+
+
+def reset_target(design: Design, start) -> dict:
+    """The port's row in its owner's [Port usages]: the FPGA's pin, or the
+    leaf's reset output."""
+    if start.is_pin:
+        return {"def": design.top, "port": start.place.end}
+    part, port = start.place.end.split(".", 1)
+    owner = short(design.clock_nets.part_type(start.place.sheet, part))
+    return {"def": owner, "port": port}
 
 
 def owner_of(design: Design, start) -> str:
@@ -53,6 +68,7 @@ def owner_of(design: Design, start) -> str:
     "designed to, and the CDC review then trusts it.",
     fix="its part def window: make it specialize ClockDomainCrossing (or "
     "split it at the crossing).",
+    go="part-def/partDef",
 )
 def crossing_parts_are_marked(design: Design) -> Checked:
     cdc = design.cdc
@@ -61,6 +77,7 @@ def crossing_parts_are_marked(design: Design) -> Checked:
             part["part"],
             f"takes clocks of different groups ({', '.join(part['clocks'])}) but "
             f"{part['def_name']} is not a ClockDomainCrossing part",
+            {"def": part["def_name"]},
         )
         for part in cdc.unmarked_parts()
     ]
@@ -85,7 +102,11 @@ def unwired_ends(design: Design, categories: tuple[str, ...]) -> Checked:
             checked += 1
             alone = len(nets.net_of(Place((), sheet, end))) == 1
             if alone and not is_source:
-                found.append(Finding(f"{sheet}: {end}", "on no net"))
+                target = {
+                    "sheet": sheet,
+                    "part": end.split(".")[0] if "." in end else "",
+                }
+                found.append(Finding(f"{sheet}: {end}", "on no net", target))
     return counted(found, checked)
 
 
@@ -97,6 +118,7 @@ def unwired_ends(design: Design, categories: tuple[str, ...]) -> Checked:
     "every clock output of the sheet) for a wire to the net it is on.",
     why="a clock input on no net has no clock: nothing it does is timed.",
     fix="wire it on its sheet (click the port, then its source).",
+    go="sheet",
 )
 def clock_ports_are_on_a_net(design: Design) -> Checked:
     return unwired_ends(design, ("clock", "sysref"))
@@ -110,6 +132,7 @@ def clock_ports_are_on_a_net(design: Design) -> Checked:
     "output of the sheet) for a wire to the net it is on.",
     why="a reset input on no net never resets its part.",
     fix="wire it on its sheet (click the port, then its source).",
+    go="sheet",
 )
 def reset_ports_are_on_a_net(design: Design) -> Checked:
     return unwired_ends(design, ("reset",))
@@ -126,6 +149,7 @@ def reset_ports_are_on_a_net(design: Design) -> Checked:
     "HDL) for Synchronous to: one of its part def's clocks, or asynchronous.",
     why="the clocks of the ports are what the CDC review finds crossings " "from.",
     fix="the part def window's [Port usages] tab, Synchronous to.",
+    go="part-def/ports",
 )
 def ports_name_their_clock(design: Design) -> Checked:
     checked, found = 0, []
@@ -137,7 +161,9 @@ def ports_name_their_clock(design: Design) -> Checked:
             checked += 1
             problem = clock_problem(port, clocks)
             if problem:
-                found.append(Finding(f"{definition['name']}.{port_id(port)}", problem))
+                element = f"{definition['name']}.{port_id(port)}"
+                target = {"def": definition["name"], "port": port_id(port)}
+                found.append(Finding(element, problem, target))
     return counted(found, checked)
 
 
@@ -174,7 +200,9 @@ def clock_problem(port: dict, clocks: set[str]) -> str:
     "synchronous, for the clock that samples it.",
     why="a synchronous reset or a SYSREF means nothing without the clock "
     "it is timed by; the CDC review and the reset tree read it.",
-    fix="click the port on its sheet: Sampled by…",
+    fix="the part def window's [Port usages] tab, Sampled by (or click the "
+    "port on its sheet: Sampled by…).",
+    go="part-def/ports",
 )
 def sampled_ports_name_their_clock(design: Design) -> Checked:
     cdc = design.cdc
@@ -185,7 +213,11 @@ def sampled_ports_name_their_clock(design: Design) -> Checked:
         if needs_pair(cdc, port)
     ]
     found = [
-        Finding(f"{owner}.{port_id(port)}", "no sampling clock yet")
+        Finding(
+            f"{owner}.{port_id(port)}",
+            "no sampling clock yet",
+            {"def": owner, "port": port_id(port)},
+        )
         for owner, port in ports
         if not isinstance((port.get("redefines") or {}).get("clock_port"), str)
     ]
@@ -216,11 +248,12 @@ def needs_pair(cdc, port: dict) -> bool:
     why="the groups say which clocks are synchronous to each other: a "
     "crossing is between groups.",
     fix=CDC_WINDOW + ", [Clock groups].",
+    go="cdc/clockGroups",
 )
 def clocks_are_grouped(design: Design) -> Checked:
     rows = design.cdc.clock_rows()
     found = [
-        Finding(row.path, "not in a clock group")
+        Finding(row.path, "not in a clock group", {"name": row.path})
         for row in rows
         if not group_of(design.cdc.groups, row.path)
     ]
@@ -234,11 +267,12 @@ def clocks_are_grouped(design: Design) -> Checked:
     checks="each clock group for its description: why its clocks are " "synchronous.",
     why="a group is a claim the clocks never cross: the review needs the " "reason.",
     fix=CDC_WINDOW + ", [Clock groups]: the group's justification.",
+    go="cdc/clockGroups",
 )
 def groups_are_justified(design: Design) -> Checked:
     groups = design.cdc.groups
     found = [
-        Finding(group.name, "no justification yet")
+        Finding(group.name, "no justification yet", {"name": group.name})
         for group in groups
         if not group.doc.strip()
     ]
@@ -254,11 +288,12 @@ def groups_are_justified(design: Design) -> Checked:
     why="each crossing is a place data can be lost or corrupted: someone "
     "must say why it is safe.",
     fix=CDC_WINDOW + ", [Crossings]: review it.",
+    go="cdc/crossings",
 )
 def crossings_are_reviewed(design: Design) -> Checked:
     crossings = design.crossings
     found = [
-        Finding(crossing.key, problem)
+        Finding(crossing.key, problem, {"name": crossing.key})
         for crossing in crossings
         if (problem := review_problem(crossing))
     ]
@@ -284,6 +319,7 @@ def review_problem(crossing) -> str:
     why="an asynchronous input needs a synchronizer or a handshake; the "
     "review needs to know which.",
     fix="the part def window's [Port usages] tab: how it copes.",
+    go="part-def/ports",
 )
 def asynchronous_ports_cope(design: Design) -> Checked:
     cdc = design.cdc
@@ -295,7 +331,7 @@ def asynchronous_ports_cope(design: Design) -> Checked:
             if claim.short == "asynchronous port":
                 port = claim.text.split(" is asynchronous", 1)[0]
                 claims.setdefault(port, "does not say how it copes")
-    found = [Finding(port, text) for port, text in claims.items()]
+    found = [Finding(port, text, def_port(port)) for port, text in claims.items()]
     captured = {
         f"{crossing.capture.def_name}.{port_id(crossing.capture.port)}"
         for crossing in design.crossings
@@ -303,3 +339,9 @@ def asynchronous_ports_cope(design: Design) -> Checked:
         and not cdc.is_crossing_part(crossing.capture.def_name)
     }
     return counted(found, len(captured | claims.keys()))
+
+
+def def_port(text: str) -> dict:
+    """ "Def.port" as a [Port usages] row."""
+    owner, port = text.split(".", 1)
+    return {"def": owner, "port": port}

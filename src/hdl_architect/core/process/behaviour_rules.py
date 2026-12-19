@@ -38,11 +38,14 @@ def readable(name: str) -> str:
     why="the SDD's 4.2 opens each scenario with it; it says what the "
     "scenario is for before its steps say how.",
     fix=WHERE_SCENARIOS + ": Description.",
+    go="actions",
 )
 def scenarios_are_described(design: Design) -> Checked:
     scenarios = scenarios_of(design)
     found = [
-        Finding(readable(scenario["name"]), "no description yet")
+        Finding(
+            readable(scenario["name"]), "no description yet", scenario_target(scenario)
+        )
         for scenario in scenarios
         if not (scenario.get("doc") or "").strip()
     ]
@@ -57,11 +60,12 @@ def scenarios_are_described(design: Design) -> Checked:
     why="the steps say which part does what, in order: the SDD's sequence "
     "diagrams and the requirements traced through scenarios need them.",
     fix=WHERE_SCENARIOS + ": [Walk] it in the sequence diagram.",
+    go="actions",
 )
 def scenarios_have_steps(design: Design) -> Checked:
     scenarios = scenarios_of(design)
     found = [
-        Finding(readable(scenario["name"]), "no steps yet")
+        Finding(readable(scenario["name"]), "no steps yet", scenario_target(scenario))
         for scenario in scenarios
         if not scenario.get("actions")
     ]
@@ -76,7 +80,8 @@ def scenarios_have_steps(design: Design) -> Checked:
     "it comes in or goes out by.",
     why="an item that travels by no port cannot reach the part: the "
     "scenario's steps would not hold.",
-    fix="the part def window's [Actions] tab: pick the item's port.",
+    fix="the part def window's [Perform actions] tab: pick the item's port.",
+    go="part-def/actions",
 )
 def items_travel_by_ports(design: Design) -> Checked:
     checked, found = 0, []
@@ -87,7 +92,8 @@ def items_travel_by_ports(design: Design) -> Checked:
             checked += 1
             if not item_port_end(definition, perform, item):
                 ref = f"{definition['name']}.{perform['name']}.{item['name']}"
-                found.append(Finding(ref, "travels by no port"))
+                target = {"def": definition["name"]}
+                found.append(Finding(ref, "travels by no port", target))
     return counted(found, checked)
 
 
@@ -154,12 +160,17 @@ def design_has_requirements(design: Design) -> Checked:
     why="a requirement no part meets is not designed for; the SDD's 6 "
     "traces each one.",
     fix="HA 2's Requirements mode: select the requirement, click the part.",
+    go="requirements",
 )
 def requirements_reach_a_part(design: Design) -> Checked:
     trace = TraceLinks(design.model, design.top)
     found = [
-        Finding(identifier, "reaches no part usage")
+        Finding(identifier, "reaches no part usage", {"name": name})
         for name, identifier in trace.identifiers.items()
         if not trace.reaches_a_part(name)
     ]
     return counted(found, len(trace.identifiers))
+
+
+def scenario_target(scenario: dict) -> dict:
+    return {"name": scenario["name"]}

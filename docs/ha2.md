@@ -54,8 +54,12 @@ with no model files, so it never overwrites anything. From a terminal:
   Each step's badge is its number of findings, ✓ when there are none, or ?
   when a rule cannot check yet; greyed steps have no rules yet. Click a
   sub-process's name to fold it: it shows ⊞ and the sum of its findings.
-  The badges follow every change. `ha check --step` prints the same, and
-  `ha check --step <step>` lists the findings (`docs/rules.md`).
+  The badges follow every change. Click a step to open its window: what
+  the step is for, its coverage (how many of its checks pass), To do (each
+  failing rule with "n of m", why and how to fix, and its findings, each
+  with [Go] to where it is fixed) and Done. `ha check --step` prints the
+  same, and `ha check --step <step> --json` gives agents each finding's
+  place (`docs/rules.md`).
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.
 - **Wire two existing ports:** click one port (it turns orange), then click

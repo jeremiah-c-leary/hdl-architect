@@ -34,6 +34,9 @@ class Finding:
 
     element: str
     detail: str
+    # where HA 2's [Go] opens it, for the rule's `go`: def, port, sheet,
+    # part or name (only what that place needs)
+    target: dict = field(default_factory=dict, compare=False)
 
     def text(self) -> str:
         return f"{self.element}: {self.detail}"
@@ -62,6 +65,25 @@ class Rule:
     why: str
     fix: str
     check: Callable[[Design], Checked] = field(compare=False, repr=False)
+    go: str = ""  # where a finding is fixed in HA 2 (GO_PLACES); "" for none
+
+
+# Where a finding's [Go] opens in HA 2, and what its target says.
+GO_PLACES = {
+    "properties": "the port's Properties… (def, port)",
+    "part-def/partDef": "the part def window, [Part def] (def)",
+    "part-def/attributes": "the part def window, [Attributes] (def)",
+    "part-def/datasheet": "the part def window, [Datasheet] (def)",
+    "part-def/ports": "the part def window, [Port usages] (def, port)",
+    "part-def/actions": "the part def window, [Perform actions] (def)",
+    "sheet": "the sheet, the part selected (sheet, part)",
+    "package": "the Package window on a definition (name)",
+    "cdc/clockGroups": "the CDC window, [Clock groups]",
+    "cdc/crossings": "the CDC window, [Crossings]",
+    "memory-map": "the Memory map window",
+    "actions": "the Actions window",
+    "requirements": "Requirements mode, the requirement selected (name)",
+}
 
 
 REGISTRY: dict[str, Rule] = {}
@@ -73,6 +95,8 @@ def rule(**fields) -> Callable:
     def register(check: Callable[[Design], Checked]) -> Callable:
         if fields["id"] in REGISTRY:
             raise ValueError(f"two rules are named {fields['id']}")
+        if fields.get("go", "") not in ("", *GO_PLACES):
+            raise ValueError(f"{fields['id']}: no place {fields['go']}")
         REGISTRY[fields["id"]] = Rule(check=check, **fields)
         return check
 

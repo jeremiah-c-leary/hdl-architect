@@ -8,8 +8,10 @@
 // /api/process: the same as `ha check --step --json`); this module only
 // draws them. A sub-process folds (its header, or the ⊞ of a folded one):
 // folded, it shows BPMN's ⊞ and the sum of its findings, each counted once.
+// Clicking a step opens its window (stepwindow.js, slice 5).
 import * as model from "./model.js";
 import * as state from "./state.js";
+import * as stepWindow from "./stepwindow.js";
 import * as svg from "./svg.js";
 
 const WIDTH = 224;
@@ -35,6 +37,7 @@ const folded = new Set();
 export function startProcess() {
   window.addEventListener(state.MODEL_SAVED_EVENT, refreshProcess);
   window.addEventListener(state.SHEET_OPENED_EVENT, refreshOnNewFpga);
+  window.addEventListener(stepWindow.STEP_CLOSED_EVENT, drawPane);
   return refreshProcess();
 }
 
@@ -46,6 +49,13 @@ function refreshOnNewFpga() {
 export async function refreshProcess() {
   latest = await fetchProcess();
   drawPane();
+  if (!latest.error) stepWindow.refreshStep(findStep);
+}
+
+/** The step with this slug in the last results; null if there is none. */
+function findStep(slug) {
+  const walk = (step) => [step, ...step.steps.flatMap(walk)];
+  return walk(latest).find((each) => each.step === slug) || null;
 }
 
 async function fetchProcess() {
@@ -67,7 +77,7 @@ function drawPane() {
   }
   const drawing = svg.el("svg", { class: "process", width: WIDTH }, pane);
   addArrowHead(drawing);
-  const area = { left: 0, right: WIDTH, top: 4, depth: 0 };
+  const area = { left: 0, right: WIDTH, top: 4, depth: 0, path: [] };
   const bottom = drawSequence(drawing, latest.steps, area);
   drawing.setAttribute("height", bottom + 4);
 }
@@ -145,6 +155,7 @@ function drawTask(parent, step, area) {
   const middle = { x: area.left + width / 2, y: area.top + 16 };
   svg.el("text", { ...middle, class: "pr-name" }, group, step.name);
   drawBadge(group, step, { x: area.left + width + 13, y: area.top + 12 });
+  openOnClick(group, step, area.path);
   return area.top + TASK_HEIGHT;
 }
 
@@ -178,24 +189,26 @@ function drawOpen(parent, step, area) {
   frame.setAttribute("width", area.right - area.left);
   const header = { x: area.left + 8, y: area.top + 15, class: "pr-header" };
   foldOnClick(svg.el("text", header, group, `▾ ${step.name}`), step);
-  const inside = insideOf(area);
+  const inside = insideOf(area, step);
   const bottom = drawSequence(group, step.steps, inside) + 8;
   frame.setAttribute("height", bottom - area.top);
   return bottom;
 }
 
-function insideOf(area) {
+function insideOf(area, step) {
   return {
     left: area.left + INSET,
     right: area.right - INSET,
     top: area.top + HEADER,
     depth: area.depth + 1,
+    path: [...area.path, step.name],
   };
 }
 
 function stepGroup(parent, step, kind) {
   const greyed = step.greyed ? " pr-greyed" : "";
-  const group = svg.el("g", { class: kind + greyed }, parent);
+  const current = step.step === stepWindow.shownStep() ? " pr-current" : "";
+  const group = svg.el("g", { class: kind + greyed + current }, parent);
   group.dataset.step = step.step;
   return group;
 }
@@ -203,6 +216,15 @@ function stepGroup(parent, step, kind) {
 function foldOnClick(element, step) {
   element.classList.add("pr-fold");
   element.addEventListener("click", () => toggleFold(step.step));
+}
+
+/** A task opens its window; the pane marks it while the window is open. */
+function openOnClick(group, step, path) {
+  group.classList.add("pr-open");
+  group.addEventListener("click", () => {
+    stepWindow.openStep(step, path);
+    drawPane();
+  });
 }
 
 function toggleFold(slug) {

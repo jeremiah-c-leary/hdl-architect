@@ -11,6 +11,7 @@ from hdl_architect.core.process.rules import Checked, Finding, counted, rule
 from hdl_architect.core.resources import part_def, part_generals
 
 STEP = "create-system-model"
+NO_SYSTEM_SHEET = "no system part def holds the FPGA yet (system_001)"
 UNSAID = {"standardName": "standard", "fixed": "Fixed"}
 DOCUMENT_FIELDS = ("number", "title", "revision", "date")
 
@@ -76,17 +77,22 @@ class SystemSheet:
     "SDD (4.3), and no pin.",
     fix="open the system sheet in HA 2 and wire the FPGA's port to the "
     "hardware it talks to.",
+    go="sheet",
 )
 def fpga_ports_are_connected(design: Design) -> Checked:
     if not design.facts.context_sheet:
-        return Checked(0, blocked=True)
+        return Checked(0, blocked=NO_SYSTEM_SHEET)
     sheet = SystemSheet(design)
     wired = sheet.ports_wired(sheet.fpga)
     ports = [
         port_id(port) for port in part_def(design.model, design.top).get("ports", [])
     ]
     found = [
-        Finding(f"{design.top}.{port}", "not connected on the system sheet")
+        Finding(
+            f"{design.top}.{port}",
+            "not connected on the system sheet",
+            {"sheet": sheet.definition["name"], "part": sheet.fpga},
+        )
         for port in ports
         if port not in wired
     ]
@@ -102,13 +108,18 @@ def fpga_ports_are_connected(design: Design) -> Checked:
     "wired to it says nothing about the FPGA's interfaces.",
     fix="wire one of its ports to the FPGA on the system sheet, or delete "
     "it from the sheet.",
+    go="sheet",
 )
 def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
     if not design.facts.context_sheet:
-        return Checked(0, blocked=True)
+        return Checked(0, blocked=NO_SYSTEM_SHEET)
     sheet = SystemSheet(design)
     found = [
-        Finding(f"{sheet.definition['name']}.{part}", "not wired to the FPGA")
+        Finding(
+            f"{sheet.definition['name']}.{part}",
+            "not wired to the FPGA",
+            {"sheet": sheet.definition["name"], "part": part},
+        )
         for part in sheet.hw_parts
         if not sheet.wired_to_fpga(part)
     ]
@@ -125,15 +136,24 @@ def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
     why="the SDD's 4.3 lists each interface's type and whether it can change.",
     fix="the port's Properties… (pick a standard, tick Fixed), or `ha op "
     "set_interface_standard def=DEF port=PORT standard=NAME fixed=true`.",
+    go="properties",
 )
 def interfaces_say_their_standard(design: Design) -> Checked:
-    owners: dict[str, dict] = {}
+    owners: dict[str, object] = {}
     for row in design.interface_rows:
-        owners.setdefault(f"{row.owner}.{row.owner_port}", row.standard)
+        owners.setdefault(f"{row.owner}.{row.owner_port}", row)
     found = [
-        Finding(owner, f"no {' and no '.join(missing)} yet")
-        for owner, standard in owners.items()
-        if (missing := [label for key, label in UNSAID.items() if key not in standard])
+        Finding(
+            owner,
+            f"no {' and no '.join(missing)} yet",
+            {"def": row.owner, "port": row.owner_port},
+        )
+        for owner, row in owners.items()
+        if (
+            missing := [
+                label for key, label in UNSAID.items() if key not in row.standard
+            ]
+        )
     ]
     return counted(found, len(owners))
 
@@ -147,6 +167,7 @@ def interfaces_say_their_standard(design: Design) -> Checked:
     why="the SDD's 2.2 lists the industry documents the interfaces follow.",
     fix="the Package window's [Standards] tab, or [Edit NAME…] in a port's "
     "Properties….",
+    go="package",
 )
 def standards_are_complete(design: Design) -> Checked:
     documents: dict[str, list[str]] = {}
@@ -155,7 +176,7 @@ def standards_are_complete(design: Design) -> Checked:
         if standard.get("documentNumber") or standard.get("title"):
             documents.setdefault(standard_label(row), document_gaps(standard))
     found = [
-        Finding(name, f"no {', no '.join(gaps)} yet")
+        Finding(name, f"no {', no '.join(gaps)} yet", {"name": name})
         for name, gaps in documents.items()
         if gaps
     ]
@@ -178,12 +199,13 @@ def standard_label(row) -> str:
     why="the SDD's 2.3 lists the vendor documents the design depends on.",
     fix="the part def window's [Datasheet] tab; the FPGA's device documents "
     "are in HA's device library.",
+    go="part-def/datasheet",
 )
 def vendor_parts_have_documents(design: Design) -> Checked:
     facts = design.facts
     parts = ([facts.fpga] if facts.fpga else []) + list(facts.vendor_parts)
     found = [
-        Finding(part.name, problem)
+        Finding(part.name, problem, {"def": part.name})
         for part in parts
         if (problem := document_problem(part, facts.device))
     ]

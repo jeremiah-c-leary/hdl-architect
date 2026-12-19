@@ -87,7 +87,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each leaf part usage for an estimate in the target device's family (its resources: LUTs, flip-flops, ...).
 - Why: the FPGA's resources are the sum of its leaves': a leaf without an estimate counts as nothing, and the device may not fit.
-- Fix: the part def window's [Estimate] tab (estimates are made outside HA; HA stores the counts and adds them up).
+- Fix: the part def window's [Attributes] tab, the estimate (estimates are made outside HA; HA stores the counts and adds them up).
 
 ## Create Quote › Select FPGA Device
 
@@ -129,7 +129,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: every SYSREF port, and every reset port whose reset style is synchronous, for the clock that samples it.
 - Why: a synchronous reset or a SYSREF means nothing without the clock it is timed by; the CDC review and the reset tree read it.
-- Fix: click the port on its sheet: Sampled by…
+- Fix: the part def window's [Port usages] tab, Sampled by (or click the port on its sheet: Sampled by…).
 
 ## Develop › Detail Architecture › Define Resets
 
@@ -203,7 +203,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each item of each action a leaf part def performs for the port it comes in or goes out by.
 - Why: an item that travels by no port cannot reach the part: the scenario's steps would not hold.
-- Fix: the part def window's [Actions] tab: pick the item's port.
+- Fix: the part def window's [Perform actions] tab: pick the item's port.
 
 ### scenario_001: Every scenario has a description
 
