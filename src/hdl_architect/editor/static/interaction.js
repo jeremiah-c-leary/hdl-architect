@@ -25,7 +25,6 @@ import {
 } from "./layout.js";
 import { changed, redo, snapshot, undo } from "./store.js";
 import {
-  addComponent,
   connectArmed,
   connectPorts,
   deletePart,
@@ -342,23 +341,7 @@ export function edgeClick(ev, side) {
     connectArmed({ edge: side, y: svgPoint(ev).y });
 }
 
-// drops from the side panel
 export const canvas = $("canvas");
-canvas.addEventListener("dragover", (e) => e.preventDefault());
-canvas.addEventListener("drop", (e) => {
-  e.preventDefault();
-  const D = editor.sheet;
-  if (!D) return;
-  const def = e.dataTransfer.getData("text/x-partdef");
-  if (def)
-    addComponent(
-      D,
-      columnAt(geometry(D), svgPoint(e).x),
-      svgPoint(e).y,
-      def,
-      true,
-    );
-});
 document.addEventListener("click", (e) => {
   if (!isInMenu(e.target)) hideMenu();
 });
