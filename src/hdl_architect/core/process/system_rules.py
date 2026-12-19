@@ -3,9 +3,12 @@ and the standards and documents of both."""
 
 from __future__ import annotations
 
+from hdl_architect.core.cdc import port_id
 from hdl_architect.core.interface_standard_ops import document_gaps
+from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.resources import part_def, part_generals
 
 STEP = "create-system-model"
 UNSAID = {"standardName": "standard", "fixed": "Fixed"}
@@ -26,6 +29,90 @@ def system_holds_the_fpga(design: Design) -> Checked:
     if design.facts.context_sheet:
         return Checked(1)
     return counted([Finding(design.top, "no system part def holds it")], 1)
+
+
+class SystemSheet:
+    """The system sheet's FPGA part usage, HW part usages and wires."""
+
+    def __init__(self, design: Design):
+        model = design.model
+        self.definition = part_def(model, design.facts.context_sheet)
+        parts = self.definition.get("parts", [])
+        self.fpga = next(
+            (part["name"] for part in parts if short(part["type"]) == design.top), ""
+        )
+        self.hw_parts = [
+            part["name"]
+            for part in parts
+            if "HwPart" in part_generals(model, part_def(model, short(part["type"])))
+        ]
+        self.wires = [
+            wire.get("ends", []) for wire in self.definition.get("connections", [])
+        ]
+
+    def ports_wired(self, part: str) -> set[str]:
+        """The ports of part usage `part` a wire ends on."""
+        return {
+            end.split(".")[1]
+            for ends in self.wires
+            for end in ends
+            if end.split(".")[0] == part and "." in end
+        }
+
+    def wired_to_fpga(self, part: str) -> bool:
+        return any(
+            {end.split(".")[0] for end in ends} >= {part, self.fpga}
+            for ends in self.wires
+        )
+
+
+@rule(
+    id="system_002",
+    title="Every FPGA port is connected on the system sheet",
+    step=STEP,
+    checks="each port of the FPGA part def for a wire on the system sheet "
+    "(to a HW part, usually).",
+    why="an FPGA port no hardware is connected to has no interface in the "
+    "SDD (4.3), and no pin.",
+    fix="open the system sheet in HA 2 and wire the FPGA's port to the "
+    "hardware it talks to.",
+)
+def fpga_ports_are_connected(design: Design) -> Checked:
+    if not design.facts.context_sheet:
+        return Checked(0, blocked=True)
+    sheet = SystemSheet(design)
+    wired = sheet.ports_wired(sheet.fpga)
+    ports = [
+        port_id(port) for port in part_def(design.model, design.top).get("ports", [])
+    ]
+    found = [
+        Finding(f"{design.top}.{port}", "not connected on the system sheet")
+        for port in ports
+        if port not in wired
+    ]
+    return counted(found, len(ports))
+
+
+@rule(
+    id="system_003",
+    title="Every HW part connects to the FPGA",
+    step=STEP,
+    checks="each HW part usage on the system sheet for a wire to the FPGA.",
+    why="the system sheet shows the hardware the FPGA talks to: a part not "
+    "wired to it says nothing about the FPGA's interfaces.",
+    fix="wire one of its ports to the FPGA on the system sheet, or delete "
+    "it from the sheet.",
+)
+def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
+    if not design.facts.context_sheet:
+        return Checked(0, blocked=True)
+    sheet = SystemSheet(design)
+    found = [
+        Finding(f"{sheet.definition['name']}.{part}", "not wired to the FPGA")
+        for part in sheet.hw_parts
+        if not sheet.wired_to_fpga(part)
+    ]
+    return counted(found, len(sheet.hw_parts))
 
 
 @rule(

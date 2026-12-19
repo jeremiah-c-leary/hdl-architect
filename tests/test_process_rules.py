@@ -159,6 +159,29 @@ def test_an_item_of_a_part_s_own_action_travels_by_a_port(design):
     assert found(design, "item_001") == ["Leaf.measure.sample: travels by no port"]
 
 
+def test_an_fpga_port_and_a_hw_part_are_wired_on_the_system_sheet(design):
+    run_ha(design, "add-port", f"{TOP}.led", "--type", "BitOut")
+    run_ha(design, "add-part-def", "Led", "--kind", "HwPart", "--top", TOP)
+    run_ha(design, "add-part-usage", f"{TOP}System.LED", "--def", "Led")
+    unwired = ["HubFpga.led: not connected on the system sheet"]
+    assert found(design, "system_002") == unwired
+    assert found(design, "system_003") == ["HubFpgaSystem.LED: not wired to the FPGA"]
+    run_ha(design, "add-port", "Led.anode", "--type", "BitIn")
+    run_ha(design, "connect", "--sheet", f"{TOP}System", "FPGA.led", "LED.anode")
+    assert found(design, "system_002") == []
+    assert found(design, "system_003") == []
+
+
+def test_a_reserved_word_is_not_a_legal_vhdl_name(design):
+    run_ha(design, "add-port", f"{TOP}.process", "--type", "BitOut")
+    reserved = ["HubFpga.process: is a VHDL reserved word (process)"]
+    assert found(design, "name_001") == reserved
+
+
+def test_a_new_design_has_no_requirements_yet(design):
+    assert found(design, "requirement_001") == ["HubFpga: no requirements yet"]
+
+
 def test_a_sub_process_s_badge_sums_its_steps(design):
     add_subsystem(design)
     outcome = results(design)
