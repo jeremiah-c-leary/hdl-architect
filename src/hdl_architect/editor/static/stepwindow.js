@@ -14,6 +14,10 @@ export const STEP_CLOSED_EVENT = "ha2:step-closed";
 
 /** The step shown: its result (core.process step_json) and its path. */
 let shown = null;
+/** How to find a step in the latest results (processpane.js's findStep). */
+let latestFind = null;
+/** Watches the window [Go] opened, to bring the step window back. */
+let awayWatch = null;
 /** Rules whose findings are all shown ("▸ n more" clicked), by id. */
 const unfolded = new Set();
 
@@ -21,23 +25,40 @@ const unfolded = new Set();
 
 /** Open the window on a step: `step` is its result, `path` the steps above it. */
 export function openStep(step, path) {
+  stopWatching();
   shown = { step, path };
+  latestFind = null;
   unfolded.clear();
   svg.$("stepView").hidden = false;
   drawWindow();
   focusFirst();
 }
 
-/** New results (after a change): show the same step's. */
+/** New results (after a change): show the same step's. While the step
+ * window is aside ([Go] opened a window), it catches up when it returns. */
 export function refreshStep(findStep) {
-  if (!shown || svg.$("stepView").hidden) return;
-  const step = findStep(shown.step.step);
+  if (!shown) return;
+  latestFind = findStep;
+  if (!svg.$("stepView").hidden) redraw();
+}
+
+function redraw() {
+  const step = latestFind(shown.step.step);
   if (!step) return closeStep();
   shown = { ...shown, step };
   drawWindow();
+  if (focusWasLost()) focusFirst();
+}
+
+/** A redraw removes the focused [Go] (its finding is fixed): the next one
+ * takes the focus, so Enter opens the next finding. */
+function focusWasLost() {
+  const focused = document.activeElement;
+  return !focused || focused === document.body;
 }
 
 export function closeStep() {
+  stopWatching();
   svg.$("stepView").hidden = true;
   shown = null;
   window.dispatchEvent(new Event(STEP_CLOSED_EVENT));
@@ -49,10 +70,42 @@ export function shownStep() {
 
 svg.$("stepClose").onclick = closeStep;
 document.addEventListener("keydown", (event) => {
-  if (event.key !== "Escape" || !shown) return;
+  if (event.key !== "Escape" || !shown || svg.$("stepView").hidden) return;
   if (document.querySelector("dialog[open]")) return;
   closeStep();
 });
+
+// ------------------------------------------------------------------ away and back
+
+/** [Go] opened a window: step aside until it closes, then come back. */
+function stepAsideFor(windowId) {
+  const view = svg.$(windowId);
+  if (view.hidden) return;
+  svg.$("stepView").hidden = true;
+  awayWatch = new MutationObserver(() => {
+    if (view.hidden) comeBack();
+  });
+  awayWatch.observe(view, { attributes: true, attributeFilter: ["hidden"] });
+}
+
+/** After the key or click that closed the window has finished (an Escape
+ * must not close the step window too). */
+function comeBack() {
+  stopWatching();
+  setTimeout(showAgain, 0);
+}
+
+function showAgain() {
+  if (!shown) return;
+  svg.$("stepView").hidden = false;
+  if (latestFind) redraw();
+  focusFirst();
+}
+
+function stopWatching() {
+  if (awayWatch) awayWatch.disconnect();
+  awayWatch = null;
+}
 
 function focusFirst() {
   const first = svg.$("stepBody").querySelector("button");
@@ -205,12 +258,18 @@ function placeOf(rule, finding) {
 function goCell(rule, finding) {
   const cell = dom.element("td", "sw-go");
   if (!rule.go) return cell;
-  const goThere = () => {
-    closeStep();
-    stepGo.goToPlace(rule.go, finding.target);
-  };
+  const goThere = () => goToFinding(rule.go, finding.target);
   cell.append(dom.button("Go", `Open ${placeOf(rule, finding)}`, goThere));
   return cell;
+}
+
+/** A dialog opens on top; a window sets the step window aside until it
+ * closes; any other place (a sheet, a mode) closes it. */
+function goToFinding(place, target) {
+  const windowId = stepGo.windowOf(place);
+  if (!windowId && !stepGo.opensOnTop(place)) closeStep();
+  stepGo.goToPlace(place, target);
+  if (windowId) stepAsideFor(windowId);
 }
 
 function moreRow(rule, hidden) {

@@ -57,7 +57,12 @@ with no model files, so it never overwrites anything. From a terminal:
   The badges follow every change. Click a step to open its window: what
   the step is for, its coverage (how many of its checks pass), To do (each
   failing rule with "n of m", why and how to fix, and its findings, each
-  with [Go] to where it is fixed) and Done. `ha check --step` prints the
+  with [Go] to where it is fixed) and Done. A port's Properties… opens on
+  top of the step window: Save brings you back to it, the finding gone and
+  the next [Go] focused, so Enter, fix, Save works down the list. A
+  window (part def, Package, CDC, Memory map, Actions) sets the step window
+  aside; closing it brings the step window back, up to date. A sheet or
+  the Requirements mode closes it. `ha check --step` prints the
   same, and `ha check --step <step> --json` gives agents each finding's
   place (`docs/rules.md`).
 - **Connect two components:** click one, Ctrl+click the other. Each gets a

@@ -46,6 +46,29 @@ function tabOf(place) {
   return place.slice(PART_DEF_PLACE.length);
 }
 
+/** Places that open in a dialog on top: the step window stays under them,
+ * so a Save brings you back to it (refreshed, the finding gone). */
+const ON_TOP_PLACES = new Set(["properties"]);
+
+export function opensOnTop(place) {
+  return ON_TOP_PLACES.has(place);
+}
+
+/** Places that open a window: the step window steps aside and comes back
+ * when the window closes. */
+const PLACE_WINDOWS = {
+  package: "packageView",
+  "memory-map": "memoryMapView",
+  actions: "actionsView",
+};
+
+/** The id of the window a place opens; null for a sheet, a mode, a dialog. */
+export function windowOf(place) {
+  if (place.startsWith(PART_DEF_PLACE)) return "partActionsView";
+  if (place.startsWith(CDC_PLACE)) return "cdcView";
+  return PLACE_WINDOWS[place] || null;
+}
+
 /** Open the place where the finding is fixed. */
 export function goToPlace(place, target) {
   if (place.startsWith(PART_DEF_PLACE)) return openPartDef(place, target);
