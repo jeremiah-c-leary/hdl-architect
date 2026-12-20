@@ -324,6 +324,8 @@ def indented(text: str, by: str = "  ") -> str:
 
 def run(settings: Settings) -> list[str]:
     """Import; the lines to print."""
+    if not settings.file.is_file():
+        raise ImportStopped(no_export_yet(settings.file))
     try:
         reqif = read(settings.file)
     except ReqifError as error:
@@ -338,6 +340,15 @@ def run(settings: Settings) -> list[str]:
         f"{specifications} specification(s), from {settings.file.name}"
     ]
     return lines + [f"left out: {note}" for note in imported.notes]
+
+
+def no_export_yet(file: Path) -> str:
+    """ha.toml names a file that is not there yet (ha new names
+    requirements.reqif before there is one)."""
+    return (
+        f"no {file.name} yet ({file}): export your requirements tool's ReqIF "
+        "to it, or change [requirements] file in ha.toml"
+    )
 
 
 def main(argv: list[str]) -> int:

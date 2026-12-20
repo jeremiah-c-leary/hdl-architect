@@ -16,6 +16,7 @@ from hdl_architect.core.files import layout_file
 from hdl_architect.core.new_design import create_design
 from hdl_architect.sdd import generate, scaffold
 from hdl_architect.sdd.did import TAILORED_OUT
+from settings_file import set_scaffold
 
 FAMILY = "ZynqUltraScalePlusResources"  # the XCZU1CG's resources def
 
@@ -263,8 +264,7 @@ def fill_in_leaf(design) -> None:
     library (a workspace core) and resource estimate."""
     add_layouts(design, {"SensorHubFpga": empty_sheet("leaf")})
     describe(design, "Leaf", "Samples the ADCs.")
-    settings = design / "ha.toml"
-    settings.write_text(settings.read_text() + '\n[scaffold]\nworkspace = "ws"\n')
+    set_scaffold(design / "ha.toml", 'workspace = "ws"')
     core = design / "ws" / "leaf" / "leaf.core"
     core.parent.mkdir(parents=True)
     core.write_text(

@@ -17,6 +17,7 @@ from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.model import load_ir
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import ip_scaffold, register_vhdl, scaffold
+from settings_file import set_scaffold
 
 pytest.importorskip("copier")
 
@@ -36,11 +37,11 @@ def project(tmp_path):
     mode makes it) and ws/ (the design's workspace), with one ha.toml."""
     design = tmp_path / "design"
     create_design(design, TOP)
-    with (design / "ha.toml").open("a") as settings:
-        settings.write(
-            f'\n[scaffold]\nworkspace = "../ws"\ntemplates = "{TEMPLATES}"\n'
-            'project = "drone"\n\n[ip]\npaths = ["../ip"]\n'
-        )
+    set_scaffold(
+        design / "ha.toml",
+        f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"\n'
+        '\n[ip]\npaths = ["../ip"]',
+    )
     create_ip(design, tmp_path / "ip")
     use_ip_in_top(design)
     return tmp_path

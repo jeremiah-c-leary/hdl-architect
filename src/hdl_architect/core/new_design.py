@@ -68,7 +68,8 @@ def create_design(folder, top: str, device: str | None = None) -> list[str]:
     check_request(folder, top, device)
     folder.mkdir(parents=True, exist_ok=True)
     written = copy_library(folder)
-    (folder / SETTINGS_FILE).write_text(settings_text(top), encoding="utf-8")
+    settings = settings_text(top, project_name(folder, top))
+    (folder / SETTINGS_FILE).write_text(settings, encoding="utf-8")
     top_file = f"{MODEL_FOLDER}/{top_file_name(top)}"
     write_model_file(folder / top_file, top_document(top, None))
     drawing = write_system_layout(folder / top_file, top)
@@ -115,15 +116,43 @@ def library_files() -> list[Path]:
     return sorted(STANDARD_LIBRARY.glob("*.json"))
 
 
-def settings_text(top: str) -> str:
+def settings_text(top: str, project: str) -> str:
+    """Every section, so the file shows what can be set (the user,
+    2026-12-20: "should ha.toml just come with those keys already...maybe it
+    also includes the requirements?")."""
     return (
         "# Settings for the `ha` commands on this design "
         "(paths are relative to this file).\n"
         "\n"
         "[model]\n"
-        'paths = ["sysml"]  # where the model files are\n'
-        f'top = "{top}"  # the FPGA part def\n'
+        'paths = ["sysml"]          # where the model files are\n'
+        f'top = "{top}"{pad(top, 19)}# the FPGA part def\n'
+        "\n"
+        "[scaffold]                 # ha scaffold\n"
+        'workspace = "ws"           # where the workspace (HDL, cores, scripts) '
+        "is made\n"
+        f'project = "{project}"{pad(project, 15)}# the project\'s name, used by '
+        "the first scaffold\n"
+        '# templates = "..."        # your team\'s Copier templates; left out: '
+        "HA's own\n"
+        "\n"
+        "[requirements]             # ha import-requirements\n"
+        'file = "requirements.reqif"   # your requirements tool\'s ReqIF export\n'
+        'id = "External ID"            # the attribute holding each '
+        "requirement's ID\n"
+        'text = "Requirement Text"     # the attribute holding its text\n'
     )
+
+
+def pad(value: str, width: int) -> str:
+    """Spaces after a quoted value, so the comments line up (at least one)."""
+    return " " * max(1, width - len(value))
+
+
+def project_name(folder: Path, top: str) -> str:
+    """The folder's name as a project name (button_led), else the top's."""
+    name = re.sub(r"[^a-z0-9]+", "_", folder.resolve().name.lower()).strip("_")
+    return name if name[:1].isalpha() else top_file_name(top).removesuffix(".json")
 
 
 def top_file_name(top: str) -> str:

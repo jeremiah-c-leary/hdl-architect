@@ -246,9 +246,11 @@ def parse_args(argv) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
-def chosen_settings(args, cfg: dict) -> dict:
-    """Each setting: the option if given, else ha.toml's."""
-    model, scaffold = cfg.get("model", {}), cfg.get("scaffold", {})
+def chosen_settings(args, cfg: dict, cfg_file=None) -> dict:
+    """Each setting: the option if given, else ha.toml's, else the default
+    (config.scaffold_defaults: ws next to ha.toml, HA's own templates)."""
+    model = cfg.get("model", {})
+    scaffold = {**config.scaffold_defaults(cfg_file), **cfg.get("scaffold", {})}
     return {
         "paths": args.path or model.get("paths"),
         "top": args.top or model.get("top"),
@@ -282,7 +284,7 @@ def load_settings(args) -> Settings | int:
     except ModelError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    chosen = chosen_settings(args, cfg)
+    chosen = chosen_settings(args, cfg, cfg_file)
     missing = missing_settings(chosen)
     if missing:
         report_missing_settings(missing, cfg_file)

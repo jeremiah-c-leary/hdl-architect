@@ -124,9 +124,11 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Fix:
 
   ```text
-  1. Export the requirements from your requirements tool as ReqIF.
-  2. Add this to the design's ha.toml, with your tool's attribute names
-     (ha import-requirements lists the file's if one is wrong):
+  1. Export the requirements from your requirements tool as ReqIF, to
+     the file ha.toml's [requirements] names (ha new: requirements.reqif).
+  2. Check ha.toml's id and text are your tool's attribute names
+     (ha import-requirements lists the file's if one is wrong). A design
+     made before ha new wrote them adds:
        [requirements]
        file = "requirements.reqif"   # the export, relative to ha.toml
        id = "External ID"            # the attribute holding each ID

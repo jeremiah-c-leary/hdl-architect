@@ -10,6 +10,7 @@ import yaml
 
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import scaffold
+from settings_file import set_scaffold
 
 pytest.importorskip("copier")
 
@@ -21,11 +22,10 @@ def targets(tmp_path) -> dict:
     """The targets of a new design's top core, once scaffolded."""
     design = tmp_path / "design"
     create_design(design, "Top")
-    with (design / "ha.toml").open("a") as settings:
-        settings.write(
-            f'\n[scaffold]\nworkspace = "../ws"\ntemplates = "{TEMPLATES}"\n'
-            'project = "drone"\n'
-        )
+    set_scaffold(
+        design / "ha.toml",
+        f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"',
+    )
     assert scaffold.main(["--config", str(design / "ha.toml")]) == 0
     top_core = tmp_path / "ws" / "fpga" / "top" / "gen" / "top.core"
     return yaml.safe_load(top_core.read_text().split("\n", 1)[1])["targets"]
