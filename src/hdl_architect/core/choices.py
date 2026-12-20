@@ -166,22 +166,81 @@ def first_sentence(doc: str) -> str:
 
 
 def interfaces_text(model: Model) -> str:
-    lines = ["Interfaces (port defs) by family: give one as --type.", ""]
+    lines = [
+        "Interfaces (port defs) by family: give one as --type. Under each, its",
+        "settings (set_port_properties settings='{...}'): type, values, default.",
+        "",
+    ]
     shown_design = False
     for family in interface_families(model):
         if not family.in_library and not shown_design:
             lines += ["This design", ""]
             shown_design = True
-        lines += family_lines(family)
+        lines += family_lines(model, family)
     return "\n".join(lines).rstrip()
 
 
-def family_lines(family: Family) -> list[str]:
+def family_lines(model: Model, family: Family) -> list[str]:
     lines = [f"{family.name}" + (f"  {family.doc}" if family.doc else "")]
     width = max(len(name) for name, _ in family.roles)
     for name, doc in family.roles:
         lines.append(f"  {name.ljust(width)}  {doc}".rstrip())
+        lines += setting_lines(model, name)
     return lines + [""]
+
+
+# ---------------------------------------------------------------- settings
+
+
+def setting_lines(model: Model, role: str) -> list[str]:
+    """A role's settings, one line each (the button LED trial, 2026-12-19:
+    the agent found their names by trial and guessed their values)."""
+    rows = [setting_row(model, attribute) for attribute in role_settings(model, role)]
+    if not rows:
+        return []
+    width = max(len(name) for name, _ in rows)
+    return [f"      {name.ljust(width)}  {text}".rstrip() for name, text in rows]
+
+
+def role_settings(model: Model, role: str) -> list[dict]:
+    from hdl_architect.core.interface_ops import (
+        all_attributes,
+        driving_role,
+        is_setting_type,
+    )
+
+    if model.port_defs.get(role) is None:
+        return []
+    return [
+        attribute
+        for attribute in all_attributes(model, driving_role(model, role))
+        if "direction" not in attribute
+        and is_setting_type(model, short(attribute["type"]))
+    ]
+
+
+def setting_row(model: Model, attribute: dict) -> tuple[str, str]:
+    from hdl_architect.core.interface_ops import enum_literals
+
+    type_name = short(attribute["type"])
+    literals = enum_literals(model, type_name)
+    shape = " | ".join(literals) if literals else type_name
+    if "default" in attribute:
+        shape += f", default {default_text(attribute['default'])}"
+    doc = first_sentence(attribute.get("doc") or "")
+    return attribute["name"], f"{shape}  {doc}".rstrip()
+
+
+def default_text(value) -> str:
+    if isinstance(value, dict) and "expr" in value:
+        return str(value["expr"]).split("::")[-1]
+    return json_text(value)
+
+
+def json_text(value) -> str:
+    import json
+
+    return json.dumps(value)
 
 
 def kinds_text(model: Model) -> str:

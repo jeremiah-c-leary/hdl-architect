@@ -56,7 +56,8 @@ def test_the_vectors_are_listed_in_the_discrete_family(design, capsys):
     capsys.readouterr()
     assert ha(["add-port", "--list", "--path", str(design / "sysml")]) == 0
     discrete = capsys.readouterr().out.split("\nDiscrete  ")[1].split("\n\n")[0]
-    assert [line.split()[0] for line in discrete.splitlines()[1:]] == [
+    roles = [line for line in discrete.splitlines()[1:] if line[2] != " "]
+    assert [line.split()[0] for line in roles] == [
         "BitOut",
         "BitIn",
         "BitsOut",
