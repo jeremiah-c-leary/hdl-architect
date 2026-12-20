@@ -40,9 +40,11 @@ def no_device(tmp_path, monkeypatch):
 
 
 def add_subsystem(folder: Path) -> None:
-    """A subsystem Sense, as part usage SENSE of the FPGA, with no parts."""
+    """A subsystem Sense, as part usage SENSE of the FPGA, with no parts:
+    as HA 2 draws it (--automatic: born with clk and rst)."""
     sysml = str(folder / "sysml")
     new_def = ["add-part-def", "Sense", "--kind", "Subsystem", "--top", TOP]
+    new_def.append("--automatic")
     assert ha([*new_def, "--path", sysml]) == 0
     usage = ["add-part-usage", f"{TOP}.SENSE", "--def", "Sense"]
     assert ha([*usage, "--path", sysml]) == 0

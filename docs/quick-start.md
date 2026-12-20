@@ -111,7 +111,7 @@ SysML element it makes.
   `ha op ...`) print one line for each element they changed, named as
   SysML names it, then the files they wrote:
 
-      $ ha add-part-def TempMon --kind Rtl
+      $ ha add-part-def TempMon --kind Rtl --automatic
       [ADDED]   part def TempMon :> Rtl
       [ADDED]   port TempMon.clk : ClockIn  (automatic: every new block starts with a clock and a reset)
                 to change it: ha delete-port TempMon.clk
@@ -125,6 +125,11 @@ SysML element it makes.
   command left unconnected; `[NOTE]` is anything else worth knowing. Add
   `--json` for the same entries as JSON (for scripts and agents). A refused
   command changes nothing and says why.
+- The commands guess nothing unless you add `--automatic`: without it, a
+  new block has no `clk` or `rst` and a new port no clock, so you add and
+  set each one yourself (`ha check --step` names what is left). With it,
+  they guess as HA 2 does: a new block is born with `clk` and `rst`, and a
+  new port is synchronous to its block's only clock. HA 2 always guesses.
 
 ## 5. Next
 

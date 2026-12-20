@@ -245,9 +245,10 @@ HELP: dict[str, OpHelp] = {
             ),
         ),
         "ha op set_synchronous_to def=ButtonSync port=btn_in",
-        "A new port takes the part def's only clock by itself ('automatic');\n"
-        "this changes it. A reset or SYSREF says its clock with its\n"
-        "clock_port setting instead (ha op set_port_properties).",
+        "A new port has no clock until this sets one (with --automatic, or\n"
+        "in HA 2, it takes its part def's only clock). A reset or SYSREF\n"
+        "says its clock with its clock_port setting instead\n"
+        "(ha op set_port_properties).",
         ("ha check --step clock-domain-crossing",),
     ),
     "set_crossbar": OpHelp(

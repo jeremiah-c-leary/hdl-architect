@@ -312,8 +312,12 @@ def assign_only_clock(model: Model, pkg: dict, owner: dict, usage: dict) -> None
     """A new port of a part def inside the FPGA: synchronous to the part
     def's clock if it has just one. A model whose library has no
     SynchronousTo (made before) is left as is."""
+    from hdl_architect.core.changes import guesses_allowed
+
     clocks = clock_ports(owner)
     if not needs_clock(usage) or len(clocks) != 1 or is_outside(model, owner):
+        return
+    if not guesses_allowed():
         return
     if not has_metadata_def(model, SYNCHRONOUS_TO):
         return
