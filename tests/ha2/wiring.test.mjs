@@ -121,9 +121,14 @@ test("a sheet port and a component port bind (same interface)", async () => {
   const n = await binds();
   await connect("{ kind: 'edge', port: 't_edge' }", end(R, "t_s2"));
   assert.equal(await binds(), n + 1);
+  // the sheet port keeps its side (the user, 2026-12-20); the part's faces it
   assert.equal(
     await E(page, `sheetLayout('${TOP}').edge['t_edge'].side`),
-    "right",
+    "left",
+  );
+  assert.equal(
+    await E(page, `partPortLayout(editor.sheet, '${R}', 't_s2').side`),
+    "left",
   );
 });
 
