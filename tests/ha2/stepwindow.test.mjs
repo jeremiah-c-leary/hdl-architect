@@ -4,12 +4,29 @@
 // fixed. Real mouse clicks and keys.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { copyFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, TOP, openPage, saved, startServer, waitFor } from "./harness.mjs";
+import {
+  E,
+  HERE,
+  TOP,
+  openPage,
+  saved,
+  startServer,
+  waitFor,
+} from "./harness.mjs";
+
+const LIBRARY = join(HERE, "..", "..", "src", "hdl_architect", "library");
 
 let server, page;
 before(async () => {
   server = await startServer();
+  copyFileSync(
+    join(LIBRARY, "part_metadata.json"),
+    join(server.dir, "part_metadata.json"),
+  );
+  defineStandard();
   page = await openPage(server.url);
   await page.waitForSelector("svg.process");
 });
@@ -17,6 +34,21 @@ after(async () => {
   assert.deepEqual(page.errors, [], "no errors in the page");
   await server.stop();
 });
+
+/** One standard to pick in Properties…, defined as `ha op` would. */
+function defineStandard() {
+  const words = [
+    "op",
+    "define_interface_standard",
+    `top=${TOP}`,
+    "name=JESD8C_01",
+    "standardName=LVCMOS 3.3 V",
+    "documentNumber=JESD8C.01",
+    "--path",
+    server.dir,
+  ];
+  execFileSync(process.env.HA_CMD || "ha", words);
+}
 
 const PYTHON = `
 import json, sys
@@ -121,7 +153,41 @@ test("the first [Go] has the focus; Enter opens the port's Properties…", async
     await text("dialog[open]"),
     new RegExp(`Port ${first.target.def}\\.${first.target.port}`),
   );
-  assert.equal(await isHidden("stepView"), true, "[Go] closes the step window");
+  assert.equal(
+    await isHidden("stepView"),
+    false,
+    "the step window stays under Properties…",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("dialog[open]", { state: "detached" });
+  assert.equal(await isHidden("stepView"), false, "Cancel: back on the step");
+  await closeWindows();
+});
+
+test("Save in Properties… brings you back: the row is gone, the next [Go] has the focus", async () => {
+  const findings = coreStep("create-system-model").rules.find(
+    (each) => each.id === "standard_001",
+  ).findings;
+  await openStep("create-system-model");
+  const pill = () => text('[data-rule="standard_001"] .sw-pill');
+  const before = Number(await pill());
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("dialog[open]");
+  await page.selectOption("dialog[open] select.ps-standard", "JESD8C_01");
+  await page.check('dialog[open] .ps-fixed input[value="yes"]');
+  await page.click("dialog[open] button.dlg-primary");
+  await saved(page);
+  await waitFor(
+    async () => Number(await pill()) === before - 1,
+    "one finding fewer",
+  );
+  assert.equal(await isHidden("stepView"), false);
+  assert.equal(await E(page, "document.activeElement.textContent"), "Go");
+  const nextPlace = await E(
+    page,
+    "document.activeElement.closest('tr').textContent",
+  );
+  assert.match(nextPlace, new RegExp(findings[1].target.def));
   await closeWindows();
 });
 
@@ -137,22 +203,37 @@ test("[Go] to a port's row in the part def window's [Port usages]", async () => 
     "document.querySelector('#partActionsView .go-row').dataset.port",
   );
   assert.equal(row, finding.target.port);
+  assert.equal(await isHidden("stepView"), true, "the step window steps aside");
+  await page.keyboard.press("Escape");
+  await waitFor(
+    async () => !(await isHidden("stepView")),
+    "closing the part def window brings the step window back",
+  );
+  assert.equal(await isHidden("partActionsView"), true);
+  assert.match(await text("#stepTitle"), /Define clocks/i);
   await closeWindows();
 });
 
-test("[Go] to a sheet, to the Package window and to the CDC window's [Crossings]", async () => {
+test("[Go] to a sheet closes the step window; to the Package window and to the CDC window's [Crossings]", async () => {
   const sheet = coreStep("decompose-fpga").rules.find(
     (each) => each.id === "port_003",
   ).findings[0];
   await openStep("decompose-fpga");
   await clickAt('[data-rule="port_003"] .sw-go button');
   assert.equal(await E(page, "editor.sheet"), sheet.target.sheet);
+  assert.equal(await isHidden("stepView"), true);
   await openStep("decompose-fpga");
   await clickAt('[data-rule="port_002"] .sw-go button');
   await waitFor(
     async () => !(await isHidden("packageView")),
     "the Package window",
   );
+  await page.keyboard.press("Escape");
+  await waitFor(
+    async () => !(await isHidden("stepView")),
+    "closing the Package window brings the step window back",
+  );
+  assert.match(await text("#stepTitle"), /Decompose FPGA/i);
   await closeWindows();
   await openStep("clock-domain-crossing");
   await clickAt('[data-rule="cdc_003"] .sw-go button');
