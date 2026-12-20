@@ -2,7 +2,8 @@
 // sheet area offers to start a new design: the FPGA's name and its device.
 // The server writes the files (core.new_design, POST /api/new-design): an
 // ha.toml, a copy of the standard library, and the FPGA's empty part def.
-// HA 2 then reloads with the FPGA's sheet open.
+// HA 2 then reloads with the system sheet open (the FPGA among the board's
+// parts, where a design starts).
 import * as dom from "./dom.js";
 import * as svg from "./svg.js";
 
@@ -122,7 +123,7 @@ async function submitStartBox(event, box) {
     box.problem.textContent = reply.error.message;
     return;
   }
-  openNewSheet(name);
+  openSystemSheet();
 }
 
 async function createDesign(name, device) {
@@ -134,8 +135,8 @@ async function createDesign(name, device) {
   return response.json();
 }
 
-/** Reload HA 2 on the new FPGA's sheet. */
-function openNewSheet(name) {
-  location.hash = encodeURIComponent(name);
+/** Reload HA 2 with no sheet in the address: it opens the system sheet. */
+function openSystemSheet() {
+  location.hash = "";
   location.reload();
 }

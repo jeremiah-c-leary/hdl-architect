@@ -54,7 +54,7 @@ test("a name that is not a name: Create says so and writes nothing", async () =>
   assert.equal(existsSync(join(server.dir, "ha.toml")), false);
 });
 
-test("Create writes the design and opens the FPGA's sheet", async () => {
+test("Create writes the design and opens the system sheet", async () => {
   const page = await openPage(server.url, "");
   await waitFor(() => startBoxShown(page), "the Start box");
   await page.fill("#ndName", "DroneGncFpga");
@@ -64,7 +64,7 @@ test("Create writes the design and opens the FPGA's sheet", async () => {
     page.press("#ndName", "Enter"),
   ]);
   await waitFor(async () => (await status(page)) === "ready", "the reload");
-  assert.equal(await E(page, "editor.sheet"), "DroneGncFpga");
+  assert.equal(await E(page, "editor.sheet"), "DroneGncFpgaSystem");
   assert.equal(await startBoxShown(page), false);
   const top = JSON.parse(
     readFileSync(join(server.dir, "sysml", "drone_gnc_fpga.json"), "utf-8"),
@@ -80,9 +80,9 @@ test("Create writes the design and opens the FPGA's sheet", async () => {
   assert.deepEqual(page.errors, []);
 });
 
-test("a folder with a model: no Start box", async () => {
+test("a folder with a model: no Start box; it opens on the system sheet", async () => {
   // the folder now holds the design the last test made
   const page = await openPage(server.url, "");
   assert.equal(await startBoxShown(page), false);
-  assert.equal(await E(page, "editor.sheet"), "DroneGncFpga");
+  assert.equal(await E(page, "editor.sheet"), "DroneGncFpgaSystem");
 });

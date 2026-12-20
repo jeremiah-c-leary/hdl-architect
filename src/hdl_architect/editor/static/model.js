@@ -605,6 +605,14 @@ export function fpgaSheet() {
   return sheetNames().find((name) => isFpga(name) && !isKindName(name));
 }
 
+/** The system sheet: the part def the FPGA sits in among the board's parts
+ * (a SystemPart); undefined if the design has none. */
+export function systemSheet() {
+  return sheetNames().find(
+    (name) => kindOf(name) === "SystemPart" && !isKindName(name),
+  );
+}
+
 /** The FPGA a sheet belongs to: the sheet itself if it is an FPGA part def,
  * else the first FPGA (a subsystem's own FPGA is not looked up yet). */
 export function fpgaOf(sheet) {
