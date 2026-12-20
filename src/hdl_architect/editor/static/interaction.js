@@ -244,6 +244,8 @@ window.addEventListener("mouseup", (ev) => {
         ? { kind: "edge", port: d.port }
         : { kind: "part", part: d.part, port: d.port },
     );
+  } else if (walkTakesGlobalClick(d)) {
+    // the walk took it: a reset pin it starts at
   } else if (
     (d.kind === "port" || d.kind === "edge") &&
     !d.shift &&
@@ -325,6 +327,15 @@ export function onPartClick(taker) {
 
 function takesPartClick(partName, event) {
   return partClickTakers.some((taker) => taker(partName, event));
+}
+
+/** A click on the sheet's own clock or reset port goes to the walk first,
+ *  unless a net is being assigned (the button LED trial, 2026-12-20: a
+ *  scenario could not start at the reset pin). */
+function walkTakesGlobalClick(drag) {
+  if (drag.kind !== "edge" || drag.shift) return false;
+  if (editor.armed || editor.armedNet) return false;
+  return takesPortClick(drag);
 }
 
 function takesPortClick(drag) {

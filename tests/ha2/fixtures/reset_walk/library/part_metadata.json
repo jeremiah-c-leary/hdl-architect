@@ -1,0 +1,263 @@
+{
+  "schemaVersion": "0.4",
+  "package": {
+    "name": "PartMetadata",
+    "doc": "PartMetadata - metadata defs: facts recorded about a part (spike8). One responsibility: what we record about a part besides its structure. Changes when we decide to record a new kind of fact.",
+    "imports": [
+      {
+        "name": "ScalarValues::*"
+      }
+    ],
+    "attributeDefs": [
+      {
+        "name": "ClockGroup",
+        "doc": "Clocks of the FPGA the architect says are synchronous to each other (the user, 2026-12-10, the CDC window): an attribute usage of the FPGA's part def, its doc the justification (why they are synchronous: one source, integer ratios, ...). A clock is in one group at most; every clock is in one.",
+        "attributes": [
+          {
+            "name": "clocks",
+            "type": "String",
+            "multiplicity": "0..*",
+            "doc": "Each clock in the group: a path from the FPGA, a clock pin (ps_ref_clk) or a part's clock output (PS.sys_clk_100mhz)."
+          }
+        ]
+      },
+      {
+        "name": "CdcStatus",
+        "doc": "A CDC review's verdict on a clock domain crossing (the user, 2026-12-11, the CDC window's [Crossings] tab). No review: still to review.",
+        "enumeratedValues": [
+          {
+            "name": "mitigated",
+            "doc": "Accepted: a mitigation on the path (a synchronizer, a FIFO, a CDC part) makes it safe."
+          },
+          {
+            "name": "notNeeded",
+            "doc": "Accepted: safe without a mitigation; the justification says why."
+          },
+          {
+            "name": "needsFix",
+            "doc": "Not safe yet: the design must change."
+          }
+        ]
+      },
+      {
+        "name": "CdcReview",
+        "doc": "The architect's review of one clock domain crossing (the user, 2026-12-11): an attribute usage of the FPGA's part def, its doc the justification. HA 2 finds the crossings; a crossing with no review is still to review.",
+        "attributes": [
+          {
+            "name": "launch",
+            "type": "String",
+            "doc": "Where the crossing starts: a path from the FPGA, a pin (GNSS_PPS) or a part's port (PS.gpio_out)."
+          },
+          {
+            "name": "capture",
+            "type": "String",
+            "doc": "Where it is captured: a path from the FPGA (EXTERNAL_SENSOR_SUBSYSTEM.GNSS_CTRL.GNSS_PPS), or an output pin."
+          },
+          {
+            "name": "status",
+            "type": "CdcStatus",
+            "doc": "The verdict."
+          }
+        ]
+      },
+      {
+        "name": "CdcMitigation",
+        "doc": "How a part copes with a clock domain crossing into its asynchronous port (the user, 2026-12-11): said once on the port, for every crossing into it; a claim the architect still reviews.",
+        "enumeratedValues": [
+          {
+            "name": "synchronizer",
+            "doc": "Flops in series in the capture clock."
+          },
+          {
+            "name": "handshake",
+            "doc": "A request and acknowledge between the clocks."
+          },
+          {
+            "name": "fifo",
+            "doc": "An asynchronous FIFO."
+          },
+          {
+            "name": "other",
+            "doc": "The reason says how."
+          }
+        ]
+      },
+      {
+        "name": "VendorDocument",
+        "doc": "A vendor's document about a part (the user, 2026-12-14): a data sheet, an errata sheet, a product guide. An attribute usage of the part def it describes (a board part, a vendor IP, the FPGA for its device), one per document; the SDD lists them in 2.3 (DI-IPSC-81435A section 2: number, title, revision, date, and source).",
+        "attributes": [
+          {
+            "name": "documentNumber",
+            "type": "String",
+            "doc": "The document's own number as printed on it (often in its footer), not the part number; the part number when the document has none."
+          },
+          {
+            "name": "title",
+            "type": "String",
+            "doc": "The document's title."
+          },
+          {
+            "name": "revision",
+            "type": "String",
+            "doc": "The document's revision."
+          },
+          {
+            "name": "date",
+            "type": "String",
+            "doc": "The document's date."
+          },
+          {
+            "name": "source",
+            "type": "String",
+            "doc": "Where a reader gets the document (vendor, web address): the DID asks for it for documents not available through Government stocking."
+          }
+        ]
+      },
+      {
+        "name": "DevelopmentStatus",
+        "doc": "A part def's development status, in the words of the SDD's DID (DI-IPSC-81435A, 4.1 d; the user, 2026-12-15). Set on the part def with @Development; not set, HA's default by kind: vendor IP and company IP are reused as is, anything else is new development. A container (Subsystem, the FPGA) is always new development, autogenerated, and takes none.",
+        "enumeratedValues": [
+          {
+            "name": "newDevelopment",
+            "doc": "Written for this design."
+          },
+          {
+            "name": "reusedAsIs",
+            "doc": "An existing design, used as it is."
+          },
+          {
+            "name": "reengineered",
+            "doc": "An existing design, changed for this design."
+          },
+          {
+            "name": "developedForReuse",
+            "doc": "Written for this design, and to be reused by others."
+          }
+        ]
+      }
+    ],
+    "metadataDefs": [
+      {
+        "name": "Datasheet",
+        "doc": "Datasheet reference (convention 5): every attribute must be set.",
+        "attributes": [
+          {
+            "name": "manufacturer",
+            "type": "String"
+          },
+          {
+            "name": "partNumber",
+            "type": "String"
+          },
+          {
+            "name": "revision",
+            "type": "String"
+          },
+          {
+            "name": "url",
+            "type": "String"
+          }
+        ]
+      },
+      {
+        "name": "ExcludeFromHdl",
+        "doc": "On a port: the device's pins are drawn and documented, but the generated HDL leaves the port out (no VHDL entity port, no Verilog module port). For pins the device dedicates to a hard block, such as a Zynq processor's DDR and boot flash."
+      },
+      {
+        "name": "SynchronousTo",
+        "doc": "On a port: the part def's clock port (in or out) that the port's signals are synchronous to (the user, 2026-12-10). A local fact of the part def; the clock domain is found once the part is connected, by following that clock port to its source. Clock, reset and SYSREF ports do not use it (a reset or SYSREF says clock_port).",
+        "attributes": [
+          {
+            "name": "clock",
+            "type": "String",
+            "doc": "Name of a clock port of the same part def."
+          }
+        ]
+      },
+      {
+        "name": "Asynchronous",
+        "doc": "On a port: its signals are synchronous to none of the part def's clocks (an FPGA pin, a discrete from another board, an interface clocked from outside by a signal of its own, such as an SPI target's sclk; an SPI controller makes sclk from its input clock, so its port is synchronous to that clock). Where clock domain crossings start.",
+        "attributes": [
+          {
+            "name": "mitigation",
+            "type": "CdcMitigation",
+            "multiplicity": "0..1",
+            "doc": "How the part copes with a crossing into this port; none: it does not say (each crossing is reviewed)."
+          },
+          {
+            "name": "reason",
+            "type": "String",
+            "multiplicity": "0..1",
+            "doc": "Why the mitigation makes the crossing safe: the justification of every crossing into this port."
+          }
+        ]
+      },
+      {
+        "name": "DerivedFrom",
+        "doc": "On a clock output (ClockOut) of a part def that makes clocks (a PLL, an MMCM): the clock input of the same part def it is derived from, a clock arc (the user, 2026-12-10). A clock's source is found by following wires and arcs back to a root. Every clock output of a leaf part def says this or @ClockSource.",
+        "attributes": [
+          {
+            "name": "clock",
+            "type": "String",
+            "doc": "Name of a clock input of the same part def."
+          }
+        ]
+      },
+      {
+        "name": "ClockSource",
+        "doc": "On a clock output (ClockOut) of a leaf part def: derived from none of the part def's clock inputs; a clock starts here (an oscillator, a processor system's own clocks). The architect says it, as for @DerivedFrom: an output with neither is not yet decided."
+      },
+      {
+        "name": "Development",
+        "doc": "On a part def: its development status (the SDD's 4.1 d), when it is not HA's default for its kind. HA 2: the part def window's [Part def] tab, Development Status.",
+        "attributes": [
+          {
+            "name": "status",
+            "type": "DevelopmentStatus"
+          }
+        ]
+      },
+      {
+        "name": "InterfaceStandard",
+        "doc": "On a port: the standard its interface follows and whether the interface is fixed (the user, 2026-12-15, the SDD's 4.3). Set it on a hardware part's port, which owns the interface (the FPGA's port conforms to it); a hardware part kept in a library then gives everyone the same answer. It may be set on any port; the SDD reads the hardware part's port first, then the FPGA's. The standard's document is listed in the SDD's 2.3 with the data sheets.",
+        "attributes": [
+          {
+            "name": "standardName",
+            "type": "String",
+            "doc": "The standard's short name, as the SDD's 4.3 table shows it (not `standard`: a SysML keyword): \"PCIe Gen3\", \"SGMII\", \"DDR4-2400\", \"DShot600\"."
+          },
+          {
+            "name": "documentNumber",
+            "type": "String",
+            "doc": "The standard's document number: \"JESD79-4C\"."
+          },
+          {
+            "name": "title",
+            "type": "String",
+            "doc": "The standard's document title: \"DDR4 SDRAM Standard\"."
+          },
+          {
+            "name": "revision",
+            "type": "String",
+            "doc": "The document's revision."
+          },
+          {
+            "name": "date",
+            "type": "String",
+            "doc": "The document's date (YYYY-MM-DD)."
+          },
+          {
+            "name": "source",
+            "type": "String",
+            "doc": "Where the document comes from (its publisher or a URL)."
+          },
+          {
+            "name": "fixed",
+            "type": "Boolean",
+            "doc": "Whether the interface is fixed: true when the device at this end cannot change it (an ASIC's DDR), false when its owner can (another FPGA of the design)."
+          }
+        ]
+      }
+    ]
+  }
+}
