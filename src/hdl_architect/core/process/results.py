@@ -12,6 +12,7 @@ from hdl_architect.core.process.steps import Step
 NO_RULES = "–"  # greyed, or no rules yet
 DONE = "✓"
 UNKNOWN = "?"  # a rule cannot check yet
+NOT_APPLICABLE = "NA"  # no rule applies to this design (no registers)
 
 
 @dataclass(frozen=True)
@@ -46,6 +47,8 @@ class StepResult:
             return str(len(self.findings()))
         if any(result.checked.blocked for result in results):
             return UNKNOWN
+        if all(result.checked.not_applicable for result in results):
+            return NOT_APPLICABLE
         return DONE
 
 

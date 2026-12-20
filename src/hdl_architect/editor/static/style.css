@@ -241,6 +241,9 @@ svg.process {
 .pr-unknown circle {
   fill: #8a94a6;
 }
+.pr-na circle {
+  fill: #b9c0cc;
+}
 .pr-error {
   color: var(--muted);
   font-size: 12px;

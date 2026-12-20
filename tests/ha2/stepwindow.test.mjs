@@ -242,6 +242,36 @@ test("[Go] to a sheet closes the step window; to the Package window and to the C
   await closeWindows();
 });
 
+test("[Go] on a port on no net opens its sheet and the port's net menu", async () => {
+  const unwired = coreStep("define-resets").rules.find(
+    (each) => each.id === "reset_001",
+  ).findings[0];
+  await openStep("define-resets");
+  await clickAt('[data-rule="reset_001"] .sw-go button');
+  assert.equal(await E(page, "editor.sheet"), unwired.target.sheet);
+  await waitFor(async () => !(await isHidden("menu")), "the port's net menu");
+  const heading = await text("#menu .hd");
+  assert.ok(heading.startsWith(`${unwired.target.port}: reset`), heading);
+  await closeWindows();
+});
+
+test("a step none of whose rules apply: NA, and why, under Not applicable", async () => {
+  const core = coreStep("memory-map");
+  assert.equal(core.badge, "NA");
+  const badge = await text(
+    '#process [data-step="memory-map"] .pr-badge > text',
+  );
+  assert.equal(badge, "NA");
+  await openStep("memory-map");
+  assert.deepEqual(
+    await ruleIds(".sw-na .sw-done-rule"),
+    core.rules.map((rule) => rule.id),
+  );
+  assert.match(await text(".sw-na"), /no part has registers/);
+  assert.deepEqual(await ruleIds(".sw-rule"), [], "nothing to do");
+  await closeWindows();
+});
+
 test("a greyed step's window says HA has no rules for it yet", async () => {
   await openStep("build");
   assert.match(await text("#stepBody"), /HA has no rules for this step yet/);

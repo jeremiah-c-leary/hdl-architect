@@ -73,6 +73,27 @@ def scenarios_have_steps(design: Design) -> Checked:
 
 
 @rule(
+    id="scenario_003",
+    title="The design has at least one scenario",
+    step="define-behaviour",
+    checks="that the FPGA performs at least one scenario (an action def).",
+    why="the scenarios are the design's behaviour: what it does, step by "
+    "step, and what its requirements are traced through. With none, the "
+    "other rules of this step have nothing to check.",
+    fix=WHERE_SCENARIOS.replace(", the scenario's row", "")
+    + ": + Scenario; or `ha op add_action sheet=TOP name=NAME`.",
+    go="actions",
+)
+def design_has_a_scenario(design: Design) -> Checked:
+    """The button LED trial (2026-12-20): Define Behaviour showed ✓ with no
+    behaviour defined."""
+    if scenarios_of(design):
+        return Checked(1)
+    target = {"sheet": design.top}  # the Actions window: the FPGA's scenarios
+    return counted([Finding(design.top, "no scenarios yet", target)], 1)
+
+
+@rule(
     id="item_001",
     title="Every item a part's actions use travels by a port",
     step="define-behaviour",
@@ -175,6 +196,9 @@ def design_has_requirements(design: Design) -> Checked:
     go="requirements",
 )
 def requirements_reach_a_part(design: Design) -> Checked:
+    if not design.model.requirements:
+        # not ✓ with nothing traced (the button LED trial, 2026-12-20)
+        return Checked(0, blocked="no requirements imported yet")
     trace = TraceLinks(design.model, design.top)
     found = [
         Finding(identifier, "reaches no part usage", {"name": name})

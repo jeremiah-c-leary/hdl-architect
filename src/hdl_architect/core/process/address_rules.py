@@ -11,7 +11,13 @@ from hdl_architect.core.addresses import (
 )
 from hdl_architect.core.model import ModelError
 from hdl_architect.core.process.design import Design
-from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.process.rules import (
+    Checked,
+    Finding,
+    counted,
+    not_applicable,
+    rule,
+)
 
 STEP = "memory-map"
 FIX = "HA 2's [Memory map]: set each window's offset and size."
@@ -48,6 +54,27 @@ def checked_report(design: Design):
         return None, str(error)
 
 
+NO_REGISTERS = "no part has registers (a subordinate bus port)"
+
+
+def report_or_result(design: Design) -> tuple[AddressReport | None, Checked | None]:
+    """The address report; or, instead, the result when it cannot be made
+    (blocked) or there is nothing to check (no part has registers: the
+    button LED trial, 2026-12-20, saw Memory Map ✓ with nothing in it)."""
+    report, error = checked_report(design)
+    if report is None:
+        return None, Checked(0, blocked=error)
+    if not has_registers(report):
+        return None, not_applicable(NO_REGISTERS)
+    return report, None
+
+
+def has_registers(report: AddressReport) -> bool:
+    if report.unreached:
+        return True
+    return any(block.role == REGISTERS for block in blocks_of(report))
+
+
 @rule(
     id="address_001",
     title="Every register-bearing part has a window in a memory map",
@@ -60,9 +87,9 @@ def checked_report(design: Design):
     go="memory-map",
 )
 def register_parts_have_windows(design: Design) -> Checked:
-    report, error = checked_report(design)
-    if report is None:
-        return Checked(0, blocked=error)
+    report, result = report_or_result(design)
+    if result:
+        return result
     registers = [block for block in blocks_of(report) if block.role == REGISTERS]
     found = [
         Finding(path, "no memory map reaches it", {"name": path})
@@ -86,9 +113,9 @@ def register_parts_have_windows(design: Design) -> Checked:
     go="memory-map",
 )
 def windows_do_not_overlap(design: Design) -> Checked:
-    report, error = checked_report(design)
-    if report is None:
-        return Checked(0, blocked=error)
+    report, result = report_or_result(design)
+    if result:
+        return result
     overlapping: dict[str, str] = {}
     for first, second in report.overlaps:
         overlapping.setdefault(first, f"overlaps {second}")
@@ -107,9 +134,9 @@ def windows_do_not_overlap(design: Design) -> Checked:
     go="memory-map",
 )
 def windows_fit(design: Design) -> Checked:
-    report, error = checked_report(design)
-    if report is None:
-        return Checked(0, blocked=error)
+    report, result = report_or_result(design)
+    if result:
+        return result
     found = [
         Finding(path, "its window ends outside its crossbar's", {"name": path})
         for path in dict.fromkeys(report.outside)

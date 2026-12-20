@@ -240,6 +240,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the steps say which part does what, in order: the SDD's sequence diagrams and the requirements traced through scenarios need them.
 - Fix: HA 2's [Actions] window, the scenario's row: [Walk] it in the sequence diagram.
 
+### scenario_003: The design has at least one scenario
+
+- Checks: that the FPGA performs at least one scenario (an action def).
+- Why: the scenarios are the design's behaviour: what it does, step by step, and what its requirements are traced through. With none, the other rules of this step have nothing to check.
+- Fix: HA 2's [Actions] window: + Scenario; or `ha op add_action sheet=TOP name=NAME`.
+
 ## Develop › Trace Requirements
 
 ### requirement_002: Every requirement reaches a part usage

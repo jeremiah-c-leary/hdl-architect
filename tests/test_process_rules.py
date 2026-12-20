@@ -236,6 +236,40 @@ def test_a_new_design_has_no_requirements_yet(design):
     assert found(design, "requirement_001") == ["HubFpga: no requirements yet"]
 
 
+def test_without_registers_the_memory_map_is_not_applicable(design, capsys):
+    """The button LED trial (2026-12-20): Memory Map showed ✓ with nothing
+    in it."""
+    memory_map = results(design).of_step(step_named("memory-map"))
+    assert memory_map.badge() == "NA"
+    reasons = {each.checked.not_applicable for each in memory_map.rules}
+    assert reasons == {"no part has registers (a subordinate bus port)"}
+    ha(["check", "--step", "memory-map"])
+    assert "  – address_001  " in capsys.readouterr().out
+
+
+def test_no_scenario_is_no_behaviour_yet(design):
+    """Define Behaviour showed ✓ with no behaviour defined (the trial)."""
+    assert found(design, "scenario_003") == ["HubFpga: no scenarios yet"]
+    run_ha(design, "op", "add_action", f"sheet={TOP}", "name=PowerUp")
+    assert found(design, "scenario_003") == []
+
+
+def test_requirements_are_traced_once_imported(design):
+    trace = results(design).of_step(step_named("trace-requirements"))
+    assert trace.badge() == "?"
+    assert rule_in(trace, "requirement_002").checked.blocked == (
+        "no requirements imported yet"
+    )
+
+
+def test_go_opens_the_net_menu_of_a_port_on_no_net(design):
+    add_subsystem(design)
+    clocks = results(design).of_step(step_named("define-clocks"))
+    finding = rule_in(clocks, "clock_001").checked.findings[0]
+    assert finding.target == {"sheet": TOP, "part": "SENSE", "port": "clk"}
+    assert rule_in(clocks, "clock_001").rule.go == "net-menu"
+
+
 def test_a_sub_process_s_badge_sums_its_steps(design):
     add_subsystem(design)
     outcome = results(design)

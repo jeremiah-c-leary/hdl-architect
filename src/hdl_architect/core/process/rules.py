@@ -50,6 +50,9 @@ class Checked:
     count: int
     findings: tuple[Finding, ...] = ()
     blocked: str = ""
+    # why the rule does not apply to this design (no part has registers);
+    # a step whose rules all say so shows NA
+    not_applicable: str = ""
 
     @property
     def passed(self) -> int:
@@ -77,6 +80,7 @@ GO_PLACES = {
     "part-def/ports": "the part def window, [Port usages] (def, port)",
     "part-def/actions": "the part def window, [Perform actions] (def)",
     "sheet": "the sheet, the part selected (sheet, part)",
+    "net-menu": "the sheet, the port's net menu open (sheet, part, port)",
     "package": "the Package window on a definition (name)",
     "cdc/clockGroups": "the CDC window, [Clock groups]",
     "cdc/crossings": "the CDC window, [Crossings]",
@@ -131,3 +135,8 @@ def run(rule_: Rule, design: Design) -> Checked:
 def counted(found: list[Finding], count: int) -> Checked:
     """A result from the findings and the number of elements checked."""
     return Checked(count, tuple(found))
+
+
+def not_applicable(reason: str) -> Checked:
+    """The rule does not apply to this design, and why."""
+    return Checked(0, not_applicable=reason)

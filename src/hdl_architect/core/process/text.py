@@ -9,7 +9,7 @@ from hdl_architect.core.process.rules import Rule, all_rules
 from hdl_architect.core.process.steps import PROCESS, path_to
 
 INDENT = "  "
-PASS, FAIL, BLOCKED = "✓", "✗", "?"
+PASS, FAIL, BLOCKED, NOT_APPLICABLE = "✓", "✗", "?", "–"
 NAME_WIDTH = 28
 
 
@@ -52,6 +52,8 @@ def rule_lines(result: RuleResult) -> list[str]:
     checked = result.checked
     if checked.blocked:
         mark, tally = BLOCKED, f"can't check yet: {checked.blocked}"
+    elif checked.not_applicable:
+        mark, tally = NOT_APPLICABLE, f"not applicable: {checked.not_applicable}"
     else:
         mark = FAIL if checked.findings else PASS
         tally = f"{checked.passed} of {checked.count}"
@@ -86,6 +88,7 @@ def rule_json(result: RuleResult) -> dict:
         "passed": checked.passed,
         "checked": checked.count,
         "blocked": checked.blocked,
+        "notApplicable": checked.not_applicable,
         "findings": [
             {"element": each.element, "detail": each.detail, "target": each.target}
             for each in checked.findings

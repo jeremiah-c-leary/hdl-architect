@@ -44,6 +44,7 @@ svg.process { display: block; font-size: 11.5px; }
 .pr-count circle { fill: rgb(194, 124, 14); }
 .pr-done circle { fill: rgb(47, 143, 87); }
 .pr-unknown circle { fill: rgb(138, 148, 166); }
+.pr-na circle { fill: rgb(185, 192, 204); }
 .pr-error { color: #6b7686; font-size: 12px; }
 .twisty { flex: 0 0 auto; width: 12px; color: #6b7686; font-size: 10px; cursor: pointer; user-select: none; }
 #work { flex: 1 1 0%; display: flex; flex-direction: column; min-width: 0px; min-height: 0px; }
