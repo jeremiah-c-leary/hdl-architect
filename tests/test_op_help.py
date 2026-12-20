@@ -2,6 +2,7 @@
 the operation's arguments, and its example uses them; refusals point to it.
 The agent trials (2026-12-13) guessed every argument shape."""
 
+import json
 import shlex
 
 import pytest
@@ -93,3 +94,41 @@ def test_connect_refuses_a_clock_and_names_the_op_that_joins_it(tmp_path, capsys
     assert ha([*wire, *path]) == 1
     refusal = capsys.readouterr().err
     assert "ha op assign_net sheet=BoardSystem end=FPGA.clk source=OSC.OUT" in refusal
+
+
+def board_with_an_oscillator(tmp_path) -> list[str]:
+    create_design(tmp_path, "Board", "XC7A35T")
+    path = ["--path", str(tmp_path / "sysml")]
+    assert ha(["add-part-def", "Osc", "--kind", "HwPart", "--top", "Board", *path]) == 0
+    assert ha(["add-port", "Osc.OUT", "--type", "ClockOut", *path]) == 0
+    assert ha(["add-part-usage", "BoardSystem.OSC", "--def", "Osc", *path]) == 0
+    return path
+
+
+def test_connect_new_to_a_clock_says_to_add_the_port_first(tmp_path, capsys):
+    """The button LED trial (2026-12-20): the suggested assign_net named the
+    new port, which did not exist; the refusal now adds it first, and the
+    two commands it names work as given."""
+    path = board_with_an_oscillator(tmp_path)
+    capsys.readouterr()
+    a = json.dumps({"new": "FPGA", "name": "clk100"})
+    wire = ["op", "connect_new", "sheet=BoardSystem", f"a={a}", "b=OSC.OUT"]
+    assert ha([*wire, *path]) == 1
+    refusal = capsys.readouterr().err
+    first = "ha op new_port def=Board name=clk100 type=ClockIn"
+    then = "ha op assign_net sheet=BoardSystem end=FPGA.clk100 source=OSC.OUT"
+    assert first in refusal and then in refusal
+    assert ha([*first.split()[1:], *path]) == 0
+    assert ha([*then.split()[1:], *path]) == 0
+
+
+def test_a_reset_given_its_clocking_gets_no_pairing_note(tmp_path, capsys):
+    """The button LED trial (2026-12-20): synchronous=false was noted back."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    path = ["--path", str(tmp_path / "sysml")]
+    settings = json.dumps({"synchronous": False})
+    new = ["op", "new_port", "def=Board", "name=rst_n", "type=ResetIn"]
+    assert ha([*new, f"settings={settings}", *path]) == 0
+    assert "pair it with a clock" not in capsys.readouterr().out
+    assert ha(["op", "new_port", "def=Board", "name=rst2", "type=ResetIn", *path]) == 0
+    assert "pair it with a clock" in capsys.readouterr().out

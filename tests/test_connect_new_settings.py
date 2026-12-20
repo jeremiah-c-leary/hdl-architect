@@ -50,3 +50,24 @@ def test_check_names_a_vector_port_without_its_size(sysml, tmp_path):
         check_model([tmp_path])
     with pytest.raises(ModelError, match="enable: bits has no value"):
         load_ir([tmp_path], "CnFpga")
+
+
+def test_an_enum_setting_is_noted_as_its_literal(tmp_path, capsys):
+    """The button LED trial (2026-12-20): the note showed a raw dict,
+    active = {'expr': 'ActiveLevel::high'}."""
+    create_design(tmp_path, "CnFpga")
+    path = ["--path", str(tmp_path / "sysml")]
+    commands = [
+        ["op", "new_port", "def=CnFpga", "name=btn", "type=BitIn"],
+        ["add-part-def", "Debounce", "--kind", "Rtl", "--top", "CnFpga"],
+        ["add-part-usage", "CnFpga.DB", "--def", "Debounce"],
+    ]
+    commands[0].append('settings={"active": "high"}')
+    for argv in commands:
+        assert ha(argv + path) == 0
+    capsys.readouterr()
+    argv = ["op", "connect_new", "sheet=CnFpga", "a=btn"]
+    assert ha(argv + ['b={"new": "DB", "name": "btn"}', *path]) == 0
+    out = capsys.readouterr().out
+    assert "automatic: active = ActiveLevel::high, as the port" in out
+    assert "{'expr'" not in out
