@@ -471,8 +471,12 @@ def _list_choices(cmd: str, argv) -> int:
         return 1
     paths = a.paths or cfg.get("model", {}).get("paths")
     if not paths:
-        print("error: need --path (or [model] paths in ha.toml)", file=sys.stderr)
-        return 2
+        # no design here: the standard library's choices (the button LED
+        # trial, 2026-12-20: listing the kinds needs no model)
+        from hdl_architect.core.new_design import library_files
+
+        print("(no design here: the standard library's)")
+        paths = [str(library_files()[0].parent)]
     model = ops.Model(read_model_files(paths))
     texts = {
         "interfaces": choices.interfaces_text,
