@@ -417,7 +417,18 @@ def add_action(model: Model, sheet: str, spec: dict) -> Result:
     insert_action(target, definition, len(target.get("actionDefs", [])))
     uses_groups(model, filing)
     model.reindex()
-    return Result([], added.notes, data={"perform": added.data["name"]})
+    notes = filed_notes(model, added.notes, action_name, target)
+    return Result([], notes, data={"perform": added.data["name"]})
+
+
+def filed_notes(model: Model, notes: list[str], action_name: str, target: dict):
+    """add_perform's notes, its "New action def … in package …" naming the
+    package the scenario is filed in, not the one it was first made in (the
+    button LED trial, 2026-12-20: two packages named for one action def)."""
+    made = f"New action def {action_name} in package "
+    where = model.package_name.get(id(target))
+    kept = [note for note in notes if not note.startswith(made)]
+    return kept + ([f"{made}{where}."] if where else [])
 
 
 def set_action_properties(

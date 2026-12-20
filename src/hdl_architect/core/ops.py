@@ -1322,7 +1322,22 @@ def set_frequency(model: Model, sheet_name: str, source_ref: str, hz: float) -> 
     return Result({src.file})
 
 
-ASYNCHRONOUS_RESET = "is asynchronous; pair it with a clock if it is synchronous."
+# A leaf's new reset input has no Reset style yet (#184; reset_002 asks for
+# one). The note used to call it asynchronous, which reset_002 then
+# contradicted (the button LED trial, 2026-12-20).
+RESET_STYLE_NOTE = (
+    "has no Reset style yet: its Properties… in HA 2, or set_port_properties "
+    "settings='{\"synchronous\": false}' (true, with clock_port, for a "
+    "synchronous reset)."
+)
+LEAF_KINDS = {"Rtl", "RegisterFile", "VendorIp", "UserIp", "HardMacro"}
+
+
+def is_leaf_def(model: Model, definition: dict) -> bool:
+    """A part def whose reset inputs take a Reset style: a leaf's kind."""
+    from hdl_architect.core.choices import kind_of
+
+    return kind_of(model, definition) in LEAF_KINDS
 
 
 def add_global_port(
@@ -1352,8 +1367,8 @@ def add_global_port(
                 f"{def_name}.{r.data['name']}: pair it with its device clock "
                 f"({', '.join(ident(c) for c in clocks)})."
             )
-    elif cat == "reset" and direction == "in" and has_param(model, t[0], "clock_port"):
-        notes.append(f"{def_name}.{r.data['name']} {ASYNCHRONOUS_RESET}")
+    elif cat == "reset" and direction == "in" and is_leaf_def(model, owner):
+        notes.append(f"{def_name}.{r.data['name']} {RESET_STYLE_NOTE}")
     return Result({file}, notes, r.data)
 
 

@@ -590,7 +590,7 @@ def test_add_global_port(wifi):
     r = ops.add_global_port(m, "Uart", "reset", "in", "rst")
     assert r.data == {"name": "rst_2"}
     assert port_of(m, "Uart", "rst_2")["type"] == "ResetIn"
-    assert "asynchronous" in r.notes[0]
+    assert "has no Reset style yet" in r.notes[0]  # a leaf's (#184)
     r = ops.add_global_port(m, "Uart", "sysref", "in", "sysref")  # Uart has one clock
     assert port_of(m, "Uart", "sysref")["redefines"]["clock_port"] == "clk"
     r = ops.add_global_port(m, "AdcInterface", "sysref", "in", "sysref")  # two clocks

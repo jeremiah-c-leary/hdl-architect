@@ -208,3 +208,15 @@ def test_a_recursive_import_of_no_package_is_an_error(tmp_path):
     write_model(tmp_path, docs)
     with pytest.raises(ModelError, match=r"import Nowhere::\*\*: no such package"):
         _JsonModel([tmp_path])
+
+
+def test_a_requirement_is_named_by_its_id_as_well(model):
+    """The button LED trial (2026-12-20): requirement_002's finding says the
+    ID (FC-14), and the allocation took only the name (FC_14)."""
+    arguments = {"top": TOP, "requirement": "FC-14", "to": "receiverLost"}
+    run(model, "allocate_requirement", arguments)
+    assert {"from": "FC_14", "to": "receiverLost"} in requirement_allocations(
+        model, TOP
+    )
+    run(model, "remove_requirement_allocation", arguments)
+    assert requirement_allocations(model, TOP) == []

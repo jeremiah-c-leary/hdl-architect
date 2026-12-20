@@ -447,8 +447,9 @@ def _op_generic(argv) -> int:
 
     def call(m, _a, cfg):
         required = ops.operations().get(a.name, (None, [], []))[1]
-        if "sheet" in required and "sheet" not in args and cfg.get("top"):
-            args["sheet"] = cfg["top"]
+        for key in DEFAULTS_TO_TOP:  # top too (the button LED trial, 2026-12-20)
+            if key in required and key not in args and cfg.get("top"):
+                args[key] = cfg["top"]
         return _run_with_help_hint(m, a.name, args)
 
     return _run_op(a, call)
@@ -525,6 +526,10 @@ def _list_ops() -> None:
 
 
 ARGUMENT_REFUSALS = ("bad_request", "bad_value")
+
+
+# Op arguments that default to ha.toml's [model] top when left out.
+DEFAULTS_TO_TOP = ("sheet", "top")
 
 
 def _run_with_help_hint(model, name: str, args: dict):

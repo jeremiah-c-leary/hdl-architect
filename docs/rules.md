@@ -174,31 +174,31 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each clock of the FPGA (a pin, or a leaf's clock output) for the clock group it is in.
 - Why: the groups say which clocks are synchronous to each other: a crossing is between groups.
-- Fix: HA 2's [CDC] window, [Clock groups].
+- Fix: HA 2's [CDC] window, [Clock groups]; or `ha op add_clock_group` and `ha op set_clock_group`.
 
 ### cdc_002: Every clock group has a justification
 
 - Checks: each clock group for its description: why its clocks are synchronous.
 - Why: a group is a claim the clocks never cross: the review needs the reason.
-- Fix: HA 2's [CDC] window, [Clock groups]: the group's justification.
+- Fix: HA 2's [CDC] window, [Clock groups]: the group's justification; or `ha op set_clock_group_doc`.
 
 ### cdc_003: Every crossing is reviewed
 
 - Checks: each clock domain crossing for a review that accepts it, with a justification.
 - Why: each crossing is a place data can be lost or corrupted: someone must say why it is safe.
-- Fix: HA 2's [CDC] window, [Crossings]: review it.
+- Fix: HA 2's [CDC] window, [Crossings]: review it; or `ha op set_cdc_review def=TOP launch=LAUNCH capture=CAPTURE status=mitigated doc=WHY`.
 
 ### cdc_004: Every asynchronous port says how it copes
 
 - Checks: each asynchronous port a crossing captures on (but a ClockDomainCrossing part's) for how its part copes: its mitigation.
 - Why: an asynchronous input needs a synchronizer or a handshake; the review needs to know which.
-- Fix: the part def window's [Port usages] tab: how it copes.
+- Fix: the part def window's [Port usages] tab: how it copes; or `ha op set_port_mitigation def=DEF port=PORT mitigation=synchronizer`.
 
 ### cdc_005: A part taking clocks of different groups is a ClockDomainCrossing part
 
 - Checks: each leaf part whose ports are synchronous to clocks of different clock groups.
 - Why: such a part crosses clock domains itself: marking it says it was designed to, and the CDC review then trusts it.
-- Fix: its part def window: make it specialize ClockDomainCrossing (or split it at the crossing).
+- Fix: its part def window: make it specialize ClockDomainCrossing (or split it at the crossing); or `ha op set_clock_domain_crossing def=DEF crossing=true`.
 
 ## Develop › Detail Architecture › Memory Map
 
