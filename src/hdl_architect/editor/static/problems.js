@@ -22,13 +22,13 @@ import {
   globalEnds,
   globalInfo,
   isAsyncReset,
-  needsPair,
   netTiming,
   netsOf,
   pairedClock,
   portUsage,
 } from "./nets.js";
 import { sheetLayout } from "./layout.js";
+import { needsSamplingClock } from "./resetstyle.js";
 
 export function renderProblems() {
   const f = $("problems");
@@ -98,7 +98,7 @@ export function renderProblems() {
           pairErr.push(
             `${endStr(e)} is paired with ${pc}, which is not a clock port (${c.type || "untyped"})`,
           );
-      } else if (needsPair(u)) pairMissing.push(endStr(e));
+      } else if (needsSamplingClock(D, e)) pairMissing.push(endStr(e));
     }
     for (const t of pairErr) add("err", t);
     if (pairMissing.length)

@@ -25,6 +25,7 @@
 import * as cdcClocks from "./cdcclocks.js";
 import * as model from "./model.js";
 import * as nets from "./nets.js";
+import * as resetStyle from "./resetstyle.js";
 import * as store from "./store.js";
 
 const SYNCHRONOUS_TO = "SynchronousTo";
@@ -94,35 +95,14 @@ export function resetProblem(defName, port) {
 }
 
 /**
- * A reset that starts at this port with no reset style (the user,
- * 2026-12-14: the SDD's Reset tree says "not set" and warns; so does HA 2).
- * A reset starts at an FPGA pin or at a leaf part's reset output.
+ * A leaf's reset input with no reset style (the user, 2026-12-20: each
+ * leaf decides; the pin and reset outputs take none). The SDD's Reset tree
+ * says "not set" and the rule reset_002 warns too.
  */
 export function resetStyleProblem(defName, port) {
-  if (!startsReset(defName, port)) return null;
-  if (resetStyleOf(port) !== undefined) return null;
+  if (!resetStyle.takesResetStyle(defName, port)) return null;
+  if (resetStyle.resetStyleOf(port) !== undefined) return null;
   return "reset style not set: synchronous or asynchronous?";
-}
-
-function startsReset(defName, port) {
-  if (nets.catOfUsage(port) !== "reset") return false;
-  if (defName === model.fpgaSheet()) return !isResetOutput(port);
-  return isResetOutput(port) && isLeafInTheFpga(defName);
-}
-
-function isResetOutput(port) {
-  const direction = nets.GLOBAL_DEFS[model.typeKey(port)][1];
-  return port.conjugated ? direction === "in" : direction === "out";
-}
-
-function isLeafInTheFpga(defName) {
-  return !model.isSheet(defName) && model.kindOf(defName) !== BOARD_KIND;
-}
-
-function resetStyleOf(port) {
-  const values = port.redefines || {};
-  if ("synchronous" in values) return values.synchronous;
-  return nets.paramOf(port.type, "synchronous");
 }
 
 /** The names of the reset ports paired with `clock`. */

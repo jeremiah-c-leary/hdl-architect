@@ -4,6 +4,7 @@ with its settings; a reset's clock found through subsystems."""
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
@@ -103,12 +104,40 @@ def test_each_clock_and_its_settings(design):
     ]
 
 
+def set_style(design, owner: str, synchronous: bool) -> None:
+    settings = json.dumps({"synchronous": synchronous})
+    op(
+        design,
+        "set_port_properties",
+        {"def": owner, "port": "rst", "settings": settings},
+    )
+
+
 def test_each_reset_its_settings_and_its_clock(design):
+    """A reset's style is its leaves': PLL's rst takes the pin's, the Taps'
+    rst PLL's (the user, 2026-12-20)."""
     markdown, _ = tables(design)
     assert rows_under(markdown, "Reset tree") == [
         "| rst\\_n | high | not set |  |",
+        "| PLL.rst\\_out | high | not set | PLL.clk\\_out |",
+    ]
+    set_style(design, "Pll", False)
+    set_style(design, "Tap", True)
+    markdown, _ = tables(design)
+    assert rows_under(markdown, "Reset tree") == [
+        "| rst\\_n | high | asynchronous |  |",
         "| PLL.rst\\_out | high | synchronous | PLL.clk\\_out |",
     ]
+
+
+def test_leaves_that_differ_make_a_reset_mixed(design):
+    run(design, "add-part-def", "Other", "--kind", "Rtl", "--top", TOP)
+    run(design, "add-part-usage", f"{TOP}.OTHER", "--def", "Other")
+    op(design, "assign_net", {"sheet": TOP, "end": "OTHER.rst", "source": "rst_n"})
+    set_style(design, "Pll", False)
+    set_style(design, "Other", True)
+    markdown, _ = tables(design)
+    assert rows_under(markdown, "Reset tree")[0] == "| rst\\_n | high | mixed |  |"
 
 
 def test_a_reset_s_clock_is_found_through_a_subsystem(design):
@@ -129,8 +158,10 @@ def test_an_input_nothing_drives_has_no_clock(design):
 def test_a_reset_with_no_reset_style_is_the_rule_reset_002_s(design):
     _, problems = tables(design)
     assert problems == []
+    # asked of each leaf's reset input, not of the pin (the user, 2026-12-20)
     assert findings([design / "sysml"], TOP, "reset_002") == [
-        "rst_n: no reset style yet (HubFpga's part def window)"
+        "Pll.rst: no reset style yet",
+        "Tap.rst: no reset style yet",
     ]
 
 
@@ -236,3 +267,23 @@ def test_a_generator_taking_its_own_clock_is_listed_in_that_clock_s_group(design
 
 def test_the_same_model_draws_the_same_tree(design):
     assert tree(design) == tree(design)
+
+
+def test_a_pin_s_reset_style_asks_for_no_sampling_clock(design):
+    """The user, 2026-12-20: the FPGA's rst, synchronous by mistake, could
+    pass Define Clocks or Define Resets but not both. Only a leaf's reset
+    input is asked for a sampling clock."""
+    settings = json.dumps({"synchronous": True})
+    op(
+        design,
+        "set_port_properties",
+        {"def": TOP, "port": "rst_n", "settings": settings},
+    )
+    assert findings([design / "sysml"], TOP, "clock_003") == []
+    set_style(design, "Pll", True)
+    op(design, "pair_clock", {"def": "Pll", "port": "rst", "clock": "null"})
+    set_style(design, "Pll", True)
+    assert findings([design / "sysml"], TOP, "clock_003") == [
+        "Pll.rst: Reset style is synchronous but Synchronous to is (asynchronous): "
+        "choose its clock, or make its Reset style asynchronous"
+    ]

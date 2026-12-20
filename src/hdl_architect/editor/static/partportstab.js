@@ -204,7 +204,7 @@ function headingRow(group) {
   const made = dom.element("tr");
   made.append(dom.element("th", "", ""), dom.element("th", "", "Port"));
   for (const setting of group.settings) {
-    const cell = dom.element("th", "", setting.name);
+    const cell = dom.element("th", "", headingOf(group, setting));
     cell.title = setting.doc;
     made.append(cell);
   }
@@ -212,6 +212,17 @@ function headingRow(group) {
   if (group.arcs) made.append(dom.element("th", "", "Derived from"));
   made.append(dom.element("th", "", ""));
   return made;
+}
+
+/** A setting's column heading: its name, but a reset's `synchronous` is
+ *  its Reset style (the user's word for it). */
+function headingOf(group, setting) {
+  const isReset = group.rows.some(
+    (row) => nets.catOfUsage(row.port) === "reset",
+  );
+  return isReset && setting.name === "synchronous"
+    ? "Reset style"
+    : setting.name;
 }
 
 /** ⚠, with what is wrong as its tooltip. */
