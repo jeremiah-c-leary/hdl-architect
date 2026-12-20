@@ -135,3 +135,10 @@ def test_nothing_changed_prints_no_lines():
     docs = {"f": {"package": {"name": "P", "comments": [{"body": "a"}]}}}
     made = changes.report(docs, json.loads(json.dumps(docs)), ([], []))
     assert changes.as_lines(made) == []
+
+
+def test_a_boolean_is_shown_as_sysml_writes_it():
+    """The button LED trial (2026-12-20): `synchronous = False`."""
+    from hdl_architect.core.changes import shown
+
+    assert shown(True) == "true" and shown(False) == "false"

@@ -141,11 +141,14 @@ def define_interface_standard(
     """Define standard `name` in the design's interfaces package, or give
     an existing one new values (every port that picks it follows)."""
     check_library(model)
-    values = checked_text(fields)
+    existing = model_standard_defs(model).get(name)
+    if name == INTERFACE_STANDARD:
+        existing = None
+    kept = (existing.get("redefines") or {}) if existing is not None else {}
+    values = checked_text(fields, kept)
     if not values.get("standardName"):
         raise OpError("bad_request", "a standard needs its short name (standardName)")
-    existing = model_standard_defs(model).get(name)
-    if existing is not None and name != INTERFACE_STANDARD:
+    if existing is not None:
         existing["redefines"] = values
         return Result({owning_file(model, existing)}, data=named(model, existing))
     check_standard_name(model, name)
@@ -315,8 +318,10 @@ def remove_standard(port: dict, defs: dict) -> None:
         port.pop("metadata", None)
 
 
-def checked_text(fields: dict) -> dict:
-    """The text fields that are not empty, in the metadata def's order."""
+def checked_text(fields: dict, kept: dict | None = None) -> dict:
+    """The text fields that are not empty, in the metadata def's order: the
+    ones given, else the ones `kept` (an edit changes only the fields it
+    names; "" clears one; the button LED trial, 2026-12-20)."""
     unknown = set(fields) - set(TEXT_FIELDS)
     if unknown:
         raise OpError(
@@ -324,12 +329,28 @@ def checked_text(fields: dict) -> dict:
             f"{', '.join(sorted(unknown))}: not a field of InterfaceStandard "
             f"({', '.join(TEXT_FIELDS)})",
         )
+    merged = {**(kept or {}), **fields}
     values = {}
     for name in TEXT_FIELDS:
-        text = str(fields.get(name) or "").strip()
+        text = str(merged.get(name) or "").strip()
         if text:
             values[name] = text
+    check_date(values.get("date"))
     return values
+
+
+DATE_RE = re.compile(r"^\d{4}(-\d{2}(-\d{2})?)?$")
+
+
+def check_date(date: str | None) -> None:
+    """YYYY-MM-DD, or YYYY-MM or YYYY when the document gives no more (the
+    button LED trial, 2026-12-20: JESD8C.01 is dated September 2007)."""
+    if date and not DATE_RE.match(date):
+        raise OpError(
+            "bad_value",
+            f"date {date}: write YYYY-MM-DD (or YYYY-MM, YYYY when the "
+            "document gives no day)",
+        )
 
 
 def fixed_value(value) -> bool | None:

@@ -202,6 +202,10 @@ def ref_of(node: dict, kind: str, owner: str) -> str:
 
 def text_of(node: dict, kind: str, where: tuple) -> str:
     owner, ref = where
+    if kind == "metadata def":
+        # its values (an interface standard's document), as a port's settings
+        # (the button LED trial, 2026-12-20: they were not shown)
+        return f"{kind} {ref}{generals(node)}{settings(node.get('redefines'))}"
     if kind in DEFINITIONS or kind == "package":
         return f"{kind} {ref}{generals(node)}"
     if kind == "connect":
@@ -278,6 +282,8 @@ def shown(value) -> str:
         return "{" + ", ".join(f"{k} = {shown(v)}" for k, v in value.items()) + "}"
     if value is None:
         return "none"
+    if isinstance(value, bool):
+        return "true" if value else "false"  # SysML's literals, not Python's
     return str(value)
 
 

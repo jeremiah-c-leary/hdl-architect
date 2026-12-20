@@ -54,7 +54,8 @@ def _check(argv) -> int:
 
     ap = argparse.ArgumentParser(
         prog="ha check",
-        description="Check every model file on the search path (--path); or "
+        description="Check every model file on the search path (--path, "
+        "else ha.toml's [model] paths); or "
         "check the design against the process rules (--step, --explain, "
         "--rules), with ha.toml's [model] paths and top.",
     )
@@ -81,9 +82,24 @@ def _check(argv) -> int:
         return 0
     if a.step is not None:
         return _check_step(a)
-    if not a.paths:
-        ap.error("needs --path (or --step, --explain, --rules)")
-    return _check_files(a.paths)
+    paths = a.paths or _settings_paths(a.config)
+    if not paths:
+        ap.error("needs --path or an ha.toml with [model] paths")
+    return _check_files(paths)
+
+
+def _settings_paths(config_path: str | None) -> list[str]:
+    """ha.toml's [model] paths, as every other command reads them (the
+    button LED trial, 2026-12-20: `ha check` alone asked for --path)."""
+    from hdl_architect.core import config
+    from hdl_architect.core.model import ModelError
+
+    try:
+        settings, _ = config.load(config_path)
+    except ModelError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return []
+    return settings.get("model", {}).get("paths") or []
 
 
 def _check_files(paths) -> int:

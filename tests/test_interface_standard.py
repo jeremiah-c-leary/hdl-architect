@@ -97,7 +97,37 @@ def test_editing_a_standard_changes_it_for_every_port(sysml):
     edit = ["name=UM10204", "standardName=I2C", "revision=6.0"]
     assert op(sysml, "define_interface_standard", f"top={TOP}", *edit) == 0
     values = interfaces_file(sysml)["package"]["metadataDefs"][0]["redefines"]
-    assert values == {"standardName": "I2C", "revision": "6.0"}
+    assert values == {**I2C, "revision": "6.0"}  # the others are kept
+
+
+def test_an_edit_changes_only_the_fields_it_names_and_empty_clears(sysml):
+    """The button LED trial (2026-12-20): an edit naming one field cleared
+    the others. HA 2 sends every field, "" for an empty one."""
+    assert define_i2c(sysml) == 0
+    edit = ["name=UM10204", "source="]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *edit) == 0
+    values = interfaces_file(sysml)["package"]["metadataDefs"][0]["redefines"]
+    assert "source" not in values and values["title"] == I2C["title"]
+
+
+def test_a_new_standard_is_shown_with_its_values(sysml, capsys):
+    capsys.readouterr()
+    assert define_i2c(sysml) == 0
+    out = capsys.readouterr().out
+    assert "[ADDED]   metadata def UM10204 :> InterfaceStandard  (" in out
+    assert "revision = 7.0, date = 2021-10-01" in out
+
+
+@pytest.mark.parametrize("date", ["2007-09", "2007", "2021-10-01"])
+def test_a_date_may_be_a_month_or_a_year(sysml, date):
+    words = ["name=JESD8C_01", "standardName=LVCMOS33", f"date={date}"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *words) == 0
+
+
+def test_a_date_that_is_not_a_date_is_refused(sysml, capsys):
+    words = ["name=JESD8C_01", "standardName=LVCMOS33", "date=Sept 2007"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *words) != 0
+    assert "write YYYY-MM-DD" in capsys.readouterr().err
 
 
 def test_none_takes_it_off_and_wrong_ones_are_refused(sysml, capsys):
