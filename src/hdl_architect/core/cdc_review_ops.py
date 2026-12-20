@@ -90,7 +90,16 @@ def set_cdc_review(
         set_doc(review, doc)
     if not review.get("doc") and STATUS not in review["redefines"]:
         remove_review(owner, review)
-    return Result({file})
+        return Result({file}, [f"{launch} -> {capture}: to review again."])
+    return Result({file}, [review_note(launch, capture, review)])
+
+
+def review_note(launch: str, capture: str, review: dict) -> str:
+    """What the review now says, its justification too (the button LED
+    trial, 2026-12-20: the output did not show the doc was saved)."""
+    status = review["redefines"].get(STATUS, {}).get("expr", "to review")
+    why = review.get("doc") or "(no justification yet)"
+    return f"{launch} -> {capture}: {short(status)}. Why: {why}"
 
 
 def check_status(status: str | None) -> None:
