@@ -39,6 +39,8 @@ import * as footprint from "./footprint.js";
 import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
+import * as nets from "./nets.js";
+import * as portItems from "./portitems.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as render from "./render.js";
 import * as scenarioFrames from "./scenarioframes.js";
@@ -131,7 +133,7 @@ function hereOf(action) {
 /** A click on the sheet's own port, with the dock open: the walk starts there. */
 function takeSheetPortClick(end) {
   const action = walkedAction();
-  if (!action || end.kind !== "edge") return false;
+  if (!action || !startsAWalk(end)) return false;
   const far = walkNext.farEndOf(end);
   if (!far || far.part === null) {
     statusbar.showHint(
@@ -147,6 +149,21 @@ function takeSheetPortClick(end) {
   render.render();
   showWalkHint();
   return true;
+}
+
+/** The sheet's own port, unless it is only a net's. */
+function startsAWalk(end) {
+  return end.kind === "edge" && !isNetOnly(end);
+}
+
+/** A clock (or any clock, reset or SYSREF port carrying no item): its net
+ *  menu, not a walk. A reset carries its assertion, so a walk starts there. */
+function isNetOnly(end) {
+  if (!nets.globalInfo(state.editor.sheet, end)) return false;
+  const port = model
+    .portsOfDef(state.editor.sheet)
+    .find((each) => model.portId(each) === end.port);
+  return !port || !portItems.portItems(port).length;
 }
 
 /** A sheet port bound into a part with parts of its own: the start is at the part inside that takes it. */
