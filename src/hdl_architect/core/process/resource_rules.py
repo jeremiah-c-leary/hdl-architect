@@ -1,5 +1,6 @@
-"""Estimate and Select FPGA Device: every leaf estimated, a target device
-chosen, and the design fitting it within its margins."""
+"""Estimate and Select FPGA Device: a starting device chosen and every leaf
+estimated in its family's resources (Estimate); the design fitting the device
+within its margins, and the device's documents (Select FPGA Device)."""
 
 from __future__ import annotations
 
@@ -7,6 +8,7 @@ from hdl_architect.core.model import ModelError
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
 from hdl_architect.core.process.structure_rules import subsystems_are_broken_down
+from hdl_architect.core.process.system_rules import document_problem
 from hdl_architect.core.resources import (
     ESTIMATED,
     NOT_ESTIMATED,
@@ -72,11 +74,14 @@ def leaves_are_estimated(design: Design) -> Checked:
 @rule(
     id="device_001",
     title="The FPGA has a target device",
-    step="select-fpga-device",
-    checks="the FPGA part def for a target device from HA's device library.",
-    why="the resources, the margins and the vendor's documents all come "
-    "from the device.",
-    fix="[Devices…] in HA 2's banner: choose one from a family.",
+    step="estimate",
+    checks="the FPGA part def for a target device from HA's device library: "
+    "a starting one; Select FPGA Device confirms it fits (device_002).",
+    why="estimates are counted in the device family's resources (LUTs, "
+    "flip-flops, ...), so they need a device first (the button LED trial, "
+    "2026-12-20); the margins and the vendor's documents come from it too.",
+    fix="[Devices…] in HA 2's banner: choose one from a family, or `ha op "
+    "set_device def=FPGA device=DEVICE` (ha new --list-devices).",
 )
 def fpga_has_a_device(design: Design) -> Checked:
     if design.facts.device:
@@ -115,3 +120,29 @@ def usage_text(report: ResourceReport, name: str) -> str:
         f"uses {used} of {target.capacity[name]} "
         f"(with its margin: {target.budget(name)})"
     )
+
+
+@rule(
+    id="device_003",
+    title="The FPGA's device has its documents",
+    step="select-fpga-device",
+    checks="the FPGA part def for its device's vendor documents (data sheet, "
+    "...) with a number, title, revision and date.",
+    why="the SDD's 2.3 lists the vendor documents the design depends on; the "
+    "device's come with the device, chosen in Estimate (device_001).",
+    fix="the FPGA part def window's [Datasheet] tab, or `ha op "
+    "set_vendor_document def=FPGA name=NAME values='{...}'`; HA's device "
+    "library gives most devices theirs.",
+    go="part-def/datasheet",
+)
+def device_has_documents(design: Design) -> Checked:
+    """Moved from vendor_001 (the button LED trial, 2026-12-20, D1): the
+    device is chosen after Create System Model."""
+    facts = design.facts
+    if not facts.device:
+        return Checked(0, blocked=NO_DEVICE)
+    if facts.fpga is None:
+        return Checked(0)
+    problem = document_problem(facts.fpga, facts.device)
+    found = [Finding(facts.fpga.name, problem, {"def": facts.fpga.name})]
+    return counted(found if problem else [], 1)

@@ -79,7 +79,8 @@ class SystemSheet:
     why="an FPGA port no hardware is connected to has no interface in the "
     "SDD (4.3), and no pin.",
     fix="open the system sheet in HA 2 and wire the FPGA's port to the "
-    "hardware it talks to.",
+    "hardware it talks to, or `ha connect --sheet SYSTEM FPGA.PORT PART.PORT` "
+    "(a clock or reset: `ha op assign_net`).",
     go="sheet",
 )
 def fpga_ports_are_connected(design: Design) -> Checked:
@@ -119,8 +120,9 @@ def nothing_yet(element: str, detail: str, sheet: SystemSheet) -> Checked:
     "a system sheet with no HW parts yet is a finding.",
     why="the system sheet shows the hardware the FPGA talks to: a part not "
     "wired to it says nothing about the FPGA's interfaces.",
-    fix="wire one of its ports to the FPGA on the system sheet, or delete "
-    "it from the sheet.",
+    fix="wire one of its ports to the FPGA on the system sheet (`ha connect "
+    "--sheet SYSTEM PART.PORT FPGA.PORT`), or delete it from the sheet "
+    "(`ha delete-part SYSTEM.PART`).",
     go="sheet",
 )
 def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
@@ -205,7 +207,8 @@ def interfaces_say_their_standard(design: Design) -> Checked:
     "number, title, revision and date.",
     why="the SDD's 2.2 lists the industry documents the interfaces follow.",
     fix="the Package window's [Standards] tab, or [Edit NAME…] in a port's "
-    "Properties….",
+    "Properties…, or `ha op define_interface_standard top=TOP name=NAME "
+    "documentNumber=... title=... revision=... date=...`.",
     go="package",
 )
 def standards_are_complete(design: Design) -> Checked:
@@ -237,16 +240,18 @@ def standard_label(row) -> str:
     id="vendor_001",
     title="Every vendor part has its documents",
     step=STEP,
-    checks="the FPGA's device, each vendor IP and each hardware part for "
-    "vendor documents with a number, title, revision and date.",
+    checks="each vendor IP and each hardware part for vendor documents with "
+    "a number, title, revision and date (the FPGA's device: device_003).",
     why="the SDD's 2.3 lists the vendor documents the design depends on.",
-    fix="the part def window's [Datasheet] tab; the FPGA's device documents "
-    "are in HA's device library.",
+    fix="the part def window's [Datasheet] tab, or `ha op set_vendor_document "
+    "def=DEF name=NAME values='{...}'`.",
     go="part-def/datasheet",
 )
 def vendor_parts_have_documents(design: Design) -> Checked:
+    """The FPGA's device documents are device_003's, in Select FPGA Device:
+    the device is chosen there (the button LED trial, 2026-12-20, D1)."""
     facts = design.facts
-    parts = ([facts.fpga] if facts.fpga else []) + list(facts.vendor_parts)
+    parts = [part for part in facts.vendor_parts if part.kind != "FpgaPart"]
     found = [
         Finding(part.name, problem, {"def": part.name})
         for part in parts

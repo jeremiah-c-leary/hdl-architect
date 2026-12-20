@@ -99,9 +99,17 @@ def test_without_a_device_the_estimates_cannot_be_checked(no_device):
     assert findings([no_device / "sysml"], TOP, "device_001") == [
         "HubFpga: no target device yet"
     ]
+    # Estimate starts with the device (the button LED trial, 2026-12-20, D2)
     estimate = results(no_device).of_step(step_named("estimate"))
-    assert estimate.badge() == "?"
-    assert estimate.rules[0].checked.blocked.startswith("no target device")
+    assert [each.rule.id for each in estimate.rules] == ["device_001", "estimate_001"]
+    assert estimate.badge() == "1"
+    assert rule_in(estimate, "estimate_001").checked.blocked.startswith(
+        "no target device"
+    )
+
+
+def rule_in(step_result, rule_id: str):
+    return next(each for each in step_result.rules if each.rule.id == rule_id)
 
 
 def test_a_subsystem_without_parts_is_to_be_broken_down(design):
@@ -175,7 +183,7 @@ def test_an_fpga_port_and_a_hw_part_are_wired_on_the_system_sheet(design):
 def test_an_empty_fpga_cannot_be_estimated_yet(design):
     estimate = results(design).of_step(step_named("estimate"))
     assert estimate.badge() == "?"
-    assert estimate.rules[0].checked.blocked.endswith("(part_001)")
+    assert rule_in(estimate, "estimate_001").checked.blocked.endswith("(part_001)")
 
 
 def test_an_empty_system_is_not_done(design):
@@ -319,3 +327,15 @@ def test_unknown_steps_and_rules_are_refused(design, capsys):
 def test_check_path_still_checks_the_files(design, capsys):
     assert ha(["check", "--path", str(design / "sysml")]) == 0
     assert capsys.readouterr().out == "model ok\n"
+
+
+def test_the_fpga_s_device_documents_are_checked_with_the_device(no_device):
+    """The button LED trial (2026-12-20, D1): vendor_001 asked for the
+    device's documents before the device is chosen; device_003 does, in
+    Select FPGA Device, and waits for the device."""
+    assert not any(
+        "its device" in each
+        for each in findings([no_device / "sysml"], TOP, "vendor_001")
+    )
+    select = results(no_device).of_step(step_named("select-fpga-device"))
+    assert rule_in(select, "device_003").checked.blocked.startswith("no target device")

@@ -431,7 +431,11 @@ def test_set_device_retargets_the_fpga(wifi_copy):
     docs, model = load_ops_model(wifi_copy)
     result = ops.set_device(model, TOP, "XCZU3EG")
     assert device_of(model) == "XCZU3EG"
-    assert result.notes == []
+    assert result.notes == [  # the button LED trial (2026-12-20, D6)
+        "Estimates on XCZU3EG are counted in ZynqUltraScalePlusResources: "
+        "ha op set_estimate def=DEF family=ZynqUltraScalePlusResources "
+        "values='{...}'"
+    ]
     write_and_check(docs, wifi_copy)
     assert resource_report([wifi_copy], TOP).target.capacity["lut"] == 70560
 

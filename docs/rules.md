@@ -23,7 +23,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each interface standard an FPGA interface uses for its document: number, title, revision and date.
 - Why: the SDD's 2.2 lists the industry documents the interfaces follow.
-- Fix: the Package window's [Standards] tab, or [Edit NAME…] in a port's Properties….
+- Fix: the Package window's [Standards] tab, or [Edit NAME…] in a port's Properties…, or `ha op define_interface_standard top=TOP name=NAME documentNumber=... title=... revision=... date=...`.
 
 ### system_001: A system part def holds the FPGA
 
@@ -35,19 +35,19 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each port of the FPGA part def for a wire on the system sheet (to a HW part, usually); an FPGA with no ports yet is a finding.
 - Why: an FPGA port no hardware is connected to has no interface in the SDD (4.3), and no pin.
-- Fix: open the system sheet in HA 2 and wire the FPGA's port to the hardware it talks to.
+- Fix: open the system sheet in HA 2 and wire the FPGA's port to the hardware it talks to, or `ha connect --sheet SYSTEM FPGA.PORT PART.PORT` (a clock or reset: `ha op assign_net`).
 
 ### system_003: Every HW part connects to the FPGA
 
 - Checks: each HW part usage on the system sheet for a wire to the FPGA; a system sheet with no HW parts yet is a finding.
 - Why: the system sheet shows the hardware the FPGA talks to: a part not wired to it says nothing about the FPGA's interfaces.
-- Fix: wire one of its ports to the FPGA on the system sheet, or delete it from the sheet.
+- Fix: wire one of its ports to the FPGA on the system sheet (`ha connect --sheet SYSTEM PART.PORT FPGA.PORT`), or delete it from the sheet (`ha delete-part SYSTEM.PART`).
 
 ### vendor_001: Every vendor part has its documents
 
-- Checks: the FPGA's device, each vendor IP and each hardware part for vendor documents with a number, title, revision and date.
+- Checks: each vendor IP and each hardware part for vendor documents with a number, title, revision and date (the FPGA's device: device_003).
 - Why: the SDD's 2.3 lists the vendor documents the design depends on.
-- Fix: the part def window's [Datasheet] tab; the FPGA's device documents are in HA's device library.
+- Fix: the part def window's [Datasheet] tab, or `ha op set_vendor_document def=DEF name=NAME values='{...}'`.
 
 ## Create Quote › Decompose FPGA
 
@@ -55,7 +55,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: the FPGA's part def and every part def used inside it for a description (its doc).
 - Why: the SDD describes each part def (4.1, 5.x); a reader of the model learns what each part is for.
-- Fix: the part def window's [Part def] tab, Description.
+- Fix: the part def window's [Part def] tab, Description, or `ha op set_doc def=DEF text=TEXT`.
 
 ### name_001: Every name is a legal VHDL identifier
 
@@ -89,6 +89,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ## Create Quote › Estimate
 
+### device_001: The FPGA has a target device
+
+- Checks: the FPGA part def for a target device from HA's device library: a starting one; Select FPGA Device confirms it fits (device_002).
+- Why: estimates are counted in the device family's resources (LUTs, flip-flops, ...), so they need a device first (the button LED trial, 2026-12-20); the margins and the vendor's documents come from it too.
+- Fix: [Devices…] in HA 2's banner: choose one from a family, or `ha op set_device def=FPGA device=DEVICE` (ha new --list-devices).
+
 ### estimate_001: Every leaf has an estimate
 
 - Checks: each leaf part usage for an estimate in the target device's family (its resources: LUTs, flip-flops, ...), once the FPGA is broken down (part_001).
@@ -97,17 +103,17 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ## Create Quote › Select FPGA Device
 
-### device_001: The FPGA has a target device
-
-- Checks: the FPGA part def for a target device from HA's device library.
-- Why: the resources, the margins and the vendor's documents all come from the device.
-- Fix: [Devices…] in HA 2's banner: choose one from a family.
-
 ### device_002: The design fits its device within the margins
 
 - Checks: each resource the design uses against the device's capacity less its margin.
 - Why: the margins keep room for changes and for timing closure.
 - Fix: [Devices…]: choose a larger device, or reduce the design.
+
+### device_003: The FPGA's device has its documents
+
+- Checks: the FPGA part def for its device's vendor documents (data sheet, ...) with a number, title, revision and date.
+- Why: the SDD's 2.3 lists the vendor documents the design depends on; the device's come with the device, chosen in Estimate (device_001).
+- Fix: the FPGA part def window's [Datasheet] tab, or `ha op set_vendor_document def=FPGA name=NAME values='{...}'`; HA's device library gives most devices theirs.
 
 ## Develop › Import Requirements
 

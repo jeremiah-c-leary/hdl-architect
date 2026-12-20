@@ -1551,7 +1551,21 @@ def set_device(model: Model, def_name: str, device: str) -> Result:
     _set_device_attribute(fpga, current, short(device))
     model.ensure_attribute_import(pkg, device)
     _ensure_margins(model, pkg, fpga, short(device))
+    # a family change already says which family the estimates need
+    notes = notes or _estimate_family_note(model, short(device))
     return Result({file}, notes)
+
+
+def _estimate_family_note(model: Model, device: str) -> list[str]:
+    """Which family set_estimate takes for this device (the button LED trial,
+    2026-12-20: the agent found Artix7Resources only in a report header)."""
+    family = _device_family(model, device)
+    if family is None:
+        return []
+    return [
+        f"Estimates on {device} are counted in {family}: ha op set_estimate "
+        f"def=DEF family={family} values='{{...}}'"
+    ]
 
 
 def _ensure_margins(model: Model, pkg: dict, fpga: dict, device: str) -> None:
