@@ -114,10 +114,10 @@ Refreshed 2026-12-18, after [retrospective 7](../examples/drone_gnc/retrospectiv
 
 Toward the end goal, in order:
 
-1. **What to do next, by phase.** `ha check` says what is still missing for the current phase (`--json` for agents); HA 2 shows the same list. Its first use is the people using HA (retrospective 7, "What to change" 3); it then replaces the agentic project's `spec_check.py` as the definition of ready.
+1. ~~**What to do next, by phase.**~~ Done 2026-12-19 (#163-#169). `ha check --step` and `--explain` say what is still missing for each step of the process, with rule IDs (`docs/rules.md`) and `--json` for agents; HA 2's PROCESS pane shows the same steps with their findings, and each step's window shows its coverage and a [Go] to where each finding is fixed. Scaffold Design, Implement, Build and SDD are greyed: they have no rules until items 2 and 3 give them something to check.
 2. **A real image, and the checks around it.** A build target in the cores (FuseSoC to Vivado, later Quartus), and one gate per check with JUnit XML: VSG, rdlfmt, GHDL synthesis, the CSR hello-world test, ELFWS on the build log. Built against part numbers; boards come later (one AMD, one Altera, talking to each other, is under consideration).
 3. **Leaf support.** The leaf drift check (RTL ports vs the model), then scenarios to tests, with every example row traced to a test.
-4. **The agentic project on HA.** Its plan's M0 and M1 rewritten around HA; the spec-architect writes the model with `ha op`; M1 run with the intervention log as the measure.
+4. **The agentic project on HA.** Its plan's M0 and M1 rewritten around HA; `ha check --step --json` replaces its `spec_check.py` as the definition of ready; the spec-architect writes the model with `ha op`; M1 run with the intervention log as the measure.
 
 Other work, when it serves the goal or the owner asks:
 
