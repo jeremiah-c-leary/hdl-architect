@@ -376,7 +376,11 @@ def copy_settings(model: Model, typed: "End", untyped: "End") -> None:
     if not values:
         return
     untyped.usage["redefines"] = {**values, **untyped.usage.get("redefines", {})}
-    shown = ", ".join(f"{name} = {value}" for name, value in values.items())
+    from hdl_architect.core.changes import shown as shown_value
+
+    shown = ", ".join(
+        f"{name} = {shown_value(value)}" for name, value in values.items()
+    )
     owner = untyped.owner["name"]
     note_automatic(
         f"{owner}.{ident(untyped.usage)}",
@@ -719,8 +723,46 @@ def connect_new(model: Model, sheet_name: str, a, b) -> Result:
         changed |= set(r.changed)
         data[key] = r.data["name"]
         refs.append(f"{part}.{data[key]}" if part else data[key])
-    res = connect(model, sheet_name, refs[0], refs[1])
+    try:
+        res = connect(model, sheet_name, refs[0], refs[1])
+    except OpError as refused:
+        if refused.code != "net" or not data:
+            raise
+        raise OpError("net", new_net_refusal(model, sheet_name, refs, data))
     return Result(changed | set(res.changed), res.notes, data)
+
+
+def new_net_refusal(model: Model, sheet_name: str, refs: list, data: dict) -> str:
+    """connect_new's refusal for a clock, reset or SYSREF: assign_net joins
+    only existing ports, so first the new port, with its interface (the
+    button LED trial, 2026-12-20: the suggested assign_net named a port that
+    did not exist)."""
+    _, _, sheet = model.part_def(sheet_name)
+    ends = [(ref, End(model, sheet, ref)) for ref in refs]
+    new_refs = {refs[0] if key == "a" else refs[1] for key in data}
+    typed = [end for ref, end in ends if ref not in new_refs]
+    steps = [new_port_step(model, end, typed) for ref, end in ends if ref in new_refs]
+    return (
+        f"{net_refusal(sheet_name, *ends)[:-1]}; first add the port: "
+        f"{'; '.join(steps)}."
+    )
+
+
+def new_port_step(model: Model, end: "End", typed: list) -> str:
+    """The new_port command for a new end of a net: the interface that fits
+    the other end (its other role across a connect, the same across a bind)."""
+    type_ = "TYPE"
+    if typed and typed[0].usage.get("type"):
+        other = typed[0]
+        same = other.is_edge or end.is_edge
+        type_ = (
+            short(other.usage["type"])
+            if same
+            else model.counterpart(other.usage["type"])
+        )
+    return (
+        f"ha op new_port def={end.owner['name']} name={ident(end.usage)} type={type_}"
+    )
 
 
 # ---------------------------------------------------------------- parts and definitions
@@ -1276,6 +1318,9 @@ def set_frequency(model: Model, sheet_name: str, source_ref: str, hz: float) -> 
     return Result({src.file})
 
 
+ASYNCHRONOUS_RESET = "is asynchronous; pair it with a clock if it is synchronous."
+
+
 def add_global_port(
     model: Model, def_name: str, cat: str, direction: str, name: str
 ) -> Result:
@@ -1302,10 +1347,7 @@ def add_global_port(
                 f"({', '.join(ident(c) for c in clocks)})."
             )
     elif cat == "reset" and direction == "in" and has_param(model, t[0], "clock_port"):
-        notes.append(
-            f"{def_name}.{r.data['name']} is asynchronous; pair it with a clock "
-            "if it is synchronous."
-        )
+        notes.append(f"{def_name}.{r.data['name']} {ASYNCHRONOUS_RESET}")
     return Result({file}, notes, r.data)
 
 
