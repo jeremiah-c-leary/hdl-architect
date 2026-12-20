@@ -160,9 +160,11 @@ def import_steps() -> str:
     from hdl_architect.core.requirements_import import SETTINGS_EXAMPLE, indented
 
     return (
-        "1. Export the requirements from your requirements tool as ReqIF.\n"
-        "2. Add this to the design's ha.toml, with your tool's attribute "
-        "names\n   (ha import-requirements lists the file's if one is wrong):\n"
+        "1. Export the requirements from your requirements tool as ReqIF, to\n"
+        "   the file ha.toml's [requirements] names (ha new: requirements.reqif).\n"
+        "2. Check ha.toml's id and text are your tool's attribute names\n"
+        "   (ha import-requirements lists the file's if one is wrong). A design\n"
+        "   made before ha new wrote them adds:\n"
         + indented(SETTINGS_EXAMPLE, "     ")
         + "\n3. Run: ha import-requirements"
     )

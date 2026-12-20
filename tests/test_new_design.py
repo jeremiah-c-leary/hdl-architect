@@ -90,6 +90,21 @@ def test_ha_toml_names_the_top(tmp_path):
     assert settings["model"]["paths"] == [str((tmp_path / "sysml").resolve())]
 
 
+def test_ha_toml_has_every_section_ready(tmp_path):
+    """The user, 2026-12-20: ha.toml comes with the scaffold and requirements
+    keys already, so nobody has to find out what to put there."""
+    folder = tmp_path / "button_led"
+    create_design(folder, "ButtonLedFpga")
+    settings, _ = load(folder / "ha.toml")
+    assert settings["scaffold"]["workspace"] == str((folder / "ws").resolve())
+    assert settings["scaffold"]["project"] == "button_led"
+    assert "templates" not in settings["scaffold"]  # left out: HA's own
+    assert settings["requirements"]["id"] == "External ID"
+    assert settings["requirements"]["text"] == "Requirement Text"
+    text = (folder / "ha.toml").read_text(encoding="utf-8")
+    assert '# templates = "..."' in text
+
+
 def test_device_can_be_set_later(tmp_path):
     create_design(tmp_path, "DroneGncFpga")
     top = json.loads((tmp_path / "sysml" / "drone_gnc_fpga.json").read_text())

@@ -28,3 +28,25 @@ def test_found_from_a_subfolder(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path / "a" / "b")
     cfg, f = config.load()
     assert f == tmp_path / "ha.toml" and cfg["model"]["top"] == "T"
+
+
+def test_scaffold_defaults_are_ws_and_ha_s_own_templates(tmp_path):
+    """Left out of ha.toml (a design made before ha new wrote them): the
+    workspace next to ha.toml, HA's own templates (the user, 2026-12-20)."""
+    defaults = config.scaffold_defaults(tmp_path / "ha.toml")
+    assert defaults["workspace"] == str(tmp_path / "ws")
+    assert defaults["templates"] == str(config.HA_TEMPLATES)
+    assert (config.HA_TEMPLATES / "project" / "copier.yml").is_file()
+
+
+def test_scaffold_needs_no_scaffold_section(tmp_path):
+    """`ha scaffold` with only [model]: the defaults fill the rest."""
+    from hdl_architect.flow import scaffold
+
+    (tmp_path / "ha.toml").write_text(
+        '[model]\npaths = ["."]\ntop = "BoardFpga"\n', encoding="utf-8"
+    )
+    args = scaffold.parse_args(["--config", str(tmp_path / "ha.toml")])
+    settings = scaffold.load_settings(args)
+    assert settings.workspace == tmp_path / "ws"
+    assert settings.templates == config.HA_TEMPLATES

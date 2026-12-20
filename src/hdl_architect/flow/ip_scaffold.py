@@ -84,7 +84,8 @@ def load_settings(config_file) -> dict:
         raise ModelError("no ha.toml here or above")
     model_paths = settings.get("model", {}).get("paths")
     ip_paths = settings.get("ip", {}).get("paths")
-    templates = settings.get("scaffold", {}).get("templates")
+    scaffold = {**config.scaffold_defaults(found), **settings.get("scaffold", {})}
+    templates = scaffold.get("templates")  # left out: HA's own
     if not (model_paths and ip_paths and templates):
         raise ModelError(
             f"{found}: needs [model] paths, [ip] paths and [scaffold] templates"

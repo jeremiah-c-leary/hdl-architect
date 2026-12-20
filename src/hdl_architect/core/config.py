@@ -9,6 +9,9 @@
     templates = "../../templates"    # the team's Copier templates
     project = "wifi"                 # project name (first scaffold only)
 
+    Left out, workspace is "ws" next to ha.toml and templates HA's own
+    (scaffold_defaults); `ha new` writes every section.
+
     [ip]
     paths = ["ip"]                   # IP folders (HA 2's IP mode; the user, 2026-12-04)
 
@@ -45,6 +48,24 @@ KEYS = {
     "ip": {"paths": (list, True)},
     "requirements": {"file": (str, True), "id": (str, False), "text": (str, False)},
 }
+
+
+# HA's own Copier templates: the checkout's templates/ (they are not in the
+# installed package; a team names its own with [scaffold] templates).
+HA_TEMPLATES = Path(__file__).resolve().parents[3] / "templates"
+DEFAULT_WORKSPACE = "ws"
+
+
+def scaffold_defaults(cfg_file: Path | None) -> dict:
+    """[scaffold]'s values when ha.toml leaves them out (the user, 2026-12-20):
+    the workspace next to ha.toml, HA's own templates (if this is a checkout
+    that has them)."""
+    found = {}
+    if cfg_file is not None:
+        found["workspace"] = str(cfg_file.parent / DEFAULT_WORKSPACE)
+    if HA_TEMPLATES.is_dir():
+        found["templates"] = str(HA_TEMPLATES)
+    return found
 
 
 def find(start: Path | None = None) -> Path | None:

@@ -286,3 +286,12 @@ def test_a_partial_requirements_section_names_what_is_missing(design, capsys):
 )
 def test_a_specification_name_becomes_plain_ascii(written, name):
     assert readable(written) == name
+
+
+def test_a_file_not_exported_yet_says_where_it_goes(design, capsys):
+    """ha new names requirements.reqif before there is one (2026-12-20)."""
+    (design / "in.reqif").unlink()
+    assert cli.main(["import-requirements"]) == 1
+    err = capsys.readouterr().err
+    assert err.startswith("error: no in.reqif yet (")
+    assert "export your requirements tool's ReqIF to it" in err

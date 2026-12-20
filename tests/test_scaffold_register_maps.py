@@ -20,6 +20,7 @@ import yaml
 from hdl_architect.core.files import write_model_file
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import scaffold
+from settings_file import set_scaffold
 
 pytest.importorskip("copier")
 
@@ -36,11 +37,10 @@ def project(tmp_path) -> Path:
 def make_project(tmp_path: Path, add) -> Path:
     design = tmp_path / "design"
     create_design(design, "Top")
-    with (design / "ha.toml").open("a") as settings:
-        settings.write(
-            f'\n[scaffold]\nworkspace = "../ws"\ntemplates = "{TEMPLATES}"\n'
-            'project = "drone"\n'
-        )
+    set_scaffold(
+        design / "ha.toml",
+        f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"',
+    )
     path = design / "sysml" / "top.json"
     doc = json.loads(path.read_text())
     add(doc["package"]["partDefs"])

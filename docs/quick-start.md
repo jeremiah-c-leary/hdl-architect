@@ -36,7 +36,7 @@ Create writes these into the folder:
 
 | File | What it is |
 |---|---|
-| `ha.toml` | The settings the `ha` commands read: where the model is (`sysml/`), and its top |
+| `ha.toml` | The settings the `ha` commands read, every section ready: where the model is (`sysml/`) and its top; `[scaffold]` (the workspace `ws`, the project's name; the templates are HA's own unless you name your team's); `[requirements]` (the ReqIF export `requirements.reqif` and its ID and text attributes) |
 | `sysml/my_design_fpga.json` | Your FPGA, empty, and the system it sits in (`MyDesignFpgaSystem`, a `SystemPart` holding the FPGA as part usage `FPGA`): the sheet above the FPGA's (first in the breadcrumb), where the board's other parts go |
 | `ha/my_design_fpga.layout.json` | The drawings: so far the system sheet, with the FPGA in the middle column |
 | `sysml/library/` | Your copy of the standard library: part kinds, interfaces (port defs), devices. After updating HA, `ha update-library` refreshes it (old copies kept as `.json.old`) |
