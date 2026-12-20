@@ -178,6 +178,13 @@ def _op_parser(prog: str, description: str):
         action="store_true",
         help="print what changed as JSON (the same entries as the [ADDED] ... lines)",
     )
+    ap.add_argument(
+        "--automatic",
+        action="store_true",
+        help="let the command guess as HA 2 does: a new block's clk and rst, a "
+        "new port's only clock (default: no guesses; ha check names what is "
+        "left)",
+    )
     return ap
 
 
@@ -204,7 +211,7 @@ def _run_op(a, call) -> int:
     docs = read_model_files(paths)
     before = copy.deepcopy(docs)
     try:
-        with changes.recording() as automatic:
+        with changes.recording() as automatic, changes.guesses(a.automatic):
             result = call(ops.Model(docs), a, model_cfg)
     except ops.OpError as e:
         return _refused(a, e)
@@ -334,8 +341,8 @@ def _op_command(cmd: str, argv) -> int:
             "add-part-def",
             "Add a part def (a block's definition) of a kind, used by no part "
             "yet: then add-part-usage makes each part of it. Identical blocks "
-            "are one part def with several part usages. A new block starts "
-            "with a clk and a rst port.",
+            "are one part def with several part usages. A new block has no "
+            "ports; with --automatic it starts with clk and rst, as in HA 2.",
         )
         ap.add_argument("name", metavar="NAME", help="its name, e.g. AdcSpi")
         ap.add_argument("--kind", required=True, help="its kind (see --list)")

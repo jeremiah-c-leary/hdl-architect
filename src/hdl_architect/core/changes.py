@@ -95,6 +95,28 @@ class Report:
 
 _automatic: ContextVar[list | None] = ContextVar("automatic", default=None)
 
+# Whether operations may guess (the user, 2026-12-20): a new block's clock
+# and reset, a new port's only clock, a SYSREF's only clock. HA 2 lets them
+# (a person drawing wants a block ready to wire); the `ha` commands do not,
+# unless --automatic: an agent says each fact itself, and the process's
+# checks name what it has left. Facts copied from elsewhere (a wired port's
+# settings, a device's default margins) are not guesses: always made.
+_guesses: ContextVar[bool] = ContextVar("guesses", default=True)
+
+
+def guesses_allowed() -> bool:
+    return _guesses.get()
+
+
+@contextmanager
+def guesses(allowed: bool):
+    """While a command runs: whether its operations may guess."""
+    token = _guesses.set(allowed)
+    try:
+        yield
+    finally:
+        _guesses.reset(token)
+
 
 def note_automatic(ref: str, reason: str, how: str | None = None) -> None:
     """An operation chose something by itself: the element `ref`, why, and

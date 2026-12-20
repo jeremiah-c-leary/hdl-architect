@@ -28,8 +28,9 @@ def design(tmp_path, monkeypatch) -> Path:
 
 
 def run(capsys, *argv) -> list[str]:
-    """The lines a command printed, without the `wrote` line."""
-    assert ha(list(argv)) == 0
+    """The lines a command printed, without the `wrote` line; guessing as
+    HA 2 does (--automatic), so the automatic choices are shown."""
+    assert ha([*argv, "--automatic"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[-1].startswith("wrote ")
     return lines[:-1]
@@ -74,7 +75,9 @@ def test_a_new_port_says_its_clock_was_chosen(design, capsys):
 
 
 def test_json_carries_the_same_entries(design, capsys):
-    assert ha(["add-part-def", "TEMPMON", "--kind", "Rtl", "--json"]) == 0
+    assert (
+        ha(["add-part-def", "TEMPMON", "--kind", "Rtl", "--json", "--automatic"]) == 0
+    )
     printed = json.loads(capsys.readouterr().out)
     clock = printed["changes"][1]
     assert clock == {
@@ -151,3 +154,22 @@ def test_an_enum_value_change_names_its_setting():
     before = {"redefines": {}}
     after = {"redefines": {"active": {"expr": "ActiveLevel::low"}}}
     assert field_changes(before, after) == ["active: none → ActiveLevel::low"]
+
+
+def test_the_commands_guess_nothing_unless_asked(tmp_path, monkeypatch, capsys):
+    """The user, 2026-12-20: the agent kept undoing the guesses (a reset
+    synchronizer's rst paired with clk, its input made synchronous). The ha
+    commands make none by default; --automatic guesses as HA 2 does."""
+    from hdl_architect.core.new_design import create_design
+
+    create_design(tmp_path, "GuessFpga")
+    monkeypatch.chdir(tmp_path)
+    capsys.readouterr()
+    assert ha(["add-part-def", "Bare", "--kind", "Rtl", "--top", "GuessFpga"]) == 0
+    assert "Bare.clk" not in capsys.readouterr().out
+    assert ha(["add-port", "Bare.clk", "--type", "ClockIn"]) == 0
+    assert ha(["add-port", "Bare.din", "--type", "BitIn"]) == 0
+    assert "automatic" not in capsys.readouterr().out  # no only-clock guess
+    guess = ["add-part-def", "Ready", "--kind", "Rtl", "--top", "GuessFpga"]
+    assert ha([*guess, "--automatic"]) == 0
+    assert "port Ready.clk : ClockIn  (automatic" in capsys.readouterr().out

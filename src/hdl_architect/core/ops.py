@@ -953,8 +953,10 @@ def new_part_def(name: str, kind: str) -> dict:
     """A new part def of `kind`; a block is born with clk and rst."""
     from hdl_architect.core.changes import note_automatic
 
+    from hdl_architect.core.changes import guesses_allowed
+
     definition = {"name": name, "specializes": [kind]}
-    if kind in BORN_WITH_CLOCK:
+    if kind in BORN_WITH_CLOCK and guesses_allowed():
         definition["ports"] = [dict(port) for port in CLOCK_AND_RESET]
         for port in CLOCK_AND_RESET:
             note_automatic(
@@ -966,7 +968,9 @@ def new_part_def(name: str, kind: str) -> dict:
 
 
 def ensure_clock_and_reset_imports(model: Model, pkg: dict, kind: str) -> None:
-    if kind in BORN_WITH_CLOCK:
+    from hdl_architect.core.changes import guesses_allowed
+
+    if kind in BORN_WITH_CLOCK and guesses_allowed():
         for port in CLOCK_AND_RESET:
             model.ensure_import(pkg, port["type"])
 
@@ -1339,7 +1343,9 @@ def add_global_port(
         usage["conjugated"] = True
     notes, clocks = [], _clocks(owner)
     if cat == "sysref" and direction == "in" and has_param(model, t[0], "clock_port"):
-        if len(clocks) == 1:
+        from hdl_architect.core.changes import guesses_allowed
+
+        if len(clocks) == 1 and guesses_allowed():
             _pair(model, usage, ident(clocks[0]))
         elif clocks:
             notes.append(

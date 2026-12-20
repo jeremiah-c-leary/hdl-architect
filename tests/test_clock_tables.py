@@ -62,7 +62,9 @@ def design(tmp_path):
 
 
 def run(design, *arguments: str) -> None:
-    assert ha([*arguments, "--path", str(design / "sysml")]) == 0
+    """A command, guessing as HA 2 does (blocks born with clk and rst)."""
+    sysml = str(design / "sysml")
+    assert ha([*arguments, "--path", sysml, "--automatic"]) == 0
 
 
 def op(design, name: str, values: dict) -> None:
