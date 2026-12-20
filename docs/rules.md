@@ -148,11 +148,11 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the clocks of the ports are what the CDC review finds crossings from.
 - Fix: the part def window's [Port usages] tab, Synchronous to.
 
-### clock_003: Every SYSREF and synchronous reset port has its sampling clock
+### clock_003: Every SYSREF and synchronous reset input has its sampling clock
 
-- Checks: every SYSREF port, and every reset port whose reset style is synchronous, for the clock that samples it.
+- Checks: every SYSREF port, and every leaf's reset input whose reset style is synchronous, for the clock that samples it.
 - Why: a synchronous reset or a SYSREF means nothing without the clock it is timed by; the CDC review and the reset tree read it.
-- Fix: the part def window's [Port usages] tab, Sampled by (or click the port on its sheet: Sampled by…).
+- Fix: the part def window's [Port usages] tab: Synchronous to (the clock that samples it), or for a reset, Reset style asynchronous; or click the port on its sheet: Sampled by…
 
 ## Develop › Detail Architecture › Define Resets
 
@@ -164,9 +164,9 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ### reset_002: Every reset has a reset style
 
-- Checks: every reset where it starts (an FPGA pin, or a leaf's reset output) for its reset style: synchronous or asynchronous.
+- Checks: every reset input of a leaf part (the logic that uses the reset) for its reset style: synchronous or asynchronous. Pins, reset outputs and subsystems have none: the leaves they feed decide.
 - Why: the scaffold's skeletons and the SDD's reset table need it, and the CDC review reads it.
-- Fix: the owner's part def window, [Port usages] tab, Reset style, or `ha op set_port_properties def=DEF port=PORT settings='{"synchronous": false}'`.
+- Fix: the leaf's part def window, [Port usages] tab, Reset style, or `ha op set_port_properties def=DEF port=PORT settings='{"synchronous": false}'` (true: synchronous).
 
 ## Develop › Detail Architecture › Clock Domain Crossing
 

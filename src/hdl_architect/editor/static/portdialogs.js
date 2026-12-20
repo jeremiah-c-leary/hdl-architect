@@ -241,8 +241,7 @@ function settingRow(field) {
 /** One setting's field: a checkbox for a Boolean, a list for an enum def's values, else a text box. */
 export function settingField(setting, usage) {
   const current = currentValue(setting, usage);
-  if (setting.type === "Boolean")
-    return { setting, input: checkbox(Boolean(current ?? setting.default)) };
+  if (setting.type === "Boolean") return booleanField(setting, current);
   if (setting.literals)
     return { setting, input: literalPicker(setting, current) };
   const placeholder = setting.default === null ? "" : String(setting.default);
@@ -250,6 +249,40 @@ export function settingField(setting, usage) {
     setting,
     input: dom.input(placeholder, current === null ? "" : String(current)),
   };
+}
+
+/** A list of three for a Boolean with no default, else a checkbox. */
+function booleanField(setting, current) {
+  if (isOpenBoolean(setting))
+    return { setting, input: booleanPicker(setting, current) };
+  return { setting, input: checkbox(Boolean(current ?? setting.default)) };
+}
+
+/**
+ * A Boolean with no default: a checkbox cannot say "not set" apart from
+ * false (the user, 2026-12-20: Reset style could never be saved as
+ * asynchronous), so it is a list of three.
+ */
+function isOpenBoolean(setting) {
+  return setting.type === "Boolean" && setting.default == null;
+}
+
+const BOOLEAN_WORDS = {
+  synchronous: ["synchronous", "asynchronous"],
+};
+
+function booleanPicker(setting, current) {
+  const [trueWord, falseWord] = BOOLEAN_WORDS[setting.name] || [
+    "true",
+    "false",
+  ];
+  const options = [
+    ["", "(not set)"],
+    ["true", trueWord],
+    ["false", falseWord],
+  ];
+  const chosen = typeof current === "boolean" ? String(current) : "";
+  return dom.picker(options, chosen);
 }
 
 /**
@@ -306,12 +339,18 @@ export function isKept(field) {
 /** The field's value to save; null where the default applies. */
 export function fieldValue(field) {
   const { setting, input } = field;
-  if (setting.type === "Boolean")
-    return input.checked === Boolean(setting.default) ? null : input.checked;
+  if (setting.type === "Boolean") return booleanValue(setting, input);
   const text = input.value.trim();
   if (!text) return null;
   if (setting.type === "String" || setting.literals) return text;
   return Number(text);
+}
+
+/** A list of three: "" is not set; a checkbox: null where it is the default. */
+function booleanValue(setting, input) {
+  if (isOpenBoolean(setting))
+    return input.value === "" ? null : input.value === "true";
+  return input.checked === Boolean(setting.default) ? null : input.checked;
 }
 
 /** What is wrong with what is typed: a number setting that is not one. */

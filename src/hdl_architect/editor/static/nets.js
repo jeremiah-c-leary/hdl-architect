@@ -165,16 +165,6 @@ export function pairedClock(u) {
     ? u.redefines.clock_port
     : null;
 }
-export function needsPair(u) {
-  // a SYSREF always; a reset only when synchronous
-  if (!pairable(u)) return false;
-  if (catOfUsage(u) === "sysref") return true;
-  const sync =
-    u.redefines && "synchronous" in u.redefines
-      ? u.redefines.synchronous
-      : paramOf(u.type, "synchronous");
-  return sync === true;
-}
 // The nets' model changes are operations (core.ops: pair_clock, assign_net,
 // set_frequency, add_global_port, via the server); the browser keeps the
 // menus, the net view and where a new port is drawn.

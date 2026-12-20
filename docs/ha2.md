@@ -206,13 +206,19 @@ them. FpgaOne's `clk` and the Wi-Fi router's `sys_clock`, `jesd_refclk`,
   synchronous reset is synchronous to one. A new SYSREF input on a block with
   one clock is paired with it; a reset is never paired by default (whether it
   is synchronous is a design decision). Otherwise choose its clock in the
-  **Sampled by** column of the Port usages tab of the block's window (or
+  **Synchronous to** column of the Port usages tab of the block's window (or
   click the port); on a sheet's own edge port, right-click it, "Sampled
   by…" (e.g. jesd_sysref with jesd_refclk). The pair is drawn as a bracket on the
   block's edge and written `port sysref : SysrefIn { attribute :>> clock_port
   = "ref_clk"; }`.
-- **Checks:** clock/reset ports on no net; a SYSREF (or synchronous reset)
-  with no sampling clock; a pairing that names a missing or non-clock port;
+- **Reset style** (synchronous or asynchronous) is said by each leaf's reset
+  input, the logic that uses the reset: its Port usages row has a list,
+  (not set) / synchronous / asynchronous, and a ⚠ until it says one. The
+  leaves a reset feeds may differ. A pin, a subsystem's reset input and a
+  reset output take none: their Reset style cell shows what their leaves
+  say (synchronous, asynchronous, mixed or not set yet), read only.
+- **Checks:** clock/reset ports on no net; a SYSREF (or a leaf's synchronous
+  reset input) with no sampling clock; a pairing that names a missing or non-clock port;
   a SYSREF net sampled by clocks from different nets (JESD204B subclass 1
   needs one device-clock source); an asynchronous reset feeding synchronous
   reset inputs (needs a synchroniser); a synchronous reset feeding inputs on

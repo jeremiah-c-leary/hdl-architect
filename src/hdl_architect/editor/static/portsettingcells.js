@@ -12,7 +12,9 @@
 // the box turns red and says why. Each save is one operation, one undo step.
 import * as dom from "./dom.js";
 import * as model from "./model.js";
+import * as nets from "./nets.js";
 import * as portDialogs from "./portdialogs.js";
+import * as resetStyle from "./resetstyle.js";
 import * as store from "./store.js";
 
 /** The field that had the focus ("port.setting"), to give it back after a
@@ -37,6 +39,8 @@ export function focusBack(holder) {
 
 /** The cell of `setting` (interfaces.settingsOf) for the port usage `port` of `defName`. */
 export function settingCell(defName, port, setting) {
+  if (isLeavesStyle(defName, port, setting))
+    return leavesStyleCell(defName, port);
   const cell = dom.element("td", "pa-setting");
   const field = portDialogs.settingField(setting, port);
   field.input.dataset.setting = `${model.portId(port)}.${setting.name}`;
@@ -64,4 +68,29 @@ function showProblems(field, problems) {
   field.input.title = problems.length
     ? problems.join(" ")
     : field.setting.doc || "";
+}
+
+/** A reset's style where its leaves decide it: a pin, a subsystem's reset
+ *  input, a reset output (the user, 2026-12-20). */
+function isLeavesStyle(defName, port, setting) {
+  if (setting.name !== RESET_STYLE) return false;
+  if (nets.catOfUsage(port) !== "reset") return false;
+  return !resetStyle.takesResetStyle(defName, port);
+}
+
+const RESET_STYLE = "synchronous";
+
+/** Read only: what the leaves it feeds say, or nothing for an output. */
+function leavesStyleCell(defName, port) {
+  const cell = dom.element("td", "pa-setting pa-derived");
+  if (!resetStyle.isResetInput(port)) {
+    cell.title =
+      "A reset output has no reset style: the leaves it feeds decide.";
+    return cell;
+  }
+  const text = resetStyle.leavesStyleText(defName, port.name);
+  cell.textContent = text ? `${text} (its leaves)` : "";
+  cell.title =
+    "Set by the leaves this reset feeds, in their own [Port usages].";
+  return cell;
 }

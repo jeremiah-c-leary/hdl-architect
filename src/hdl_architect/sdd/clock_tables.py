@@ -10,8 +10,9 @@ set" stands out (the user, 2026-12-14: where a clock starts and what it
 feeds is wiring, the picture's job).
 
 A reset's active level, when its port does not say, is high (the
-library's ResetOut: "Unset: high."). A reset whose reset style is not set
-says "not set", and is a warning (the user, 2026-12-14); HA 2 marks the
+library's ResetOut: "Unset: high."). A reset's style is that of the leaf
+inputs it feeds, which decide it (the user, 2026-12-20): "mixed" when they
+differ, "not set" when one has none -- a warning; HA 2 marks that leaf's
 port ⚠ in its part def window's [Port usages] tab.
 """
 
@@ -106,16 +107,28 @@ class ClockTables:
         return [
             start.place.path(),
             active_level(values.get("active")),
-            self.reset_style(start, values.get("synchronous")),
+            self.reset_style(start),
             self.driver_of(start.place, clock) if clock else "",
         ]
 
-    def reset_style(self, start: Start, synchronous) -> str:
-        if synchronous is True:
-            return "synchronous"
-        if synchronous is False:
-            return "asynchronous"
-        return NOT_SET  # the rule reset_002 warns
+    def reset_style(self, start: Start) -> str:
+        """The style of the leaf inputs the reset feeds (the user,
+        2026-12-20: each leaf decides, so they can differ): "mixed" when
+        they do; nothing when it feeds none."""
+        styles = {self.style_at(place) for place in self.nets.feeds(start.place)}
+        if not styles:
+            return ""
+        if None in styles:
+            return NOT_SET  # the rule reset_002 warns
+        if len(styles) > 1:
+            return "mixed"
+        return "synchronous" if styles.pop() else "asynchronous"
+
+    def style_at(self, place: Place):
+        """A leaf input's reset style: True, False or None (not set)."""
+        usage = self.nets.usage(place.sheet, place.end) or {}
+        value = (usage.get("redefines") or {}).get("synchronous")
+        return value if isinstance(value, bool) else None
 
 
 def clock_tables(model: _JsonModel, top: str, out: Path) -> tuple[str, list[str]]:

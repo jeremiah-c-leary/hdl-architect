@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from hdl_architect.core.cdc import TO_REVIEW, group_of, is_excluded, port_id
 from hdl_architect.core.clock_nets import Place
-from hdl_architect.core.ops import short
+from hdl_architect.core.ops import GLOBAL, short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
 from hdl_architect.core.synchronous_ops import is_asynchronous, synchronous_to
@@ -18,46 +18,62 @@ CDC_WINDOW = "HA 2's [CDC] window"
     id="reset_002",
     title="Every reset has a reset style",
     step="define-resets",
-    checks="every reset where it starts (an FPGA pin, or a leaf's reset "
-    "output) for its reset style: synchronous or asynchronous.",
+    checks="every reset input of a leaf part (the logic that uses the reset) "
+    "for its reset style: synchronous or asynchronous. Pins, reset outputs "
+    "and subsystems have none: the leaves they feed decide.",
     why="the scaffold's skeletons and the SDD's reset table need it, and "
     "the CDC review reads it.",
-    fix="the owner's part def window, [Port usages] tab, Reset style, or "
+    fix="the leaf's part def window, [Port usages] tab, Reset style, or "
     "`ha op set_port_properties def=DEF port=PORT "
-    "settings='{\"synchronous\": false}'`.",
+    "settings='{\"synchronous\": false}'` (true: synchronous).",
     go="part-def/ports",
 )
 def resets_have_a_style(design: Design) -> Checked:
-    starts = design.clock_nets.starts("reset")
+    """The user, 2026-12-20: "there could be a mix of asynchronous and
+    synchronous resets depending on the leaves" -- so the style is each
+    leaf's, where the reset is used, not where it starts."""
+    inputs = leaf_reset_inputs(design)
     found = [
         Finding(
-            start.place.path(),
-            f"no reset style yet ({owner_of(design, start)})",
-            reset_target(design, start),
+            f"{owner}.{port_id(port)}",
+            "no reset style yet",
+            {"def": owner, "port": port_id(port)},
         )
-        for start in starts
-        if not isinstance(start.usage.get("redefines", {}).get("synchronous"), bool)
+        for owner, port in inputs
+        if not isinstance(reset_style_of(design, port), bool)
     ]
-    return counted(found, len(starts))
+    return counted(found, len(inputs))
 
 
-def reset_target(design: Design, start) -> dict:
-    """The port's row in its owner's [Port usages]: the FPGA's pin, or the
-    leaf's reset output."""
-    if start.is_pin:
-        return {"def": design.top, "port": start.place.end}
-    part, port = start.place.end.split(".", 1)
-    owner = short(design.clock_nets.part_type(start.place.sheet, part))
-    return {"def": owner, "port": port}
+def leaf_reset_inputs(design: Design) -> list[tuple[str, dict]]:
+    """Each leaf part def's reset inputs, each part def once, in the order
+    the design's leaves come."""
+    names = list(dict.fromkeys(name for _, name in design.cdc.leaves))
+    return [
+        (name, port)
+        for name in names
+        for port in design.cdc.ports_of(name)
+        if is_reset_input(port)
+    ]
 
 
-def owner_of(design: Design, start) -> str:
-    """Whose part def window sets it: the FPGA's for a pin, else the leaf's."""
-    if start.is_pin:
-        return f"{design.top}'s part def window"
-    part = start.place.end.split(".", 1)[0]
-    owner = short(design.clock_nets.part_type(start.place.sheet, part))
-    return f"{owner}'s part def window"
+def is_reset_input(port: dict) -> bool:
+    known = GLOBAL.get(short(port.get("type")))
+    if not known or known[0] != "reset":
+        return False
+    direction = known[1]
+    if port.get("conjugated"):
+        direction = "out" if direction == "in" else "in"
+    return direction == "in"
+
+
+def reset_style_of(design: Design, port: dict):
+    """True (synchronous), False (asynchronous) or None (not set): the
+    port's own value, else its port def's default."""
+    values = port.get("redefines") or {}
+    if "synchronous" in values:
+        return values["synchronous"]
+    return design.cdc.parameter(port.get("type"), "synchronous")[1]
 
 
 @rule(
@@ -196,46 +212,55 @@ def clock_problem(port: dict, clocks: set[str]) -> str:
 
 @rule(
     id="clock_003",
-    title="Every SYSREF and synchronous reset port has its sampling clock",
+    title="Every SYSREF and synchronous reset input has its sampling clock",
     step="define-clocks",
-    checks="every SYSREF port, and every reset port whose reset style is "
-    "synchronous, for the clock that samples it.",
+    checks="every SYSREF port, and every leaf's reset input whose reset style "
+    "is synchronous, for the clock that samples it.",
     why="a synchronous reset or a SYSREF means nothing without the clock "
     "it is timed by; the CDC review and the reset tree read it.",
-    fix="the part def window's [Port usages] tab, Sampled by (or click the "
-    "port on its sheet: Sampled by…).",
+    fix="the part def window's [Port usages] tab: Synchronous to (the clock "
+    "that samples it), or for a reset, Reset style asynchronous; or click "
+    "the port on its sheet: Sampled by…",
     go="part-def/ports",
 )
 def sampled_ports_name_their_clock(design: Design) -> Checked:
-    cdc = design.cdc
     ports = [
         (definition["name"], port)
         for definition in design.part_defs
         for port in definition.get("ports", [])
-        if needs_pair(cdc, port)
+        if needs_pair(design, definition["name"], port)
     ]
     found = [
-        Finding(
-            f"{owner}.{port_id(port)}",
-            "no sampling clock yet",
-            {"def": owner, "port": port_id(port)},
-        )
+        Finding(f"{owner}.{port_id(port)}", unsampled(design, port), target)
         for owner, port in ports
         if not isinstance((port.get("redefines") or {}).get("clock_port"), str)
+        for target in [{"def": owner, "port": port_id(port)}]
     ]
     return counted(found, len(ports))
 
 
-def needs_pair(cdc, port: dict) -> bool:
-    """A SYSREF always; a reset only when synchronous (HA 2's nets.js)."""
+def unsampled(design: Design, port: dict) -> str:
+    """What is wrong, in the tab's words (the user, 2026-12-20: the Fix
+    named a "Sampled by" column the tab does not have)."""
+    if design.cdc.category(port) == "sysref":
+        return "no sampling clock yet"
+    return (
+        "Reset style is synchronous but Synchronous to is (asynchronous): "
+        "choose its clock, or make its Reset style asynchronous"
+    )
+
+
+def needs_pair(design: Design, owner: str, port: dict) -> bool:
+    """A SYSREF always; a reset only as a leaf's input whose reset style is
+    synchronous (HA 2's nets.js)."""
+    cdc = design.cdc
     if not cdc.pairable(port):
         return False
     if cdc.category(port) == "sysref":
         return True
-    values = port.get("redefines") or {}
-    if "synchronous" in values:
-        return values["synchronous"] is True
-    return cdc.parameter(port.get("type"), "synchronous")[1] is True
+    if not cdc.is_leaf(owner) or not is_reset_input(port):
+        return False
+    return reset_style_of(design, port) is True
 
 
 # ---------------------------------------------------------------- the CDC window

@@ -2318,6 +2318,10 @@ textarea.grow {
   padding: 2px 4px;
   font: inherit;
 }
+.pa-derived {
+  color: #666;
+  font-style: italic;
+}
 .pa-setting-bad {
   border-color: #b91c1c;
   background: #fef2f2;

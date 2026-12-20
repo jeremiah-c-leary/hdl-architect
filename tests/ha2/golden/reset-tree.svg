@@ -493,6 +493,7 @@ textarea.grow { resize: none; overflow: hidden; font-family: inherit; font-size:
 .pa-port-group .pa-ports-table { margin-left: 20px; }
 .pa-setting { white-space: nowrap; }
 .pa-setting input:not([type="checkbox"]) { width: 9em; padding: 2px 4px; font: inherit; }
+.pa-derived { color: rgb(102, 102, 102); font-style: italic; }
 .pa-setting-bad { border-color: rgb(185, 28, 28); background: rgb(254, 242, 242); }
 .pa-item-field { width: 9em; }
 .pa-value { margin-right: 8px; white-space: nowrap; }
