@@ -244,7 +244,8 @@ def standard_label(row) -> str:
     "a number, title, revision and date (the FPGA's device: device_003).",
     why="the SDD's 2.3 lists the vendor documents the design depends on.",
     fix="the part def window's [Datasheet] tab, or `ha op set_vendor_document "
-    "def=DEF name=NAME values='{...}'`.",
+    "def=DEF values='{...}'` (a new document; name=document_2 ... changes "
+    "one it has).",
     go="part-def/datasheet",
 )
 def vendor_parts_have_documents(design: Design) -> Checked:

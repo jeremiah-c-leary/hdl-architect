@@ -164,7 +164,7 @@ def test_ha_new(tmp_path, capsys):
     assert new_design.main([str(folder), "--top", "DroneGncFpga"]) == 0
     out = capsys.readouterr().out
     assert "created" in out and "drone_gnc_fpga.json" in out
-    assert f"next: scripts/ha2 --path {folder}" in out
+    assert f"next: cd {folder}" in out and "ha check --step" in out
 
 
 def test_ha_new_twice_is_an_error(tmp_path, capsys):

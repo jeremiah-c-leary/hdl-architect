@@ -47,7 +47,9 @@ def part_defs_are_described(design: Design) -> Checked:
     checks="each subsystem (and the FPGA) for at least one part.",
     why="a subsystem is the sum of its parts: it has no estimate or RTL of "
     "its own until it is broken down.",
-    fix="open its sheet in HA 2 and add parts (right-click a column).",
+    fix="open its sheet in HA 2 and add parts (right-click a column), or "
+    "`ha add-part-def DEF --kind Rtl` then `ha add-part-usage SHEET.PART "
+    "--def DEF`.",
     go="sheet",
 )
 def subsystems_are_broken_down(design: Design) -> Checked:
@@ -99,7 +101,9 @@ def ports_have_port_defs(design: Design) -> Checked:
     "SYSREF aside) for items, its own or a general port def's.",
     why="the items give an interface its direction (the SDD's 4.3 and 5.x) "
     "and are what the Actions window can send over the port.",
-    fix="the Package window: select the port def, [Items] tab.",
+    fix="the Package window: select the port def, [Items] tab, or `ha op "
+    'set_interface_items def=PORTDEF items=\'[{"name": "data", '
+    '"direction": "out"}]\'` (ha op set_interface_items --help).',
     go="package",
 )
 def port_defs_carry_items(design: Design) -> Checked:
@@ -130,7 +134,9 @@ def port_defs_carry_items(design: Design) -> Checked:
     "are nets) for a wire to a part inside.",
     why="a sheet port wired to nothing inside goes nowhere: the container's "
     "VHDL would leave it open.",
-    fix="open the sheet in HA 2 and wire the edge port to a part.",
+    fix="open the sheet in HA 2 and wire the edge port to a part, or `ha "
+    "connect --sheet SHEET PORT PART.PORT` (a clock or reset: `ha op "
+    "assign_net`).",
     go="sheet",
 )
 def sheet_ports_are_wired(design: Design) -> Checked:

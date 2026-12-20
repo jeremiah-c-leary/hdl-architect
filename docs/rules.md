@@ -47,7 +47,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each vendor IP and each hardware part for vendor documents with a number, title, revision and date (the FPGA's device: device_003).
 - Why: the SDD's 2.3 lists the vendor documents the design depends on.
-- Fix: the part def window's [Datasheet] tab, or `ha op set_vendor_document def=DEF name=NAME values='{...}'`.
+- Fix: the part def window's [Datasheet] tab, or `ha op set_vendor_document def=DEF values='{...}'` (a new document; name=document_2 ... changes one it has).
 
 ## Create Quote › Decompose FPGA
 
@@ -67,7 +67,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each subsystem (and the FPGA) for at least one part.
 - Why: a subsystem is the sum of its parts: it has no estimate or RTL of its own until it is broken down.
-- Fix: open its sheet in HA 2 and add parts (right-click a column).
+- Fix: open its sheet in HA 2 and add parts (right-click a column), or `ha add-part-def DEF --kind Rtl` then `ha add-part-usage SHEET.PART --def DEF`.
 
 ### port_001: Every port has a port def
 
@@ -79,13 +79,13 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: every port def the design's ports use (clocks, resets and SYSREF aside) for items, its own or a general port def's.
 - Why: the items give an interface its direction (the SDD's 4.3 and 5.x) and are what the Actions window can send over the port.
-- Fix: the Package window: select the port def, [Items] tab.
+- Fix: the Package window: select the port def, [Items] tab, or `ha op set_interface_items def=PORTDEF items='[{"name": "data", "direction": "out"}]'` (ha op set_interface_items --help).
 
 ### port_003: Every sheet port is wired inside
 
 - Checks: each sheet's own ports (clocks, resets and SYSREF aside: they are nets) for a wire to a part inside.
 - Why: a sheet port wired to nothing inside goes nowhere: the container's VHDL would leave it open.
-- Fix: open the sheet in HA 2 and wire the edge port to a part.
+- Fix: open the sheet in HA 2 and wire the edge port to a part, or `ha connect --sheet SHEET PORT PART.PORT` (a clock or reset: `ha op assign_net`).
 
 ## Create Quote › Estimate
 
@@ -99,7 +99,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each leaf part usage for an estimate in the target device's family (its resources: LUTs, flip-flops, ...), once the FPGA is broken down (part_001).
 - Why: the FPGA's resources are the sum of its leaves': a leaf without an estimate counts as nothing, and the device may not fit.
-- Fix: the part def window's [Attributes] tab, the estimate (estimates are made outside HA; HA stores the counts and adds them up).
+- Fix: the part def window's [Attributes] tab, the estimate, or `ha op set_estimate def=DEF family=FAMILY values='{"lut": N, "ff": N}'` (set_device names the family). Estimates are made outside HA; HA stores the counts and adds them up.
 
 ## Create Quote › Select FPGA Device
 
@@ -107,13 +107,13 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: each resource the design uses against the device's capacity less its margin.
 - Why: the margins keep room for changes and for timing closure.
-- Fix: [Devices…]: choose a larger device, or reduce the design.
+- Fix: [Devices…]: choose a larger device (`ha op set_device def=FPGA device=DEVICE`), or reduce the design.
 
 ### device_003: The FPGA's device has its documents
 
 - Checks: the FPGA part def for its device's vendor documents (data sheet, ...) with a number, title, revision and date.
 - Why: the SDD's 2.3 lists the vendor documents the design depends on; the device's come with the device, chosen in Estimate (device_001).
-- Fix: the FPGA part def window's [Datasheet] tab, or `ha op set_vendor_document def=FPGA name=NAME values='{...}'`; HA's device library gives most devices theirs.
+- Fix: the FPGA part def window's [Datasheet] tab, or `ha op set_vendor_document def=FPGA values='{...}'` (name=document_2 ... changes one it has); HA's device library gives most devices theirs.
 
 ## Develop › Import Requirements
 
@@ -155,7 +155,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: every reset where it starts (an FPGA pin, or a leaf's reset output) for its reset style: synchronous or asynchronous.
 - Why: the scaffold's skeletons and the SDD's reset table need it, and the CDC review reads it.
-- Fix: the owner's part def window, [Port usages] tab, Reset style.
+- Fix: the owner's part def window, [Port usages] tab, Reset style, or `ha op set_port_properties def=DEF port=PORT settings='{"synchronous": false}'`.
 
 ## Develop › Detail Architecture › Clock Domain Crossing
 

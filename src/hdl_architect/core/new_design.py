@@ -274,5 +274,15 @@ def main(argv=None) -> int:
         return 1
     for name in written:
         print(f"created {Path(args.folder) / name}")
-    print(f"next: scripts/ha2 --path {args.folder}")
+    print(next_steps(args.folder))
     return 0
+
+
+def next_steps(folder: str) -> str:
+    """What to do after ha new, by command and in HA 2 (the button LED trial,
+    2026-12-20: only the GUI, by a path inside the HA checkout, was named)."""
+    return (
+        f"next: cd {folder}\n"
+        "  ha check --step       what each process step still needs\n"
+        "  ha serve --path .     or draw it in HA 2"
+    )

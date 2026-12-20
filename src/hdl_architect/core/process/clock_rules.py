@@ -22,7 +22,9 @@ CDC_WINDOW = "HA 2's [CDC] window"
     "output) for its reset style: synchronous or asynchronous.",
     why="the scaffold's skeletons and the SDD's reset table need it, and "
     "the CDC review reads it.",
-    fix="the owner's part def window, [Port usages] tab, Reset style.",
+    fix="the owner's part def window, [Port usages] tab, Reset style, or "
+    "`ha op set_port_properties def=DEF port=PORT "
+    "settings='{\"synchronous\": false}'`.",
     go="part-def/ports",
 )
 def resets_have_a_style(design: Design) -> Checked:
