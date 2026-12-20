@@ -134,6 +134,19 @@ def flow_end(flow: dict, ref: str, direction: str | None) -> str | None:
     return None
 
 
+def import_steps() -> str:
+    """requirement_001's Fix: the steps, with ha.toml's settings to copy."""
+    from hdl_architect.core.requirements_import import SETTINGS_EXAMPLE, indented
+
+    return (
+        "1. Export the requirements from your requirements tool as ReqIF.\n"
+        "2. Add this to the design's ha.toml, with your tool's attribute "
+        "names\n   (ha import-requirements lists the file's if one is wrong):\n"
+        + indented(SETTINGS_EXAMPLE, "     ")
+        + "\n3. Run: ha import-requirements"
+    )
+
+
 @rule(
     id="requirement_001",
     title="The design has requirements",
@@ -141,8 +154,7 @@ def flow_end(flow: dict, ref: str, direction: str | None) -> str | None:
     checks="that the model holds at least one requirement.",
     why="the requirements are what the design is traced to (6) and what "
     "its scenarios satisfy.",
-    fix="`ha import-requirements FILE.reqif` (from the requirements tool's "
-    "ReqIF export).",
+    fix=import_steps(),
 )
 def design_has_requirements(design: Design) -> Checked:
     if design.model.requirements:

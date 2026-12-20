@@ -185,8 +185,11 @@ def test_an_id_used_twice_stops_the_import(tmp_path):
 def test_a_mapped_attribute_the_file_lacks_stops_the_import(tmp_path):
     path = tmp_path / "in.reqif"
     path.write_text(with_headings(), encoding="utf-8")
-    with pytest.raises(ImportStopped, match="no attribute 'Ext ID'"):
+    stop = 'no attribute "Ext ID" \\(ha.toml \\[requirements\\] id\\)'
+    with pytest.raises(ImportStopped, match=stop) as stopped:
         imported_package(read(path), Mapping("Ext ID", "Requirement Text"), TOP)
+    # the file's own names, to choose from (the button LED trial, 2026-12-20)
+    assert "Its requirements have:\n  External ID" in str(stopped.value)
 
 
 # ---------------------------------------------------------------- the command
@@ -246,10 +249,32 @@ def test_a_stop_writes_nothing(design, capsys):
     assert not (design / OUTPUT).exists()
 
 
-def test_without_settings_it_says_what_ha_toml_needs(design, capsys):
+def test_without_a_model_it_says_what_ha_toml_needs(design, capsys):
     (design / "ha.toml").write_text('[model]\npaths = ["."]\n', encoding="utf-8")
     assert cli.main(["import-requirements"]) == 1
-    assert "[requirements] file, id and text" in capsys.readouterr().err
+    assert "needs ha.toml with [model] paths and top" in capsys.readouterr().err
+
+
+def test_without_requirements_settings_it_shows_them_to_copy(design, capsys):
+    """The user, 2026-12-20: present the answer, don't make them look."""
+    model = '[model]\npaths = ["."]\ntop = "DroneFpga"\n'
+    (design / "ha.toml").write_text(model, encoding="utf-8")
+    assert cli.main(["import-requirements"]) == 1
+    lines = capsys.readouterr().err.splitlines()
+    assert lines[0].startswith("error: ha.toml has no [requirements]; add")
+    assert lines[1] == "  [requirements]"
+    assert lines[2].startswith('  file = "requirements.reqif"')
+    assert lines[-1] == "nothing written"
+
+
+def test_a_partial_requirements_section_names_what_is_missing(design, capsys):
+    settings = (design / "ha.toml").read_text(encoding="utf-8")
+    without_text = "\n".join(
+        line for line in settings.splitlines() if not line.startswith("text")
+    )
+    (design / "ha.toml").write_text(without_text, encoding="utf-8")
+    assert cli.main(["import-requirements"]) == 1
+    assert "ha.toml [requirements] has no text; add" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

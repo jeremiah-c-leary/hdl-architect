@@ -92,12 +92,14 @@ DOC = (
 
 
 def check_mapping(reqif: ReqifFile, mapping: Mapping) -> None:
-    for name in (mapping.id, mapping.text):
+    """Each attribute ha.toml names is in the file; if not, the file's own
+    attribute names, to choose from (the button LED trial, 2026-12-20)."""
+    for key, name in (("id", mapping.id), ("text", mapping.text)):
         if name not in reqif.attribute_names:
             known = ", ".join(sorted(reqif.attribute_names)) or "none"
             raise ImportStopped(
-                f"the file has no attribute '{name}' (ha.toml [requirements]); "
-                f"its attributes: {known}"
+                f'the file has no attribute "{name}" (ha.toml [requirements] '
+                f"{key}). Its requirements have:\n  {known}"
             )
 
 
@@ -283,18 +285,41 @@ def settings_of(config_path: str | None) -> Settings:
     settings, path = config.load(config_path)
     wanted = settings.get("requirements", {})
     model = settings.get("model", {})
-    missing = [key for key in ("file", "id", "text") if key not in wanted]
-    if path is None or missing or not model.get("paths") or not model.get("top"):
+    if path is None or not model.get("paths") or not model.get("top"):
         raise ImportStopped(NEEDS)
+    missing = [key for key in ("file", "id", "text") if key not in wanted]
+    if missing:
+        raise ImportStopped(settings_missing(missing))
     mapping = Mapping(wanted["id"], wanted["text"])
     return Settings(Path(wanted["file"]), mapping, model["paths"], model["top"])
 
 
-NEEDS = (
-    "needs ha.toml with [model] paths and top, and [requirements] file, id and "
-    'text (e.g. file = "requirements.reqif", id = "External ID", '
-    'text = "Requirement Text")'
+# What ha.toml needs for an import, ready to copy: the import's errors and
+# rule requirement_001's Fix show it (the user, 2026-12-20: "why force the
+# user to go looking for the answer when we could just present it?").
+SETTINGS_EXAMPLE = (
+    "[requirements]\n"
+    'file = "requirements.reqif"   # the export, relative to ha.toml\n'
+    'id = "External ID"            # the attribute holding each ID\n'
+    'text = "Requirement Text"     # the attribute holding the text'
 )
+
+NEEDS = "needs ha.toml with [model] paths and top (ha new makes one)"
+
+
+def settings_missing(missing: list[str]) -> str:
+    """No [requirements] (or part of it): what to add, ready to copy."""
+    if len(missing) == 3:
+        lead = "ha.toml has no [requirements]"
+    else:
+        lead = "ha.toml [requirements] has no " + ", ".join(missing)
+    return f"{lead}; add (with your tool's attribute names):\n" + indented(
+        SETTINGS_EXAMPLE
+    )
+
+
+def indented(text: str, by: str = "  ") -> str:
+    return "\n".join(by + line for line in text.splitlines())
 
 
 def run(settings: Settings) -> list[str]:
@@ -330,7 +355,14 @@ def main(argv: list[str]) -> int:
     try:
         lines = run(settings_of(args.config))
     except (ImportStopped, ModelError) as error:
-        print(f"error: {error}; nothing written", file=sys.stderr)
+        print(stopped_message(str(error)), file=sys.stderr)
         return 1
     print("\n".join(lines))
     return 0
+
+
+def stopped_message(error: str) -> str:
+    """One line, or a block (settings to copy) with "nothing written" under it."""
+    if "\n" in error:
+        return f"error: {error}\nnothing written"
+    return f"error: {error}; nothing written"

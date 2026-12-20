@@ -1771,6 +1771,13 @@ svg text {
 .sw-why {
   margin: 3px 0 4px 18px;
 }
+.sw-fix-steps {
+  margin: 4px 0 0;
+  font-family: monospace;
+  font-size: 11px;
+  white-space: pre-wrap;
+  user-select: text;
+}
 .sw-blocked {
   margin-left: 18px;
 }

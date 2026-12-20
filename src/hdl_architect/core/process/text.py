@@ -103,7 +103,7 @@ def explain_lines(rule_: Rule) -> list[str]:
         f"Step:   {steps}",
         f"Checks: {rule_.checks}",
         f"Why:    {rule_.why}",
-        f"Fix:    {rule_.fix}",
+        "Fix:    " + rule_.fix.replace("\n", "\n        "),
     ]
 
 
@@ -132,6 +132,16 @@ def step_section(slug: str, rules: list[Rule]) -> str:
     for each in rules:
         blocks.append(
             f"### {each.id}: {each.title}\n\n"
-            f"- Checks: {each.checks}\n- Why: {each.why}\n- Fix: {each.fix}"
+            f"- Checks: {each.checks}\n- Why: {each.why}\n- Fix:"
+            + markdown_fix(each.fix)
         )
     return "\n\n".join(blocks)
+
+
+def markdown_fix(fix: str) -> str:
+    """A one-line Fix as is; a Fix of several lines (steps with settings to
+    copy) as a block under the list item, so its lines are kept."""
+    if "\n" not in fix:
+        return " " + fix
+    lines = "\n".join("  " + line for line in fix.splitlines())
+    return f"\n\n  ```text\n{lines}\n  ```"
