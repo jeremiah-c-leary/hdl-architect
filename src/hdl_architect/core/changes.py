@@ -381,6 +381,13 @@ def inside(old_key: tuple, new_key: tuple, both: tuple) -> dict:
     return pairs
 
 
+def is_group(value) -> bool:
+    """A dict of fields (redefines, values), not one value: an enum literal
+    {"expr": ...} is a value (the button LED trial, 2026-12-20: the line
+    said `expr: none → ActiveLevel::low`, not `active`)."""
+    return isinstance(value, dict) and "expr" not in value
+
+
 def field_changes(old: dict, new: dict) -> list[str]:
     """ "type: BitIn → I2cController", "clock_port: none → clk", "doc changed"."""
     details = []
@@ -388,7 +395,7 @@ def field_changes(old: dict, new: dict) -> list[str]:
         before, after = old.get(key), new.get(key)
         if before == after:
             continue
-        if isinstance(before, dict) or isinstance(after, dict):
+        if is_group(before) or is_group(after):
             details += field_changes(before or {}, after or {})
         elif key in ("doc", "steps", "body"):
             details.append(f"{key} changed")

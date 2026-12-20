@@ -232,6 +232,24 @@ HELP: dict[str, OpHelp] = {
         "Clocks, resets and SYSREF are global nets: ha connect refuses them.\n"
         "Each input joins the net of one source; a source drives any number.",
     ),
+    "set_synchronous_to": OpHelp(
+        "say which clock a port is synchronous to, or that it is asynchronous",
+        (
+            DEF,
+            arg("port", "PORT", "the port (not a clock, reset or SYSREF)"),
+            arg(
+                "clock",
+                "CLOCK",
+                "a clock port of the same part def; leave out (or clock=null)\n"
+                "for asynchronous, e.g. a synchronizer's input",
+            ),
+        ),
+        "ha op set_synchronous_to def=ButtonSync port=btn_in",
+        "A new port takes the part def's only clock by itself ('automatic');\n"
+        "this changes it. A reset or SYSREF says its clock with its\n"
+        "clock_port setting instead (ha op set_port_properties).",
+        ("ha check --step clock-domain-crossing",),
+    ),
     "set_crossbar": OpHelp(
         "make a part def a crossbar (:> Crossbar), or not",
         (

@@ -140,3 +140,10 @@ def test_ha_check_alone_reads_ha_toml(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert ha(["check"]) == 0
     assert "model ok" in capsys.readouterr().out
+
+
+def test_set_synchronous_to_has_help(capsys):
+    """The button LED trial (2026-12-20, D3)."""
+    assert ha(["op", "set_synchronous_to", "--help"]) == 0
+    out = capsys.readouterr().out
+    assert "asynchronous" in out and "ha op set_synchronous_to def=" in out

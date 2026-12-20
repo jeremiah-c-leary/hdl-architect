@@ -27,7 +27,8 @@ STEP = "decompose-fpga"
     "description (its doc).",
     why="the SDD describes each part def (4.1, 5.x); a reader of the model "
     "learns what each part is for.",
-    fix="the part def window's [Part def] tab, Description.",
+    fix="the part def window's [Part def] tab, Description, or `ha op set_doc "
+    "def=DEF text=TEXT`.",
     go="part-def/partDef",
 )
 def part_defs_are_described(design: Design) -> Checked:

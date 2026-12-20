@@ -142,3 +142,12 @@ def test_a_boolean_is_shown_as_sysml_writes_it():
     from hdl_architect.core.changes import shown
 
     assert shown(True) == "true" and shown(False) == "false"
+
+
+def test_an_enum_value_change_names_its_setting():
+    """The button LED trial (2026-12-20, D4): `expr: none → ActiveLevel::low`."""
+    from hdl_architect.core.changes import field_changes
+
+    before = {"redefines": {}}
+    after = {"redefines": {"active": {"expr": "ActiveLevel::low"}}}
+    assert field_changes(before, after) == ["active: none → ActiveLevel::low"]
