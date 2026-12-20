@@ -7,6 +7,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ## Create Quote › Create System Model
 
+### description_002: Every HW part def has a description
+
+- Checks: the part def of each HW part on the system sheet for a description (its doc).
+- Why: the system sheet is the FPGA's context: a reader learns what each part around the FPGA is and does there.
+- Fix: the part def window's [Part def] tab, Description, or `ha op set_doc def=DEF text=TEXT`.
+
 ### standard_001: Every FPGA interface says its standard and whether it is Fixed
 
 - Checks: each FPGA port's interface (the hardware part's port first, it owns the interface; else the FPGA port) for an interface standard and its Fixed setting.
@@ -15,7 +21,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ### standard_002: Every interface standard's document is complete
 
-- Checks: each interface standard that names a document for its number, title, revision and date.
+- Checks: each interface standard an FPGA interface uses for its document: number, title, revision and date.
 - Why: the SDD's 2.2 lists the industry documents the interfaces follow.
 - Fix: the Package window's [Standards] tab, or [Edit NAME…] in a port's Properties….
 
@@ -27,13 +33,13 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ### system_002: Every FPGA port is connected on the system sheet
 
-- Checks: each port of the FPGA part def for a wire on the system sheet (to a HW part, usually).
+- Checks: each port of the FPGA part def for a wire on the system sheet (to a HW part, usually); an FPGA with no ports yet is a finding.
 - Why: an FPGA port no hardware is connected to has no interface in the SDD (4.3), and no pin.
 - Fix: open the system sheet in HA 2 and wire the FPGA's port to the hardware it talks to.
 
 ### system_003: Every HW part connects to the FPGA
 
-- Checks: each HW part usage on the system sheet for a wire to the FPGA.
+- Checks: each HW part usage on the system sheet for a wire to the FPGA; a system sheet with no HW parts yet is a finding.
 - Why: the system sheet shows the hardware the FPGA talks to: a part not wired to it says nothing about the FPGA's interfaces.
 - Fix: wire one of its ports to the FPGA on the system sheet, or delete it from the sheet.
 
@@ -85,7 +91,7 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 ### estimate_001: Every leaf has an estimate
 
-- Checks: each leaf part usage for an estimate in the target device's family (its resources: LUTs, flip-flops, ...).
+- Checks: each leaf part usage for an estimate in the target device's family (its resources: LUTs, flip-flops, ...), once the FPGA is broken down (part_001).
 - Why: the FPGA's resources are the sum of its leaves': a leaf without an estimate counts as nothing, and the device may not fit.
 - Fix: the part def window's [Attributes] tab, the estimate (estimates are made outside HA; HA stores the counts and adds them up).
 

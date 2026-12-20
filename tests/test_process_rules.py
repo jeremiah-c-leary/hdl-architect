@@ -172,6 +172,50 @@ def test_an_fpga_port_and_a_hw_part_are_wired_on_the_system_sheet(design):
     assert found(design, "system_003") == []
 
 
+def test_an_empty_fpga_cannot_be_estimated_yet(design):
+    estimate = results(design).of_step(step_named("estimate"))
+    assert estimate.badge() == "?"
+    assert estimate.rules[0].checked.blocked.endswith("(part_001)")
+
+
+def test_an_empty_system_is_not_done(design):
+    assert found(design, "system_002") == ["HubFpga: no ports yet"]
+    assert found(design, "system_003") == ["HubFpgaSystem: no HW parts yet"]
+
+
+def test_a_standard_needs_its_document(design):
+    run_ha(design, "add-port", f"{TOP}.led", "--type", "BitOut")
+    run_ha(
+        design,
+        "op",
+        "define_interface_standard",
+        f"top={TOP}",
+        "name=LVCMOS33",
+        "standardName=LVCMOS 3.3 V",
+    )
+    run_ha(
+        design,
+        "op",
+        "set_interface_standard",
+        f"def={TOP}",
+        "port=led",
+        "standard=LVCMOS33",
+        "fixed=true",
+    )
+    gaps = "LVCMOS33: no document number, no title, no revision, no date yet"
+    assert found(design, "standard_002") == [gaps]
+
+
+def test_a_hw_part_def_on_the_system_sheet_needs_a_description(design):
+    run_ha(design, "add-part-def", "Led", "--kind", "HwPart", "--top", TOP)
+    assert found(design, "description_002") == []
+    run_ha(design, "add-part-usage", f"{TOP}System.LED", "--def", "Led")
+    run_ha(design, "add-part-usage", f"{TOP}System.LED2", "--def", "Led")
+    assert found(design, "description_002") == ["Led: no description yet"]
+    run_ha(design, "op", "set_doc", "def=Led", "text=A green LED.")
+    assert found(design, "description_002") == []
+
+
 def test_a_reserved_word_is_not_a_legal_vhdl_name(design):
     run_ha(design, "add-port", f"{TOP}.process", "--type", "BitOut")
     reserved = ["HubFpga.process: is a VHDL reserved word (process)"]

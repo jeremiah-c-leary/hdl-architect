@@ -115,9 +115,8 @@ def has_own_fields(port: dict) -> bool:
 
 
 def document_gaps(values: dict) -> list[str]:
-    """What 2.2 misses of a standard's document ([] when it names none)."""
-    if not (values.get("documentNumber") or values.get("title")):
-        return []
+    """What 2.2 misses of a standard's document: a standard needs one (the
+    user, 2026-12-19)."""
     return [name for name in DOCUMENT_NEEDS if not values.get(name)]
 
 

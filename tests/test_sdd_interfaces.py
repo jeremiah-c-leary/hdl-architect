@@ -345,7 +345,10 @@ def test_2_2_lists_each_standard_s_document_once(design):
         "| AN-SPI-1 | SPI Block Guide | 4 | TBD | NXP |",
     ]  # DShot600 names no document: no row
     assert problems == []
-    assert findings([design], TOP, "standard_002") == ["AN_SPI_1_2: no date yet"]
+    assert findings([design], TOP, "standard_002") == [
+        "AN_SPI_1_2: no date yet",
+        "DShot600: no document number, no title, no revision, no date yet",
+    ]  # a standard needs its document (the user, 2026-12-19)
 
 
 def test_2_2_has_no_table_when_no_standard_names_a_document(design):

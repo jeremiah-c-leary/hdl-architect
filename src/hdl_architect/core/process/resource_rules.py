@@ -6,6 +6,7 @@ from __future__ import annotations
 from hdl_architect.core.model import ModelError
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.process.structure_rules import subsystems_are_broken_down
 from hdl_architect.core.resources import (
     ESTIMATED,
     NOT_ESTIMATED,
@@ -18,6 +19,9 @@ from hdl_architect.core.resources import (
 )
 
 NO_DEVICE = "no target device yet (device_001)"
+# An FPGA or subsystem with no parts has nothing to estimate yet (the user,
+# 2026-12-20: Estimate is not green on an empty FPGA; it waits for part_001).
+NOT_BROKEN_DOWN = "the FPGA is not broken down into parts yet (part_001)"
 
 
 def report_of(design: Design) -> ResourceReport | None:
@@ -35,7 +39,8 @@ def report_of(design: Design) -> ResourceReport | None:
     title="Every leaf has an estimate",
     step="estimate",
     checks="each leaf part usage for an estimate in the target device's "
-    "family (its resources: LUTs, flip-flops, ...).",
+    "family (its resources: LUTs, flip-flops, ...), once the FPGA is "
+    "broken down (part_001).",
     why="the FPGA's resources are the sum of its leaves': a leaf without an "
     "estimate counts as nothing, and the device may not fit.",
     fix="the part def window's [Attributes] tab, the estimate (estimates "
@@ -49,6 +54,8 @@ def leaves_are_estimated(design: Design) -> Checked:
         return Checked(0, blocked=str(error))
     if report is None:
         return Checked(0, blocked=NO_DEVICE)
+    if subsystems_are_broken_down(design).findings:
+        return Checked(0, blocked=NOT_BROKEN_DOWN)
     blocks = [
         block
         for block in leaves(report.top)
