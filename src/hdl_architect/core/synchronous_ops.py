@@ -301,17 +301,31 @@ def set_or_drop(holder: dict, key: str, value) -> None:
 # ---------------------------------------------------------------- with other edits
 
 
+# Part defs at the FPGA's edge or outside it: their ports meet the board,
+# whose signals no FPGA clock times unless the designer says so (the user,
+# 2026-12-19: "on the FPGA part adding an interface should not make it
+# synchronous to the clock. This is only on part usages inside the FPGA").
+OUTSIDE_KINDS = {"SystemPart", "FpgaPart", "Fpga", "HwPart"}
+
+
 def assign_only_clock(model: Model, pkg: dict, owner: dict, usage: dict) -> None:
-    """A new port: synchronous to the part def's clock if it has just one.
-    A model whose library has no SynchronousTo (made before) is left as is."""
+    """A new port of a part def inside the FPGA: synchronous to the part
+    def's clock if it has just one. A model whose library has no
+    SynchronousTo (made before) is left as is."""
     clocks = clock_ports(owner)
-    if not needs_clock(usage) or len(clocks) != 1:
+    if not needs_clock(usage) or len(clocks) != 1 or is_outside(model, owner):
         return
     if not has_metadata_def(model, SYNCHRONOUS_TO):
         return
     clock = ident(clocks[0])
     apply_clock(model, pkg, usage, clock)
     tell_clock_chosen(owner["name"], ident(usage), clock)
+
+
+def is_outside(model: Model, owner: dict) -> bool:
+    from hdl_architect.core.choices import kind_of
+
+    return kind_of(model, owner) in OUTSIDE_KINDS
 
 
 def tell_clock_chosen(def_name: str, port: str, clock: str) -> None:

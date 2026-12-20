@@ -65,6 +65,17 @@ def test_a_new_port_takes_the_only_clock(folder):
     check_model([folder])
 
 
+def test_a_new_fpga_port_takes_no_clock(folder):
+    """The FPGA's ports meet the board: no clock times them unless the
+    designer says so (the user, 2026-12-19)."""
+    run(folder, "add_port", {"def": TOP, "name": "clk", "type": "ClockIn"})
+    run(folder, "add_port", {"def": TOP, "name": "btn", "type": "BitIn"})
+    docs = read_model_files([folder])
+    owner = ops.Model(docs).part_def(TOP)[2]
+    button = next(usage for usage in owner["ports"] if usage["name"] == "btn")
+    assert synchronous_to(button) is None and not is_asynchronous(button)
+
+
 def test_an_untyped_port_takes_it_too(folder):
     add(folder, "sketch", None)
     assert synchronous_to(port(folder, "sketch")) == "clk"
