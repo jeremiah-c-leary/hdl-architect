@@ -65,7 +65,7 @@ Phases (from `HANDOFF.md`): **0** consolidate, **1** HA 2 for architecture, **2*
 | Register VHDL (PeakRDL) | done | 3 |  | ● |  |  |  |  |  |  |  |  |  | ● |  |  |  |  |  | `ha regs` / `ha regs-ip`: peakrdl-regblock-vhdl per block (decision 16: registers inside the block or a RegisterFile part) |
 | Top-level `.rdl` and crossbar config | `.rdl` done; config next | 3 | ● |  | ● |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  | `ha scaffold` writes each crossbar's `addrmap` and one top per address space (`<space>_root.rdl`) into the containers' `gen/regs/` (2026-12-08); the crossbar IP's own configuration is next |
 | Interface timing constraints (stacv) | planned | 3 |  | ● | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
-| Pin constraints | planned | later |  | ○ |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |
+| Pin constraints | started | - |  | ○ |  |  |  |  |  |  |  |  |  |  |  |  | ● |  |  | `ha scaffold` writes constraints/<top>_pins.xdc once, every pin TBD (2026-12-20); pins in the model: not planned |
 | Build ID register | planned | later |  |  |  |  |  |  |  |  |  |  |  | ● |  |  |  |  | ● |  |
 | **Software** | | |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | |
 | C headers and register docs | partly | 3 |  |  |  |  |  |  | ○ |  |  |  | ● | ● |  |  |  |  |  | register docs: each unit's memory map in the SDD's 5.x via PeakRDL-Markdown (#159); C headers next (peakrdl-cheader) |

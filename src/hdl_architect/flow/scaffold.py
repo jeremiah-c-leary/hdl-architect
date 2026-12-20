@@ -37,10 +37,13 @@ carried over from the spike10 trial.
   library; its own parts' files are in it (flow/component_subsystem.py), so
   they get no folders of their own.
 - Anything else with no core: reported as missing.
+- The FPGA's pins: constraints/<top>_pins.xdc and its core, written once
+  (flow/pins_file.py; every pin TBD, the designer fills them in). Later runs
+  warn about pins added or removed since.
 
 The top's core has three targets: `sim` (GHDL, Edalize's flow API), `questa`
 (Questa, through Edalize's tool API: its flow API has no Questa tool; the
-user, 2026-12-06) and `synth` (Vivado).
+user, 2026-12-06) and `synth` (Vivado, with the pins file).
 """
 
 from __future__ import annotations
@@ -58,7 +61,12 @@ from hdl_architect.core import addresses, config
 from hdl_architect.core.files import block_folder
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
-from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
+from hdl_architect.flow import (
+    component_subsystem,
+    ip_scaffold,
+    pins_file,
+    register_maps,
+)
 from hdl_architect.generators.vhdl import entity_name, skeleton, structural
 
 CONTAINERS = {"Subsystem", "ComponentSubsystem", "FpgaPart", "Fpga"}
@@ -757,9 +765,38 @@ def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> Non
     core = container_core(run, inst, regs)
     if inst is run.top:
         core["targets"].update(top_targets(ent, run.answers["fpga_part"]))
+        add_pins(run, core)
     core_file = gen / f"{ent}.core"
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
     run.cores[run.key(inst.definition)] = (core_file, core)
+
+
+# ---------------------------------------------------------------- the pins
+
+
+def scaffold_pins(run: Run) -> None:
+    """ws/constraints/<top>_pins.xdc and its core, written once (pins_file)."""
+    folder = run.ws / pins_file.FOLDER
+    definition = part_def(run.model, run.top.definition)
+    entries = [e.definition for e in run.model.index.entries() if e.kind == "partDefs"]
+    wiring = pins_file.system_wiring(entries, run.top.definition)
+    device = pins_file.device_of(definition)
+    written = pins_file.write_once(folder, run.top, device, wiring, pins_core_key(run))
+    what = "created (fill in each TBD)" if written else "ok (yours)"
+    run.status.append((run.top.definition, "pins file", folder, what))
+    xdc = folder / f"{pins_file.base_name(run.top.definition)}.xdc"
+    for problem in pins_file.out_of_date(xdc, run.top):
+        run.warn(problem)
+
+
+def pins_core_key(run: Run) -> str:
+    return f"{run.vendor}:{run.library}:{pins_file.base_name(run.top.definition)}"
+
+
+def add_pins(run: Run, core: dict) -> None:
+    """The top core's synth target reads the pins file, through its core."""
+    core["filesets"]["pins"] = {"depend": [pins_core_key(run)]}
+    core["targets"]["synth"]["filesets"].append("pins")
 
 
 # ---------------------------------------------------------------- the report
@@ -785,6 +822,7 @@ def main(argv=None) -> int:
     if isinstance(run, int):
         return run
     scaffold_blocks(run)
+    scaffold_pins(run)
     print_report(run)
     return 1 if run.problems else 0
 
