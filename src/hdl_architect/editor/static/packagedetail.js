@@ -92,11 +92,11 @@ function partDefLines(row) {
 
 function editableOptions(def) {
   const lines = [optionLine("Kind", generalTab.kindCell(def, "pkKind"))];
-  if (generalTab.hasCrossbars())
+  if (generalTab.canBeCrossbar(def))
     lines.push(
       optionLine("Crossbar", generalTab.crossbarCell(def, "pkCrossbar")),
     );
-  if (generalTab.hasCrossings())
+  if (generalTab.canBeCrossing(def))
     lines.push(
       optionLine(
         "Clock domain crossing",

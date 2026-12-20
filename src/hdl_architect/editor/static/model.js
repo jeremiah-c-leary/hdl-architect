@@ -624,6 +624,23 @@ function isFpga(name) {
   return ["Fpga", "FpgaPart"].includes(kindOf(name));
 }
 
+/** The board's parts and the system around the FPGA: not developed here. */
+const BOARD_KINDS = ["SystemPart", "HwPart"];
+
+/** A part def on the board, outside the FPGA (a system or a HW part). */
+export function isOnTheBoard(name) {
+  return BOARD_KINDS.includes(kindOf(name));
+}
+
+/**
+ * A part def inside the FPGA: not on the board, and not the FPGA itself.
+ * Only these can be a crossbar or a clock domain crossing (the user,
+ * 2026-12-20).
+ */
+export function isInsideFpga(name) {
+  return !isOnTheBoard(name) && !isFpga(name);
+}
+
 /** The first part def (in the order they were read) with a part of this def: the sheet above it. */
 export function sheetContaining(defName) {
   return Object.keys(sysmlDefinitions).find((name) =>
