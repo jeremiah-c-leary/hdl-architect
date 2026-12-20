@@ -45,8 +45,10 @@ def report_of(design: Design) -> ResourceReport | None:
     "broken down (part_001).",
     why="the FPGA's resources are the sum of its leaves': a leaf without an "
     "estimate counts as nothing, and the device may not fit.",
-    fix="the part def window's [Attributes] tab, the estimate (estimates "
-    "are made outside HA; HA stores the counts and adds them up).",
+    fix="the part def window's [Attributes] tab, the estimate, or `ha op "
+    'set_estimate def=DEF family=FAMILY values=\'{"lut": N, "ff": N}\'` '
+    "(set_device names the family). Estimates are made outside HA; HA "
+    "stores the counts and adds them up.",
     go="part-def/attributes",
 )
 def leaves_are_estimated(design: Design) -> Checked:
@@ -96,7 +98,8 @@ def fpga_has_a_device(design: Design) -> Checked:
     checks="each resource the design uses against the device's capacity "
     "less its margin.",
     why="the margins keep room for changes and for timing closure.",
-    fix="[Devices…]: choose a larger device, or reduce the design.",
+    fix="[Devices…]: choose a larger device (`ha op set_device def=FPGA "
+    "device=DEVICE`), or reduce the design.",
 )
 def design_fits_the_device(design: Design) -> Checked:
     try:
@@ -131,7 +134,8 @@ def usage_text(report: ResourceReport, name: str) -> str:
     why="the SDD's 2.3 lists the vendor documents the design depends on; the "
     "device's come with the device, chosen in Estimate (device_001).",
     fix="the FPGA part def window's [Datasheet] tab, or `ha op "
-    "set_vendor_document def=FPGA name=NAME values='{...}'`; HA's device "
+    "set_vendor_document def=FPGA values='{...}'` (name=document_2 ... "
+    "changes one it has); HA's device "
     "library gives most devices theirs.",
     go="part-def/datasheet",
 )

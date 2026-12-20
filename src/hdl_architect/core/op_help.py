@@ -232,6 +232,24 @@ HELP: dict[str, OpHelp] = {
         "Clocks, resets and SYSREF are global nets: ha connect refuses them.\n"
         "Each input joins the net of one source; a source drives any number.",
     ),
+    "set_interface_items": OpHelp(
+        "say what an interface (port def) carries: its items",
+        (
+            arg("def", "PORTDEF", "the port def (either role of a named pair)"),
+            arg(
+                "items",
+                "JSON",
+                'every item, from the driving role\'s side: [{"name": "data",\n'
+                '"direction": "out", "type": "ItemDef"}]; type is optional\n'
+                "(a new item def is made next to the interface)",
+            ),
+        ),
+        "ha op set_interface_items def=DshotOut "
+        """items='[{"name": "throttle", "direction": "out"}]'""",
+        "The list replaces the items it had. Given the other role (its\n"
+        "conjugateOf), in and out are swapped for you. An item a part's\n"
+        "action uses cannot be taken out.",
+    ),
     "set_synchronous_to": OpHelp(
         "say which clock a port is synchronous to, or that it is asynchronous",
         (
