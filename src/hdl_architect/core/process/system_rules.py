@@ -4,7 +4,7 @@ and the standards and documents of both."""
 from __future__ import annotations
 
 from hdl_architect.core.cdc import port_id
-from hdl_architect.core.interface_standard_ops import document_gaps
+from hdl_architect.core.interface_standard_ops import DOCUMENT_LABELS, document_gaps
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
@@ -50,6 +50,9 @@ class SystemSheet:
         self.wires = [
             wire.get("ends", []) for wire in self.definition.get("connections", [])
         ]
+        self.hw_defs = sorted(
+            {short(part["type"]) for part in parts if part["name"] in self.hw_parts}
+        )
 
     def ports_wired(self, part: str) -> set[str]:
         """The ports of part usage `part` a wire ends on."""
@@ -72,7 +75,7 @@ class SystemSheet:
     title="Every FPGA port is connected on the system sheet",
     step=STEP,
     checks="each port of the FPGA part def for a wire on the system sheet "
-    "(to a HW part, usually).",
+    "(to a HW part, usually); an FPGA with no ports yet is a finding.",
     why="an FPGA port no hardware is connected to has no interface in the "
     "SDD (4.3), and no pin.",
     fix="open the system sheet in HA 2 and wire the FPGA's port to the "
@@ -87,6 +90,8 @@ def fpga_ports_are_connected(design: Design) -> Checked:
     ports = [
         port_id(port) for port in part_def(design.model, design.top).get("ports", [])
     ]
+    if not ports:
+        return nothing_yet(design.top, "no ports yet", sheet)
     found = [
         Finding(
             f"{design.top}.{port}",
@@ -99,11 +104,19 @@ def fpga_ports_are_connected(design: Design) -> Checked:
     return counted(found, len(ports))
 
 
+def nothing_yet(element: str, detail: str, sheet: SystemSheet) -> Checked:
+    """An empty system passes nothing: one finding, until there is something
+    to check (the button LED trial, 2026-12-19)."""
+    target = {"sheet": sheet.definition["name"]}
+    return counted([Finding(element, detail, target)], 1)
+
+
 @rule(
     id="system_003",
     title="Every HW part connects to the FPGA",
     step=STEP,
-    checks="each HW part usage on the system sheet for a wire to the FPGA.",
+    checks="each HW part usage on the system sheet for a wire to the FPGA; "
+    "a system sheet with no HW parts yet is a finding.",
     why="the system sheet shows the hardware the FPGA talks to: a part not "
     "wired to it says nothing about the FPGA's interfaces.",
     fix="wire one of its ports to the FPGA on the system sheet, or delete "
@@ -114,6 +127,8 @@ def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
     if not design.facts.context_sheet:
         return Checked(0, blocked=NO_SYSTEM_SHEET)
     sheet = SystemSheet(design)
+    if not sheet.hw_parts:
+        return nothing_yet(sheet.definition["name"], "no HW parts yet", sheet)
     found = [
         Finding(
             f"{sheet.definition['name']}.{part}",
@@ -124,6 +139,30 @@ def hw_parts_connect_to_the_fpga(design: Design) -> Checked:
         if not sheet.wired_to_fpga(part)
     ]
     return counted(found, len(sheet.hw_parts))
+
+
+@rule(
+    id="description_002",
+    title="Every HW part def has a description",
+    step=STEP,
+    checks="the part def of each HW part on the system sheet for a "
+    "description (its doc).",
+    why="the system sheet is the FPGA's context: a reader learns what each "
+    "part around the FPGA is and does there.",
+    fix="the part def window's [Part def] tab, Description, or `ha op set_doc "
+    "def=DEF text=TEXT`.",
+    go="part-def/partDef",
+)
+def hw_part_defs_are_described(design: Design) -> Checked:
+    if not design.facts.context_sheet:
+        return Checked(0, blocked=NO_SYSTEM_SHEET)
+    hw_defs = SystemSheet(design).hw_defs
+    found = [
+        Finding(name, "no description yet", {"def": name})
+        for name in hw_defs
+        if not (part_def(design.model, name).get("doc") or "").strip()
+    ]
+    return counted(found, len(hw_defs))
 
 
 @rule(
@@ -162,8 +201,8 @@ def interfaces_say_their_standard(design: Design) -> Checked:
     id="standard_002",
     title="Every interface standard's document is complete",
     step=STEP,
-    checks="each interface standard that names a document for its number, "
-    "title, revision and date.",
+    checks="each interface standard an FPGA interface uses for its document: "
+    "number, title, revision and date.",
     why="the SDD's 2.2 lists the industry documents the interfaces follow.",
     fix="the Package window's [Standards] tab, or [Edit NAME…] in a port's "
     "Properties….",
@@ -173,14 +212,18 @@ def standards_are_complete(design: Design) -> Checked:
     documents: dict[str, list[str]] = {}
     for row in design.interface_rows:
         standard = row.standard
-        if standard.get("documentNumber") or standard.get("title"):
-            documents.setdefault(standard_label(row), document_gaps(standard))
+        if standard.get("name") or standard.get("standardName"):
+            documents.setdefault(standard_label(row), labelled_gaps(standard))
     found = [
         Finding(name, f"no {', no '.join(gaps)} yet", {"name": name})
         for name, gaps in documents.items()
         if gaps
     ]
     return counted(found, len(documents))
+
+
+def labelled_gaps(standard: dict) -> list[str]:
+    return [DOCUMENT_LABELS[name] for name in document_gaps(standard)]
 
 
 def standard_label(row) -> str:
