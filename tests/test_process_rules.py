@@ -294,7 +294,7 @@ def test_check_step_lists_the_steps_and_fails_with_findings(design, capsys):
     assert code == 1  # a new design's FPGA has no description and no parts yet
     lines = out.splitlines()
     assert lines[0] == "Create Quote"
-    assert re.fullmatch(r"  Select FPGA Device +✓", lines[4])
+    assert re.fullmatch(r"  Select FPGA Device +1", lines[4])  # device_004
     assert "    Define Resets" in out and "  Build                      –" in out
 
 
@@ -309,6 +309,8 @@ def test_check_one_step_lists_its_rules_and_findings(design, capsys):
 
 
 def test_check_a_step_without_findings_exits_0(design, capsys):
+    ha(["op", "set_part_number", f"def={TOP}", "number=xczu1cg-sbva484-1-e"])
+    capsys.readouterr()
     assert ha(["check", "--step", "select-fpga-device"]) == 0
     assert "no findings" in capsys.readouterr().out
 
@@ -375,3 +377,20 @@ def test_the_fpga_s_device_documents_are_checked_with_the_device(no_device):
     )
     select = results(no_device).of_step(step_named("select-fpga-device"))
     assert rule_in(select, "device_003").checked.blocked.startswith("no target device")
+
+
+@pytest.mark.parametrize(
+    "number, said",
+    [
+        ("", "no part number yet (the device's ordering code)"),
+        ("xc7a35ticsg324-1L", "part number xc7a35ticsg324-1L is not a XCZU1CG"),
+    ],
+)
+def test_the_fpga_needs_its_device_s_part_number(design, capsys, number, said):
+    """device_004 (the user, 2026-12-20): Vivado builds for the part number,
+    so it is checked before Scaffold Design."""
+    if number:
+        ha(["op", "set_part_number", f"def={TOP}", f"number={number}"])
+    capsys.readouterr()
+    assert ha(["check", "--step", "select-fpga-device"]) == 1
+    assert f"{TOP}: {said}" in capsys.readouterr().out

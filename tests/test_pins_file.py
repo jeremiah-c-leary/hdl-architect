@@ -11,7 +11,7 @@ import yaml
 
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import pins_file, scaffold
-from settings_file import set_scaffold
+from settings_file import set_part_number, set_scaffold
 
 pytest.importorskip("copier")
 
@@ -86,3 +86,17 @@ def test_the_system_sheet_says_what_each_port_is_wired_to():
     }
     assert pins_file.system_wiring([system], "Top") == {"clk": "OSC.clk"}
     assert pins_file.system_wiring([system, system], "Top") == {}
+
+
+def test_synth_builds_for_the_fpga_s_part_number(design, capsys):
+    """The [Datasheet] tab's part number (the user, 2026-12-20); without one,
+    the project's fpga_part and a warning."""
+    scaffolded(design)
+    assert "Top: no part number yet" in capsys.readouterr().out
+    set_part_number(design, "Top")
+    scaffolded(design)
+    top_core = design.parent / "ws" / "fpga" / "top" / "gen" / "top.core"
+    core = yaml.safe_load(top_core.read_text().split("\n", 1)[1])
+    vivado = core["targets"]["synth"]["tools"]["vivado"]
+    assert vivado["part"] == "xc7a35ticsg324-1L"
+    assert "part number" not in capsys.readouterr().out

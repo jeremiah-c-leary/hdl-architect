@@ -19,7 +19,7 @@ from hdl_architect.core.def_report import definitions_report, level_by_folders
 from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import scaffold
-from settings_file import set_scaffold
+from settings_file import set_part_number, set_scaffold
 
 pytest.importorskip("copier")
 
@@ -38,6 +38,7 @@ def project(tmp_path):
     ImuSeq` (Rtl) and `regs : Regs` (RegisterFile); ws/ is its workspace."""
     design = tmp_path / "design"
     create_design(design, TOP)
+    set_part_number(design, TOP)
     set_scaffold(
         design / "ha.toml",
         f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"',

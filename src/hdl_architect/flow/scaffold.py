@@ -60,6 +60,7 @@ import yaml
 from hdl_architect.core import addresses, config
 from hdl_architect.core.files import block_folder
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
+from hdl_architect.core.design_facts import part_number_problem, vendor_part
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import (
     component_subsystem,
@@ -760,11 +761,29 @@ def top_targets(ent: str, fpga_part: str) -> dict:
     }
 
 
+def fpga_part(run: Run) -> str:
+    """The part Vivado builds for: the FPGA's part number ([Datasheet]; the
+    user, 2026-12-20), else the project template's fpga_part, with a warning."""
+    definition = part_def(run.model, run.top.definition)
+    number = vendor_part(definition, "FpgaPart").part_number
+    device = pins_file.device_of(definition)
+    problem = part_number_problem(number, device)
+    if problem:
+        run.warn(f"{run.top.definition}: {problem}: {PART_NUMBER_FIX}")
+    return number or run.answers["fpga_part"]
+
+
+PART_NUMBER_FIX = (
+    "set it in its [Datasheet] tab (ha op set_part_number def=FPGA "
+    "number=CODE); until then synth builds for the project's fpga_part"
+)
+
+
 def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> None:
     ent = entity_name(inst.definition)
     core = container_core(run, inst, regs)
     if inst is run.top:
-        core["targets"].update(top_targets(ent, run.answers["fpga_part"]))
+        core["targets"].update(top_targets(ent, fpga_part(run)))
         add_pins(run, core)
     core_file = gen / f"{ent}.core"
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))

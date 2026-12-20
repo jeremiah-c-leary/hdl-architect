@@ -4,6 +4,7 @@ within its margins, and the device's documents (Select FPGA Device)."""
 
 from __future__ import annotations
 
+from hdl_architect.core.design_facts import part_number_problem
 from hdl_architect.core.model import ModelError
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
@@ -17,6 +18,7 @@ from hdl_architect.core.resources import (
     leaves,
     part_def,
     target_of,
+    unqualified,
     walk_report,
 )
 
@@ -123,6 +125,31 @@ def usage_text(report: ResourceReport, name: str) -> str:
         f"uses {used} of {target.capacity[name]} "
         f"(with its margin: {target.budget(name)})"
     )
+
+
+@rule(
+    id="device_004",
+    title="The FPGA has its device's part number",
+    step="select-fpga-device",
+    checks="the FPGA part def's part number: the device's ordering code "
+    "(package, speed and temperature grade), starting with the device's "
+    "name (xc7a35ticsg324-1L for an XC7A35T).",
+    why="ha scaffold gives it to Vivado as the part to build for (the top "
+    "core's synth target; the user, 2026-12-20). The device alone has no "
+    "package or speed grade.",
+    fix="the FPGA part def window's [Datasheet] tab, Part number, or `ha op "
+    "set_part_number def=FPGA number=CODE`.",
+    go="part-def/datasheet",
+)
+def fpga_has_a_part_number(design: Design) -> Checked:
+    facts = design.facts
+    if not facts.device:
+        return Checked(0, blocked=NO_DEVICE)
+    if facts.fpga is None:
+        return Checked(0)
+    problem = part_number_problem(facts.fpga.part_number, unqualified(facts.device))
+    found = [Finding(facts.fpga.name, problem, {"def": facts.fpga.name})]
+    return counted(found if problem else [], 1)
 
 
 @rule(

@@ -158,6 +158,18 @@ def fpga_part(model: _JsonModel, fpga: dict, device: str | None) -> VendorPart:
     return VendorPart(own.name, own.kind, own.part_number, documents)
 
 
+def part_number_problem(part_number: str, device: str | None) -> str | None:
+    """What is wrong with the FPGA's part number (the ordering code Vivado
+    builds for, the user, 2026-12-20), if anything: none yet, or one that is
+    not the device's (xc7a35ticsg324-1L is an XC7A35T). HA keeps no list of
+    packages and grades: the vendor's tool knows every valid code."""
+    if not part_number:
+        return "no part number yet (the device's ordering code)"
+    if device and not part_number.lower().startswith(device.lower()):
+        return f"part number {part_number} is not a {device}"
+    return None
+
+
 def device_documents(model: _JsonModel, device: str) -> tuple[Document, ...]:
     found: list[Document] = []
     for name in reversed(generals(model, device)):
