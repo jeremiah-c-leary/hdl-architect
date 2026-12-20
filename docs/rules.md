@@ -121,7 +121,18 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 
 - Checks: that the model holds at least one requirement.
 - Why: the requirements are what the design is traced to (6) and what its scenarios satisfy.
-- Fix: `ha import-requirements FILE.reqif` (from the requirements tool's ReqIF export).
+- Fix:
+
+  ```text
+  1. Export the requirements from your requirements tool as ReqIF.
+  2. Add this to the design's ha.toml, with your tool's attribute names
+     (ha import-requirements lists the file's if one is wrong):
+       [requirements]
+       file = "requirements.reqif"   # the export, relative to ha.toml
+       id = "External ID"            # the attribute holding each ID
+       text = "Requirement Text"     # the attribute holding the text
+  3. Run: ha import-requirements
+  ```
 
 ## Develop › Detail Architecture › Define Clocks
 

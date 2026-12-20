@@ -218,12 +218,18 @@ function ruleCount(rule) {
   return count;
 }
 
+/** Why and Fix on one line; a Fix of several lines (steps, settings to copy)
+ *  under it, its lines kept. */
 function whyAndFix(rule) {
-  return dom.element(
-    "div",
-    "sw-muted sw-why",
-    `Why: ${rule.why}  Fix: ${rule.fix}`,
-  );
+  if (!rule.fix.includes("\n"))
+    return dom.element(
+      "div",
+      "sw-muted sw-why",
+      `Why: ${rule.why}  Fix: ${rule.fix}`,
+    );
+  const block = dom.element("div", "sw-muted sw-why", `Why: ${rule.why}`);
+  block.append(dom.element("pre", "sw-fix-steps", `Fix:\n${rule.fix}`));
+  return block;
 }
 
 function blockedLine(rule) {

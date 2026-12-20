@@ -17,14 +17,15 @@
 import * as dom from "./dom.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
+import * as processPane from "./processpane.js";
 import * as render from "./render.js";
 import * as requirementMarks from "./requirementmarks.js";
 import * as requirements from "./requirements.js";
 import * as svg from "./svg.js";
 
 const chosen = requirements.chosen;
-const NO_REQUIREMENTS =
-  "No requirements yet: say where they are in ha.toml [requirements], then run `ha import-requirements`.";
+const NO_REQUIREMENTS = "No requirements yet.";
+const IMPORT_STEP = "import-requirements";
 
 /** Show the pane (in the mode) or the usual side panel. */
 export function renderPane(open) {
@@ -39,11 +40,20 @@ function renderList() {
   const list = svg.$("reqList");
   list.innerHTML = "";
   const specifications = requirements.specifications();
-  if (!specifications.length)
-    list.append(dom.element("div", "rq-empty", NO_REQUIREMENTS));
+  if (!specifications.length) list.append(noRequirements());
   for (const specification of specifications)
     list.append(...specificationRows(specification));
   list.append(dom.element("div", "rq-legend", LEGEND));
+}
+
+/** "No requirements yet." and a button to the step that says how to import
+ *  them (the user, 2026-12-20: present the answer, don't make them look). */
+function noRequirements() {
+  const empty = dom.element("div", "rq-empty", NO_REQUIREMENTS + " ");
+  const how = dom.element("button", "rq-how", "How to import…");
+  how.addEventListener("click", () => processPane.openStepNamed(IMPORT_STEP));
+  empty.append(how);
+  return empty;
 }
 
 const LEGEND = "▸ ▾ open and close a requirement's allocations.";

@@ -218,6 +218,26 @@ function foldOnClick(element, step) {
   element.addEventListener("click", () => toggleFold(step.step));
 }
 
+/** Open the window of the step with this slug, as a click on it would
+ *  (the Requirements pane's [How to import…]); nothing before the results. */
+export function openStepNamed(slug) {
+  const found = latest && !latest.error && stepWithPath(latest.steps, slug, []);
+  if (!found) return;
+  stepWindow.openStep(found.step, found.path);
+  drawPane();
+}
+
+/** The step with this slug among `steps` (and below), and the names of the
+ *  steps above it, as the pane gives them. */
+function stepWithPath(steps, slug, path) {
+  for (const step of steps) {
+    if (step.step === slug) return { step, path };
+    const found = stepWithPath(step.steps, slug, [...path, step.name]);
+    if (found) return found;
+  }
+  return null;
+}
+
 /** A task opens its window; the pane marks it while the window is open. */
 function openOnClick(group, step, path) {
   group.classList.add("pr-open");
