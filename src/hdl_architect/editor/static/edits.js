@@ -123,15 +123,13 @@ export async function connectArmed(target) {
     P = partType(D, part);
   if (armed.kind === "part" && armed.part === part) return render();
   if (armed.kind === "edge") {
-    // the sheet port moves to the edge nearer the component, so the wire need not cross the sheet
-    const side = sl.parts[part].col >= sl.columns / 2 ? "right" : "left";
+    // the sheet port keeps the side it was given (the user, 2026-12-20:
+    // wiring moved it); the component's new port faces it
+    const side = sl.edge[armed.port].side;
     await applyOp(
       "connect_new",
       { sheet: D, a: armed.port, b: { new: part, name: armed.port } },
-      (res) => {
-        sl.edge[armed.port].side = side;
-        placePort(P, res.data.b, side);
-      },
+      (res) => placePort(P, res.data.b, side),
     );
     return;
   }
@@ -200,11 +198,9 @@ export async function connectPorts(a, b) {
     { sheet: D, a: endStr(first), b: endStr(second) },
     () => {
       if (isBind) {
+        // the sheet port keeps its side; the component's port faces it
         const edge = a.kind === "edge" ? a : b,
           part = a.kind === "edge" ? b : a;
-        if (!wired(edge))
-          sl.edge[edge.port].side =
-            sl.parts[part.part].col >= sl.columns / 2 ? "right" : "left";
         face(part, sl.edge[edge.port].side, wired(part));
       } else {
         face(first, "right", wired(first));

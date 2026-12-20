@@ -70,6 +70,20 @@ test("click a sheet port, then a component: a new port there, bound", async () =
   await E(page, "connectArmed({ part: 'temp_if' })");
   assert.equal(portOnDisk(SUBS, "TempSensorInterface", "tx_dbg").type, "BitIn");
   assert.ok(ends(topOnDisk().bindings).includes("tx_dbg temp_if.tx_dbg"));
+  // the sheet port stays on the right, where it was put (the user,
+  // 2026-12-20: wiring moved it); the new port faces it
+  assert.equal(
+    await E(page, `sheetLayout('${TOP}').edge.tx_dbg.side`),
+    "right",
+  );
+  assert.equal(await side("TempSensorInterface", "tx_dbg"), "right");
+});
+
+test("a port put on a part usage's right side opens on the right of its sheet", async () => {
+  // the user, 2026-12-20: no wire inside yet, so the side chosen outside
+  await E(page, "newPort('Uart', 'spare_r', 'right')");
+  await E(page, "ensureLayout('Uart')"); // as opening its sheet does
+  assert.equal(await E(page, "sheetLayout('Uart').edge.spare_r.side"), "right");
 });
 
 test("two components in one column are refused, and nothing changes", async () => {

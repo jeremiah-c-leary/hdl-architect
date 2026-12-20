@@ -3,6 +3,7 @@ import { GEOMETRY as G } from "./state.js";
 import {
   endStr,
   packageOf,
+  sheetContaining,
   partDef,
   partType,
   partsOf,
@@ -62,6 +63,29 @@ function dropGonePorts(place, P) {
     if (!names.has(name)) delete place.ports[name];
 }
 
+/**
+ * A sheet port's side when first drawn: the side of the part it binds to
+ * inside; with no wire inside, the side it has on the part usage outside
+ * (the user, 2026-12-20: a port put on the FPGA's right side opens on the
+ * right of the FPGA's sheet); else left.
+ */
+function edgeSideOf(D, port, other) {
+  const sl = sheetLayout(D);
+  if (other && other.kind === "part" && sl.parts[other.part])
+    return sl.parts[other.part].col >= sl.columns / 2 ? "right" : "left";
+  return sideOutside(D, port) || "left";
+}
+
+/** The port's side on the part usage of `D` one sheet up, else on its
+ * part def's default; null when it has none yet. */
+function sideOutside(D, port) {
+  const outer = sheetContaining(D);
+  const usage = outer && partsOf(outer).find((part) => typeKey(part) === D);
+  if (usage && hasPartPortLayout(outer, usage.name, port))
+    return partPortLayout(outer, usage.name, port).side;
+  return hasPortLayout(D, port) ? portLayout(D, port).side : null;
+}
+
 export function ensureLayout(D) {
   const sl = sheetLayout(D);
   const parts = partsOf(D);
@@ -107,13 +131,7 @@ export function ensureLayout(D) {
         (w.b.kind === "edge" && w.b.port === p.name),
     );
     const other = w ? (w.a.kind === "edge" ? w.b : w.a) : null;
-    const side =
-      other &&
-      other.kind === "part" &&
-      sl.parts[other.part] &&
-      sl.parts[other.part].col >= sl.columns / 2
-        ? "right"
-        : "left";
+    const side = edgeSideOf(D, p.name, other);
     const ys = Object.values(sl.edge)
       .filter((e) => e.side === side)
       .map((e) => e.y);
