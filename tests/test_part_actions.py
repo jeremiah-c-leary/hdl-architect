@@ -591,3 +591,37 @@ def test_an_item_def_that_belongs_to_a_block_goes_next_to_it(design):
     assert package["name"] == "TimestampInterfaces"
     top_file = design.model.part_def("Timestamp")[0]
     assert file.rsplit("/", 1)[0] == top_file.rsplit("/", 1)[0]
+
+
+def test_a_reset_carries_its_assertion_and_deassertion(design):
+    """The button LED trial (2026-12-20): a reset synchronizer's action
+    could not use its reset ports, which carried no item ("port rst carries
+    no item rst"), so a reset could not be in a scenario."""
+    carried = interface_items(ops_port_defs(design.model), "ResetIn")
+    assert [(item["name"], item["direction"]) for item in carried] == [
+        ("assertion", "in"),
+        ("deassertion", "in"),
+    ]
+    design.run("add_part_def", top=TOP, name="ResetSync", kind="Rtl")
+    for name, port_def in (("rst_in", "ResetIn"), ("rst_out", "ResetOut")):
+        design.run("add_port", **{"def": "ResetSync", "name": name, "type": port_def})
+    design.run("add_action_def", **{"def": "ResetSync", "name": "SyncReset"})
+    for name, direction in (("applied", "in"), ("synced", "out")):
+        design.run(
+            "add_action_item",
+            action="SyncReset",
+            name=name,
+            direction=direction,
+            type="Assert",
+        )
+    ports = {
+        "applied": {"port": "rst_in", "portItem": "assertion"},
+        "synced": {"port": "rst_out", "portItem": "assertion"},
+    }
+    design.run(
+        "add_part_action",
+        **{"def": "ResetSync", "action": "SyncReset", "ports": ports},
+    )
+    assert [p["type"] for p in design.part_def("ResetSync")["performs"]] == [
+        "SyncReset"
+    ]
