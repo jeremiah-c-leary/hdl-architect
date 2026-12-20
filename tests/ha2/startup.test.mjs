@@ -19,7 +19,7 @@ test("the sheet named in the address", async () => {
   assert.equal(await E(page, "editor.sheet"), "Control");
 });
 
-test("no name, or a name that is not a sheet: the FPGA's sheet", async () => {
+test("no name, or a name that is not a sheet: the FPGA's sheet when there is no system sheet", async () => {
   for (const named of ["", "NoSuchSheet"]) {
     const page = await openPage(server.url, named);
     assert.equal(await E(page, "editor.sheet"), TOP, `#${named}`);

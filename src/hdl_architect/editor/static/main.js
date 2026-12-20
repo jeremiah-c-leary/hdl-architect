@@ -188,8 +188,15 @@ function openFirstSheet() {
  * The first sheet to show: the one named in the page's address
  * (.../#Control), else the FPGA's sheet, else the first sheet by name.
  */
+/** The address's sheet, else the system sheet (the design starts from the
+ * board, the button LED trial, 2026-12-20), else the FPGA's. */
 function chooseFirstSheet() {
-  return sheetNamedInAddress() || model.fpgaSheet() || model.sheetNames()[0];
+  return (
+    sheetNamedInAddress() ||
+    model.systemSheet() ||
+    model.fpgaSheet() ||
+    model.sheetNames()[0]
+  );
 }
 
 /** The sheet named in the page's address, if there is one. */
