@@ -431,9 +431,7 @@ def connect(model: Model, sheet_name: str, a: str, b: str) -> Result:
             f"Both ports are on {ea.part}: wire ports of two different components.",
         )
     if any(short(e.usage.get("type")) in GLOBAL_DEFS for e in (ea, eb)):
-        raise OpError(
-            "net", "Clocks, resets and SYSREF are joined as nets, not by a wire."
-        )
+        raise OpError("net", net_refusal(sheet_name, (a, ea), (b, eb)))
     is_bind = ea.is_edge or eb.is_edge
     pair = {a, b}
     for w in sheet.get("connections", []) + sheet.get("bindings", []):
@@ -1043,6 +1041,23 @@ GLOBAL = {
     "SysrefIn": ("sysref", "in"),
     "SysrefOut": ("sysref", "out"),
 }
+
+
+def net_refusal(sheet_name: str, *ends: tuple[str, End]) -> str:
+    """Say which op joins a net, with these ends when one is the source (the
+    button LED trial, 2026-12-19: the refusal did not name assign_net)."""
+    sources = [ref for ref, end in ends if (global_info(end) or ("", False))[1]]
+    sinks = [ref for ref, _ in ends if ref not in sources]
+    if len(sources) == 1 and len(sinks) == 1:
+        command = (
+            f"ha op assign_net sheet={sheet_name} end={sinks[0]} source={sources[0]}"
+        )
+    else:
+        command = "ha op assign_net sheet=SHEET end=SINK source=SOURCE"
+    return (
+        "Clocks, resets and SYSREF are joined as nets, not by a wire: "
+        f"{command} (ha op assign_net --help)."
+    )
 
 
 def global_info(end: End) -> tuple[str, bool] | None:

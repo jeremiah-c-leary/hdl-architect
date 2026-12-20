@@ -185,6 +185,49 @@ HELP: dict[str, OpHelp] = {
         ),
         'ha op set_doc def=HOSTCONTROL text="The host\'s register-access chain."',
     ),
+    "set_port_properties": OpHelp(
+        "set a port's settings, its description, its HDL exclusion or standard",
+        (
+            DEF,
+            arg("port", "PORT", "one of its ports"),
+            arg(
+                "settings",
+                "JSON",
+                "its interface's settings by name, e.g. "
+                '{"frequency_hz": 100e6, "duty_cycle": 0.5};\n'
+                "an enum takes its value's name, e.g. "
+                '{"active": "low"}; null removes one.\n'
+                "Each interface's settings: ha add-port --list",
+            ),
+            arg("excludeFromHdl", "true|false", "true: not in the VHDL"),
+            arg("doc", "TEXT", "its description"),
+            arg(
+                "standard",
+                "JSON",
+                "its interface standard: easier with set_interface_standard",
+            ),
+        ),
+        "ha op set_port_properties def=Oscillator port=OUT "
+        'settings=\'{"frequency_hz": 100e6, "duty_cycle": 0.5}\'',
+        see_also=("ha add-port --list", "ha op set_interface_standard --help"),
+    ),
+    "assign_net": OpHelp(
+        "join a clock, reset or SYSREF port to a net (they are not wired)",
+        (
+            SHEET,
+            arg("end", "PART.PORT|PORT", "the input to join (a sheet port: PORT)"),
+            arg(
+                "source",
+                "PART.PORT|PORT",
+                "the net's source: an output (e.g. OSC.OUT), or a sheet input;\n"
+                "leave out to take the end off its net",
+            ),
+            arg("retype", "true|false", "true: a plain port becomes the net's input"),
+        ),
+        "ha op assign_net sheet=BoardSystem end=FPGA.clk source=OSC.OUT",
+        "Clocks, resets and SYSREF are global nets: ha connect refuses them.\n"
+        "Each input joins the net of one source; a source drives any number.",
+    ),
     "set_crossbar": OpHelp(
         "make a part def a crossbar (:> Crossbar), or not",
         (

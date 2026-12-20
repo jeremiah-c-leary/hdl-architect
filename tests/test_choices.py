@@ -55,6 +55,14 @@ def test_interfaces_are_listed_by_family_the_library_s_first(design, capsys):
     assert "Bits8Out" in design_part and "Bits8In" in design_part
 
 
+def test_each_interface_lists_its_settings_values_and_defaults(design, capsys):
+    out = listed(capsys, ["add-port", "--list", "--path", design])
+    clock_out = out.split("\n  ClockOut ")[1].split("\n  ClockIn ")[0]
+    assert "\n      duty_cycle    Real  0.5 = 50 %" in clock_out
+    assert "\n      differential  Boolean, default false" in clock_out
+    assert "\n      active        high | low" in out
+
+
 def test_set_interface_lists_the_same(design, capsys):
     out = listed(capsys, ["set-interface", "--list", "--path", design])
     assert out == listed(capsys, ["add-port", "--list", "--path", design])

@@ -78,3 +78,18 @@ def test_a_misshapen_argument_is_refused_not_a_traceback(design, capsys):
     err = capsys.readouterr().err
     assert err.startswith("refused (bad_request): add_interface: an argument")
     assert "(ha op add_interface --help)" in err
+
+
+def test_connect_refuses_a_clock_and_names_the_op_that_joins_it(tmp_path, capsys):
+    """The button LED trial (2026-12-19): the refusal did not say what to use."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    path = ["--path", str(tmp_path / "sysml")]
+    assert ha(["add-port", "Board.clk", "--type", "ClockIn", *path]) == 0
+    assert ha(["add-part-def", "Osc", "--kind", "HwPart", "--top", "Board", *path]) == 0
+    assert ha(["add-port", "Osc.OUT", "--type", "ClockOut", *path]) == 0
+    assert ha(["add-part-usage", "BoardSystem.OSC", "--def", "Osc", *path]) == 0
+    capsys.readouterr()
+    wire = ["connect", "--sheet", "BoardSystem", "FPGA.clk", "OSC.OUT"]
+    assert ha([*wire, *path]) == 1
+    refusal = capsys.readouterr().err
+    assert "ha op assign_net sheet=BoardSystem end=FPGA.clk source=OSC.OUT" in refusal
