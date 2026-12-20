@@ -132,3 +132,11 @@ def test_a_reset_given_its_clocking_gets_no_pairing_note(tmp_path, capsys):
     assert "pair it with a clock" not in capsys.readouterr().out
     assert ha(["op", "new_port", "def=Board", "name=rst2", "type=ResetIn", *path]) == 0
     assert "pair it with a clock" in capsys.readouterr().out
+
+
+def test_ha_check_alone_reads_ha_toml(tmp_path, monkeypatch, capsys):
+    """The button LED trial (2026-12-20): `ha check` asked for --path."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    monkeypatch.chdir(tmp_path)
+    assert ha(["check"]) == 0
+    assert "model ok" in capsys.readouterr().out

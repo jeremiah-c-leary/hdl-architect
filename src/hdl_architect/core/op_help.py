@@ -123,7 +123,10 @@ HELP: dict[str, OpHelp] = {
         (
             arg("top", "TOP", "the FPGA (its interfaces package holds the standard)"),
             arg(
-                "name", "NAME", "what ports pick it by: its document number, as a name"
+                "name",
+                "NAME",
+                "what ports pick it by: its document number, as a name "
+                "(JEDEC JESD8C.01 -> JESD8C_01)",
             ),
             arg(
                 "standardName",
@@ -133,7 +136,7 @@ HELP: dict[str, OpHelp] = {
             arg("documentNumber", "TEXT", "the standard's document number"),
             arg("title", "TEXT", "the document's title"),
             arg("revision", "TEXT", "the document's revision"),
-            arg("date", "DATE", "the document's date (YYYY-MM-DD)"),
+            arg("date", "DATE", "the document's date: YYYY-MM-DD, or YYYY-MM"),
             arg("source", "TEXT", "where it comes from (its publisher or a URL)"),
         ),
         "ha op define_interface_standard top=DroneControlFPGA name=UM10204 "
@@ -141,8 +144,9 @@ HELP: dict[str, OpHelp] = {
         "title='I2C-bus specification and user manual' revision=7.0 "
         "date=2021-10-01 source=NXP",
         "A metadata def specializing InterfaceStandard, in the design's\n"
-        "interfaces package. An existing name gets the new values, and every\n"
-        "port that picks it follows. 2.2 lists the document.",
+        "interfaces package. An existing name gets the values given (the\n"
+        "others are kept; field='' clears one), and every port that picks it\n"
+        "follows. 2.2 lists the document.",
         ("ha op set_interface_standard", "ha gen sdd"),
     ),
     "set_interface_standard": OpHelp(

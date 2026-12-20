@@ -80,8 +80,8 @@ SysML element it makes.
 - The model is the `.json` files in `sysml/`: SysML-shaped JSON, the
   design's source of truth. Box positions go in a `.layout.json` file in
   `ha/`, one for each model file, never in the model.
-- From the design's folder, with the venv active, `ha check --path .`
-  checks the model files; `ha check --step` lists the process's steps
+- From the design's folder, with the venv active, `ha check` checks the
+  model files (ha.toml's paths, or `--path DIR`); `ha check --step` lists the process's steps
   and what each still needs (`ha check --step define-resets` for one
   step, `--json` for agents, `ha check --explain reset_002` for one rule;
   every rule is in docs/rules.md); and `ha report addresses`, `ha report resources` and
@@ -97,6 +97,12 @@ SysML element it makes.
       ha add-part-def AdcSpi --kind Rtl
       ha add-part-usage AdcBank.ADC0 --def AdcSpi
       ha add-part-usage AdcBank.ADC1 --def AdcSpi
+- Data ports are wired: `ha connect --sheet SHEET A B`. Clocks, resets
+  and SYSREF are nets instead: one source drives every port on the net,
+  and `ha connect` refuses them. Join one with
+  `ha op assign_net sheet=SHEET end=SINK source=SOURCE`; both ports must
+  exist first (`ha op new_port def=DEF name=NAME type=ClockIn` makes one).
+  `ha op connect_new`'s refusal names both commands.
 - `ha op --list` lists every model operation; `ha op NAME --help` gives
   one operation's arguments, the shape of each (JSON where it takes a
   list or an object) and an example. A refused argument ends with that
