@@ -113,3 +113,14 @@ def test_the_help_names_the_list(capsys, command):
 )
 def test_a_description_is_its_first_sentence_without_history(doc, sentence):
     assert first_sentence(doc) == sentence
+
+
+def test_lists_work_outside_a_design(tmp_path, monkeypatch, capsys):
+    """The button LED trial (2026-12-20, E1): `ha add-part-def --list`
+    asked for --path, though the kinds need no model."""
+    from hdl_architect.cli import main as ha
+
+    monkeypatch.chdir(tmp_path)
+    assert ha(["add-part-def", "--list"]) == 0
+    out = capsys.readouterr().out
+    assert "the standard library's" in out and "Rtl" in out
