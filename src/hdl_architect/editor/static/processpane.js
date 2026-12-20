@@ -255,7 +255,7 @@ function toggleFold(slug) {
 
 // ------------------------------------------------------------------ badges
 
-const BADGE_KIND = { "✓": "pr-done", "?": "pr-unknown" };
+const BADGE_KIND = { "✓": "pr-done", "?": "pr-unknown", NA: "pr-na" };
 
 /** The step's badge: a count of findings, ✓ or ?; none when greyed. */
 function drawBadge(group, step, centre) {
@@ -270,5 +270,6 @@ function drawBadge(group, step, centre) {
 function badgeText(step) {
   if (step.badge === "✓") return "Done: no findings";
   if (step.badge === "?") return "A rule cannot check yet";
+  if (step.badge === "NA") return "Not applicable to this design";
   return `${step.findings} finding${step.findings === 1 ? "" : "s"}`;
 }

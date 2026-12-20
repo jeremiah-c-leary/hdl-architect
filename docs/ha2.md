@@ -51,8 +51,10 @@ with no model files, so it never overwrites anything. From a terminal:
   window.
 - **See what to do next:** the Process section, under Sheets, draws the
   process's steps (BPMN: start, steps, end; sub-processes inside frames).
-  Each step's badge is its number of findings, ✓ when there are none, or ?
-  when a rule cannot check yet; greyed steps have no rules yet. Click a
+  Each step's badge is its number of findings, ✓ when there are none, ?
+  when a rule cannot check yet, or NA when none of its rules apply to the
+  design (Memory Map with no part that has registers; its window lists them
+  under Not applicable, each with why); greyed steps have no rules yet. Click a
   sub-process's name to fold it: it shows ⊞ and the sum of its findings.
   The badges follow every change. Click a step to open its window: what
   the step is for, its coverage (how many of its checks pass), To do (each
@@ -62,7 +64,8 @@ with no model files, so it never overwrites anything. From a terminal:
   the next [Go] focused, so Enter, fix, Save works down the list. A
   window (part def, Package, CDC, Memory map, Actions) sets the step window
   aside; closing it brings the step window back, up to date. A sheet or
-  the Requirements mode closes it. `ha check --step` prints the
+  the Requirements mode closes it; a clock or reset port on no net opens
+  its sheet with the port's net menu. `ha check --step` prints the
   same, and `ha check --step <step> --json` gives agents each finding's
   place (`docs/rules.md`).
 - **Connect two components:** click one, Ctrl+click the other. Each gets a

@@ -7,6 +7,7 @@ import * as cdcWindow from "./cdcwindow.js";
 import * as memoryMap from "./memorymap.js";
 import * as model from "./model.js";
 import * as modes from "./modes.js";
+import * as nets from "./nets.js";
 import * as packageWindow from "./packagewindow.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as portDialogs from "./portdialogs.js";
@@ -34,6 +35,7 @@ const TAB_LABELS = {
 
 const PLACE_TEXTS = {
   sheet: (target) => `sheet ${target.sheet}`,
+  "net-menu": (target) => `${endName(target)}'s net menu`,
   package: () => "Package window",
   "cdc/clockGroups": () => "CDC › [Clock groups]",
   "cdc/crossings": () => "CDC › [Crossings]",
@@ -80,6 +82,7 @@ export function goToPlace(place, target) {
 const OPENERS = {
   properties: openProperties,
   sheet: (target) => memoryMap.goTo(target.sheet, target.part || null),
+  "net-menu": openNetMenu,
   package: (target) =>
     packageWindow.openPackageWindowOn(model.qualifiedNameOf(target.name)),
   "memory-map": () => memoryMap.openMemoryMap(),
@@ -112,6 +115,42 @@ function openProperties(target) {
     .portsOfDef(target.def)
     .find((each) => model.portId(each) === target.port);
   if (port) portDialogs.portProperties(target.def, port.name);
+}
+
+/** "RST_SYNC.rst", or the sheet's own "rst". */
+function endName(target) {
+  return target.part ? `${target.part}.${target.port}` : target.port;
+}
+
+/** The sheet, and the port's net menu open at it (the button LED trial,
+ *  2026-12-20: [Go] on "on no net" seemed to do nothing when the sheet was
+ *  already open). After the click that asked for it, so that click does not
+ *  close the menu. */
+function openNetMenu(target) {
+  memoryMap.goTo(target.sheet, target.part || null);
+  setTimeout(() => netMenuAt(target));
+}
+
+function netMenuAt(target) {
+  const box = portBox(target);
+  if (!box) return;
+  const bounds = box.getBoundingClientRect();
+  const corner = { clientX: bounds.right, clientY: bounds.bottom };
+  nets.netMenu(corner, target.sheet, endOf(target));
+}
+
+/** The port's box on the sheet. */
+function portBox(target) {
+  const canvas = svg.$("canvas");
+  if (!target.part) return canvas.querySelector(`[data-edge="${target.port}"]`);
+  return canvas.querySelector(
+    `[data-part="${target.part}"][data-port="${target.port}"]`,
+  );
+}
+
+function endOf(target) {
+  if (!target.part) return { kind: "edge", port: target.port };
+  return { kind: "part", part: target.part, port: target.port };
 }
 
 function openRequirement(target) {

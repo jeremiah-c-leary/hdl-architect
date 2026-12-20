@@ -120,10 +120,8 @@ def unwired_ends(design: Design, categories: tuple[str, ...]) -> Checked:
             checked += 1
             alone = len(nets.net_of(Place((), sheet, end))) == 1
             if alone and not is_source:
-                target = {
-                    "sheet": sheet,
-                    "part": end.split(".")[0] if "." in end else "",
-                }
+                part, _, port = end.rpartition(".")
+                target = {"sheet": sheet, "part": part, "port": port}
                 found.append(Finding(f"{sheet}: {end}", "on no net", target))
     return counted(found, checked)
 
@@ -136,7 +134,7 @@ def unwired_ends(design: Design, categories: tuple[str, ...]) -> Checked:
     "every clock output of the sheet) for a wire to the net it is on.",
     why="a clock input on no net has no clock: nothing it does is timed.",
     fix="wire it on its sheet (click the port, then its source).",
-    go="sheet",
+    go="net-menu",
 )
 def clock_ports_are_on_a_net(design: Design) -> Checked:
     return unwired_ends(design, ("clock", "sysref"))
@@ -150,7 +148,7 @@ def clock_ports_are_on_a_net(design: Design) -> Checked:
     "output of the sheet) for a wire to the net it is on.",
     why="a reset input on no net never resets its part.",
     fix="wire it on its sheet (click the port, then its source).",
-    go="sheet",
+    go="net-menu",
 )
 def reset_ports_are_on_a_net(design: Design) -> Checked:
     return unwired_ends(design, ("reset",))

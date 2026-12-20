@@ -139,12 +139,18 @@ function greyedNote() {
 function ruleSections() {
   const rules = shown.step.rules;
   const toDo = rules.filter((each) => each.findings.length || each.blocked);
-  const done = rules.filter((each) => !each.findings.length && !each.blocked);
+  const done = rules.filter((each) => isDone(each) && !each.notApplicable);
+  const notApplicable = rules.filter((each) => each.notApplicable);
   return [
     coverageLine(rules, toDo, done),
     toDoSection(toDo),
     doneSection(done),
-  ];
+    notApplicableSection(notApplicable),
+  ].filter(Boolean);
+}
+
+function isDone(rule) {
+  return !rule.findings.length && !rule.blocked;
 }
 
 // ------------------------------------------------------------------ coverage
@@ -313,6 +319,28 @@ function doneRow(rule) {
     dom.element("code", "", rule.id),
     ` ${rule.passed} of ${rule.checked}`,
   );
+  row.append(count);
+  return row;
+}
+
+// ------------------------------------------------------------------ not applicable
+
+/** Rules that do not apply to this design, each with why (the button LED
+ *  trial, 2026-12-20: Memory Map with no registers). None: no section. */
+function notApplicableSection(rules) {
+  if (!rules.length) return null;
+  const section = dom.element("section", "sw-na");
+  section.append(dom.element("h3", "", "Not applicable"));
+  section.append(...rules.map(notApplicableRow));
+  return section;
+}
+
+function notApplicableRow(rule) {
+  const row = dom.element("div", "sw-done-rule");
+  row.dataset.rule = rule.id;
+  row.append(dom.element("span", "sw-done-title", `– ${rule.title}`));
+  const count = dom.element("span", "sw-rule-count");
+  count.append(dom.element("code", "", rule.id), ` ${rule.notApplicable}`);
   row.append(count);
   return row;
 }
