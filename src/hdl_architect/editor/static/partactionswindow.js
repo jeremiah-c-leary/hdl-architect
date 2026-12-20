@@ -787,8 +787,7 @@ function deleteAction(perform) {
 
 /** ForwardWrite (or Owner::ForwardWrite, a key) -> forwardWrite. */
 function usageName(actionDef) {
-  const bare = model.unqualifiedName(actionDef);
-  return bare.charAt(0).toLowerCase() + bare.slice(1);
+  return model.usageNameOf(actionDef);
 }
 
 /** + Perform action: the action def performed (once more), under a name of its own. */

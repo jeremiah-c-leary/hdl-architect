@@ -429,3 +429,20 @@ def test_ha_op_runs_an_action_operation(wifi, capsys):
     assert "New action def LogReading" in capsys.readouterr().out
     steps = steps_of(action_report([wifi], TOP))
     assert steps["logReading"].status == TO_BREAK_DOWN
+
+
+@pytest.mark.parametrize(
+    "definition, usage",
+    [
+        ("ReadSensor", "readSensor"),
+        ("LED_follows_BTN0", "led_follows_BTN0"),  # the trial: lED_follows_BTN0
+        ("DACTune", "dacTune"),
+        ("ADC", "adc"),
+        ("Software_arms_motors", "software_arms_motors"),
+        ("X1", "x1"),
+    ],
+)
+def test_a_usage_named_after_its_definition_lowers_a_leading_acronym(definition, usage):
+    from hdl_architect.core.action_ops import lower_first
+
+    assert lower_first(definition) == usage

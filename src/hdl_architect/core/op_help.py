@@ -758,8 +758,9 @@ HELP: dict[str, OpHelp] = {
         ),
         "ha op set_action_properties sheet=DacTuneFpga "
         'perform=software_tunes_the_DAC doc="Given ... When ... Then ..."',
-        "Only what is given changes. A new name renames the action def and\n"
-        "its perform usage (named from the text).",
+        "Only what is given changes. A new name renames the action def\n"
+        "(named from the text); its perform usage, which requirements and\n"
+        "steps name, keeps its name: perform= stays the same.",
     ),
     "allocate_requirement": OpHelp(
         "trace a requirement to a scenario, a part usage or a part def",

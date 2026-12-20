@@ -156,8 +156,18 @@ def is_ip(model: Model, def_name: str) -> bool:
 
 
 def lower_first(name: str) -> str:
-    """`ReadSensor` -> `readSensor` (a usage named after its definition)."""
-    return name[:1].lower() + name[1:]
+    """`ReadSensor` -> `readSensor` (a usage named after its definition); a
+    leading acronym is lowered whole: `LED_follows_BTN0` -> `led_follows_BTN0`,
+    `DACTune` -> `dacTune` (the button LED trial, 2026-12-20, got
+    `lED_follows_BTN0`). HA 2 names them the same (model.js usageNameOf)."""
+    capitals = len(name) - len(name.lstrip(ASCII_CAPITALS))
+    if capitals > 1 and name[capitals : capitals + 1].islower():
+        capitals -= 1  # DACTune: the T starts the next word
+    capitals = max(capitals, 1)
+    return name[:capitals].lower() + name[capitals:]
+
+
+ASCII_CAPITALS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def check_name(name: str, what: str) -> None:

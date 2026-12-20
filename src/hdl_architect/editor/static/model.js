@@ -311,6 +311,17 @@ export function unqualifiedName(name) {
   return (name || "").split("::").pop();
 }
 
+/** A usage named after its definition: ReadSensor -> readSensor; a leading
+ *  acronym lowered whole: LED_follows -> led_follows, DACTune -> dacTune
+ *  (as core.action_ops.lower_first). */
+export function usageNameOf(definitionName) {
+  const bare = unqualifiedName(definitionName);
+  let capitals = bare.match(/^[A-Z]*/)[0].length;
+  if (capitals > 1 && /[a-z]/.test(bare.charAt(capitals))) capitals -= 1;
+  capitals = Math.max(capitals, 1);
+  return bare.slice(0, capitals).toLowerCase() + bare.slice(capitals);
+}
+
 /** "temp : TempReading", or "temp" while the item has no item def yet. */
 export function itemText(name, type) {
   if (!type) return name;

@@ -124,3 +124,13 @@ def test_the_sysml_text_says_it(folder, tmp_path_factory):
     assert "attribute :>> status = CdcStatus::needsFix;" in text
     assert 'attribute :>> capture = "ctrl.pps";' in text
     assert "enum def CdcStatus {" in text
+
+
+def test_a_review_says_what_it_now_records(folder):
+    """The button LED trial (2026-12-20): the output did not show the
+    justification was saved."""
+    notes = review(folder, "mitigated", "Two flip-flops.").notes
+    assert notes == [f"{LAUNCH} -> {CAPTURE}: mitigated. Why: Two flip-flops."]
+    assert review(folder, None, "").notes == [
+        f"{LAUNCH} -> {CAPTURE}: to review again."
+    ]

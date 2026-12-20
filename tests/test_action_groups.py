@@ -68,7 +68,7 @@ def grouped(wifi) -> Session:
         perform="software_enables_buzzer",
         group=["Status and control", "External indicators"],
     )
-    session.run("file_action", sheet=TOP, perform="pPS_asserts", group=["Timing"])
+    session.run("file_action", sheet=TOP, perform="pps_asserts", group=["Timing"])
     return session
 
 
@@ -112,7 +112,7 @@ def test_the_grouped_model_reads_back_valid_and_prints_qualified(wifi, tmp_path)
 def test_an_index_places_an_action_among_the_sheets_actions_there(wifi):
     session = with_scenarios(wifi)
     session.run("add_action_group", sheet=TOP, parent=[], name="All")
-    for perform in ("software_arms_motors", "pPS_asserts"):
+    for perform in ("software_arms_motors", "pps_asserts"):
         session.run("file_action", sheet=TOP, perform=perform, group=["All"])
     session.run(
         "file_action",
@@ -266,7 +266,7 @@ def test_a_new_action_from_its_readable_name_in_a_group(wifi):
 
 def test_deleting_an_action_deletes_its_def_unless_used_elsewhere(wifi):
     session = grouped(wifi)
-    result = session.run("delete_action", sheet=TOP, perform="pPS_asserts")
+    result = session.run("delete_action", sheet=TOP, perform="pps_asserts")
     assert "Deleted action def PPS_asserts." in result.notes
     assert "PPS_asserts" not in session.model.action_defs
     timing = sheet_groups(session)["packages"][1]

@@ -513,8 +513,7 @@ async function addOwnItem(name, draft, itemDef) {
 
 /** registerWrite for RegisterWrite. */
 function defaultItemName(itemDef) {
-  const bare = model.unqualifiedName(itemDef);
-  return bare.charAt(0).toLowerCase() + bare.slice(1);
+  return model.usageNameOf(itemDef);
 }
 
 function isTakenItemName(name, itemName) {
@@ -777,8 +776,7 @@ function ownedByParts() {
 /** forwardWrite, then forwardWrite_2, ... (a name this part does not use). */
 function suggestedName(defName, actionDef) {
   if (!actionDef) return "";
-  const bare = model.unqualifiedName(actionDef); // Tmp117::ShareMe -> shareMe
-  const base = bare.charAt(0).toLowerCase() + bare.slice(1);
+  const base = model.usageNameOf(actionDef); // Tmp117::ShareMe -> shareMe
   if (!state.NAME_RE.test(base)) return ""; // never legal: no suggestion (no endless loop)
   let name = base;
   for (let number = 2; !isFreePerformName(defName, name); number += 1)
