@@ -110,7 +110,16 @@ test("an IP's Items tab: its own, the library's and the design's, each with its 
   const shown = rows.map((row) => row.slice(0, 3));
   assert.deepEqual(
     shown.filter((row) => row[1] === "Library").map((row) => row[0]),
-    ["SpiTransfer", `${INDENT}SpiWrite`, `${INDENT}SpiRead`, "SpiReadData"],
+    [
+      // its rst carries a reset's assertion and deassertion (2026-12-20)
+      "Level",
+      `${INDENT}Assert`,
+      `${INDENT}Deassert`,
+      "SpiTransfer",
+      `${INDENT}SpiWrite`,
+      `${INDENT}SpiRead`,
+      "SpiReadData",
+    ],
   );
   const readOnce = shown.find((row) => row[0].trim() === "ReadOnce");
   assert.equal(readOnce[0], `${INDENT}${INDENT}ReadOnce`); // under SpiRead

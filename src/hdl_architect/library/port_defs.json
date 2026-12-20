@@ -384,7 +384,7 @@
       },
       {
         "name": "ResetOut",
-        "doc": "Drives a reset (convention 3): synchronous to a named clock port, or not.",
+        "doc": "Drives a reset (convention 3): synchronous to a named clock port, or not. Its items, for actions and scenarios: `assertion` (the reset is applied) and `deassertion` (released).",
         "specializes": [
           "ClocksAndResets"
         ],
@@ -412,6 +412,18 @@
             "name": "rst",
             "direction": "out",
             "type": "Logic"
+          }
+        ],
+        "items": [
+          {
+            "name": "assertion",
+            "direction": "out",
+            "type": "Assert"
+          },
+          {
+            "name": "deassertion",
+            "direction": "out",
+            "type": "Deassert"
           }
         ]
       },
