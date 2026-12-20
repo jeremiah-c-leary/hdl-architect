@@ -269,6 +269,112 @@ HELP: dict[str, OpHelp] = {
         "(ha op set_port_properties).",
         ("ha check --step clock-domain-crossing",),
     ),
+    "add_clock_group": OpHelp(
+        "a new, empty clock group of the FPGA (put clocks in it next)",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg("name", "NAME", "the group's name, e.g. SYS_CLK"),
+        ),
+        "ha op add_clock_group def=ButtonLedFpga name=SYS_CLK",
+        "A clock group holds clocks that are synchronous to each other; a\n"
+        "connection between two groups is a crossing to review\n"
+        "(set_cdc_review). Then: set_clock_group puts each clock in it,\n"
+        "set_clock_group_doc says why its clocks are synchronous.",
+        ("ha op set_clock_group --help", "ha check --step clock-domain-crossing"),
+    ),
+    "set_clock_group": OpHelp(
+        "put a clock in a clock group (out of any other), or in none",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg(
+                "clock",
+                "CLOCK",
+                "the clock: a path from the FPGA, e.g. clk or PLL.clk_out",
+            ),
+            arg("group", "GROUP", "the group (leave out: in no group)"),
+        ),
+        "ha op set_clock_group def=ButtonLedFpga clock=clk group=SYS_CLK",
+        "The clocks to group are cdc_001's findings\n"
+        "(ha check --step clock-domain-crossing).",
+    ),
+    "set_clock_group_doc": OpHelp(
+        "a clock group's justification: why its clocks are synchronous",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg("name", "NAME", "the group"),
+            arg("doc", "TEXT", 'the justification ("" removes it)'),
+        ),
+        "ha op set_clock_group_doc def=ButtonLedFpga name=SYS_CLK "
+        'doc="One oscillator; no other clock."',
+    ),
+    "rename_clock_group": OpHelp(
+        "rename a clock group",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg("old", "NAME", "its name"),
+            arg("new", "NAME", "the new name"),
+        ),
+        "ha op rename_clock_group def=ButtonLedFpga old=SYS_CLK new=MAIN_CLK",
+    ),
+    "delete_clock_group": OpHelp(
+        "delete a clock group (its clocks are in no group again)",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg("name", "NAME", "the group"),
+        ),
+        "ha op delete_clock_group def=ButtonLedFpga name=SYS_CLK",
+    ),
+    "set_cdc_review": OpHelp(
+        "review a clock domain crossing: its status and why",
+        (
+            arg("def", "DEF", "the FPGA's part def"),
+            arg(
+                "launch",
+                "PATH",
+                "where the crossing starts, a path from the FPGA, e.g. btn0",
+            ),
+            arg("capture", "PATH", "where it ends, e.g. BTN_SYNC.d"),
+            arg(
+                "status",
+                "STATUS",
+                "mitigated, notNeeded or needsFix (null: to review again)",
+            ),
+            arg("doc", "TEXT", "the justification"),
+        ),
+        "ha op set_cdc_review def=ButtonLedFpga launch=btn0 capture=BTN_SYNC.d "
+        'status=mitigated doc="BTN_SYNC synchronizes it to clk."',
+        "The crossings to review are cdc_003's findings, each LAUNCH ->\n"
+        "CAPTURE (ha check --step clock-domain-crossing).",
+    ),
+    "set_port_mitigation": OpHelp(
+        "how a part copes with a crossing into its asynchronous port",
+        (
+            DEF,
+            arg("port", "PORT", "an asynchronous port of it (set_synchronous_to)"),
+            arg(
+                "mitigation",
+                "MITIGATION",
+                "synchronizer, handshake, fifo or other (leave out: not said)",
+            ),
+            arg("reason", "TEXT", 'why, or how ("" removes it)'),
+        ),
+        "ha op set_port_mitigation def=BitSync port=d mitigation=synchronizer "
+        'reason="Two flip-flops on clk."',
+        "Said once on the port, for every crossing into it (cdc_004). A\n"
+        "ClockDomainCrossing part (set_clock_domain_crossing) says how in\n"
+        "its description instead.",
+    ),
+    "set_clock_domain_crossing": OpHelp(
+        "say a part def crosses clock domains on purpose (:> ClockDomainCrossing)",
+        (
+            DEF,
+            arg("crossing", "true|false", "true: it crosses on purpose; false: not"),
+        ),
+        "ha op set_clock_domain_crossing def=ResetSync crossing=true",
+        "For a part that takes clocks of different groups, e.g. a FIFO\n"
+        "between two clocks (cdc_005). It says how it copes in its\n"
+        "description (set_doc); its ports' mitigations are removed.",
+    ),
     "set_crossbar": OpHelp(
         "make a part def a crossbar (:> Crossbar), or not",
         (
@@ -492,6 +598,28 @@ HELP: dict[str, OpHelp] = {
         ),
         "ha op add_perform def=DACCTRL action=TuneDac",
     ),
+    "add_part_action": OpHelp(
+        "a part def performs an action def, each of its items by a port",
+        (
+            DEF,
+            arg("action", "ACTION", "the action def (made if new)"),
+            arg("name", "NAME", "the perform usage (leave out: TuneDac -> tuneDac)"),
+            arg(
+                "ports",
+                "JSON",
+                "which port each of the action def's items travels by:\n"
+                '{"item": "port"} (the port\'s item of the same name), or\n'
+                '{"item": {"port": PORT, "portItem": NAME}}',
+            ),
+        ),
+        "ha op add_part_action def=ResetSync action=AssertReset "
+        'ports=\'{"applied": {"port": "arst_n", "portItem": "assertion"}}\'',
+        "Each port must carry its item that way (checked before any change);\n"
+        "what a port carries: ha op set_interface_items --help. A leaf\n"
+        "action def with Steps (set_action_body) needs no ports: its steps\n"
+        "say them; then ha op add_perform is enough.",
+        ("ha op add_perform --help", "ha op set_action_body --help"),
+    ),
     "delete_perform": OpHelp(
         "a part def no longer performs an action (the action def stays)",
         (
@@ -618,6 +746,53 @@ HELP: dict[str, OpHelp] = {
         ),
         'ha op add_action sheet=DacTuneFpga name="Software tunes the DAC"',
         "Its perform usage is named from the text: software_tunes_the_DAC.",
+    ),
+    "set_action_properties": OpHelp(
+        "a scenario's name, description (its Gherkin) or group",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg("name", "TEXT", 'readable text: "Software tunes the DAC"'),
+            arg("doc", "TEXT", "its description, e.g. Given/When/Then lines"),
+            arg("group", "JSON", 'the group it is filed in, e.g. ["Bring-up"]'),
+        ),
+        "ha op set_action_properties sheet=DacTuneFpga "
+        'perform=software_tunes_the_DAC doc="Given ... When ... Then ..."',
+        "Only what is given changes. A new name renames the action def and\n"
+        "its perform usage (named from the text).",
+    ),
+    "allocate_requirement": OpHelp(
+        "trace a requirement to a scenario, a part usage or a part def",
+        (
+            arg("top", "TOP", "the FPGA (default: [model] top)"),
+            arg(
+                "requirement",
+                "ID",
+                "the requirement: its ID (BL-01) or its name (BL_01)",
+            ),
+            arg(
+                "to",
+                "PERFORM|PATH",
+                "a scenario (its perform usage) or a part usage (a path\n"
+                "from the FPGA, e.g. BTN_SYNC)",
+            ),
+            arg("def", "DEF", "instead of to: a part def (every usage of it)"),
+        ),
+        "ha op allocate_requirement requirement=BL-03 to=BTN_SYNC",
+        "The requirements come from ha import-requirements; the ones not\n"
+        "traced yet are requirement_002's findings\n"
+        "(ha check --step trace-requirements).",
+        ("ha op remove_requirement_allocation --help",),
+    ),
+    "remove_requirement_allocation": OpHelp(
+        "take a requirement's allocation off",
+        (
+            arg("top", "TOP", "the FPGA (default: [model] top)"),
+            arg("requirement", "ID", "its ID (BL-01) or its name (BL_01)"),
+            arg("to", "PERFORM|PATH", "as in allocate_requirement"),
+            arg("def", "DEF", "as in allocate_requirement"),
+        ),
+        "ha op remove_requirement_allocation requirement=BL-03 to=BTN_SYNC",
     ),
     "add_step": OpHelp(
         "add a step, done by one of the sheet's parts, to a scenario",

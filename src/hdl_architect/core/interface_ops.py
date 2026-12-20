@@ -31,7 +31,7 @@ from hdl_architect.core.ops import (
     Result,
     _def_names,
     _port,
-    ASYNCHRONOUS_RESET,
+    RESET_STYLE_NOTE,
     add_global_port,
     add_port,
     ident,
@@ -81,7 +81,7 @@ def notes_left(notes: list[str], props: dict) -> list[str]:
     settings = props.get("settings") or {}
     if not {"synchronous", "clock_port"} & set(settings):
         return notes
-    return [note for note in notes if not note.endswith(ASYNCHRONOUS_RESET)]
+    return [note for note in notes if not note.endswith(RESET_STYLE_NOTE)]
 
 
 def set_port_properties(

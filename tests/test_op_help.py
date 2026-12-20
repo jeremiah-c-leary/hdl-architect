@@ -7,6 +7,7 @@ import shlex
 
 import pytest
 
+from hdl_architect.cli import DEFAULTS_TO_TOP
 from hdl_architect.cli import main as ha
 from hdl_architect.core import op_help, ops
 from hdl_architect.core.new_design import create_design
@@ -28,7 +29,7 @@ def test_a_written_example_runs_that_operation_with_its_arguments(name):
     assert words[:3] == ["ha", "op", name]
     keys = [word.partition("=")[0] for word in words[3:]]
     assert set(keys) <= set(required + optional)
-    assert set(required) - {"sheet"} <= set(keys)
+    assert set(required) - set(DEFAULTS_TO_TOP) <= set(keys)
 
 
 def test_op_help_explains_one_operation(capsys):
@@ -126,12 +127,12 @@ def test_a_reset_given_its_clocking_gets_no_pairing_note(tmp_path, capsys):
     """The button LED trial (2026-12-20): synchronous=false was noted back."""
     create_design(tmp_path, "Board", "XC7A35T")
     path = ["--path", str(tmp_path / "sysml")]
+    assert ha(["op", "add_part", "sheet=Board", "name=SYNC", "kind=Rtl", *path]) == 0
     settings = json.dumps({"synchronous": False})
-    new = ["op", "new_port", "def=Board", "name=rst_n", "type=ResetIn"]
+    new = ["op", "new_port", "def=SYNC", "name=rst_n", "type=ResetIn"]
+    capsys.readouterr()
     assert ha([*new, f"settings={settings}", *path]) == 0
-    assert "pair it with a clock" not in capsys.readouterr().out
-    assert ha(["op", "new_port", "def=Board", "name=rst2", "type=ResetIn", *path]) == 0
-    assert "pair it with a clock" in capsys.readouterr().out
+    assert "Reset style" not in capsys.readouterr().out
 
 
 def test_ha_check_alone_reads_ha_toml(tmp_path, monkeypatch, capsys):
@@ -147,3 +148,61 @@ def test_set_synchronous_to_has_help(capsys):
     assert ha(["op", "set_synchronous_to", "--help"]) == 0
     out = capsys.readouterr().out
     assert "asynchronous" in out and "ha op set_synchronous_to def=" in out
+
+
+# The ops the button LED trial's agent found without help (2026-12-20, I4,
+# I6, I7).
+TRIAL_OPS = (
+    "add_clock_group",
+    "set_clock_group",
+    "set_clock_group_doc",
+    "set_cdc_review",
+    "set_port_mitigation",
+    "set_clock_domain_crossing",
+    "add_part_action",
+    "set_action_properties",
+    "allocate_requirement",
+    "remove_requirement_allocation",
+)
+
+
+@pytest.mark.parametrize("name", TRIAL_OPS)
+def test_the_trial_s_operations_have_written_help(name):
+    assert name in op_help.HELP
+
+
+def test_top_defaults_to_the_design_s_top(tmp_path, monkeypatch, capsys):
+    """allocate_requirement and others took no default top, though sheet
+    has one (the trial's agent: "missing top")."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    monkeypatch.chdir(tmp_path)  # its ha.toml names the top
+    assert ha(["op", "allocate_requirement", "requirement=R1", "to=X"]) == 1
+    err = capsys.readouterr().err
+    assert "missing top" not in err and "no requirement R1" in err
+
+
+def test_a_leaf_s_new_reset_asks_for_its_reset_style(tmp_path, capsys):
+    """The note called a new reset asynchronous, and reset_002 then said it
+    had no Reset style yet (the trial, I3)."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    path = ["--path", str(tmp_path / "sysml")]
+    assert ha(["op", "add_part", "sheet=Board", "name=SYNC", "kind=Rtl", *path]) == 0
+    capsys.readouterr()
+    new_reset = ["op", "new_port", "def=SYNC", "name=rst", "type=ResetIn"]
+    assert ha([*new_reset, *path]) == 0
+    out = capsys.readouterr().out
+    assert "SYNC.rst has no Reset style yet" in out and "asynchronous;" not in out
+    on_the_fpga = ["op", "new_port", "def=Board", "name=rst", "type=ResetIn"]
+    assert ha([*on_the_fpga, *path]) == 0
+    assert "Reset style" not in capsys.readouterr().out
+
+
+def test_a_new_scenario_names_the_package_it_is_filed_in(tmp_path, monkeypatch, capsys):
+    """add_action named two packages for one action def (the trial, I5)."""
+    create_design(tmp_path, "Board", "XC7A35T")
+    monkeypatch.chdir(tmp_path)
+    assert ha(["op", "add_action", "name=Power up"]) == 0
+    out = capsys.readouterr().out
+    assert "[ADDED]   package BoardScenarios" in out
+    assert "New action def Power_up in package BoardSys::BoardScenarios." in out
+    assert "in package BoardSys." not in out

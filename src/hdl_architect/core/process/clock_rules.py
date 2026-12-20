@@ -85,7 +85,8 @@ def reset_style_of(design: Design, port: dict):
     why="such a part crosses clock domains itself: marking it says it was "
     "designed to, and the CDC review then trusts it.",
     fix="its part def window: make it specialize ClockDomainCrossing (or "
-    "split it at the crossing).",
+    "split it at the crossing); or `ha op set_clock_domain_crossing def=DEF "
+    "crossing=true`.",
     go="part-def/partDef",
 )
 def crossing_parts_are_marked(design: Design) -> Checked:
@@ -272,7 +273,8 @@ def needs_pair(design: Design, owner: str, port: dict) -> bool:
     "the clock group it is in.",
     why="the groups say which clocks are synchronous to each other: a "
     "crossing is between groups.",
-    fix=CDC_WINDOW + ", [Clock groups].",
+    fix=CDC_WINDOW + ", [Clock groups]; or `ha op add_clock_group` and "
+    "`ha op set_clock_group`.",
     go="cdc/clockGroups",
 )
 def clocks_are_grouped(design: Design) -> Checked:
@@ -291,7 +293,8 @@ def clocks_are_grouped(design: Design) -> Checked:
     step="clock-domain-crossing",
     checks="each clock group for its description: why its clocks are " "synchronous.",
     why="a group is a claim the clocks never cross: the review needs the " "reason.",
-    fix=CDC_WINDOW + ", [Clock groups]: the group's justification.",
+    fix=CDC_WINDOW + ", [Clock groups]: the group's justification; or "
+    "`ha op set_clock_group_doc`.",
     go="cdc/clockGroups",
 )
 def groups_are_justified(design: Design) -> Checked:
@@ -312,7 +315,8 @@ def groups_are_justified(design: Design) -> Checked:
     "a justification.",
     why="each crossing is a place data can be lost or corrupted: someone "
     "must say why it is safe.",
-    fix=CDC_WINDOW + ", [Crossings]: review it.",
+    fix=CDC_WINDOW + ", [Crossings]: review it; or `ha op set_cdc_review "
+    "def=TOP launch=LAUNCH capture=CAPTURE status=mitigated doc=WHY`.",
     go="cdc/crossings",
 )
 def crossings_are_reviewed(design: Design) -> Checked:
@@ -343,7 +347,8 @@ def review_problem(crossing) -> str:
     "ClockDomainCrossing part's) for how its part copes: its mitigation.",
     why="an asynchronous input needs a synchronizer or a handshake; the "
     "review needs to know which.",
-    fix="the part def window's [Port usages] tab: how it copes.",
+    fix="the part def window's [Port usages] tab: how it copes; or "
+    "`ha op set_port_mitigation def=DEF port=PORT mitigation=synchronizer`.",
     go="part-def/ports",
 )
 def asynchronous_ports_cope(design: Design) -> Checked:

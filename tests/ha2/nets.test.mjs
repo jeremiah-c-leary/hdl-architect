@@ -68,11 +68,11 @@ test("a net's frequency", async () => {
   );
 });
 
-test("a new reset input, with the note that it is asynchronous", async () => {
+test("a new reset input, with the note that it has no Reset style yet", async () => {
   await E(page, "window.prompt = () => 'rst_b'");
   await E(page, "addGlobalPort('Uart', 'reset', 'in', 'rst')");
   assert.equal(portOnDisk(SUBS, "Uart", "rst_b").type, "ResetIn");
-  assert.match(await hint(), /asynchronous/);
+  assert.match(await hint(), /no Reset style yet/); // a leaf's (#184)
 });
 
 test("deleting a wire", async () => {

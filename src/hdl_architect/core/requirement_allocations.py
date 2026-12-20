@@ -62,7 +62,7 @@ def allocate_requirement(model: Model, top: str, args: dict) -> Result:
     """Allocate requirement `args["requirement"]` to a scenario or part usage
     of the top (`args["to"]`: a perform usage or a part path from the top),
     or, with `args["def"]`, to that part def (every usage)."""
-    requirement = args["requirement"]
+    requirement = requirement_named(model, args["requirement"])
     root = requirement_root(model, requirement)
     file, definition, target = where_written(model, top, args)
     allocation = {"from": requirement, "to": target}
@@ -76,7 +76,7 @@ def allocate_requirement(model: Model, top: str, args: dict) -> Result:
 def remove_requirement_allocation(model: Model, top: str, args: dict) -> Result:
     """Take requirement `args["requirement"]`'s allocation off (the same
     arguments as allocate_requirement)."""
-    requirement = args["requirement"]
+    requirement = requirement_named(model, args["requirement"])
     file, definition, target = where_written(model, top, args, check=False)
     allocation = {"from": requirement, "to": target}
     allocations = definition.get("allocations", [])
@@ -147,6 +147,22 @@ def part_def_of_usage(model: Model, definition: dict, name: str, target: str):
         )
     entry = model.part_defs.get(usage["type"].split("::")[-1])
     return entry[2] if entry else {}
+
+
+def requirement_named(model: Model, given: str) -> str:
+    """The requirement's name, given its name (BL_01) or its ID (BL-01):
+    findings and the requirements tool say the ID (the button LED trial,
+    2026-12-20)."""
+    from hdl_architect.core.requirements_import import ImportStopped, name_from_id
+
+    names = requirement_packages(model)
+    if given in names:
+        return given
+    try:
+        from_id = name_from_id(given)
+    except ImportStopped:
+        return given
+    return from_id if from_id in names else given
 
 
 def requirement_root(model: Model, requirement: str) -> str:
