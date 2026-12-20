@@ -17,7 +17,7 @@ from hdl_architect.core.files import read_model_files, write_model_file
 from hdl_architect.core.model import load_ir
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import ip_scaffold, register_vhdl, scaffold
-from settings_file import set_scaffold
+from settings_file import set_part_number, set_scaffold
 
 pytest.importorskip("copier")
 
@@ -37,6 +37,7 @@ def project(tmp_path):
     mode makes it) and ws/ (the design's workspace), with one ha.toml."""
     design = tmp_path / "design"
     create_design(design, TOP)
+    set_part_number(design, TOP)
     set_scaffold(
         design / "ha.toml",
         f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"\n'

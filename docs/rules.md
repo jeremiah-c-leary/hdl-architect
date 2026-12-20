@@ -115,6 +115,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the SDD's 2.3 lists the vendor documents the design depends on; the device's come with the device, chosen in Estimate (device_001).
 - Fix: the FPGA part def window's [Datasheet] tab, or `ha op set_vendor_document def=FPGA values='{...}'` (name=document_2 ... changes one it has); HA's device library gives most devices theirs.
 
+### device_004: The FPGA has its device's part number
+
+- Checks: the FPGA part def's part number: the device's ordering code (package, speed and temperature grade), starting with the device's name (xc7a35ticsg324-1L for an XC7A35T).
+- Why: ha scaffold gives it to Vivado as the part to build for (the top core's synth target; the user, 2026-12-20). The device alone has no package or speed grade.
+- Fix: the FPGA part def window's [Datasheet] tab, Part number, or `ha op set_part_number def=FPGA number=CODE`.
+
 ## Develop › Import Requirements
 
 ### requirement_001: The design has requirements

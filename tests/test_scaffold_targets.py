@@ -10,7 +10,7 @@ import yaml
 
 from hdl_architect.core.new_design import create_design
 from hdl_architect.flow import scaffold
-from settings_file import set_scaffold
+from settings_file import set_part_number, set_scaffold
 
 pytest.importorskip("copier")
 
@@ -22,6 +22,7 @@ def targets(tmp_path) -> dict:
     """The targets of a new design's top core, once scaffolded."""
     design = tmp_path / "design"
     create_design(design, "Top")
+    set_part_number(design, "Top")
     set_scaffold(
         design / "ha.toml",
         f'workspace = "../ws"\ntemplates = "{TEMPLATES}"\nproject = "drone"',
