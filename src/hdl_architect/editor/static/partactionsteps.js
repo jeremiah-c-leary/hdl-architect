@@ -246,11 +246,7 @@ function itemChoices(where, each) {
 
 /** The item defs that arrive on the port (or on any port), each with those that specialize it. */
 function acceptedItemDefs(where, port) {
-  const carried = portItemsCarried(where.defName, "in").filter(
-    (name) =>
-      !port ||
-      actionBody.carryingPorts(where.defName, name, "in").includes(port),
-  );
+  const carried = portItemsCarried(where.defName, "in", port);
   const names = carried.flatMap((name) => [
     name,
     ...model.specializationsOf(name),
@@ -278,24 +274,24 @@ function canSend(where, item, port) {
   return ports.includes(port);
 }
 
-function portItemsCarried(defName, direction) {
+function portItemsCarried(defName, direction, port) {
+  const arrives = (name) => arrivesOn(defName, name, [direction, port]);
   return model
     .itemDefNames()
-    .filter(
-      (name) =>
-        actionBody.carryingPorts(defName, name, direction).length &&
-        !hasCarriedGeneral(defName, name, direction),
-    );
+    .filter((name) => arrives(name) && !itemDefGenerals(name).some(arrives));
 }
 
-/** Whether an item def is carried only as a specialization of one that is (listed under it instead). */
-function hasCarriedGeneral(defName, name, direction) {
-  return model
-    .itemDefLine(name)
-    .slice(1)
-    .some(
-      (general) => actionBody.carryingPorts(defName, general, direction).length,
-    );
+/** Whether the item def arrives that way on `port` (on any port when none
+ *  is chosen). A general is looked for on the same port only (the button
+ *  LED trial, 2026-12-20: BUTTON carrying Level hid rst's Assert). */
+function arrivesOn(defName, name, [direction, port]) {
+  const ports = actionBody.carryingPorts(defName, name, direction);
+  return port ? ports.includes(port) : ports.length > 0;
+}
+
+/** The item defs it specializes, nearest first. */
+function itemDefGenerals(name) {
+  return model.itemDefLine(name).slice(1);
 }
 
 function withChoose(choices, selected) {
