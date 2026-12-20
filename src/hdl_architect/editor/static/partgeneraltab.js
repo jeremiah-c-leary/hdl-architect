@@ -90,11 +90,27 @@ function partDefRows(view, context) {
     settingRow("Name", nameCell(def, context)),
     settingRow("Description", markedDescriptionCell(view)),
     settingRow("Kind", kindCell(def)),
-    settingRow(development.LABEL, development.statusCell(def, true)),
+    ...editableDevelopmentRows(def).map(([label, cell]) =>
+      settingRow(label, cell),
+    ),
     ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
     ...crossingRows(def).map(([label, cell]) => settingRow(label, cell)),
     settingRow("Package", packageCell(def)),
   ];
+}
+
+/**
+ * Development Status, except on the board: a system or a HW part is not
+ * developed in this design (the user, 2026-12-20).
+ */
+function editableDevelopmentRows(def) {
+  if (model.isOnTheBoard(def)) return [];
+  return [[development.LABEL, development.statusCell(def, true)]];
+}
+
+function readOnlyDevelopmentRows(def) {
+  if (model.isOnTheBoard(def)) return [];
+  return [[development.LABEL, development.statusCell(def, false)]];
 }
 
 /** The part def is in scope (it may be changed here): the design's, or an
@@ -120,7 +136,7 @@ function readOnlyRows(def) {
     ["Name", dom.element("b", "", def)],
     ["Description", dom.element("span", "", model.partDef(def).doc || "")],
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
-    [development.LABEL, development.statusCell(def, false)],
+    ...readOnlyDevelopmentRows(def),
     ...crossbarTextRows(def),
     ...crossingTextRows(def),
     ["Package", packageCell(def)],
@@ -342,21 +358,22 @@ function kindChoice(def, kind, choice) {
 
 /** Crossbar, read only: "yes: …" or "no". */
 export function crossbarTextRows(def) {
-  if (!addresses.canMarkCrossbars()) return [];
+  if (!canBeCrossbar(def)) return [];
   const text = addresses.isCrossbar(def)
     ? "yes: its manager ports get memory map windows"
     : "no";
   return [["Crossbar", dom.element("span", "", text)]];
 }
 
-/** True when the model has the Crossbar part def (Crossbar can be shown). */
-export function hasCrossbars() {
-  return addresses.canMarkCrossbars();
+/** Crossbar can be shown: the model has the Crossbar part def, and `def`
+ * is inside the FPGA. */
+export function canBeCrossbar(def) {
+  return addresses.canMarkCrossbars() && model.isInsideFpga(def);
 }
 
-/** [Crossbar] when the model has the Crossbar part def; else nothing. */
+/** [Crossbar] when it can be one; else nothing. */
 function crossbarRows(def) {
-  if (!addresses.canMarkCrossbars()) return [];
+  if (!canBeCrossbar(def)) return [];
   return [["Crossbar", crossbarCell(def)]];
 }
 
@@ -380,20 +397,21 @@ const CROSSING = "Clock domain crossing";
 
 /** Clock domain crossing, read only: "yes" or "no", and its ports by clock. */
 export function crossingTextRows(def) {
-  if (!synchronous.canMarkCrossing()) return [];
+  if (!canBeCrossing(def)) return [];
   const holder = dom.element("span");
   holder.append(synchronous.isCrossing(def) ? "yes" : "no", crossingPorts(def));
   return [[CROSSING, holder]];
 }
 
-/** True when the model has the ClockDomainCrossing part def. */
-export function hasCrossings() {
-  return synchronous.canMarkCrossing();
+/** Clock domain crossing can be shown: the model has the part def, and
+ * `def` is inside the FPGA. */
+export function canBeCrossing(def) {
+  return synchronous.canMarkCrossing() && model.isInsideFpga(def);
 }
 
-/** [Clock domain crossing] when the model has the part def; else nothing. */
+/** [Clock domain crossing] when it can be one; else nothing. */
 function crossingRows(def) {
-  if (!synchronous.canMarkCrossing()) return [];
+  if (!canBeCrossing(def)) return [];
   return [[CROSSING, crossingCell(def)]];
 }
 
