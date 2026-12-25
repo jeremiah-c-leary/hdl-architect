@@ -11,7 +11,7 @@ filesets:
   rtl:
     # The entity first, in gen/ (derived output, never edited): the scaffolder
     # regenerates it from the model every run.
-    files: [gen/rtl/{{ entity }}_ent.vhd, rtl/{{ entity }}_rtl.vhd]
+    files: [gen/rtl/{{ entity }}_ent.vhd, gen/rtl/{{ entity }}_comp_pkg.vhd, rtl/{{ entity }}_rtl.vhd]
     file_type: vhdlSource-2008
     logical_name: {{ logical_name }}
 {%- if has_registers %}

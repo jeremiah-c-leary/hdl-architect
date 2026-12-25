@@ -72,7 +72,12 @@ from hdl_architect.flow import (
     pins_file,
     register_maps,
 )
-from hdl_architect.generators.vhdl import entity_name, skeleton, structural
+from hdl_architect.generators.vhdl import (
+    component_package_name,
+    entity_name,
+    skeleton,
+    structural,
+)
 
 CONTAINERS = {"Subsystem", "ComponentSubsystem", "FpgaPart", "Fpga"}
 
@@ -694,17 +699,40 @@ def set_child_libraries(run: Run, inst: Instance) -> None:
         found = child_core(run, child)
         if found:
             child.metadata["HdlSource"] = {"vhdl_library": logical_name(found[1])}
+            check_component_package(run, child, found[1])
+
+
+def listed_names(core: dict) -> set[str]:
+    """The file names (without folders) a core lists."""
+    filesets = core.get("filesets", {}).values()
+    return {
+        Path(file_name(each)).name for fs in filesets for each in fs.get("files", [])
+    }
+
+
+def check_component_package(run: Run, child: Instance, core: dict) -> None:
+    """A core made before component packages (2026-12-25) does not list one,
+    and the container cannot compile without it: say the line to add."""
+    name = f"gen/rtl/{component_package_name(child.definition)}.vhd"
+    if Path(name).name not in listed_names(core):
+        run.warn(
+            f"{child.definition}: its core does not list {name} (its component "
+            "package, which its container instantiates): add it to the fileset "
+            "with its entity"
+        )
 
 
 def write_structural(run: Run, inst: Instance, gen: Path) -> None:
     """gen/rtl/<entity>.vhd; the file gen/<entity>.vhd of before is removed
     (gen/ is the scaffolder's own)."""
-    text, problems = structural(inst)
+    text, problems = structural(inst, component_packages=True)
     run.problems += [f"{inst.definition}: {p}" for p in problems]
     name = f"{entity_name(inst.definition)}.vhd"
     (gen / "rtl").mkdir(exist_ok=True)
     (gen / "rtl" / name).write_text("\n".join(text))
     (gen / name).unlink(missing_ok=True)
+    if inst is not run.top:  # nothing instantiates the top
+        ip_scaffold.write_component_package(inst, gen.parent)
 
 
 def write_register_maps(run: Run, inst: Instance, gen: Path) -> list[str]:
@@ -736,7 +764,10 @@ def dependency(run: Run, child: Instance) -> str:
 def container_core(run: Run, inst: Instance, regs: list[str]) -> dict:
     ent = entity_name(inst.definition)
     deps = sorted({dependency(run, child) for child in inst.children})
-    rtl = {"files": [f"rtl/{ent}.vhd"], "file_type": "vhdlSource-2008"}
+    files = [f"rtl/{ent}.vhd"]
+    if inst is not run.top:
+        files = [f"rtl/{ent}_comp_pkg.vhd"] + files
+    rtl = {"files": files, "file_type": "vhdlSource-2008"}
     # the top stays in the default library: Edalize's GHDL flow elaborates it there
     if inst is not run.top:
         rtl["logical_name"] = f"{ent}_lib"

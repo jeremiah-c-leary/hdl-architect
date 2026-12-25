@@ -39,6 +39,8 @@ from hdl_architect.core.resources import part_def
 from hdl_architect.flow import register_maps, scaffold
 from hdl_architect.generators.vhdl import (
     clock_processes,
+    component_package,
+    component_package_name,
     entity_block,
     entity_name,
     hdl_ports,
@@ -225,7 +227,22 @@ def write_core_once(
 
 
 def write_entity(ip: Instance, folder: Path) -> tuple[Path, str]:
+    write_component_package(ip, folder)
     return write_entity_to(ip, entity_file(ip, folder))
+
+
+def component_package_file(ip: Instance, folder: Path) -> Path:
+    return folder / "gen" / "rtl" / f"{component_package_name(ip.definition)}.vhd"
+
+
+def write_component_package(ip: Instance, folder: Path) -> None:
+    """gen/rtl/<entity>_comp_pkg.vhd, every run, beside the entity."""
+    path = component_package_file(ip, folder)
+    text = "\n".join(component_package(ip))
+    if path.is_file() and path.read_text() == text:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
 
 
 def write_entity_to(ip: Instance, path: Path) -> tuple[Path, str]:

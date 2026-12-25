@@ -175,6 +175,7 @@ def write_part_files(part: Instance, folder: Path) -> bool:
     (once). True if new."""
     entity = folder / "gen" / "rtl" / f"{entity_name(part.definition)}_ent.vhd"
     ip_scaffold.write_entity_to(part, entity)
+    ip_scaffold.write_component_package(part, folder)
     _, what = ip_scaffold.write_architecture_once(part, folder)
     return what.startswith("created")
 
@@ -218,12 +219,13 @@ def write_own_files(inst: Instance, gen: Path, ws: Workspace) -> None:
     entity = entity_name(inst.definition)
     (gen / "rtl" / f"{entity}_ent.vhd").write_text("\n".join(entity_lines))
     (gen / "rtl" / f"{entity}_rtl.vhd").write_text("\n".join(architecture_lines))
+    ip_scaffold.write_component_package(inst, gen.parent)
     ws.problems += [f"{inst.definition}: {problem}" for problem in problems]
 
 
 def structural_files(inst: Instance) -> tuple[list, list, list]:
     """The structural VHDL, as an entity file and an architecture file."""
-    text, problems = structural(inst)
+    text, problems = structural(inst, component_packages=True)
     entity = entity_name(inst.definition)
     start = text.index(f"architecture structural of {entity} is")
     clauses = [line for line in text[:start] if line.startswith(("library", "use"))]
@@ -299,9 +301,11 @@ def compile_order(inst: Instance, parts: list, folder: Path) -> list[str]:
         name = entity_name(part.definition)
         if name in with_rdl:
             files += register_vhdl(name)
-        files += [f"gen/rtl/{name}_ent.vhd", f"rtl/{name}_rtl.vhd"]
+        files += [f"gen/rtl/{name}_ent.vhd", f"gen/rtl/{name}_comp_pkg.vhd"]
+        files += [f"rtl/{name}_rtl.vhd"]
     entity = entity_name(inst.definition)
-    return files + [f"gen/rtl/{entity}_ent.vhd", f"gen/rtl/{entity}_rtl.vhd"]
+    files += [f"gen/rtl/{entity}_ent.vhd", f"gen/rtl/{entity}_comp_pkg.vhd"]
+    return files + [f"gen/rtl/{entity}_rtl.vhd"]
 
 
 # PeakRDL's (peakrdl-regblock-vhdl): its helper package, and per block
