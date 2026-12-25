@@ -37,6 +37,9 @@ carried over from the spike10 trial.
   library; its own parts' files are in it (flow/component_subsystem.py), so
   they get no folders of their own.
 - Anything else with no core: reported as missing.
+- A crossbar part's window generics (G_<port>_BASE, G_<port>_BITS, when its
+  part def declares them) are set from the memory map where it is a part
+  (flow/crossbar_generics.py); the IP maps them onto its own logic.
 - The FPGA's pins: constraints/<top>_pins.xdc and its core, written once
   (flow/pins_file.py; every pin TBD, the designer fills them in). Later runs
   warn about pins added or removed since.
@@ -64,6 +67,7 @@ from hdl_architect.core.design_facts import part_number_problem, vendor_part
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import (
     component_subsystem,
+    crossbar_generics,
     ip_scaffold,
     pins_file,
     register_maps,
@@ -404,7 +408,18 @@ def start_run(settings: Settings) -> Run | int:
     run = Run(settings, top, model, answers, find_cores(settings.workspace))
     report = addresses.address_report(settings.paths, settings.top)
     run.maps = register_maps.Maps(report, lambda name: leaf_registers(run, name))
+    set_window_generics(run, report)
     return run
+
+
+def set_window_generics(run: Run, report: addresses.AddressReport) -> None:
+    """Each crossbar part's window generics (G_<port>_BASE, G_<port>_BITS),
+    from the memory map, before any container's VHDL is written."""
+    found = crossbar_generics.window_generics(report)
+    problems = list(found.problems)
+    for inst in run.top.walk():
+        problems += crossbar_generics.set_window_generics(inst, found)
+    run.problems += list(dict.fromkeys(problems))
 
 
 # ---------------------------------------------------------------- the blocks
