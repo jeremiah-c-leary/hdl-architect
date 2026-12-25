@@ -104,14 +104,17 @@ def test_one_folder_one_core_one_library(project):
     assert fileset["logical_name"] == "imu_ctrl_lib"
     assert fileset["files"] == [
         "gen/rtl/imu_seq_ent.vhd",
+        "gen/rtl/imu_seq_comp_pkg.vhd",
         "rtl/imu_seq_rtl.vhd",
         "gen/rtl/regs_ent.vhd",
+        "gen/rtl/regs_comp_pkg.vhd",
         "rtl/regs_rtl.vhd",
         "gen/rtl/imu_ctrl_ent.vhd",
+        "gen/rtl/imu_ctrl_comp_pkg.vhd",
         "gen/rtl/imu_ctrl_rtl.vhd",
     ]
     architecture = (folder / "gen" / "rtl" / "imu_ctrl_rtl.vhd").read_text()
-    assert "u_seq : entity imu_ctrl_lib.imu_seq" in architecture
+    assert "u_seq : component imu_ctrl_lib.imu_seq_comp_pkg.imu_seq" in architecture
     components = project / "ws" / "components"
     assert sorted(each.name for each in components.iterdir()) == ["imu_ctrl"]
     top_core = (project / "ws" / "fpga" / "top" / "gen" / "top.core").read_text()
@@ -223,10 +226,11 @@ def test_its_part_with_a_bus_port_gets_a_starter_rdl_in_its_core(project):
     core = yaml.safe_load((folder / "imu_ctrl.core").read_text().split("\n", 1)[1])
     assert core["filesets"]["regs"]["files"] == ["regs/regs.rdl"]
     vhdl = core["filesets"]["rtl"]["files"]
-    assert vhdl[:3] == [
+    assert vhdl[:4] == [
         "gen/rtl/reg_utils.vhd",
         "gen/rtl/imu_seq_ent.vhd",
+        "gen/rtl/imu_seq_comp_pkg.vhd",
         "rtl/imu_seq_rtl.vhd",
     ]
-    assert vhdl[3:5] == ["gen/rtl/regs_regs_pkg.vhd", "gen/rtl/regs_regs.vhd"]
+    assert vhdl[4:6] == ["gen/rtl/regs_regs_pkg.vhd", "gen/rtl/regs_regs.vhd"]
     assert not (folder / "regs" / "imu_seq.rdl").exists()  # no bus port

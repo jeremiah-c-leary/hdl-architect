@@ -107,7 +107,8 @@ def test_new_ip_writes_the_wrapper_and_no_map(design):
     assert (folder / "rtl" / "spi_master_rtl.vhd").is_file()
     assert (folder / "vendor").is_dir()
     core = (folder / "spi_master.core").read_text()
-    assert "[gen/rtl/spi_master_ent.vhd, rtl/spi_master_rtl.vhd]" in core
+    files = "gen/rtl/spi_master_ent.vhd, gen/rtl/spi_master_comp_pkg.vhd"
+    assert f"[{files}, rtl/spi_master_rtl.vhd]" in core
     assert not list(folder.glob("*.hdlmap.json"))
 
 

@@ -103,7 +103,10 @@ def test_an_ip_gets_a_core_an_entity_and_an_architecture(project):
     folder = ip_folder(project)
     core = (folder / f"{ENTITY}.core").read_text()
     assert f"name: acme:ip:{ENTITY}:0.1.0" in core
-    assert f"[gen/rtl/{ENTITY}_ent.vhd, rtl/{ENTITY}_rtl.vhd]" in core
+    files = (
+        f"gen/rtl/{ENTITY}_ent.vhd, gen/rtl/{ENTITY}_comp_pkg.vhd, rtl/{ENTITY}_rtl.vhd"
+    )
+    assert f"[{files}]" in core
     entity = (folder / "gen" / "rtl" / f"{ENTITY}_ent.vhd").read_text()
     assert f"entity {ENTITY} is" in entity and "DO NOT EDIT" in entity
     architecture = (folder / "rtl" / f"{ENTITY}_rtl.vhd").read_text()
@@ -156,7 +159,7 @@ def test_the_design_depends_on_the_ip_s_core(project):
     top_vhdl = (
         ws / "fpga" / "drone_fpga" / "gen" / "rtl" / "drone_fpga.vhd"
     ).read_text()
-    assert f"entity {ENTITY}_lib.{ENTITY}" in top_vhdl
+    assert f"component {ENTITY}_lib.{ENTITY}_comp_pkg.{ENTITY}" in top_vhdl
     assert f"[library.{ENTITY}]" in (ws / "fusesoc.conf").read_text()
 
 
@@ -213,9 +216,9 @@ def test_a_design_s_hard_macro_gets_a_wrapper_in_vendor_ip(project):
     folder = project / "ws" / "vendor_ip" / "ps"
     core = (folder / "ps.core").read_text()
     assert "name: acme:drone:ps:0.1.0" in core
-    assert "[gen/rtl/ps_ent.vhd, rtl/ps_rtl.vhd]" in core
+    assert "[gen/rtl/ps_ent.vhd, gen/rtl/ps_comp_pkg.vhd, rtl/ps_rtl.vhd]" in core
     top_vhdl = project / "ws" / "fpga" / "drone_fpga" / "gen" / "rtl" / "drone_fpga.vhd"
-    assert "entity ps_lib.ps" in top_vhdl.read_text()
+    assert "component ps_lib.ps_comp_pkg.ps" in top_vhdl.read_text()
 
 
 def test_the_wrapper_s_entity_follows_the_model_and_the_rest_is_kept(project):
