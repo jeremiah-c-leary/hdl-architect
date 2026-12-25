@@ -149,6 +149,13 @@ def test_a_base_a_natural_cannot_hold_is_reported(tmp_path, capsys):
     assert "window base 0x80000000 is too large for G_m0_BASE" in out
 
 
+def test_a_high_base_without_the_generics_is_not_reported(tmp_path, capsys):
+    """Only a crossbar that takes its windows as generics needs them to fit."""
+    project = make_project(tmp_path, (), root_base=0x8000_0000)
+    scaffold_it(project)
+    assert "too large" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize(
     ("size", "bits"), [(1, 0), (4, 2), (256, 8), (0x1000, 12), (0x2000, 13)]
 )

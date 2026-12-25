@@ -67,7 +67,7 @@ def add_crossbar(found: WindowGenerics, crossbar: Block) -> None:
     (a subsystem used twice at two addresses cannot: its VHDL is one file)."""
     if crossbar.sheet is None or crossbar.part is None:
         return
-    values = crossbar_values(found, crossbar)
+    values = crossbar_values(crossbar)
     where = (crossbar.sheet, crossbar.part)
     earlier = found.values.get(where)
     if earlier is not None and earlier != values:
@@ -80,7 +80,7 @@ def add_crossbar(found: WindowGenerics, crossbar: Block) -> None:
     found.values[where] = values
 
 
-def crossbar_values(found: WindowGenerics, crossbar: Block) -> dict[str, int]:
+def crossbar_values(crossbar: Block) -> dict[str, int]:
     """{generic: value} for the windows set on its manager ports."""
     values: dict[str, int] = {}
     for child in crossbar.children:
@@ -89,7 +89,6 @@ def crossbar_values(found: WindowGenerics, crossbar: Block) -> dict[str, int]:
         port = child.via.port
         values[base_generic(port)] = child.base
         values[bits_generic(port)] = address_bits(child.size)
-        check_base(found, crossbar, port, child.base)
     return values
 
 
@@ -97,14 +96,6 @@ def address_bits(size: int) -> int:
     """A window's size in address bits: 256 -> 8. A size that is not a power
     of two is rounded up (the address checks report it already)."""
     return max(size - 1, 0).bit_length()
-
-
-def check_base(found: WindowGenerics, crossbar: Block, port: str, base: int):
-    if base > LARGEST_BASE:
-        found.problems.append(
-            f"{crossbar.path}.{port}: window base 0x{base:08X} is too large "
-            f"for {base_generic(port)} (a natural holds up to 0x7FFFFFFF)"
-        )
 
 
 # ---------------------------------------------------------------- applying
@@ -123,15 +114,29 @@ def set_window_generics(container: Instance, found: WindowGenerics) -> list[str]
 
 
 def apply_values(container: Instance, child: Instance, values: dict) -> list[str]:
-    """The values onto `child`'s generics; none of them declared: left alone."""
+    """The values onto `child`'s generics; none of them declared: left alone
+    (a crossbar without window generics, so no base is too large for one)."""
     missing = [name for name in values if name not in child.generics]
     if len(missing) == len(values):
         return []
     for name, value in values.items():
         if name in child.generics:
             child.generics[name] = value
-    return [
-        f"{container.definition}.{child.name}: {child.definition} has no "
-        f"generic {name} for its window"
+    where = f"{container.definition}.{child.name}"
+    declared = [name for name in values if name in child.generics]
+    problems = [too_large(where, name, values[name]) for name in declared]
+    problems += [
+        f"{where}: {child.definition} has no generic {name} for its window"
         for name in missing
     ]
+    return [each for each in problems if each]
+
+
+def too_large(where: str, name: str, value: int) -> str | None:
+    """A base a natural cannot hold (bases above 0x7FFFFFFF need another type)."""
+    if not name.endswith("_BASE") or value <= LARGEST_BASE:
+        return None
+    return (
+        f"{where}: window base 0x{value:08X} is too large for {name} "
+        "(a natural holds up to 0x7FFFFFFF)"
+    )
