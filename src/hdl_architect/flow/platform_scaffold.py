@@ -79,8 +79,71 @@ def leaf_text(run, inst: Instance, roots: list) -> str:
 def in_platform(inst: Instance) -> bool:
     """Whether the test runs it as `platform` (the template's answer): not
     the fabric, which keeps its own architecture (and gets no fileset: a
-    VHDL file without a design unit does not compile in GHDL)."""
-    return not inst.is_a("Crossbar") and not makes_clock_or_reset(inst)
+    VHDL file without a design unit does not compile in GHDL). A wrapped
+    IP's clocks and resets pass through instead (choice D)."""
+    if inst.is_a("Crossbar"):
+        return False
+    return is_wrapped(inst) or not makes_clock_or_reset(inst)
+
+
+def is_wrapped(inst: Instance) -> bool:
+    """HDL we do not write (ip_scaffold.is_wrapped)."""
+    return inst.is_a("VendorIp") or inst.is_a("UserIp")
+
+
+# ---------------------------------------------------------------- an IP
+
+
+def write_ip_platform(model, inst: Instance, folder: Path) -> tuple[Path, str] | None:
+    """An IP's platform architecture (`ha scaffold-ip`; a design's own vendor
+    IP: `ha scaffold`), every run. None: it has none, or `ha regs-ip` writes
+    it beside its register block."""
+    if not in_platform(inst):
+        return None
+    if makes_clock_or_reset(inst):
+        text = platform_vhdl.pass_through_platform(inst)
+    elif typed_roots(model, inst):
+        text = root_or_empty(inst, typed_roots(model, inst)[0])
+    elif addresses.has_registers(model, part_def(model, inst.definition)):
+        return None
+    else:
+        text = platform_vhdl.empty_platform(inst)
+    path = platform_path(inst, folder)
+    unchanged = path.is_file() and path.read_text() == text
+    platform_vhdl.write_if_changed(path, text)
+    return path, "unchanged" if unchanged else "written"
+
+
+def root_or_empty(inst: Instance, port) -> str:
+    text, _ = platform_vhdl.root_platform(inst, port)
+    return text or platform_vhdl.empty_platform(inst)
+
+
+def typed_roots(model, inst: Instance) -> list:
+    """Its ports typed by a root's port def (one :> MemoryMapRoot): an IP
+    has no memory map of its own to say."""
+    return [
+        port
+        for port in inst.ports
+        if addresses.ROOT in addresses.port_generals(model, port.declared or port.type)
+    ]
+
+
+def join_ip(run, inst: Instance, core: dict) -> None:
+    """An IP (or a design's own vendor IP) in a design: in the test as
+    `platform` when its core lists the file."""
+    if not in_platform(inst):
+        return
+    if lists_platform(inst, core):
+        run.platform_defs.add(inst.definition)
+        return
+    note(
+        run,
+        f"{inst.definition}: its core does not list gen/rtl/"
+        f"{platform_file_name(inst.definition)} (the platform test), so the "
+        "test runs its own architecture: add a `platform` fileset (see the "
+        "vendor-ip template)",
+    )
 
 
 def makes_clock_or_reset(inst: Instance) -> bool:
@@ -106,15 +169,19 @@ def has_registers(run, inst: Instance) -> bool:
     return addresses.has_registers(run.model, definition)
 
 
-def check_fileset(run, inst: Instance, core: dict) -> None:
-    """A core made before the platform test does not list the file."""
-    name = platform_file_name(inst.definition)
+def lists_platform(inst: Instance, core: dict) -> bool:
     listed = {
         Path(entry if isinstance(entry, str) else next(iter(entry))).name
         for fileset in core.get("filesets", {}).values()
         for entry in fileset.get("files", [])
     }
-    if name not in listed:
+    return platform_file_name(inst.definition) in listed
+
+
+def check_fileset(run, inst: Instance, core: dict) -> None:
+    """A core made before the platform test does not list the file."""
+    name = platform_file_name(inst.definition)
+    if not lists_platform(inst, core):
         note(
             run,
             f"{inst.definition}: its core does not list gen/rtl/{name} (the "

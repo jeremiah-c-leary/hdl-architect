@@ -8,6 +8,9 @@ make its clocks and resets) and every other part as `architecture platform`:
   `axil_root_bfm` (ws/vip/axil_uvm), named <entity>_<port> for the test;
 - a part with registers: only its register block, <entity>_regs, on its bus
   port (written by `ha regs`, from the register block PeakRDL made);
+- a wrapped IP (vendor or user) that makes a clock or a reset: its clock and
+  reset inputs passed through to its outputs, so the vendor's logic and
+  simulation libraries are never needed (the user, 2026-12-25, choice D);
 - any other part: nothing inside.
 
 Every output the architecture does not drive is '0' (an inout: 'Z').
@@ -116,6 +119,42 @@ def empty_platform(inst: Instance) -> str:
     return architecture(inst, Drive([], set(), [], []), "nothing inside.")
 
 
+def pass_through_platform(inst: Instance) -> str:
+    """Each clock output driven by its first clock input, each reset output
+    by its first reset input (inverted if their active levels differ)."""
+    lines, driven = [], set()
+    for port in hdl_ports(inst):
+        source = pass_source(inst, port)
+        if source is not None:
+            lines.append(f"  {single_name(port)} <= {source};")
+            driven.add(single_name(port))
+    drive = Drive(lines + [""] if lines else [], driven, [], [])
+    why = "its clock and reset inputs passed through."
+    return architecture(inst, drive, why)
+
+
+def pass_source(inst: Instance, port: Port) -> str | None:
+    kind = port.declared or port.type
+    if "ClockOut" in kind:
+        clock = first_port(inst, "Clock")
+        return single_name(clock) if clock else None
+    if "ResetOut" in kind:
+        reset = first_port(inst, "Reset")
+        return same_level(reset, port) if reset else None
+    return None
+
+
+def same_level(reset: Port, out: Port) -> str:
+    """The reset input, as `out`'s active level wants it."""
+    name = single_name(reset)
+    wanted = active_level(out) or active_level(reset)
+    return name if active_level(reset) == wanted else f"not {name}"
+
+
+def active_level(port: Port) -> str:
+    return str(port.params.get("active", "")).split(".")[-1]
+
+
 def first_port(inst: Instance, base_type: str) -> Port | None:
     """Its first input port whose type names `base_type` (Clock, Reset)."""
     found = [
@@ -165,8 +204,7 @@ def root_platform(inst: Instance, port: Port) -> tuple[str | None, str | None]:
 
 def active_high(reset: Port) -> str:
     name = single_name(reset)
-    low = str(reset.params.get("active", "")).split(".")[-1] == "low"
-    return f"not {name}" if low else name
+    return f"not {name}" if active_level(reset) == "low" else name
 
 
 def bfm_component() -> list[str]:

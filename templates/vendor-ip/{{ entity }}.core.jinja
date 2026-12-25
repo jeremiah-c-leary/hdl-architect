@@ -6,8 +6,9 @@ filesets:
   #   vendor:
   #     files: [vendor/{{ entity }}_ip.xci]
   #     file_type: xci
-  # (or the user IP's HDL, file_type: vhdlSource-2008), and `vendor` goes in
-  # the default target's filesets.
+  # (or the user IP's HDL, file_type: vhdlSource-2008), and
+  # "!target_platform ? (vendor)" goes in the default target's filesets: the
+  # platform register test runs without it.
   rtl:
     # The entity first, in gen/ (derived output, never edited): the scaffolder
     # regenerates it from the model every run.
@@ -21,5 +22,15 @@ filesets:
     files: [regs/{{ entity }}.rdl]
     file_type: systemRDLSource
 {%- endif %}
+{%- if in_platform %}
+  platform:
+    # The platform register test (derived output, never edited): {% if has_registers %}its
+    # register map only (ha regs-ip), without the vendor's logic{% else %}the
+    # entity and its platform architecture (ha scaffold-ip){% endif %}. Built only
+    # when the target is `platform`, in place of rtl.
+    files: [{% if has_registers %}gen/rtl/reg_utils.vhd, gen/rtl/{{ entity }}_regs_pkg.vhd, gen/rtl/{{ entity }}_regs.vhd, {% endif %}gen/rtl/{{ entity }}_ent.vhd, gen/rtl/{{ entity }}_comp_pkg.vhd, gen/rtl/{{ entity }}_platform.vhd]
+    file_type: vhdlSource-2008
+    logical_name: {{ logical_name }}
+{%- endif %}
 targets:
-  default: {filesets: [rtl{% if has_registers %}, regs{% endif %}], toplevel: {{ entity }}}
+  default: {filesets: [{% if in_platform %}"!target_platform ? (rtl)"{% else %}rtl{% endif %}{% if has_registers %}, regs{% endif %}{% if in_platform %}, "target_platform ? (platform)"{% endif %}], toplevel: {{ entity }}}

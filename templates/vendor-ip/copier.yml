@@ -11,3 +11,11 @@ has_registers:
     has the IP registers? `ha scaffold` derives it: a subordinate port on a
     memory-mapped bus. If so, an example regs/<entity>.rdl to fill in from the
     IP's documentation
+
+in_platform:
+  type: bool
+  default: true
+  help: >-
+    does the platform register test run it as `architecture platform`? Derived:
+    every IP but a crossbar, or an Rtl IP that makes a clock or a reset (the
+    user, 2026-12-25)

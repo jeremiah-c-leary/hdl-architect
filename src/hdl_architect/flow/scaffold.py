@@ -527,6 +527,7 @@ def scaffold_ip(run: Run, inst: Instance) -> None:
     run.ip_cores[inst.identity] = found
     run.ip_core_of[inst.definition] = found
     add_fusesoc_library(run.ws, entity_name(inst.definition), found[0].parent)
+    platform_scaffold.join_ip(run, inst, found[1])
     run.report(inst, found[0].parent, "ok (the IP's core)")
 
 
@@ -557,6 +558,7 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
         "vendor": run.vendor,
         "library": run.library,
         "has_registers": ip_scaffold.as_answer(run.has_registers(inst)),
+        "in_platform": ip_scaffold.as_answer(platform_scaffold.in_platform(inst)),
     }
     if key in run.cores:
         folder = run.cores[key][0].parent
@@ -565,6 +567,8 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
     what = vendor_wrapper(inst, folder, run.tpl, core_names)
     core_file = folder / f"{ent}.core"
     run.cores.setdefault(key, (core_file, read_core(core_file)))
+    platform_scaffold.write_ip_platform(run.model, inst, folder)
+    platform_scaffold.join_ip(run, inst, run.cores[key][1])
     run.report(inst, folder, what)
 
 
