@@ -24,6 +24,13 @@ it, as `ha scaffold` never writes in an IP's folder. So `ha regs` skips every
 IP (a part def whose model file is under [ip] paths) and only warns when an
 IP's core lists register VHDL that is not there; `ha regs-ip` builds an IP's,
 as `ha scaffold-ip` scaffolds it.
+
+The address width is the block's window, from the memory map (the sensor hub
+trial, 2026-12-24): PeakRDL otherwise decodes only the bits its registers
+need, so the rest of the window aliases onto them (0x8 read the ID at 0x0).
+`--addr-width` is passed before the designer's .args, which may override it.
+A block reached straight from a root (no window), or by windows of different
+sizes, gets none (the second is a warning). An IP has no window of its own.
 """
 
 from __future__ import annotations
@@ -47,6 +54,7 @@ from hdl_architect.core.model import (
 )
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
+from hdl_architect.flow.crossbar_generics import address_bits
 from hdl_architect.flow import scaffold
 from hdl_architect.generators.vhdl import entity_name
 
@@ -61,6 +69,7 @@ class Block:
     rdl: Path
     out: Path  # the block's gen/rtl/
     reset: str  # PeakRDL's --default-reset
+    address_bits: int | None = None  # PeakRDL's --addr-width: its window
 
 
 @dataclass
@@ -73,6 +82,7 @@ class Design:
     cores: dict  # vendor:library:name -> (core file, core)
     prefix: str  # vendor:library
     composite_of: dict  # a ComponentSubsystem's own part def -> its definition
+    window_sizes: dict  # part def -> the sizes of the windows reaching it
 
 
 def main(argv=None) -> int:
@@ -132,7 +142,29 @@ def load_design(settings: scaffold.Settings) -> Design:
             for composite, parts in composites.items()
             for part in parts
         },
+        window_sizes=window_sizes(
+            addresses.address_report(settings.paths, settings.top)
+        ),
     )
+
+
+def window_sizes(report: addresses.AddressReport) -> dict[str, set[int]]:
+    """Each register block's part def: the sizes of the windows reaching it."""
+    found: dict[str, set[int]] = {}
+    for memory_map in report.maps:
+        for block in register_blocks(memory_map.top):
+            if block.size is not None:
+                found.setdefault(block.definition, set()).add(block.size)
+    return found
+
+
+def register_blocks(block: addresses.Block | None) -> list[addresses.Block]:
+    """The register blocks at or below `block`."""
+    if block is None:
+        return []
+    if block.role == addresses.REGISTERS:
+        return [block]
+    return [found for child in block.children for found in register_blocks(child)]
 
 
 # ---------------------------------------------------------------- the blocks
@@ -150,10 +182,25 @@ def find_blocks(design: Design) -> tuple[list[Block], list[str]]:
             continue
         found = block_of(design, inst)
         if isinstance(found, Block):
+            problems += set_address_bits(design, found)
             blocks.append(found)
         elif found:
             problems.append(f"{inst.definition}: {found}")
     return blocks, problems
+
+
+def set_address_bits(design: Design, block: Block) -> list[str]:
+    """Its --addr-width, from its window; a problem if its windows differ."""
+    sizes = design.window_sizes.get(block.inst.definition, set())
+    if len(sizes) > 1:
+        shown = ", ".join(f"0x{size:X}" for size in sorted(sizes))
+        return [
+            f"{block.inst.definition}: its windows differ in size ({shown}), "
+            "so its address width is left to PeakRDL (it may alias)"
+        ]
+    if sizes:
+        block.address_bits = address_bits(sizes.pop())
+    return []
 
 
 def is_ip(design: Design, inst: Instance) -> bool:
@@ -292,14 +339,18 @@ def make_vhdl(tool: str, block: Block, ws: Path) -> list[str]:
     if result.returncode != 0:
         said = (result.stderr or result.stdout).strip().splitlines()
         return [f"{block.inst.definition}: PeakRDL failed: {' / '.join(said[-3:])}"]
-    print(f"{block.inst.definition:22} {shown:40} reset {block.reset}")
+    width = f", {block.address_bits} address bits" if block.address_bits else ""
+    print(f"{block.inst.definition:22} {shown:40} reset {block.reset}{width}")
     return []
 
 
 def command(tool: str, block: Block) -> list[str]:
-    """The reset first, so the designer's .args may override it."""
+    """The reset and the address width first, so the designer's .args may
+    override them."""
     args = [tool, "regblock-vhdl", str(block.rdl), "--top", type_name(block.inst)]
     args += ["-o", str(block.out), "--copy-utils-pkg", "--default-reset", block.reset]
+    if block.address_bits is not None:
+        args += ["--addr-width", str(block.address_bits)]
     options = block.rdl.with_suffix(".args")
     if options.is_file():
         return args + ["-f", str(options)]
