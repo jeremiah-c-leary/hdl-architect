@@ -57,7 +57,7 @@ from hdl_architect.core.model import (
 )
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
-from hdl_architect.flow import register_model
+from hdl_architect.flow import platform_vhdl, register_model
 from hdl_architect.flow.crossbar_generics import address_bits
 from hdl_architect.flow import scaffold
 from hdl_architect.generators.vhdl import entity_name
@@ -349,6 +349,26 @@ def make_vhdl(tool: str, block: Block, ws: Path) -> list[str]:
         return [f"{block.inst.definition}: PeakRDL failed: {' / '.join(said[-3:])}"]
     width = f", {block.address_bits} address bits" if block.address_bits else ""
     print(f"{block.inst.definition:22} {shown:40} reset {block.reset}{width}")
+    return write_platform(block)
+
+
+def write_platform(block: Block) -> list[str]:
+    """Its platform architecture, beside its register block (the platform
+    test): only the block on its bus port. A ComponentSubsystem's parts and
+    a block its core does not ask for are left out."""
+    core_file = block.out.parent.parent / f"{entity_name(block.inst.definition)}.core"
+    if not core_file.is_file() or block.inst.is_a("Crossbar"):
+        return []
+    bus = platform_vhdl.bus_port(block.inst)
+    regs = block.out / f"{type_name(block.inst)}.vhd"
+    if bus is None or not regs.is_file():
+        return []
+    text, problem = platform_vhdl.regs_platform(block.inst, bus, regs.read_text())
+    if problem:  # the platform test is optional: a note, not a failure
+        print(f"note: {block.inst.definition}: no platform architecture: {problem}")
+        return []
+    name = platform_vhdl.platform_file_name(block.inst.definition)
+    platform_vhdl.write_if_changed(block.out / name, text)
     return []
 
 
