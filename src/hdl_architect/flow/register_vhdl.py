@@ -16,8 +16,10 @@ guess.
 
 Run it after `ha scaffold`, by hand or as a flow step. PeakRDL owns the
 register logic; this only finds each block's files and passes them on.
-A wrapped IP (VendorIp, HardMacro, UserIp) is skipped: its .rdl describes
-registers the IP already has.
+A wrapped IP (VendorIp, HardMacro, UserIp) has registers of its own, which
+its .rdl describes: its register VHDL is only for the platform register
+test, which runs it without the vendor's logic (its core's `platform`
+fileset lists it; the user, 2026-12-25).
 
 An IP comes built (the user, 2026-12-10): a design uses it and never changes
 it, as `ha scaffold` never writes in an IP's folder. So `ha regs` skips every
@@ -57,7 +59,7 @@ from hdl_architect.core.model import (
 )
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
-from hdl_architect.flow import platform_vhdl, register_model
+from hdl_architect.flow import platform_scaffold, platform_vhdl, register_model
 from hdl_architect.flow.crossbar_generics import address_bits
 from hdl_architect.flow import scaffold
 from hdl_architect.generators.vhdl import entity_name
@@ -74,6 +76,7 @@ class Block:
     out: Path  # the block's gen/rtl/
     reset: str  # PeakRDL's --default-reset
     address_bits: int | None = None  # PeakRDL's --addr-width: its window
+    is_root: bool = False  # the platform test drives it: no register platform
 
 
 @dataclass
@@ -190,6 +193,7 @@ def find_blocks(design: Design) -> tuple[list[Block], list[str]]:
             continue
         found = block_of(design, inst)
         if isinstance(found, Block):
+            found.is_root = bool(platform_scaffold.typed_roots(design.model, inst))
             problems += set_address_bits(design, found)
             blocks.append(found)
         elif found:
@@ -228,8 +232,6 @@ def has_registers(design: Design, inst: Instance) -> bool:
 
 def block_of(design: Design, inst: Instance) -> Block | str | None:
     """Its Block; else what is missing (None: nothing to do yet)."""
-    if ip_scaffold.is_wrapped(inst):
-        return None  # its .rdl describes the IP's own register logic
     found = holding_core(design, inst)
     if found is None:
         return "no core yet (run ha scaffold first)"
@@ -307,13 +309,15 @@ def ip_block(settings: dict, name: str) -> Block | str | None:
     if not ip_scaffold.has_registers(settings, name):
         return None
     ip = load_ir(settings["model_paths"], name)
-    if ip_scaffold.is_wrapped(ip):
-        return None
     found = scaffold.user_ip_core(ip)
     if found is None:
         return f"{ip.definition}: no core yet (run `ha scaffold-ip {ip.definition}`)"
     block = block_in(ip, found)
-    return block if isinstance(block, Block) else f"{ip.definition}: {block}"
+    if not isinstance(block, Block):
+        return f"{ip.definition}: {block}"
+    model = _JsonModel(settings["model_paths"])
+    block.is_root = bool(platform_scaffold.typed_roots(model, ip))
+    return block
 
 
 # ---------------------------------------------------------------- the reset
@@ -357,7 +361,9 @@ def write_platform(block: Block) -> list[str]:
     test): only the block on its bus port. A ComponentSubsystem's parts and
     a block its core does not ask for are left out."""
     core_file = block.out.parent.parent / f"{entity_name(block.inst.definition)}.core"
-    if not core_file.is_file() or block.inst.is_a("Crossbar"):
+    if not core_file.is_file() or block.is_root:
+        return []
+    if not platform_scaffold.in_platform(block.inst):
         return []
     bus = platform_vhdl.bus_port(block.inst)
     regs = block.out / f"{type_name(block.inst)}.vhd"

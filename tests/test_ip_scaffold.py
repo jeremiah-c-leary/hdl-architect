@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
 from hdl_architect.core import ops
 from hdl_architect.core.files import read_model_files, write_model_file
@@ -266,7 +267,7 @@ def test_an_ip_with_a_bus_port_gets_a_starter_rdl(project):
     assert f"addrmap {ENTITY}_regs" in rdl.read_text()
     core = (ip_folder(project) / f"{ENTITY}.core").read_text()
     assert f"files: [regs/{ENTITY}.rdl]" in core
-    assert "filesets: [rtl, regs]" in core
+    assert 'filesets: [rtl, regs, "target_platform ? (platform)"]' in core
     assert f"gen/rtl/{ENTITY}_regs.vhd, gen/rtl/{ENTITY}_ent.vhd" in core
     args = (ip_folder(project) / "regs" / f"{ENTITY}.args").read_text()
     assert "--cpuif axi4-lite-flat" in args
@@ -303,9 +304,11 @@ def test_a_vendor_ip_with_a_bus_port_gets_an_example_rdl(project):
     assert scaffold_ip(project, IP) == 0
     folder = ip_folder(project)
     assert "EXAMPLE" in (folder / "regs" / f"{ENTITY}.rdl").read_text()
-    core = (folder / f"{ENTITY}.core").read_text()
-    assert f"regs/{ENTITY}.rdl" in core
-    assert "_regs.vhd" not in core  # its register logic is the IP's own
+    core = yaml.safe_load((folder / f"{ENTITY}.core").read_text().split("\n", 1)[1])
+    assert core["filesets"]["regs"]["files"] == [f"regs/{ENTITY}.rdl"]
+    rtl, platform = (core["filesets"][name]["files"] for name in ("rtl", "platform"))
+    assert not [name for name in rtl if "_regs" in name]  # its logic is its own
+    assert f"gen/rtl/{ENTITY}_regs.vhd" in platform  # only the platform test's
 
 
 # ---------------------------------------------------------------- an IP comes built
