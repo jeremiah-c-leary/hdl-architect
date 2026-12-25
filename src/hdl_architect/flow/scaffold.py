@@ -797,7 +797,14 @@ def top_targets(ent: str, fpga_part: str) -> dict:
         # Questa (the user, 2026-12-06: the commercial tool used at work).
         # Edalize's flow API has no Questa tool (0.6.8), so this target uses
         # its tool API: the one exception to the flow API.
-        "questa": {"default_tool": "modelsim", "filesets": ["rtl"], "toplevel": ent},
+        # -t ps: a Verilog part (e.g. verilog-axi's crossbar) has a `timescale
+        # finer than Questa's default resolution, and the design will not load.
+        "questa": {
+            "default_tool": "modelsim",
+            "filesets": ["rtl"],
+            "toplevel": ent,
+            "tools": {"modelsim": {"vsim_options": ["-t", "ps"]}},
+        },
         "synth": {
             "filesets": ["rtl"],
             "toplevel": ent,

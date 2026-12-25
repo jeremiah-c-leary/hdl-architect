@@ -39,9 +39,11 @@ def test_the_top_core_simulates_with_ghdl(targets):
 
 def test_the_top_core_has_a_questa_target(targets):
     """The user, 2026-12-06: Questa, the simulator used at work. Edalize's flow
-    API has no Questa tool, so this target uses its tool API."""
+    API has no Questa tool, so this target uses its tool API. Its resolution
+    is a picosecond, so a Verilog part's `timescale 1ns/1ps loads."""
     assert targets["questa"] == {
         "default_tool": "modelsim",
         "filesets": ["rtl"],
         "toplevel": "top",
+        "tools": {"modelsim": {"vsim_options": ["-t", "ps"]}},
     }
