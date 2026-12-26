@@ -44,9 +44,10 @@ carried over from the spike10 trial.
   (flow/pins_file.py; every pin TBD, the designer fills them in). Later runs
   warn about pins added or removed since.
 
-The top's core has three targets: `sim` (GHDL, Edalize's flow API), `questa`
+The top's core has four targets: `sim` (GHDL, Edalize's flow API), `questa`
 (Questa, through Edalize's tool API: its flow API has no Questa tool; the
-user, 2026-12-06) and `synth` (Vivado, with the pins file).
+user, 2026-12-06), `synth` (Vivado, with the pins file) and `platform` (the
+platform register test, flow/platform_testbench.py, in the top's gen/tb/platform/).
 """
 
 from __future__ import annotations
@@ -70,6 +71,7 @@ from hdl_architect.flow import (
     crossbar_generics,
     ip_scaffold,
     pins_file,
+    platform_testbench,
     register_maps,
 )
 from hdl_architect.generators.vhdl import (
@@ -838,6 +840,7 @@ def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> Non
     if inst is run.top:
         core["targets"].update(top_targets(ent, fpga_part(run)))
         add_pins(run, core)
+        platform_testbench.scaffold_platform_test(run, gen, core)
     core_file = gen / f"{ent}.core"
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
     run.cores[run.key(inst.definition)] = (core_file, core)
