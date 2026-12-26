@@ -428,6 +428,11 @@
         "isAbstract": true
       },
       {
+        "name": "BusBridge",
+        "doc": "What a bus bridge does, whatever its kind: the memory map passes through it.",
+        "isAbstract": true
+      },
+      {
         "name": "Container",
         "isAbstract": true,
         "specializes": [

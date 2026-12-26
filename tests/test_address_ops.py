@@ -146,6 +146,19 @@ def test_set_crossbar_keeps_the_kind_first(fpga_one):
     assert report(fpga_one).problems == []
 
 
+def test_set_bus_bridge_keeps_the_kind_first(fpga_one):
+    run(fpga_one, "set_bus_bridge", {"def": "AxiCrossbar1to2", "bridge": True})
+    docs = ops.Model(read_model_files([fpga_one / layer for layer in LAYERS]))
+    generals = docs.part_def("AxiCrossbar1to2")[2]["specializes"]
+    assert generals == ["VendorIp", "BusBridge", "Crossbar"]
+    run(fpga_one, "set_bus_bridge", {"def": "AxiCrossbar1to2", "bridge": False})
+    docs = ops.Model(read_model_files([fpga_one / layer for layer in LAYERS]))
+    assert docs.part_def("AxiCrossbar1to2")[2]["specializes"] == [
+        "VendorIp",
+        "Crossbar",
+    ]
+
+
 # ---------------------------------------------------------------- the view's data
 
 

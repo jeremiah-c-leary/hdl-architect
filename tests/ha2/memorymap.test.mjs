@@ -195,6 +195,27 @@ test("a part def that is no longer a crossbar: the problem is listed", async () 
   assert.deepEqual(crossbar.specializes, ["VendorIp", "Crossbar"]);
 });
 
+test("[Bus bridge] on the part def tab says the memory map passes through it", async () => {
+  await E(page, `openPartDef(partType('${TOP}', 'csr'), 'partDef')`);
+  await page.waitForSelector("#paBusBridge");
+  assert.equal(
+    await E(page, "document.getElementById('paBusBridge').checked"),
+    false,
+  );
+  await page.click("#paBusBridge");
+  await waitFor(
+    async () =>
+      (await text("mmNotes")).includes("a bus bridge (DeviceCsr :> BusBridge)"),
+    "the bridge's problem: it has no manager port",
+  );
+  await page.click("#paBusBridge");
+  await waitFor(
+    async () => (await text("mmNotes")).includes("No problems"),
+    "no problems again",
+  );
+  await E(page, "closePartActions()");
+});
+
 test("a block in the Map tab goes to it on its sheet", async () => {
   await E(page, "showMapTab('map')");
   await page.click("#mmMap .mm-row:has-text('serial.regs')");

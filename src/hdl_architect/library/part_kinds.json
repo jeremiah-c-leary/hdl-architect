@@ -95,6 +95,11 @@
         "isAbstract": true
       },
       {
+        "name": "BusBridge",
+        "doc": "Not a kind: what a bus bridge does, whatever its kind (`part def AxilClockConverter :> VendorIp, BusBridge`): it passes register access from its memory-mapped subordinate port straight out of its one manager port, at the same addresses (a clock-domain, width or protocol converter). The memory map passes through it; it has no registers and no address windows of its own (the user, 2026-12-25).",
+        "isAbstract": true
+      },
+      {
         "name": "ClockDomainCrossing",
         "doc": "Not a kind: what a clock domain crossing part does, whatever its kind (`part def RstSync :> Rtl, ClockDomainCrossing`): it crosses clock domains on purpose (a synchronizer, an asynchronous FIFO, a handshake). Which ports cross is what their clocks say (SynchronousTo, Asynchronous, a reset's clock_port); the CDC check shows this as a claim only: the architect still reviews every crossing (the user, 2026-12-11). A part whose ports use two clocks gets a crossing inside it, one per pair of its clocks.",
         "isAbstract": true

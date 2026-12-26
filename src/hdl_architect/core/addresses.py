@@ -30,6 +30,14 @@ The model (examples/fpga_one shows the shape):
 
 A subsystem is passed through: a window that reaches its port reaches what
 that port is bound to inside it.
+
+- A bus bridge says so too: its part def specializes the abstract part def
+  BusBridge as well as its kind (`part def AxilClockConverter :> VendorIp,
+  BusBridge`; the user, 2026-12-25: a vendor IP's CSR on its own clock needs
+  one). It is passed through like a subsystem: a window that reaches its
+  subordinate port reaches what its one manager port reaches, at the same
+  address. It has no registers and no windows of its own; the same covers
+  clock-domain, width and protocol converters.
 """
 
 from __future__ import annotations
@@ -41,6 +49,7 @@ from hdl_architect.core.resources import part_def, part_generals, unqualified
 
 MANAGER = "MemoryMappedManager"
 CROSSBAR_DEF = "Crossbar"
+BUS_BRIDGE_DEF = "BusBridge"
 WINDOW = "AddressWindow"
 ROOT = "MemoryMapRoot"
 
@@ -151,7 +160,7 @@ def check_reached(walk: MapWalk, top: Place, report: AddressReport) -> None:
     missing. With no map at all, that is said once (no root), not per block."""
     if not report.maps:
         return
-    reached = set()
+    reached = set(walk.bridges)
     for memory_map in report.maps:
         reached |= block_paths(memory_map.top)
     places = walk.unreached(top, reached)
@@ -204,6 +213,7 @@ class MapWalk:
     def __init__(self, model: _JsonModel, report: AddressReport):
         self.model = model
         self.report = report
+        self.bridges: set[str] = set()  # the bus bridges passed through
 
     # ------------------------------------------------------------ the roots
 
@@ -304,9 +314,11 @@ class MapWalk:
         seen.discard(key)  # reached again by another way is not a loop
         return found
 
-    def block(self, place: Place, way_in: str, where: tuple) -> Block:
+    def block(self, place: Place, way_in: str, where: tuple) -> Block | None:
         (base, size), seen = where
         definition = place.definition["name"]
+        if is_bus_bridge(self.model, place.definition):
+            return self.through_bridge(place, way_in, where)
         hops = self.manager_hops(place, way_in)
         sheet = place.parent.definition["name"]
         if CROSSBAR_DEF not in part_generals(self.model, place.definition):
@@ -324,6 +336,26 @@ class MapWalk:
                 crossbar.children.append(child)
         check_windows(crossbar, self.report)
         return crossbar
+
+    def through_bridge(self, place: Place, way_in: str, where: tuple) -> Block | None:
+        """What a bus bridge's one manager port reaches, in the same window."""
+        window, seen = where
+        self.bridges.add(place.path)
+        managers = self.manager_ports(place, way_in)
+        hops = self.manager_hops(place, way_in)
+        self.refuse_windows(place, hops)
+        if len(managers) != 1:
+            self.report.problems.append(
+                f"{place.path}: a bus bridge ({place.definition['name']} :> "
+                f"{BUS_BRIDGE_DEF}) has one manager port; it has {len(managers)}"
+            )
+        if not hops:
+            self.report.problems.append(
+                f"{place.path}: the bus bridge goes nowhere (its manager port "
+                "is not wired)"
+            )
+            return None
+        return self.reached(hops[0][1], window, seen)
 
     def manager_hops(self, place: Place, way_in: str) -> list[tuple[str, Hop]]:
         """The part's wired manager ports, and where each leads."""
@@ -452,14 +484,21 @@ def is_addressable(model: _JsonModel, definition: dict) -> bool:
 
 def has_registers(model: _JsonModel, definition: dict) -> bool:
     """A leaf with registers of its own: addressable (a subordinate port on a
-    memory-mapped bus), and neither a crossbar nor a block with parts. Derived
+    memory-mapped bus), and neither a crossbar, a bus bridge nor a block with
+    parts. Derived
     from the bus port, never stated (the user, 2026-12-07: no flag the
     architect sets). The one place every generator asks."""
     if definition.get("parts"):
         return False
-    if CROSSBAR_DEF in part_generals(model, definition):
+    generals = part_generals(model, definition)
+    if CROSSBAR_DEF in generals or BUS_BRIDGE_DEF in generals:
         return False
     return is_addressable(model, definition)
+
+
+def is_bus_bridge(model: _JsonModel, definition: dict) -> bool:
+    """Does the part def specialize BusBridge (directly or not)?"""
+    return BUS_BRIDGE_DEF in part_generals(model, definition)
 
 
 def port_role(model: _JsonModel, port: dict) -> str | None:

@@ -9,6 +9,7 @@ import pytest
 
 from hdl_architect.core.addresses import (
     has_registers,
+    is_bus_bridge,
     CROSSBAR,
     REGISTERS,
     address_report,
@@ -333,3 +334,69 @@ def test_has_registers_is_derived_from_the_bus_port(model_dir):
         "Cpu": False,
         "Top": False,
     }
+
+
+# ---------------------------------------------------------------- bus bridges
+
+
+def bridged():
+    """The CPU's crossbar reaches a clock-domain bridge (a BusBridge); the
+    bridge's one manager port reaches a register file."""
+    defs = design()
+    defs["Cdc"] = {
+        "name": "Cdc",
+        "specializes": ["VendorIp", "BusBridge"],
+        "ports": [port("s", conjugated=True), port("m")],
+    }
+    top = defs["Top"]
+    top["parts"] += [{"name": "cdc", "type": "Cdc"}, {"name": "far", "type": "Regs"}]
+    top["connections"] += [
+        connect("xbar.m1", "cdc.s", window(0x4000, 0x1000)),
+        connect("cdc.m", "far.csr"),
+    ]
+    top["connections"] = [c for c in top["connections"] if c["ends"][1] != "dma.csr"]
+    return defs
+
+
+def test_the_memory_map_passes_through_a_bus_bridge(model_dir):
+    report = report_of(model_dir, bridged())
+    assert report.problems == []
+    assert "Top.cdc: no memory map reaches it" not in report.warnings
+    found = spans(report.maps[0].top)
+    assert found["Top.far"] == (0x8000_4000, 0x1000, REGISTERS)
+    assert "Top.cdc" not in found  # passed through: no block of its own
+    far = report.maps[0].top.children[-1]
+    assert far.via.ends == ["xbar.m1", "cdc.s"]  # the window HA 2 edits
+
+
+def test_a_bus_bridge_has_one_manager_port(model_dir):
+    defs = bridged()
+    defs["Cdc"]["ports"].append(port("m2"))
+    (problem,) = report_of(model_dir, defs).problems
+    assert problem == (
+        "Top.cdc: a bus bridge (Cdc :> BusBridge) has one manager port; it has 2"
+    )
+
+
+def test_a_bus_bridge_that_goes_nowhere(model_dir):
+    defs = bridged()
+    defs["Top"]["connections"].pop()  # cdc.m to far.csr
+    problems = report_of(model_dir, defs).problems
+    assert "Top.cdc: the bus bridge goes nowhere (its manager port is not wired)" in (
+        problems
+    )
+
+
+def test_a_bus_bridge_has_no_windows(model_dir):
+    defs = bridged()
+    defs["Top"]["connections"][-1]["attributes"] = window(0, 0x100)
+    (problem,) = report_of(model_dir, defs).problems
+    assert problem.startswith("Top.cdc.m: has an address window, but Cdc is not")
+
+
+def test_a_bus_bridge_has_no_registers(model_dir):
+    report_of(model_dir, bridged())
+    model = _JsonModel([str(model_dir)])
+    cdc = part_def(model, "Cdc")
+    assert is_bus_bridge(model, cdc)
+    assert not has_registers(model, cdc)

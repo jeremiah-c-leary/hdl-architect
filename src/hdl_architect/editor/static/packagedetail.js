@@ -112,6 +112,7 @@ function readOnlyOptions(def, level) {
   const lines = [optionLine("Kind", kind)];
   const roles = [
     ...generalTab.crossbarTextRows(def),
+    ...generalTab.busBridgeTextRows(def),
     ...generalTab.crossingTextRows(def),
   ];
   for (const [label, cell] of roles) lines.push(optionLine(label, cell));
