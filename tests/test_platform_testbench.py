@@ -441,3 +441,52 @@ def test_ha_regs_makes_the_platform_register_model(project):
     register_vhdl.main(["--config", str(project / "design" / "ha.toml")])
     model = platform(project) / "uvm" / "cpu_platform_root_pkg.sv"
     assert "package cpu_platform_root_pkg;" in model.read_text()
+
+
+# ---------------------------------------------------------------- ELFWS
+
+
+def test_the_elfws_parser_is_copied_next_to_the_test(project):
+    copied = (platform(project) / "elfws_questa_sim.py").read_text()
+    source = Path(platform_testbench.__file__).with_name("elfws_questa_sim.py")
+    assert copied == source.read_text()
+
+
+def test_questa_logs_the_run_for_elfws(project):
+    options = top_core(project)["targets"]["platform"]["tools"]["modelsim"]
+    vsim = options["vsim_options"]
+    assert vsim[vsim.index("-l") + 1] == "platform_test.log"
+
+
+LOG = """\
+# vsim -c -modelsimini modelsim.ini top_platform_tb
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Warning: NUMERIC_STD."=": metavalue detected, returning FALSE
+#    Time: 0 ps  Iteration: 0  Instance: /top_platform_tb/dut/u_a/u_csr
+# ** Warning: (vsim-3015) Port size does not match.
+# UVM_INFO @ 0: reporter [RNTST] Running test top_platform_test...
+# UVM_ERROR pkg.sv(49) @ 665000: uvm_test_top [PLATFORM] a: ID 1, expected 2
+# ** Error: 2 UVM errors
+#    Time: 2155 ns  Scope: axil_uvm_pkg.fail_on_uvm_errors
+# UVM_ERROR :    1
+"""
+
+
+def test_the_parser_finds_each_warning_with_its_severity():
+    pytest.importorskip("elfws")
+    import importlib
+
+    path = Path(platform_testbench.__file__).with_name("elfws_questa_sim.py")
+    spec = importlib.util.spec_from_file_location("elfws_questa_sim", path)
+    parser = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(parser)
+    lines = LOG.splitlines(keepends=True)
+    assert parser.is_logfile(lines)
+    found = parser.extract_warnings(lines).get_warnings()
+    assert [(w.get_id(), w.get_linenumber()) for w in found] == [
+        ("Warning/NUMERIC_STD", 3),
+        ("Warning/vsim-3015", 5),
+        ("UVM_ERROR/PLATFORM", 7),
+        ("Error/message", 8),
+    ]
+    assert found[0].get_message().endswith("Instance: /top_platform_tb/dut/u_a/u_csr")
