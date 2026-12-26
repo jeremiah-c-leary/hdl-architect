@@ -19,6 +19,12 @@ its files are testbench files, in the top's gen/tb/platform/:
                                      every register block a platform_regs, at
                                      the bottom and the top of its window
     uvm/<space>_platform_root_pkg.sv its UVM register model (`ha regs`)
+    <top>_platform_tb.sv             the testbench and the UVM test
+    <top>_platform_test_pkg.sv       (flow/platform_sv.py)
+    modelsim.ini                     Questa with UVM 1.2
+
+Run it with `fusesoc run --target platform <the top's .core name>`. It needs
+the UVM VIP in the workspace (vip:hdl_architect:axil_uvm, over OVIP).
 
 What the test compiles, by each part's role in the model (first match):
 
@@ -44,7 +50,7 @@ from hdl_architect.core import addresses
 from hdl_architect.core.model import Instance
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, platform_bfm
-from hdl_architect.flow import register_maps, scaffold
+from hdl_architect.flow import platform_sv, register_maps, scaffold
 from hdl_architect.generators.vhdl import (
     component_package,
     component_package_name,
@@ -59,8 +65,11 @@ TARGET = "platform"
 REGS_FILES = ("reg_utils.vhd", "platform_regs_pkg.vhd", "platform_regs.vhd")
 
 
+VIP = "vip:hdl_architect:axil_uvm"
+
+
 def testbench_name(top: Instance) -> str:
-    return f"{entity_name(top.definition)}_platform_tb"
+    return platform_sv.testbench_name(top)
 
 
 @dataclass
@@ -68,12 +77,15 @@ class Plan:
     """What the platform test compiles, and how each part takes part."""
 
     top_gen: Path  # the top's gen/, where its .core file is
+    top: Instance
     real: set[str] = field(default_factory=set)  # .core names compiled in full
     bfms: dict = field(default_factory=dict)  # (library, entity) -> (inst, roots)
     containers: dict = field(default_factory=dict)  # (library, entity) -> inst
     ids: list[tuple[str, int]] = field(default_factory=list)  # (VHDL path, ID)
     periods: list[tuple[str, str, str]] = field(default_factory=list)
     spaces: dict = field(default_factory=dict)  # space -> {block path: Block}
+    roots: dict = field(default_factory=dict)  # space -> its first MemoryMap
+    id_paths: set[str] = field(default_factory=set)  # model paths with an ID
     left_out: list[str] = field(default_factory=list)  # model paths, not tested
     notes: list[str] = field(default_factory=list)
 
@@ -82,11 +94,13 @@ class Plan:
 
 
 def plan_of(run, top_gen: Path) -> Plan:
-    plan = Plan(top_gen)
+    plan = Plan(top_gen, run.top)
     top = run.top
     visit(run, plan, top, (top.definition, f":{testbench_name(top)}:dut"))
     for memory_map in run.maps.report.maps:
-        blocks = plan.spaces.setdefault(register_maps.space_name(memory_map), {})
+        space = register_maps.space_name(memory_map)
+        plan.roots.setdefault(space, memory_map)
+        blocks = plan.spaces.setdefault(space, {})
         for block in register_blocks(memory_map.top):
             if block.path not in plan.left_out:
                 blocks.setdefault(block.path, block)
@@ -170,6 +184,7 @@ def add_instance_facts(plan: Plan, inst: Instance, paths: tuple[str, str]) -> No
     ports = hdl_ports(inst)
     if any(platform_bfm.is_csr(port) for port in ports):
         plan.ids.append((full, platform_bfm.instance_id(model_path)))
+        plan.id_paths.add(model_path)
     for port in platform_bfm.outputs_of(inst, "ClockOut"):
         period = platform_bfm.period_text(port.params.get("frequency_hz"))
         if period is None:
@@ -213,6 +228,51 @@ def write_files(plan: Plan) -> None:
         written |= write_text(here / f"{entity}.vhd", "\n".join(text))
     for each in ("bfm", "top"):
         remove_stale(folder / each, written)
+    write_test(plan, folder)
+
+
+def write_test(plan: Plan, folder: Path) -> None:
+    """The testbench, the UVM test and modelsim.ini."""
+    top = plan.top
+    text = platform_sv.testbench(top, plan.notes)
+    write_if_changed(folder / f"{platform_sv.testbench_name(top)}.sv", text)
+    text = platform_sv.test(top, test_spaces(plan))
+    write_if_changed(folder / f"{platform_sv.test_package(top)}.sv", text)
+    write_if_changed(folder / "modelsim.ini", platform_sv.MODELSIM_INI)
+
+
+def test_spaces(plan: Plan) -> list[platform_sv.Space]:
+    """Each address space the test can reach: its root is a part's port."""
+    spaces = []
+    for space, blocks in plan.spaces.items():
+        root = plan.roots[space]
+        if root.part is None:
+            plan.notes.append(
+                f"address space {space}: its root {root.root} is the FPGA's own "
+                "port; the platform test has no agent for it yet"
+            )
+            continue
+        agent = f"{entity_name(root.port_def)}_{root.port}"
+        found = platform_sv.Space(root_type(space), agent)
+        found.blocks = test_blocks(plan, blocks)
+        spaces.append(found)
+    return spaces
+
+
+def test_blocks(plan: Plan, blocks: dict) -> list[tuple[str, int, bool]]:
+    """(name, ID, has a top view) of each block a BFM answers for."""
+    found = []
+    for block in blocks.values():
+        if block.path not in plan.id_paths:
+            plan.notes.append(
+                f"{block.path}: not checked by the platform test (no BFM "
+                "answers at its path: inside a ComponentSubsystem, or fabric)"
+            )
+            continue
+        has_top = block.size is not None and block.size > 8
+        value = platform_bfm.instance_id(block.path)
+        found.append((block_name(block.path), value, has_top))
+    return found
 
 
 def write_roots(plan: Plan, regs: Path) -> None:
@@ -326,21 +386,50 @@ def add_target(plan: Plan, core: dict, top: Instance) -> None:
     """The top's .core file: the filesets the platform test compiles, and its
     `platform` target (Questa, -t ps)."""
     sets = core["filesets"]
-    names = []
-    if plan.real:
-        sets["platform_real"] = {"depend": sorted(plan.real)}
-        names.append("platform_real")
+    sets["platform_real"] = {"depend": sorted(plan.real) + [VIP]}
+    names = ["platform_real"]
     sets["platform_bfm"] = {"files": bfm_files(plan), "file_type": "vhdlSource-2008"}
     sets["platform_top"] = {
         "files": top_files(plan, top),
         "file_type": "vhdlSource-2008",
     }
-    names += ["platform_bfm", "platform_top"]
+    sets["platform_uvm"] = {
+        "files": uvm_files(plan),
+        "file_type": "systemVerilogSource",
+    }
+    sets["platform_ini"] = {"files": [(TB_DIR / "modelsim.ini").as_posix()]}
+    sets["platform_ini"]["file_type"] = "user"
+    names += ["platform_bfm", "platform_top", "platform_uvm", "platform_ini"]
     core["targets"][TARGET] = {
+        "description": "The platform register test (Questa, UVM 1.2)",
         "default_tool": "modelsim",
         "filesets": names,
-        "toplevel": entity_name(top.definition),
-        "tools": {"modelsim": {"vsim_options": ["-t", "ps"]}},
+        "toplevel": platform_sv.testbench_name(top),
+        "tools": {"modelsim": modelsim_options(core)},
+    }
+
+
+def uvm_files(plan: Plan) -> list[str]:
+    """Each space's register model (`ha regs`), the test, the testbench."""
+    files = [TB_DIR / "uvm" / f"{root_type(space)}_pkg.sv" for space in plan.spaces]
+    files.append(TB_DIR / f"{platform_sv.test_package(plan.top)}.sv")
+    files.append(TB_DIR / f"{platform_sv.testbench_name(plan.top)}.sv")
+    return [path.as_posix() for path in files]
+
+
+UVM_SOURCE = "+incdir+$::env(MODEL_TECH)/../verilog_src/uvm-1.2/src"
+
+
+def modelsim_options(core: dict) -> dict:
+    """Questa with the test's modelsim.ini (UVM 1.2), which FuseSoC copies to
+    src/<the .core name>/ in the build folder."""
+    folder = core["name"].replace(":", "_")
+    ini = ["-modelsimini", f"src/{folder}/{(TB_DIR / 'modelsim.ini').as_posix()}"]
+    return {
+        "vlog_options": ["-sv", "-timescale=1ns/1ps", *ini, UVM_SOURCE],
+        "vcom_options": ini,
+        "vsim_options": ["-c", *ini, "-onfinish", "stop", "-t", "ps"]
+        + ["-dpicpppath", "/usr/bin/gcc"],
     }
 
 
@@ -350,6 +439,11 @@ def scaffold_platform_test(run, top_gen: Path, core: dict) -> None:
     write_files(plan)
     add_target(plan, core, run.top)
     run.notes += [note for note in plan.notes if note not in run.notes]
+    if VIP not in run.cores:
+        run.notes.append(
+            f"the platform test needs the UVM VIP ({VIP}) in the workspace: "
+            "copy ws/vip/ into it"
+        )
     regs = top_gen / TB_DIR / "regs"
     if not (regs / "platform_regs.vhd").is_file():
         run.notes.append(
