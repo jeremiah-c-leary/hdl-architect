@@ -33,7 +33,9 @@ A block reached straight from a root (no window), or by windows of different
 sizes, gets none (the second is a warning). An IP has no window of its own.
 
 Then each address space's UVM register model, by PeakRDL-uvm, into the
-gen/uvm/ of the container holding its root (flow/register_model.py).
+gen/uvm/ of the container holding its root (flow/register_model.py); and the
+platform register test's register block, beside its .rdl in the top's
+gen/tb/platform/regs/ (flow/platform_testbench.py).
 """
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ from hdl_architect.core.model import (
 )
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import component_subsystem, ip_scaffold, register_maps
-from hdl_architect.flow import register_model
+from hdl_architect.flow import platform_testbench, register_model
 from hdl_architect.flow.crossbar_generics import address_bits
 from hdl_architect.flow import scaffold
 from hdl_architect.generators.vhdl import entity_name
@@ -100,7 +102,17 @@ def main(argv=None) -> int:
         return 1
     blocks, problems = find_blocks(design)
     models = register_model.register_models(design)
-    return build(blocks, models, problems, settings.workspace)
+    platform = platform_rdl(design)
+    return build(blocks, models, problems, settings.workspace, platform)
+
+
+def platform_rdl(design: Design) -> Path | None:
+    """The platform test's register block's .rdl, once `ha scaffold` wrote it."""
+    found = design.cores.get(f"{design.prefix}:{entity_name(design.top.definition)}")
+    if found is None:
+        return None
+    rdl = platform_testbench.regs_rdl(found[0].parent)
+    return rdl if rdl.is_file() else None
 
 
 def peakrdl() -> str | None:
@@ -108,18 +120,28 @@ def peakrdl() -> str | None:
     return shutil.which("peakrdl")
 
 
-def build(blocks: list[Block], models: list, problems: list[str], shown: Path) -> int:
-    """PeakRDL for each block, then each address space's register model,
-    then every problem (found without PeakRDL, e.g. an IP not built, even
-    when it is not installed)."""
+def build(
+    blocks: list[Block],
+    models: list,
+    problems: list[str],
+    shown: Path,
+    platform: Path | None = None,
+) -> int:
+    """PeakRDL for each block, then each address space's register model and
+    the platform test's register block, then every problem (found without
+    PeakRDL, e.g. an IP not built, even when it is not installed)."""
     tool = peakrdl()
     for block in blocks if tool else []:
         problems += make_vhdl(tool, block, shown)
     for model in models if tool else []:
         problems += register_model.make_model(tool, model, shown)
+    if platform is not None and tool:
+        where = scaffold.shown_path(platform.parent, shown)
+        problems += platform_testbench.make_regs(tool, platform, where)
+        problems += platform_testbench.make_models(tool, platform, shown)
     for problem in problems:
         print(f"warning: {problem}")
-    if (blocks or models) and tool is None:
+    if (blocks or models or platform) and tool is None:
         print(f"error: PeakRDL is not installed: {INSTALL}", file=sys.stderr)
         return 2
     return 1 if problems else 0
