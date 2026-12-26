@@ -22,6 +22,9 @@ its files are testbench files, in the top's gen/tb/platform/:
     <top>_platform_tb.sv             the testbench and the UVM test
     <top>_platform_test_pkg.sv       (flow/platform_sv.py)
     modelsim.ini                     Questa with UVM 1.2
+    elfws_questa_sim.py              an ELFWS parser for the run's log,
+                                     platform_test.log in the build folder
+                                     (a copy of flow/elfws_questa_sim.py)
 
 Run it with `fusesoc run --target platform <the top's .core name>`. It needs
 the UVM VIP in the workspace (vip:hdl_architect:axil_uvm, over OVIP).
@@ -239,6 +242,13 @@ def write_test(plan: Plan, folder: Path) -> None:
     text = platform_sv.test(top, test_spaces(plan))
     write_if_changed(folder / f"{platform_sv.test_package(top)}.sv", text)
     write_if_changed(folder / "modelsim.ini", platform_sv.MODELSIM_INI)
+    parser = (Path(__file__).parent / PARSER).read_text()  # not imported:
+    # it needs ELFWS, which HA does not
+    write_if_changed(folder / PARSER, parser)
+
+
+PARSER = "elfws_questa_sim.py"
+LOG = "platform_test.log"
 
 
 def test_spaces(plan: Plan) -> list[platform_sv.Space]:
@@ -428,7 +438,7 @@ def modelsim_options(core: dict) -> dict:
     return {
         "vlog_options": ["-sv", "-timescale=1ns/1ps", *ini, UVM_SOURCE],
         "vcom_options": ini,
-        "vsim_options": ["-c", *ini, "-onfinish", "stop", "-t", "ps"]
+        "vsim_options": ["-c", *ini, "-l", LOG, "-onfinish", "stop", "-t", "ps"]
         + ["-dpicpppath", "/usr/bin/gcc"],
     }
 
