@@ -88,7 +88,7 @@ def walk_step(model: Model, walk: Walk) -> Result:
     step = {"name": name, "part": walk.at[0], "action": walk.action}
     step["perform"] = walk.performed_as
     notes = action_ops.add_step(model, walk.sheet, walk.perform, step).notes
-    if has_body(step_action_def(model, found, name)):
+    if is_ordered_step(model, found, name):
         add_to_order(model, found, (name, walk.came_from[0]))
         notes += take_later_whens(model, found, (name, walk.at[0]))
         return Result([], notes, {"step": name})
@@ -102,6 +102,17 @@ def walk_step(model: Model, walk: Walk) -> Result:
 
 
 ORDER_SCHEMA_VERSION = "0.17"
+
+
+def is_ordered_step(model: Model, found, name: str) -> bool:
+    """The step joins the composed action's order: its action def has steps
+    of its own, or the walk already has an order (a step before it sends
+    from its steps: the PS's `send registerWrite via FPD_CSR_2`, which has
+    no item to link to the crossbar's; 2026-12-26). The core finds what
+    passes from one to the next over the wires."""
+    if found.action.get("steps"):
+        return True
+    return has_body(step_action_def(model, found, name))
 
 
 def step_action_def(model: Model, found, name: str) -> dict:

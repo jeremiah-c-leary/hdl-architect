@@ -327,7 +327,7 @@ def add_step(
         raise OpError("exists", f"{found.action['name']} already has a step {name}")
     performer = short(part_of(model, found, step["part"])["type"])
     action_name = step.get("action") or pascal(name)
-    check_not_inside_itself(model, found.action["name"], action_name)
+    check_not_inside_itself(model, found.action, (performer, action_name))
     check_performs(model, performer, action_name)
     check_chosen_perform(model, performer, (action_name, step.get("perform")))
     notes = []
@@ -428,8 +428,8 @@ def set_step_action(
     found = performance(model, sheet, perform)
     the_step = find_step(found.action, step)
     performer = step_performer(found, step)
-    action_def(model, action)  # it must exist
-    check_not_inside_itself(model, found.action["name"], action)
+    performed_def(model, performer, action)  # it must exist
+    check_not_inside_itself(model, found.action, (performer, action))
     if performer:
         check_performs(model, performer, action)
     notes = []
@@ -464,19 +464,22 @@ def set_step_perform(model: Model, sheet: str, perform: str, change: dict) -> Re
     return Result([], notes)
 
 
-def check_not_inside_itself(model: Model, container: str, step_def: str) -> None:
+def check_not_inside_itself(model: Model, outer: dict, step: tuple) -> None:
     """A step's action def must not be, or contain, the action def it is a
     step of: an action inside itself (WriteImuRegister performed at two
-    levels and walked at the lower one, 2026-12-01)."""
-    outer = action_def(model, container)[2]
-    entry = model.action_defs.get(step_def)
+    levels and walked at the lower one, 2026-12-01). `step` is (the def of
+    the step's part or None, its action def's name): the name is read in
+    that part def, as every crossbar IP owns a ForwardWrite (2026-12-26)."""
+    performer, name = step
+    context = model.part_def(performer)[2] if performer else None
+    entry = model.action_defs.get(name, owner=model.scope_of(context))
     todo, seen = [entry[2]] if entry else [], set()
     while todo:
         definition = todo.pop()
         if definition is outer:
             raise OpError(
                 "inside_itself",
-                f"{short(step_def)} is, or contains, {short(container)}: an "
+                f"{short(name)} is, or contains, {outer['name']}: an "
                 "action cannot be a step of itself. Give this level its own "
                 "action def.",
             )
