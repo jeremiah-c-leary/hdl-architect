@@ -47,6 +47,7 @@ from hdl_architect.core.model import (
     ModelError,
     Port,
     Signal,
+    VECTOR_TYPE,
     literal_name,
     load_ir,
 )
@@ -81,7 +82,23 @@ def zero(sig: Signal) -> str:
     return "'0'" if sig.width is None else "(others => '0')"
 
 
-def generic_value(value, sysml_type: str) -> str:
+def generic_type(sysml_type: str, width: int | None) -> str:
+    """The VHDL type of a generic; a LogicVector is a std_logic_vector."""
+    if sysml_type == VECTOR_TYPE:
+        return f"std_logic_vector({width - 1} downto 0)"
+    return GENERIC_TYPES.get(sysml_type, "integer")
+
+
+def vector_literal(value: int, width: int) -> str:
+    """x"B0000000" when the width is whole hex digits, else a bit string."""
+    if width % 4 == 0:
+        return f'x"{value:0{width // 4}X}"'
+    return f'"{value:0{width}b}"'
+
+
+def generic_value(value, sysml_type: str, width: int | None = None) -> str:
+    if sysml_type == VECTOR_TYPE:
+        return vector_literal(int(getattr(value, "magnitude", value)), width)
     if sysml_type == "Boolean":
         return "true" if value else "false"
     if sysml_type == "Real":
@@ -89,6 +106,12 @@ def generic_value(value, sysml_type: str) -> str:
     if sysml_type == "String":
         return f'"{value}"'
     return str(int(getattr(value, "magnitude", value)))
+
+
+def instance_generic(inst: Instance, name: str, value) -> str:
+    """A generic's value in an instance's generic map."""
+    sysml_type = inst.generic_types.get(name, "Integer")
+    return generic_value(value, sysml_type, inst.generic_widths.get(name))
 
 
 def library_of(inst: Instance) -> str | None:
@@ -187,8 +210,9 @@ def entity_block(inst: Instance, keyword: str = "entity") -> list[str]:
         w = max(len(g) for g, _, _ in gens)
         lines = []
         for g, t, v in gens:
-            default = f" := {generic_value(v, t)}" if v is not None else ""
-            lines.append(f"    {g:<{w}} : {GENERIC_TYPES.get(t, 'integer')}{default}")
+            width = inst.generic_widths.get(g)
+            default = f" := {generic_value(v, t, width)}" if v is not None else ""
+            lines.append(f"    {g:<{w}} : {generic_type(t, width)}{default}")
         out += (
             ["  generic ("] + [line + ";" for line in lines[:-1]] + [lines[-1], "  );"]
         )
@@ -431,11 +455,7 @@ def structural(
         gens = [(g, v) for g, v in c.generics.items() if v is not None]
         if gens:
             w = max(len(g) for g, _ in gens)
-            lines = [
-                f"      {g:<{w}} => "
-                f"{generic_value(v, c.generic_types.get(g, 'Integer'))}"
-                for g, v in gens
-            ]
+            lines = [f"      {g:<{w}} => {instance_generic(c, g, v)}" for g, v in gens]
             out += (
                 ["    generic map ("]
                 + [line + "," for line in lines[:-1]]
