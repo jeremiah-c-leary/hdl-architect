@@ -21,9 +21,9 @@ from dataclasses import dataclass, field
 from hdl_architect.core.addresses import CROSSBAR, AddressReport, Block
 from hdl_architect.core.model import Instance
 
-# The largest base a `natural` generic can hold (VHDL's integer is 32 bits,
-# signed); SysML has no bit-string type to say more yet.
-LARGEST_BASE = 2**31 - 1
+# The largest value a `natural` generic can hold (VHDL's integer is 32 bits,
+# signed). A base above it needs a LogicVector generic (std_logic_vector).
+LARGEST_NATURAL = 2**31 - 1
 
 
 def base_generic(port: str) -> str:
@@ -124,7 +124,7 @@ def apply_values(container: Instance, child: Instance, values: dict) -> list[str
             child.generics[name] = value
     where = f"{container.definition}.{child.name}"
     declared = [name for name in values if name in child.generics]
-    problems = [too_large(where, name, values[name]) for name in declared]
+    problems = [does_not_fit(where, child, name, values[name]) for name in declared]
     problems += [
         f"{where}: {child.definition} has no generic {name} for its window"
         for name in missing
@@ -132,11 +132,22 @@ def apply_values(container: Instance, child: Instance, values: dict) -> list[str
     return [each for each in problems if each]
 
 
-def too_large(where: str, name: str, value: int) -> str | None:
-    """A base a natural cannot hold (bases above 0x7FFFFFFF need another type)."""
-    if not name.endswith("_BASE") or value <= LARGEST_BASE:
+def does_not_fit(where: str, child: Instance, name: str, value: int) -> str | None:
+    """A value its generic cannot hold: wider than a LogicVector's width, or
+    above what a natural holds."""
+    width = child.generic_widths.get(name)
+    if width is not None:
+        return too_wide(where, name, value, width)
+    if value <= LARGEST_NATURAL:
         return None
     return (
         f"{where}: window base 0x{value:08X} is too large for {name} "
-        "(a natural holds up to 0x7FFFFFFF)"
+        "(a natural holds up to 0x7FFFFFFF): make it a LogicVector "
+        "({:>> width = 32;}) in the crossbar's part def"
     )
+
+
+def too_wide(where: str, name: str, value: int, width: int) -> str | None:
+    if value < 2**width:
+        return None
+    return f"{where}: 0x{value:X} needs {value.bit_length()} bits; {name} has {width}"

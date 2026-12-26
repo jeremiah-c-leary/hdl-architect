@@ -28,6 +28,10 @@ RESOURCE_ATTRS = {"lut", "ff", "dsp", "bram", "uram"}  # FpgaOne's older, flat f
 # SysML's scalar value types: an attribute of one of these on a part def is a
 # VHDL generic. Others (a device, a resource estimate) are model data only.
 SCALAR_TYPES = {"Integer", "Natural", "Positive", "Real", "Boolean", "String"}
+# A LogicVector attribute (no direction) on a part def is a vector generic:
+# std_logic_vector(width - 1 downto 0), its value a number (a window's base
+# address, which a VHDL natural cannot hold above 0x7FFFFFFF).
+VECTOR_TYPE = "LogicVector"
 
 
 @dataclass
@@ -84,6 +88,8 @@ class Instance:
     # every part def it specializes, directly or not, by bare name: a HardMacro
     # is also a VendorIp (`part def HardMacro :> VendorIp`, the user, 2026-12-06)
     generals: set[str] = field(default_factory=set)
+    # a vector generic's width in bits (its LogicVector `width`), by name
+    generic_widths: dict[str, int] = field(default_factory=dict)
 
     def is_a(self, kind: str) -> bool:
         """Its kind is `kind`, or specializes it (directly or not)."""
@@ -746,9 +752,30 @@ def _jvalue(v):
 
 
 def is_generic(attribute: dict) -> bool:
-    """A part def's attribute that becomes a VHDL generic: one of a scalar type."""
-    is_scalar = attribute["type"].split("::")[-1] in SCALAR_TYPES
-    return is_scalar and attribute["name"] not in RESOURCE_ATTRS
+    """A part def's attribute that becomes a VHDL generic: one of a scalar
+    type, or a LogicVector (a vector generic)."""
+    kind = attribute["type"].split("::")[-1]
+    is_value = kind in SCALAR_TYPES or kind == VECTOR_TYPE
+    return is_value and attribute["name"] not in RESOURCE_ATTRS
+
+
+def is_vector(attribute: dict) -> bool:
+    return attribute["type"].split("::")[-1] == VECTOR_TYPE
+
+
+def vector_width(owner: str, attribute: dict) -> int:
+    """A vector generic's width: its `width` redefined to a whole number."""
+    width = _jvalue(attribute.get("redefines", {}).get("width"))
+    if not isinstance(width, int) or isinstance(width, bool) or width < 1:
+        raise ModelError(
+            f"{owner}.{attribute['name']}: a LogicVector attribute needs its "
+            "width set to a whole number ({:>> width = 32;})"
+        )
+    return width
+
+
+def generic_widths(owner: str, attributes: list[dict]) -> dict[str, int]:
+    return {a["name"]: vector_width(owner, a) for a in attributes if is_vector(a)}
 
 
 def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instance:
@@ -767,7 +794,8 @@ def _jelaborate(model: _JsonModel, entry: Entry, name: str, path: str) -> Instan
         },
         generics={a["name"]: _jvalue(a.get("default")) for a in gen_attrs},
         generic_defaults={a["name"]: _jvalue(a.get("default")) for a in gen_attrs},
-        generic_types={a["name"]: a["type"] for a in gen_attrs},
+        generic_types={a["name"]: last_part(a["type"]) for a in gen_attrs},
+        generic_widths=generic_widths(defn["name"], gen_attrs),
         ports=[_jport(model, p, path) for p in defn.get("ports", [])],
         connections=[tuple(c["ends"]) for c in defn.get("connections", [])],
         bindings=[tuple(b["ends"]) for b in defn.get("bindings", [])],
@@ -856,6 +884,7 @@ def to_dict(inst: Instance) -> dict:
         "generics": inst.generics,
         "generic_defaults": inst.generic_defaults,
         "generic_types": inst.generic_types,
+        "generic_widths": inst.generic_widths,
         "ports": [
             {
                 "name": p.name,

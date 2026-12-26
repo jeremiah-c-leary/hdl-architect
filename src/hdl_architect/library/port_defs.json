@@ -15,7 +15,10 @@
       },
       {
         "name": "LogicVector",
-        "doc": "A bit vector (std_logic_vector).",
+        "doc": "A bit vector (std_logic_vector), read as an unsigned number: a port signal, or (with no direction, on a part def) a vector generic whose value is that number.",
+        "specializes": [
+          "ScalarValues::Natural"
+        ],
         "attributes": [
           {
             "name": "width",

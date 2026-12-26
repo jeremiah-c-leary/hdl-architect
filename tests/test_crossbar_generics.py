@@ -28,8 +28,11 @@ RESET = {"name": "rst", "type": "ResetIn", "redefines": {"active": "low"}}
 BOTH_PORTS = ("m0", "m1")
 
 
-def make_project(tmp_path: Path, generic_ports, root_base: int = 0) -> Path:
-    """The design, scaffolded; Xbar declares the generics of `generic_ports`."""
+def make_project(
+    tmp_path: Path, generic_ports, root_base: int = 0, base_width: int | None = None
+) -> Path:
+    """The design, scaffolded; Xbar declares the generics of `generic_ports`,
+    its bases LogicVectors `base_width` wide (else Naturals)."""
     design = tmp_path / "design"
     create_design(design, "Top")
     set_scaffold(
@@ -38,12 +41,12 @@ def make_project(tmp_path: Path, generic_ports, root_base: int = 0) -> Path:
     )
     path = design / "sysml" / "top.json"
     doc = json.loads(path.read_text())
-    add_design(doc["package"]["partDefs"], generic_ports, root_base)
+    add_design(doc["package"]["partDefs"], generic_ports, root_base, base_width)
     write_model_file(path, doc)
     return tmp_path
 
 
-def add_design(part_defs: list, generic_ports, root_base: int) -> None:
+def add_design(part_defs: list, generic_ports, root_base: int, base_width) -> None:
     top = part_defs[0]
     top["parts"] = [
         {"name": "cpu", "type": "Cpu"},
@@ -56,7 +59,7 @@ def add_design(part_defs: list, generic_ports, root_base: int) -> None:
         {"ends": ["xbar.m0", "a.csr"], "attributes": window(0, 0x1000)},
         {"ends": ["xbar.m1", "b.csr"], "attributes": window(0x1000, 0x1000)},
     ]
-    part_defs += [cpu(root_base), crossbar(generic_ports), leaf()]
+    part_defs += [cpu(root_base), crossbar(generic_ports, base_width), leaf()]
 
 
 def cpu(root_base: int) -> dict:
@@ -65,11 +68,11 @@ def cpu(root_base: int) -> dict:
     return {"name": "Cpu", "specializes": ["HardMacro"], "ports": [root]}
 
 
-def crossbar(generic_ports) -> dict:
+def crossbar(generic_ports, base_width: int | None = None) -> dict:
     return {
         "name": "Xbar",
         "specializes": ["Rtl", "Crossbar"],
-        "attributes": window_generics(generic_ports),
+        "attributes": window_generics(generic_ports, base_width),
         "ports": [
             {"name": "s0", "type": "Axi4LiteSubordinate"},
             {"name": "m0", "type": "Axi4LiteManager"},
@@ -78,12 +81,19 @@ def crossbar(generic_ports) -> dict:
     }
 
 
-def window_generics(ports) -> list[dict]:
+def window_generics(ports, base_width: int | None = None) -> list[dict]:
     found = []
     for port in ports:
-        found.append({"name": f"G_{port}_BASE", "type": "Natural", "default": 0})
+        found.append(base_generic(port, base_width))
         found.append({"name": f"G_{port}_BITS", "type": "Natural", "default": 0})
     return found
+
+
+def base_generic(port: str, width: int | None) -> dict:
+    base = {"name": f"G_{port}_BASE", "type": "Natural", "default": 0}
+    if width is None:
+        return base
+    return {**base, "type": "LogicVector", "redefines": {"width": width}}
 
 
 def leaf() -> dict:
@@ -147,6 +157,33 @@ def test_a_base_a_natural_cannot_hold_is_reported(tmp_path, capsys):
     assert scaffold_it(project) == 1
     out = capsys.readouterr().out
     assert "window base 0x80000000 is too large for G_m0_BASE" in out
+    assert "make it a LogicVector" in out
+
+
+def test_a_vector_base_holds_a_high_address(tmp_path, capsys):
+    project = make_project(tmp_path, BOTH_PORTS, 0xB000_0000, base_width=32)
+    scaffold_it(project)
+    assert "too large" not in capsys.readouterr().out
+    instance = crossbar_instance(project)
+    assert 'G_m0_BASE => x"B0000000",' in instance
+    assert 'G_m1_BASE => x"B0001000",' in instance
+    assert "G_m1_BITS => 12" in instance
+
+
+def test_a_vector_generic_is_a_std_logic_vector_in_the_entity(tmp_path):
+    project = make_project(tmp_path, BOTH_PORTS, 0xB000_0000, base_width=32)
+    scaffold_it(project)
+    entity = project / "ws" / "components" / "xbar" / "gen" / "rtl" / "xbar_ent.vhd"
+    text = entity.read_text()
+    assert 'G_m0_BASE : std_logic_vector(31 downto 0) := x"00000000";' in text
+    assert "G_m0_BITS : natural := 0;" in text
+
+
+def test_a_base_wider_than_its_vector_is_reported(tmp_path, capsys):
+    project = make_project(tmp_path, BOTH_PORTS, 0xB000_0000, base_width=16)
+    assert scaffold_it(project) == 1
+    out = capsys.readouterr().out
+    assert "Top.xbar: 0xB0000000 needs 32 bits; G_m0_BASE has 16" in out
 
 
 def test_a_high_base_without_the_generics_is_not_reported(tmp_path, capsys):
