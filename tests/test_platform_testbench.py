@@ -8,6 +8,7 @@ second `a : Leaf`)."""
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -135,6 +136,13 @@ def top_core(project: Path) -> dict:
     import yaml
 
     return yaml.safe_load((top_gen(project) / "top.core").read_text())
+
+
+def needs_peakrdl(*plugins) -> None:
+    """`ha regs` makes every register file at once: it needs both plugins."""
+    for plugin in plugins:
+        if importlib.util.find_spec(plugin) is None:
+            pytest.skip(f"{plugin} is not installed (the regs extra)")
 
 
 @pytest.fixture
@@ -282,8 +290,7 @@ def test_the_top_comes_after_the_containers_below_it(project):
 
 
 def test_ha_regs_makes_the_register_block(project):
-    if shutil.which("peakrdl") is None:
-        pytest.skip("PeakRDL is not installed")
+    needs_peakrdl("peakrdl_regblock_vhdl", "peakrdl_uvm")
     from hdl_architect.flow import register_vhdl
 
     register_vhdl.main(["--config", str(project / "design" / "ha.toml")])
@@ -292,8 +299,9 @@ def test_ha_regs_makes_the_register_block(project):
 
 def test_ghdl_analyses_the_platform(project):
     """Every file of the platform's BFM and top filesets, in order."""
-    if shutil.which("ghdl") is None or shutil.which("peakrdl") is None:
-        pytest.skip("GHDL or PeakRDL is not installed")
+    if shutil.which("ghdl") is None:
+        pytest.skip("GHDL is not installed")
+    needs_peakrdl("peakrdl_regblock_vhdl", "peakrdl_uvm")
     from hdl_architect.flow import register_vhdl
 
     register_vhdl.main(["--config", str(project / "design" / "ha.toml")])
@@ -350,8 +358,7 @@ def test_each_space_has_its_platform_root(project):
 
 
 def test_ha_regs_makes_the_platform_register_model(project):
-    if shutil.which("peakrdl") is None:
-        pytest.skip("PeakRDL is not installed")
+    needs_peakrdl("peakrdl_regblock_vhdl", "peakrdl_uvm")
     from hdl_architect.flow import register_vhdl
 
     register_vhdl.main(["--config", str(project / "design" / "ha.toml")])
