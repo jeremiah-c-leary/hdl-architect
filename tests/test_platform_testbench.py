@@ -265,9 +265,86 @@ def test_a_clock_output_is_made_and_locked_follows_the_reset(project):
 def test_the_top_core_file_has_the_platform_target(project):
     core = top_core(project)
     target = core["targets"]["platform"]
-    assert target["filesets"] == ["platform_real", "platform_bfm", "platform_top"]
-    assert target["tools"]["modelsim"]["vsim_options"] == ["-t", "ps"]
-    assert core["filesets"]["platform_real"]["depend"] == ["acme:drone:xbar"]
+    assert target["filesets"] == [
+        "platform_real",
+        "platform_bfm",
+        "platform_top",
+        "platform_uvm",
+        "platform_ini",
+    ]
+    assert target["toplevel"] == "top_platform_tb"
+    depend = core["filesets"]["platform_real"]["depend"]
+    assert depend == ["acme:drone:xbar", platform_testbench.VIP]
+
+
+def test_questa_reads_the_tests_modelsim_ini(project):
+    options = top_core(project)["targets"]["platform"]["tools"]["modelsim"]
+    ini = "src/acme_drone_top_0.1.0/tb/platform/modelsim.ini"
+    for each in ("vlog_options", "vcom_options", "vsim_options"):
+        assert options[each][options[each].index("-modelsimini") + 1] == ini
+    assert "-t" in options["vsim_options"]
+
+
+def test_the_uvm_files_come_in_order(project):
+    files = top_core(project)["filesets"]["platform_uvm"]["files"]
+    assert files == [
+        "tb/platform/uvm/cpu_platform_root_pkg.sv",
+        "tb/platform/top_platform_test_pkg.sv",
+        "tb/platform/top_platform_tb.sv",
+    ]
+
+
+def test_a_missing_vip_is_a_note(project, capsys):
+    scaffold_it(project)
+    assert f"needs the UVM VIP ({platform_testbench.VIP})" in capsys.readouterr().out
+
+
+# ---------------------------------------------------------------- the test
+
+
+def uvm_test_text(project) -> str:
+    return (platform(project) / "top_platform_test_pkg.sv").read_text()
+
+
+def test_the_test_checks_each_block_through_its_root(project):
+    text = uvm_test_text(project)
+    assert 'cpu_m0_agent = axil_agent("cpu_m0_agent", this);' in text
+    assert "on_agent(m_cpu_platform_root.default_map, cpu_m0_agent);" in text
+    value = platform_bfm.instance_id("Top.sub.a")
+    assert f'check_id(m_cpu_platform_root.sub_a, "sub_a", 32\'h{value:08X});' in text
+
+
+def test_each_scratchpad_is_read_back_at_both_ends(project):
+    text = uvm_test_text(project)
+    assert "write_scratch(m_cpu_platform_root.a, 32'h5C00_A501);" in text
+    assert 'check_scratch(m_cpu_platform_root.a, "a", 32\'h5C00_A501);' in text
+    assert "check_scratch(m_cpu_platform_root.a_top," in text
+
+
+def test_a_stuck_reset_is_named(project):
+    assert 'wait_reset(cpu_m0_agent, "cpu_m0");' in uvm_test_text(project)
+
+
+# ---------------------------------------------------------------- the testbench
+
+
+def tb_text(project) -> str:
+    return (platform(project) / "top_platform_tb.sv").read_text()
+
+
+def test_the_testbench_drives_the_tops_pins(project):
+    text = tb_text(project)
+    assert "  top dut (" in text
+    assert "  always #5000ps clk = ~clk;  // clk" in text  # no frequency: 10 ns
+    assert "  logic rst = 0;" in text  # active low: asserted
+    assert "repeat (10) @(posedge clk); rst = 1;" in text
+    assert '  initial run_test("top_platform_test");' in text
+
+
+def test_a_clock_pin_without_a_frequency_is_a_note(tmp_path, capsys):
+    project = make_project(tmp_path)
+    scaffold_it(project)
+    assert "Top.clk: no frequency in the model" in capsys.readouterr().out
 
 
 def test_the_platform_files_are_inside_the_core_files_folder(project):
