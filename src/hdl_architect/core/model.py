@@ -56,6 +56,8 @@ class Port:
         ""  # the readable SysML name when the port has a shortName ("Processing CSR")
     )
     exclude_from_hdl: bool = False  # @ExcludeFromHdl: drawn, not in the HDL
+    # @SynchronousTo { clock = "clk" }: the part's clock port it is timed by
+    synchronous_to: str = ""
 
     def hdl_names(self) -> list[tuple[str, Signal]]:
         """(HDL port name, signal): 'clk' for one-signal ports, else 'csr_awaddr'."""
@@ -714,10 +716,19 @@ def _jport(model: _JsonModel, usage: dict, owner_path: str) -> Port:
         declared=declared,
         title=title,
         exclude_from_hdl=EXCLUDE_FROM_HDL in _metadata_names(usage),
+        synchronous_to=_synchronous_to(usage),
     )
 
 
 EXCLUDE_FROM_HDL = "ExcludeFromHdl"
+
+
+def _synchronous_to(usage: dict) -> str:
+    """The clock its @SynchronousTo names; "" if it has none."""
+    for applied in usage.get("metadata", []):
+        if applied["type"].split("::")[-1] == "SynchronousTo":
+            return str(applied.get("values", {}).get("clock") or "")
+    return ""
 
 
 def _metadata_names(usage: dict) -> set[str]:

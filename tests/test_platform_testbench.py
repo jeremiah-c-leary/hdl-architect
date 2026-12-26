@@ -322,7 +322,7 @@ def test_each_scratchpad_is_read_back_at_both_ends(project):
 
 
 def test_a_stuck_reset_is_named(project):
-    assert 'wait_reset(cpu_m0_agent, "cpu_m0");' in uvm_test_text(project)
+    assert '        wait_reset(cpu_m0_agent, "cpu_m0");' in uvm_test_text(project)
 
 
 # ---------------------------------------------------------------- the testbench
@@ -490,3 +490,82 @@ def test_the_parser_finds_each_warning_with_its_severity():
         ("Error/message", 8),
     ]
     assert found[0].get_message().endswith("Instance: /top_platform_tb/dut/u_a/u_csr")
+
+
+def axil_root_port(name: str):
+    from hdl_architect.core.model import Port, Signal
+
+    widths = {"awaddr": 32, "awprot": 3, "wdata": 32, "wstrb": 4, "bresp": 2}
+    widths |= {"araddr": 32, "arprot": 3, "rdata": 32, "rresp": 2}
+    inward = {"awready", "wready", "bresp", "bvalid", "arready", "rdata"}
+    inward |= {"rresp", "rvalid"}
+    signals = [
+        Signal(sig, "in" if sig in inward else "out", widths.get(sig))
+        for sig in platform_bfm.AXIL_SIGNALS
+    ]
+    return Port(name, "Axi4LiteManagerRoot", False, signals)
+
+
+def test_a_part_with_two_roots_declares_the_agent_once():
+    from hdl_architect.core.model import Instance
+
+    ports = [axil_root_port("m0"), axil_root_port("m1")]
+    part = Instance("ps", "Ps", "HardMacro", {}, {}, {}, {}, ports, [], [])
+    text = platform_bfm.bfm(part, {"m0", "m1"})
+    assert text.count("component axil_root_bfm is") == 1
+    assert "u_m0_agent : component axil_root_bfm" in text
+    assert "u_m1_agent : component axil_root_bfm" in text
+
+
+def one_bit_port(name: str, kind: str, direction: str):
+    from hdl_architect.core.model import Port, Signal
+
+    return Port(name, kind, False, [Signal("", direction, None)])
+
+
+def processor(*ports):
+    from hdl_architect.core.model import Instance
+
+    roots = [axil_root_port("m0"), *ports]
+    return Instance("ps", "Ps", "HardMacro", {}, {}, {}, {}, roots, [], [])
+
+
+def test_a_root_without_a_reset_input_takes_the_parts_reset_output():
+    reset_out = one_bit_port("sys_rst", "ResetOut", "out")
+    text = platform_bfm.bfm(processor(reset_out), {"m0"})
+    assert "      rst => sys_rst," in text
+
+
+def test_a_root_with_no_reset_at_all_takes_the_bfms_own():
+    text = platform_bfm.bfm(processor(), {"m0"})
+    assert "  signal bfm_rst : std_logic := '1';" in text
+    assert "  bfm_rst <= '0' after 100 ns;" in text
+    assert "      rst => bfm_rst," in text
+
+
+def test_the_test_names_each_spaces_model_by_its_package(project):
+    text = uvm_test_text(project)
+    assert "import cpu_platform_root_pkg" not in text
+    assert "cpu_platform_root_pkg::cpu_platform_root m_cpu_platform_root;" in text
+    assert 'block.get_reg_by_name("id").read(status, got);' in text
+
+
+def test_the_test_waits_for_every_roots_reset_at_once(project):
+    text = uvm_test_text(project)
+    wait = text.index('        wait_reset(cpu_m0_agent, "cpu_m0");')
+    assert text.rindex("      fork\n", 0, wait) < wait
+    assert wait < text.index("      join\n", wait)
+
+
+def test_each_root_takes_the_clock_its_synchronous_to_names():
+    """A part with two bus clocks (a processor's two CSR ports)."""
+    from hdl_architect.core.model import Instance
+
+    clocks = [one_bit_port(f"clk_{n}", "ClockIn", "in") for n in (1, 2)]
+    roots = [axil_root_port("m1"), axil_root_port("m2")]
+    roots[0].synchronous_to, roots[1].synchronous_to = "clk_1", "clk_2"
+    ports = [*clocks, *roots]
+    part = Instance("ps", "Ps", "HardMacro", {}, {}, {}, {}, ports, [], [])
+    text = platform_bfm.bfm(part, {"m1", "m2"})
+    second = text[text.index("u_m2_agent") :]
+    assert "      clk => clk_2," in second.split("port map", 1)[1][:80]

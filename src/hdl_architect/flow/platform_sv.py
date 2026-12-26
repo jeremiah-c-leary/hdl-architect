@@ -166,13 +166,13 @@ def test(top: Instance, spaces: list[Space]) -> str:
         "  import ovip_global_pkg::*;",
         "  import ovip_axi_pkg::*;",
         "  import axil_uvm_pkg::*;",
-        *[f"  import {space.name}_pkg::*;" for space in spaces],
         '  `include "uvm_macros.svh"',
         "",
         f"  class {name} extends uvm_test;",
         f"    `uvm_component_utils({name})",
         *[f"    ovip_axi_agent {space.agent}_agent;" for space in spaces],
-        *[f"    {space.name} m_{space.name};" for space in spaces],
+        # by package, not imported: each space's package has its own platform_regs
+        *[f"    {space.name}_pkg::{space.name} m_{space.name};" for space in spaces],
         "",
         f'    function new(string name = "{name}", uvm_component parent = null);',
         "      super.new(name, parent);",
@@ -222,14 +222,19 @@ def run_phase(spaces: list[Space]) -> list[str]:
         "    task run_phase(uvm_phase phase);",
         "      phase.raise_objection(this);",
     ]
-    lines += [
-        f'      wait_reset({space.agent}_agent, "{space.agent}");' for space in spaces
-    ]
+    lines += reset_waits(spaces)
     index = 0
     for space in spaces:
         lines += space_checks(space, index)
         index += len(space.blocks)
     return lines + ["      phase.drop_objection(this);", "    endtask", ""]
+
+
+def reset_waits(spaces: list[Space]) -> list[str]:
+    """Every root's reset at once: roots that share a reset release together,
+    and a wait for one would miss the others' edge."""
+    waits = [f'        wait_reset({s.agent}_agent, "{s.agent}");' for s in spaces]
+    return ["      fork", *waits, "      join"]
 
 
 def space_checks(space: Space, first: int) -> list[str]:
@@ -265,25 +270,27 @@ CHECKS = [
     "      disable fork;",
     "    endtask",
     "",
-    "    task check_id(platform_regs block, string where, uvm_reg_data_t want);",
+    "    // Any space's block: each space's package has its own platform_regs.",
+    "    task check_id(uvm_reg_block block, string where, uvm_reg_data_t want);",
     "      uvm_status_e status;",
     "      uvm_reg_data_t got;",
-    "      block.id.read(status, got);",
+    '      block.get_reg_by_name("id").read(status, got);',
     "      if (status != UVM_IS_OK || got != want)",
     '        `uvm_error("PLATFORM", $sformatf("%s: ID %h, expected %h (%s)",',
     "                   where, got, want, status.name()))",
     '      else `uvm_info("PLATFORM", $sformatf("%s: ID %h", where, got), UVM_NONE)',
     "    endtask",
     "",
-    "    task write_scratch(platform_regs block, uvm_reg_data_t value);",
+    "    task write_scratch(uvm_reg_block block, uvm_reg_data_t value);",
     "      uvm_status_e status;",
-    "      block.scratchpad.write(status, value);",
+    '      block.get_reg_by_name("scratchpad").write(status, value);',
     "    endtask",
     "",
-    "    task check_scratch(platform_regs block, string where, uvm_reg_data_t want);",
+    "    task check_scratch(uvm_reg_block block, string where, uvm_reg_data_t want);",
     "      uvm_status_e status;",
     "      uvm_reg_data_t got;",
-    "      block.scratchpad.read(status, got, .path(UVM_FRONTDOOR));",
+    '      block.get_reg_by_name("scratchpad").read(',
+    "        status, got, .path(UVM_FRONTDOOR));",
     "      if (status != UVM_IS_OK || got != want)",
     '        `uvm_error("PLATFORM", $sformatf("%s: scratchpad %h, expected %h",',
     "                   where, got, want))",
