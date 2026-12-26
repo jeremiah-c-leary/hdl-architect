@@ -388,6 +388,19 @@ HELP: dict[str, OpHelp] = {
         "go on those ports' connections (set_windows).",
         ("ha op set_windows --help", "ha report addresses"),
     ),
+    "set_bus_bridge": OpHelp(
+        "make a part def a bus bridge (:> BusBridge), or not",
+        (
+            DEF,
+            arg("bridge", "true|false", "true makes it a bus bridge; false, not"),
+        ),
+        "ha op set_bus_bridge def=AxilClockConverter bridge=true",
+        "A bus bridge passes register access from its subordinate port\n"
+        "straight out of its one manager port, at the same addresses (a\n"
+        "clock-domain, width or protocol converter). The memory map passes\n"
+        "through it: what it reaches is in the window that reaches it.",
+        ("ha op set_crossbar --help", "ha report addresses"),
+    ),
     "add_part_def": OpHelp(
         "add a part def of a kind, used by no part yet",
         (

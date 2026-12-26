@@ -12,6 +12,7 @@
 //   Kind         (•) Rtl  ( ) VendorIp  ( ) HardMacro  ...
 //   Development Status  [ New development (default) ▾ ]  (developmentstatus.js)
 //   Crossbar     [ ] its manager ports get memory map windows
+//   Bus bridge   [ ] the memory map passes through it
 //   Package      SpiMaster3wireIp · IP
 //
 // Part usage, last, only when the window was opened on a part: that part's
@@ -94,6 +95,7 @@ function partDefRows(view, context) {
       settingRow(label, cell),
     ),
     ...crossbarRows(def).map(([label, cell]) => settingRow(label, cell)),
+    ...busBridgeRows(def).map(([label, cell]) => settingRow(label, cell)),
     ...crossingRows(def).map(([label, cell]) => settingRow(label, cell)),
     settingRow("Package", packageCell(def)),
   ];
@@ -138,6 +140,7 @@ function readOnlyRows(def) {
     ["Kind", dom.element("span", "", model.kindOf(def) || "")],
     ...readOnlyDevelopmentRows(def),
     ...crossbarTextRows(def),
+    ...busBridgeTextRows(def),
     ...crossingTextRows(def),
     ["Package", packageCell(def)],
   ];
@@ -387,6 +390,45 @@ export function crossbarCell(def, id = "paCrossbar") {
   label.append(
     box,
     " its manager ports get memory map windows (right-click a part of it: Memory map windows…)",
+  );
+  return label;
+}
+
+// ------------------------------------------------------------------ Bus bridge
+
+const BRIDGE = "Bus bridge";
+
+/** Bus bridge, read only: "yes: …" or "no". */
+export function busBridgeTextRows(def) {
+  if (!canBeBusBridge(def)) return [];
+  const text = addresses.isBusBridge(def)
+    ? "yes: the memory map passes through it"
+    : "no";
+  return [[BRIDGE, dom.element("span", "", text)]];
+}
+
+/** Bus bridge can be shown: the model has the BusBridge part def, and `def`
+ * is inside the FPGA. */
+export function canBeBusBridge(def) {
+  return addresses.canMarkBusBridges() && model.isInsideFpga(def);
+}
+
+/** [Bus bridge] when it can be one; else nothing. */
+function busBridgeRows(def) {
+  if (!canBeBusBridge(def)) return [];
+  return [[BRIDGE, busBridgeCell(def)]];
+}
+
+function busBridgeCell(def) {
+  const box = dom.element("input");
+  box.type = "checkbox";
+  box.id = "paBusBridge";
+  box.checked = addresses.isBusBridge(def);
+  box.onchange = () => edits.setBusBridge(def, box.checked);
+  const label = dom.element("label", "pa-choice");
+  label.append(
+    box,
+    " the memory map passes through it: what its manager port reaches is in the window that reaches it",
   );
   return label;
 }

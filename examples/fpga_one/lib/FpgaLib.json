@@ -428,6 +428,11 @@
         "isAbstract": true
       },
       {
+        "name": "BusBridge",
+        "doc": "What a bus bridge does, whatever its kind (`part def AxilClockConverter :> VendorIp, BusBridge`): it passes register access from its memory-mapped subordinate port straight out of its one manager port, at the same addresses. The memory map passes through it.",
+        "isAbstract": true
+      },
+      {
         "name": "Container",
         "isAbstract": true,
         "specializes": [

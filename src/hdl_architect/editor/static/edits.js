@@ -345,6 +345,10 @@ export function setKind(P, kind) {
 export function setCrossbar(P, isCrossbar) {
   return applyOp("set_crossbar", { def: P, crossbar: isCrossbar });
 }
+/** Say a part def is a bus bridge (`:> Kind, BusBridge`), or is not. */
+export function setBusBridge(P, isBridge) {
+  return applyOp("set_bus_bridge", { def: P, bridge: isBridge });
+}
 export function deletePort(P, name) {
   return applyOp("delete_port", { def: P, port: name }, () => {
     const L = layoutOf(packageOf(P));

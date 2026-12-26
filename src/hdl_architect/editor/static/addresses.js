@@ -17,6 +17,7 @@ import * as state from "./state.js";
 
 export const MANAGER = "MemoryMappedManager";
 export const CROSSBAR = "Crossbar";
+export const BUS_BRIDGE = "BusBridge";
 export const ROOT = "MemoryMapRoot";
 export const WINDOW = "AddressWindow";
 
@@ -71,6 +72,18 @@ export function canMarkCrossbars() {
 /** A part def that specializes Crossbar, directly or through other defs. */
 export function isCrossbar(defName) {
   return model.partGenerals(defName).has(CROSSBAR);
+}
+
+// ------------------------------------------------------------------ bus bridges
+
+/** The model has the part def BusBridge (the library does), so a def can say it is one. */
+export function canMarkBusBridges() {
+  return model.partDef(BUS_BRIDGE) !== null;
+}
+
+/** A part def that specializes BusBridge, directly or through other defs. */
+export function isBusBridge(defName) {
+  return model.partGenerals(defName).has(BUS_BRIDGE);
 }
 
 // ------------------------------------------------------------------ ports

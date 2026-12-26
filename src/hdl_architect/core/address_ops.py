@@ -9,6 +9,8 @@ and Memory map windows… dialogs, and its "Crossbar" switch on a part def.
   from a crossbar's manager ports; several at once, as the dialog saves.
 - set_crossbar: say a part def is a crossbar (it specializes Crossbar as
   well as its kind), or is not.
+- set_bus_bridge: the same for a bus bridge (BusBridge): the memory map
+  passes through it.
 
 The model shapes are in core/addresses.py; the core checks the map as a
 whole (overlaps, ...). These refuse only what could never be right.
@@ -18,7 +20,13 @@ from __future__ import annotations
 
 import re
 
-from hdl_architect.core.addresses import CROSSBAR_DEF, MANAGER, ROOT, WINDOW
+from hdl_architect.core.addresses import (
+    BUS_BRIDGE_DEF,
+    CROSSBAR_DEF,
+    MANAGER,
+    ROOT,
+    WINDOW,
+)
 from hdl_architect.core.ops import (
     Model,
     OpError,
@@ -166,6 +174,11 @@ def set_crossbar(model: Model, def_name: str, is_crossbar: bool) -> Result:
     return set_role(model, def_name, CROSSBAR_DEF, is_crossbar)
 
 
+def set_bus_bridge(model: Model, def_name: str, is_bridge: bool) -> Result:
+    """Make a part def a bus bridge (`:> Kind, BusBridge`), or not."""
+    return set_role(model, def_name, BUS_BRIDGE_DEF, is_bridge)
+
+
 # ---------------------------------------------------------------- attributes
 
 
@@ -207,6 +220,11 @@ ADDRESS_OPERATIONS = {
     "set_crossbar": (
         lambda m, a: set_crossbar(m, a["def"], bool(a["crossbar"])),
         ["def", "crossbar"],
+        [],
+    ),
+    "set_bus_bridge": (
+        lambda m, a: set_bus_bridge(m, a["def"], bool(a["bridge"])),
+        ["def", "bridge"],
         [],
     ),
 }
