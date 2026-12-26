@@ -107,8 +107,10 @@ def outputs_of(inst: Instance, kind: str) -> list[Port]:
 
 
 def clock_port_of(port: Port) -> str:
-    """The name of the clock port it is synchronous to; "" if none."""
-    return str(port.params.get("clock_port") or "").split(".")[-1]
+    """The name of the clock port it is synchronous to (its @SynchronousTo,
+    else its clock_port); "" if none."""
+    named = port.synchronous_to or str(port.params.get("clock_port") or "")
+    return named.split(".")[-1]
 
 
 def clock_of(inst: Instance, port: Port) -> Port | None:
@@ -136,9 +138,24 @@ def clock_actual(clock: Port | None) -> str:
     return single_name(clock) if clock else "'0'"
 
 
-def reset_actual(reset: Port | None) -> str:
-    """Active high, as platform_regs and the agent take it; none: never."""
-    return active_high(reset) if reset else "'0'"
+OWN_RESET = "bfm_rst"  # a part with no reset at all: the BFM's own
+
+
+def bus_reset(body: "Body", inst: Instance, clock: Port | None) -> str:
+    """A bus port's reset, active high, as platform_regs and the agent take it:
+    its domain's reset input; else the part's own reset output (a processor
+    system resets its own buses); else the BFM's own, released at RELEASE."""
+    reset = reset_of(inst, clock)
+    if reset is not None:
+        return active_high(reset)
+    outputs = outputs_of(inst, "ResetOut")
+    if outputs:
+        return active_high(outputs[0])
+    declaration = f"  signal {OWN_RESET} : std_logic := '1';"
+    if declaration not in body.declarations:
+        body.declarations.append(declaration)
+        body.lines += [f"  {OWN_RESET} <= '0' after {RELEASE};", ""]
+    return OWN_RESET
 
 
 def is_unsupported_bus(port: Port) -> bool:
@@ -208,14 +225,13 @@ def architecture(inst: Instance, body: Body) -> str:
 def add_csr(body: Body, inst: Instance, port: Port) -> None:
     """platform_regs on a CSR port, its ID from the table."""
     clock = clock_of(inst, port)
-    reset = reset_of(inst, clock)
     hwif = f"{port.name}_hwif_in"
     body.declarations.append(
         f"  signal {hwif} : {PLATFORM_LIB}.platform_regs_pkg.platform_regs_in_t;"
     )
     maps = [
         f"      clk => {clock_actual(clock)},",
-        f"      rst => {reset_actual(reset)},",
+        f"      rst => {bus_reset(body, inst, clock)},",
     ]
     for name, sig in port.hdl_names():
         actual = f"{name}(2 downto 0)" if sig.name in ("awaddr", "araddr") else name
@@ -273,16 +289,15 @@ def active_value(reset: Port) -> str:
 def add_root(body: Body, inst: Instance, port: Port) -> None:
     """The UVM agent on a root port."""
     clock = clock_of(inst, port)
-    reset = reset_of(inst, clock)
     agent = f"{entity_name(inst.definition)}_{port.name}"
     names = {sig.name: name for name, sig in port.hdl_names()}
     maps = [
         f"      clk => {clock_actual(clock)},",
-        f"      rst => {reset_actual(reset)},",
+        f"      rst => {bus_reset(body, inst, clock)},",
     ]
     maps += [f"      {sig} => {names[sig]}," for sig in AXIL_SIGNALS]
     maps[-1] = maps[-1].rstrip(",")
-    if "component axil_root_bfm is" not in body.declarations:
+    if not has_root_component(body):  # one declaration for all its roots
         body.declarations += root_component()
     body.lines += [
         f"  u_{port.name}_agent : component axil_root_bfm",
@@ -293,6 +308,10 @@ def add_root(body: Body, inst: Instance, port: Port) -> None:
         "",
     ]
     body.driven |= set(names.values())
+
+
+def has_root_component(body: Body) -> bool:
+    return root_component()[0] in body.declarations
 
 
 def root_component() -> list[str]:
