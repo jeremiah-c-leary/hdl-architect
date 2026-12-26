@@ -66,6 +66,14 @@ def test_every_block_gets_its_register_vhdl(project):  # noqa: F811
             assert (gen / file).is_file()
 
 
+def test_a_wrapped_ips_registers_are_its_own():
+    """The user, 2026-12-09: a VendorIp's or UserIp's .rdl describes register
+    logic the IP already has; PeakRDL never makes it."""
+    for kind in ("VendorIp", "UserIp"):
+        inst = SimpleNamespace(is_a=lambda name, kind=kind: name == kind)
+        assert register_vhdl.block_of(None, inst) is None
+
+
 def test_the_window_is_the_address_width_before_the_designers_options(tmp_path):
     """The sensor hub trial (2026-12-24): PeakRDL otherwise decodes only the
     bits its registers need, and the rest of the window aliases onto them."""

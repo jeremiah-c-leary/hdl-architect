@@ -43,17 +43,10 @@ carried over from the spike10 trial.
 - The FPGA's pins: constraints/<top>_pins.xdc and its core, written once
   (flow/pins_file.py; every pin TBD, the designer fills them in). Later runs
   warn about pins added or removed since.
-- Every entity gets gen/rtl/<entity>_comp_pkg.vhd, its component; containers
-  instantiate parts from those packages.
-- The platform register test (flow/platform_scaffold.py): each new leaf but
-  the fabric gets gen/rtl/<entity>_platform.vhd (one with registers: from
-  `ha regs`), and the top gets gen/rtl/<top>_platform_cfg.vhd, which chooses
-  them.
 
-The top's core has four targets: `sim` (GHDL, Edalize's flow API), `questa`
+The top's core has three targets: `sim` (GHDL, Edalize's flow API), `questa`
 (Questa, through Edalize's tool API: its flow API has no Questa tool; the
-user, 2026-12-06), `synth` (Vivado, with the pins file) and `platform` (the
-platform register test, Questa).
+user, 2026-12-06) and `synth` (Vivado, with the pins file).
 """
 
 from __future__ import annotations
@@ -77,7 +70,6 @@ from hdl_architect.flow import (
     crossbar_generics,
     ip_scaffold,
     pins_file,
-    platform_scaffold,
     register_maps,
 )
 from hdl_architect.generators.vhdl import (
@@ -346,7 +338,6 @@ class Run:
     status: list = field(default_factory=list)  # (definition, kind, folder, what)
     problems: list = field(default_factory=list)
     notes: list = field(default_factory=list)
-    platform_defs: set = field(default_factory=set)  # parts the platform test stubs
 
     @property
     def ws(self) -> Path:
@@ -475,20 +466,11 @@ def scaffold_leaf(run: Run, inst: Instance) -> None:
         scaffold_vendor_ip(run, inst)
     elif key in run.cores:
         run.report(inst, run.cores[key][0].parent, leaf_entity(run, inst))
-        scaffold_platform(run, inst)
     elif inst.kind in NEW_BLOCK_KINDS:
         scaffold_rtl(run, inst)
-        scaffold_platform(run, inst)
     else:
         run.report(inst, None, f"MISSING: no core named {key}")
         run.problems.append(f"{inst.definition}: no core named {key}")
-
-
-def scaffold_platform(run: Run, inst: Instance) -> None:
-    """Its part in the platform register test (flow/platform_scaffold.py)."""
-    found = run.cores.get(run.key(inst.definition))
-    if found:
-        platform_scaffold.scaffold_leaf(run, inst, found[0].parent, found[1])
 
 
 def write_leaf_architecture(inst: Instance, folder: Path) -> None:
@@ -527,7 +509,6 @@ def scaffold_ip(run: Run, inst: Instance) -> None:
     run.ip_cores[inst.identity] = found
     run.ip_core_of[inst.definition] = found
     add_fusesoc_library(run.ws, entity_name(inst.definition), found[0].parent)
-    platform_scaffold.join_ip(run, inst, found[1])
     run.report(inst, found[0].parent, "ok (the IP's core)")
 
 
@@ -558,7 +539,6 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
         "vendor": run.vendor,
         "library": run.library,
         "has_registers": ip_scaffold.as_answer(run.has_registers(inst)),
-        "in_platform": ip_scaffold.as_answer(platform_scaffold.in_platform(inst)),
     }
     if key in run.cores:
         folder = run.cores[key][0].parent
@@ -567,8 +547,6 @@ def scaffold_vendor_ip(run: Run, inst: Instance) -> None:
     what = vendor_wrapper(inst, folder, run.tpl, core_names)
     core_file = folder / f"{ent}.core"
     run.cores.setdefault(key, (core_file, read_core(core_file)))
-    platform_scaffold.write_ip_platform(run.model, inst, folder)
-    platform_scaffold.join_ip(run, inst, run.cores[key][1])
     run.report(inst, folder, what)
 
 
@@ -586,7 +564,6 @@ def scaffold_rtl(run: Run, inst: Instance) -> None:
         "library": run.library,
         "logical_name": f"{ent}_lib",
         "has_registers": "true" if registers else "false",
-        "in_platform": ip_scaffold.as_answer(platform_scaffold.in_platform(inst)),
     }
     copier(run.tpl / "rtl-block", folder, answers)
     ip_scaffold.write_entity(inst, folder)
@@ -861,8 +838,6 @@ def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> Non
     if inst is run.top:
         core["targets"].update(top_targets(ent, fpga_part(run)))
         add_pins(run, core)
-        configuration_file = platform_scaffold.write_configuration(run, gen)
-        platform_scaffold.add_target(run, core, configuration_file)
     core_file = gen / f"{ent}.core"
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
     run.cores[run.key(inst.definition)] = (core_file, core)

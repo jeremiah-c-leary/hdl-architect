@@ -10,11 +10,3 @@ has_registers:
   help: >-
     has the block registers of its own? `ha scaffold` derives it: a subordinate
     port on a memory-mapped bus (the user, 2026-12-07)
-
-in_platform:
-  type: bool
-  default: true
-  help: >-
-    does the platform register test run it as `architecture platform`? `ha
-    scaffold` derives it: every part but a crossbar or a clock or reset part
-    (the user, 2026-12-25)

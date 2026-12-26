@@ -16,10 +16,6 @@ In the IP's folder (the folder of its model file, under [ip] paths):
   designer's.
 - `<entity>.core`, README: the team's Copier template, applied once; then the
   designer's.
-- `gen/rtl/<entity>_platform.vhd`: its architecture for the platform register
-  test, every run (flow/platform_scaffold.py; one with registers: from `ha
-  regs-ip`, beside its register block). None for a crossbar, or an Rtl IP
-  that makes a clock or a reset: the test runs those as they are.
 
 Rtl IPs (new HDL) use the `ip-rtl` template. A wrapped IP, HDL we do not
 write, uses `vendor-ip` (the user, 2026-12-09: one layout for all of them):
@@ -40,7 +36,7 @@ from hdl_architect.core import addresses, config
 from hdl_architect.core.files import block_folder, read_model_files
 from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.resources import part_def
-from hdl_architect.flow import platform_scaffold, register_maps, scaffold
+from hdl_architect.flow import register_maps, scaffold
 from hdl_architect.generators.vhdl import (
     clock_processes,
     component_package,
@@ -123,15 +119,8 @@ def scaffold_ip(name: str, settings: dict) -> dict:
     if template is None:
         return {"name": name, "folder": folder, "files": [], "skipped": ip.kind}
     registers = has_registers(settings, name)
-    core_names = {
-        "library": IP_LIBRARY,
-        "has_registers": as_answer(registers),
-        "in_platform": as_answer(platform_scaffold.in_platform(ip)),
-    }
+    core_names = {"library": IP_LIBRARY, "has_registers": as_answer(registers)}
     files = write_wrapper(ip, folder, settings["templates"] / template, core_names)
-    model = _JsonModel(settings["model_paths"])
-    platform = platform_scaffold.write_ip_platform(model, ip, folder)
-    files += [platform] if platform else []
     _, core_was = files[0]
     new_rtl_core = template == RTL_TEMPLATE and core_was == "created"
     if registers and new_rtl_core:  # a wrapped IP's example came with its core
