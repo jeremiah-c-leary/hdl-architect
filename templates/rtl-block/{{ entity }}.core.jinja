@@ -14,19 +14,11 @@ filesets:
     files: [regs/{{ entity }}.rdl]
     file_type: systemRDLSource
 {%- endif %}
-{%- if in_platform %}
-  platform:
-    # The platform register test's architecture (derived output, never
-    # edited; {% if has_registers %}ha regs{% else %}ha scaffold{% endif %} writes it). Built only when the target is `platform`.
-    files: [gen/rtl/{{ entity }}_platform.vhd]
-    file_type: vhdlSource-2008
-    logical_name: {{ logical_name }}
-{%- endif %}
   tb:
     files: [tb/{{ entity }}_tb.vhd]
     file_type: vhdlSource-2008
 targets:
-  default: {filesets: [rtl{% if has_registers %}, regs{% endif %}{% if in_platform %}, "target_platform ? (platform)"{% endif %}]}
+  default: {filesets: [rtl{% if has_registers %}, regs{% endif %}]}
   sim:
     filesets: [rtl, tb]
     toplevel: {{ entity }}_tb
