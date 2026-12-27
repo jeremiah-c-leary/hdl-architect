@@ -32,3 +32,29 @@ def test_a_register_block_whose_reset_says_no_polarity_is_found(tmp_path):
 def test_a_register_block_whose_reset_says_high_is_fine(tmp_path):
     found = findings(with_polarity(tmp_path, "high"), "Top", "reset_003")
     assert not any(line.startswith("Leaf.") for line in found)
+
+
+def with_levels(tmp_path, leaf, other):
+    """Leaf (Rtl) and Other (RegisterFile) resets at these levels."""
+    project = make_project(tmp_path, add_memory_map)
+    path = project / "design" / "sysml" / "top.json"
+    doc = json.loads(path.read_text())
+    for name, level in (("Leaf", leaf), ("Other", other)):
+        definition = next(d for d in doc["package"]["partDefs"] if d["name"] == name)
+        reset = next(p for p in definition["ports"] if p["type"] == "ResetIn")
+        reset["redefines"] = {"active": {"expr": f"ActiveLevel::{level}"}}
+    write_model_file(path, doc)
+    return [project / "design" / "sysml"]
+
+
+def test_resets_of_one_polarity_agree(tmp_path):
+    assert findings(with_levels(tmp_path, "low", "low"), "Top", "reset_004") == []
+
+
+def test_opposite_polarities_are_found_both_on_a_tie(tmp_path):
+    """The owner, 2026-12-27: no two part defs of opposite polarity."""
+    found = findings(with_levels(tmp_path, "high", "low"), "Top", "reset_004")
+    assert sorted(found) == [
+        "Leaf.rst: active high, while Other.rst is active low",
+        "Other.rst: active low, while Leaf.rst is active high",
+    ]
