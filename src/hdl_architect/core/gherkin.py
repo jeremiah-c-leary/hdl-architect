@@ -94,3 +94,49 @@ def expected_ways(rows: list[dict]) -> list[str | None]:
             current = "out"
         found.append(current)
     return found
+
+
+# ---------------------------------------------------------------- the walk
+
+
+def hard_block_parts(model, top: str) -> set[str]:
+    """The names of the top's part usages that are hard blocks (the PS)."""
+    from hdl_architect.core.resources import part_def, part_generals
+
+    found = set()
+    for part in part_def(model, top).get("parts", []):
+        if HARD_BLOCK in part_generals(model, part_def(model, part["type"])):
+            found.add(part["name"])
+    return found
+
+
+def walk_ends(tree: dict, hard_blocks: set[str]) -> tuple[set, set]:
+    """Where a walked scenario's paths start and end, as Gherkin rows name
+    ports (core/scenario_tree.py's tree):
+    - starts: a sheet port an item comes in by; a hard block's port a step
+      of it sends on (the PS starts a write);
+    - ends: a sheet port an item leaves by; a hard block's port an item
+      arrives at (an interrupt reaches the PS)."""
+    starts, ends = set(), set()
+    for path in tree.get("paths", []):
+        if path.get("from"):
+            starts.add(path["from"])
+        visit(path.get("node"), hard_blocks, starts, ends)
+    return starts, ends
+
+
+def visit(node: dict | None, hard_blocks: set[str], starts: set, ends: set) -> None:
+    if node is None:
+        return
+    at_hard_block = node["part"] in hard_blocks
+    if at_hard_block and node.get("accept"):
+        ends.add(f"{node['part']}.{node['accept']['port']}")
+    for branch in node.get("branches", []):
+        if at_hard_block:
+            starts.add(f"{node['part']}.{branch['port']}")
+        if branch.get("state") == "ends":
+            ends.add(branch["to"])
+        elif branch.get("at") and branch["at"]["part"] in hard_blocks:
+            ends.add(branch["to"])
+        for child in branch.get("next", []):  # the steps it leads to
+            visit(child, hard_blocks, starts, ends)
