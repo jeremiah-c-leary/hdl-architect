@@ -77,9 +77,9 @@ def folder(tmp_path, monkeypatch) -> Path:
 
 
 def run(operation: str, **args) -> int:
-    words = ["op", operation, "--path", "sysml"]
+    words = ["op", operation]
     words += [f"{key}={json.dumps(value)}" for key, value in args.items()]
-    return ha(words)
+    return ha([*words, "--path", "sysml"])  # options last: Python 3.11's argparse
 
 
 class Session:
