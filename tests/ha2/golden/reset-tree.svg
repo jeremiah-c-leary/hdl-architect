@@ -336,6 +336,18 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .av-empty { padding: 12px; }
 .av-keys { padding: 6px 12px; border-top: 1px solid #d8dde5; }
 .ap-doc { width: 100%; font-family: inherit; }
+.ap-dialog { min-width: 720px; }
+.ap-dialog .est-field { display: grid; grid-template-columns: 7em 1fr; gap: 8px; }
+.ap-dialog .est-field input, .ap-dialog .est-field select { width: 100%; box-sizing: border-box; font: inherit; }
+.gk-section { margin-top: 10px; }
+.gk-title { font-weight: bold; margin-bottom: 4px; }
+.gk-grid { display: grid; grid-template-columns: minmax(180px, auto) 5em 1fr auto; gap: 4px 8px; align-items: center; }
+.gk-head { color: #6b7686; font-size: 12px; }
+.gk-keyword { font-weight: bold; }
+.gk-unset { color: #b8571b; }
+.gk-row-buttons { display: flex; gap: 2px; }
+.gk-row-button { padding: 0px 4px; font-size: 11px; }
+.gk-add { display: flex; gap: 6px; margin-top: 6px; }
 #partActionsView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
 #partActionsView[hidden] { display: none; }
 .pa-hint, .pa-empty { padding: 8px 12px 0px; }

@@ -3,15 +3,17 @@
 //   Name         [Software enables IMU scheduled reads      ]
 //   Identifier    Software_enables_IMU_scheduled_reads   (made from the name)
 //   Group        [1.3.1 IMU                                ▾]
-//   Description  [When software sets the IMU enable bit    ]
-//                [Then the sequencer starts scheduled reads]
+//   Description  [Software starts the scheduled IMU reads  ]
+//   Gherkin      Context / Keyword / Statement rows (gherkinrows.js)
 //
 // The name is readable text; the core makes the action def's identifier from
-// it. The description is the action def's doc: the Gherkin, `[I:…]` tags and
-// all. One operation (set_action_properties), one undo step.
+// it. The description is the action def's doc: free text, for what the
+// Gherkin rows do not say. One operation (set_action_properties), one undo
+// step.
 import * as actionTree from "./actiontree.js";
 import * as dom from "./dom.js";
 import * as formDialog from "./formdialog.js";
+import * as gherkinRows from "./gherkinrows.js";
 import * as model from "./model.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
@@ -38,6 +40,10 @@ function propertiesForm(entry, tree) {
     doc: descriptionField(doc),
   };
   fields.group.disabled = entry.fixed;
+  fields.gherkin = gherkinRows.gherkinSection(
+    state.editor.sheet,
+    entry.actionDef,
+  );
   return { entry, fields, before: { name: entry.readable, group, doc } };
 }
 
@@ -50,7 +56,7 @@ function descriptionField(text) {
   const field = dom.element("textarea", "ap-doc");
   field.rows = 6;
   field.value = text;
-  field.placeholder = "When … Then … (the Gherkin)";
+  field.placeholder = "anything the Gherkin rows below do not say";
   return field;
 }
 
@@ -81,6 +87,7 @@ function propertiesDialog(form) {
       identifierLine(entry.actionDef),
       formDialog.labelled("Group", fields.group),
       formDialog.labelled("Description", fields.doc),
+      fields.gherkin.element,
     ],
     canSave: () => fields.name.value.trim() !== "",
     focus: fields.name,
@@ -104,5 +111,6 @@ function changedProperties(form) {
   if (fields.doc.value !== before.doc) args.doc = fields.doc.value;
   if (fields.group.value !== before.group)
     args.group = JSON.parse(fields.group.value);
+  if (fields.gherkin.changed()) args.gherkin = fields.gherkin.rows();
   return args;
 }

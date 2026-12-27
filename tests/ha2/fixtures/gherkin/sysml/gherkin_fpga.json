@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "0.12",
+  "package": {
+    "name": "GherkinFpgaSys",
+    "doc": "The GherkinFpga FPGA: its boundary and what is inside it.",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "FpgaDevices::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "GherkinFpga",
+        "specializes": [
+          "FpgaPart"
+        ],
+        "attributes": [
+          {
+            "name": "device",
+            "type": "XCZU1CG",
+            "doc": "The target device."
+          },
+          {
+            "name": "resourceMargins",
+            "type": "ZynqUltraScalePlusMargins"
+          }
+        ],
+        "parts": [
+          {
+            "name": "PS",
+            "type": "Ps"
+          }
+        ],
+        "performs": [
+          {
+            "name": "button_lights_LED",
+            "type": "Button_lights_LED"
+          }
+        ],
+        "ports": [
+          {
+            "name": "BUTTON",
+            "type": "BitIn"
+          },
+          {
+            "name": "LED",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "GherkinFpgaSystem",
+        "doc": "The system around the GherkinFpga FPGA: the FPGA and the board's other parts.",
+        "specializes": [
+          "SystemPart"
+        ],
+        "parts": [
+          {
+            "name": "FPGA",
+            "type": "GherkinFpga"
+          }
+        ]
+      },
+      {
+        "name": "Ps",
+        "doc": "The processor system.",
+        "specializes": [
+          "HardMacro"
+        ],
+        "ports": [
+          {
+            "name": "M_AXI",
+            "type": "Axi4LiteManager"
+          },
+          {
+            "name": "IRQ",
+            "type": "BitIn"
+          }
+        ]
+      }
+    ],
+    "packages": [
+      {
+        "name": "GherkinFpgaScenarios",
+        "actionDefs": [
+          {
+            "name": "Button_lights_LED"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+# Settings for the `ha` commands on this design (paths are relative to this file).
+
+[model]
+paths = ["sysml"]          # where the model files are
+top = "GherkinFpga"        # the FPGA part def
+
+[scaffold]                 # ha scaffold
+workspace = "ws"           # where the workspace (HDL, cores, scripts) is made
+project = "gherkin"        # the project's name, used by the first scaffold
+# templates = "..."        # your team's Copier templates; left out: HA's own
+
+[requirements]             # ha import-requirements
+file = "requirements.reqif"   # your requirements tool's ReqIF export
+id = "External ID"            # the attribute holding each requirement's ID
+text = "Requirement Text"     # the attribute holding its text

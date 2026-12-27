@@ -40,6 +40,7 @@ from hdl_architect.core.gherkin import (
     GHERKIN_KEYWORD,
     GHERKIN_STEP,
     KEYWORDS,
+    both_ways,
     is_gherkin_step,
 )
 from hdl_architect.core.ops import Model, OpError, Result, _part_generals, ident, short
@@ -94,7 +95,10 @@ def ports_of(model: Model, owner: dict) -> list[dict]:
 
 
 def item_ways(port_def_of, port: dict) -> set:
-    return {item["direction"] for item in port_items(port_def_of, port)}
+    found = set()
+    for item in port_items(port_def_of, port):
+        found |= both_ways(item["direction"])
+    return found
 
 
 def turned(ways: set) -> set:

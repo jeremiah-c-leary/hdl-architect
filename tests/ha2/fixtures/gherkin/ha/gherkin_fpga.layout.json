@@ -1,0 +1,17 @@
+{
+  "layoutVersion": 1,
+  "sheets": {
+    "GherkinFpgaSystem": {
+      "columns": 3,
+      "edge": {},
+      "parts": {
+        "FPGA": {
+          "col": 1,
+          "y": 88,
+          "h": 70
+        }
+      }
+    }
+  },
+  "ports": {}
+}
