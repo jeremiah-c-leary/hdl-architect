@@ -1,6 +1,6 @@
-# Scenario Gherkin: walkthrough (draft, 2026-12-27)
+# Scenario Gherkin: walkthrough (2026-12-27)
 
-The owner's mockup of a scenario's properties, made concrete: what you click, what HA 2 shows, what the file holds, and what HA checks. Nothing here is built. Comments: add `> [owner]` lines anywhere.
+The owner's mockup of a scenario's properties, made concrete: what you click, what HA 2 shows, what the file holds, and what HA checks. Built: #210 (model, `set_gherkin`, scenario_005/006), #211 (the window), #212 (the counts), #213 (SDD 4.2), and scenario_004 (the walk). Where the build differs from this text: the rows save with OK; keys and buttons move and delete a row (no right-click menu); the lists show bare port names (no `I:`). Comments: add `> [owner]` lines anywhere.
 
 ## Decided
 

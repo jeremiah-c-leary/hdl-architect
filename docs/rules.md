@@ -254,6 +254,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the scenarios are the design's behaviour: what it does, step by step, and what its requirements are traced through. With none, the other rules of this step have nothing to check.
 - Fix: HA 2's [Actions] window: + Scenario; or `ha op add_action sheet=TOP name=NAME`.
 
+### scenario_004: Every walked scenario's walk matches its Gherkin
+
+- Checks: each walked scenario with Gherkin rows: each When's port (and an And's under it) is where a path of the walk starts, each Then's port (and an And's under it) where one ends. A Given, the FPGA itself and a row with no port are not checked.
+- Why: the Gherkin says what the scenario is for and the walk how it is done: a walk that starts or ends elsewhere does something other than what the rows promise, and the SDD shows both side by side.
+- Fix: HA 2's [Actions] window, the scenario's row: walk it on from the row's port in the sequence diagram, or change the row's Context in Properties….
+
 ### scenario_005: Every scenario has its Gherkin: a When and a Then
 
 - Checks: each scenario of the FPGA for a When row and a Then row in its Gherkin.

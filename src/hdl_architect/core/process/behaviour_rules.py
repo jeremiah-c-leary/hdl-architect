@@ -4,7 +4,14 @@ and walked into steps, and every requirement reaching a part usage."""
 from __future__ import annotations
 
 from hdl_architect.core.cdc import port_id
-from hdl_architect.core.gherkin import expected_ways, gherkin_contexts, gherkin_rows
+from hdl_architect.core.actions import ActionWalk, performed_as_dict
+from hdl_architect.core.gherkin import (
+    expected_ways,
+    gherkin_contexts,
+    gherkin_rows,
+    hard_block_parts,
+    walk_ends,
+)
 from hdl_architect.core.model import ModelError
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
@@ -148,6 +155,67 @@ def gherkin_ports_carry(design: Design) -> Checked:
                 ref = f"{readable(scenario['name'])}, row {number} ({row['keyword']})"
                 found.append(Finding(ref, problem, scenario_target(scenario)))
     return counted(found, checked)
+
+
+@rule(
+    id="scenario_004",
+    title="Every walked scenario's walk matches its Gherkin",
+    step="define-behaviour",
+    checks="each walked scenario with Gherkin rows: each When's port (and an "
+    "And's under it) is where a path of the walk starts, each Then's port "
+    "(and an And's under it) where one ends. A Given, the FPGA itself and a "
+    "row with no port are not checked.",
+    why="the Gherkin says what the scenario is for and the walk how it is "
+    "done: a walk that starts or ends elsewhere does something other than "
+    "what the rows promise, and the SDD shows both side by side.",
+    fix=WHERE_SCENARIOS + ": walk it on from the row's port in the sequence "
+    "diagram, or change the row's Context in Properties….",
+    go="actions",
+)
+def walks_match_gherkin(design: Design) -> Checked:
+    hard_blocks = hard_block_parts(design.model, design.top)
+    checked, found = 0, []
+    for scenario, tree in walked_with_gherkin(design):
+        starts, ends = walk_ends(tree, hard_blocks)
+        rows = gherkin_rows(scenario)
+        for number, (row, way) in enumerate(zip(rows, expected_ways(rows)), 1):
+            if way is None or not row["context"]:
+                continue
+            checked += 1
+            problem = walk_problem(row["context"], way, starts, ends)
+            if problem:
+                ref = f"{readable(scenario['name'])}, row {number} ({row['keyword']})"
+                found.append(Finding(ref, problem, scenario_target(scenario)))
+    return counted(found, checked)
+
+
+def walked_with_gherkin(design: Design) -> list[tuple[dict, dict]]:
+    """Each scenario with rows and steps, and its walk's tree (once per
+    action def: the first perform of it)."""
+    owner = part_def(design.model, design.top)
+    walk = ActionWalk(design.model)
+    found, seen = [], set()
+    for perform in owner.get("performs", []):
+        name = short(perform["type"])
+        entry = design.model.defs.entry(name, kinds=("actionDefs",))
+        if entry is None or name in seen:
+            continue
+        seen.add(name)
+        scenario = entry.definition
+        if not gherkin_rows(scenario) or not scenario.get("actions"):
+            continue
+        action = performed_as_dict(walk.performed(owner, perform))
+        if action.get("tree"):
+            found.append((scenario, action["tree"]))
+    return found
+
+
+def walk_problem(context: str, way: str, starts: set, ends: set) -> str | None:
+    if way == "in" and context not in starts:
+        return f"no path of the walk starts at {context}"
+    if way == "out" and context not in ends:
+        return f"no path of the walk ends at {context}"
+    return None
 
 
 def row_problem(row: dict, way: str | None, contexts: dict) -> str | None:
