@@ -20,6 +20,11 @@ a copy of HA 2's, fully expanded), written as sdd_scenario_<perform>.svg;
 each ◌ (nothing takes an item, or nothing sends what a step waits for) is
 drawn and warned about: the reader sees the gap (the user, 2026-12-15).
 
+Under a scenario's description, its Gherkin rows (core/gherkin.py) as a
+table, Keyword / Context / Statement, before its sequence diagram
+(docs/scenario-gherkin.md, section 5): the owner's intent, then how it is
+done.
+
 After the lead, a table maps the section (the user, 2026-12-15: the table
 of contents stops at level 3, and the reader needs a map): every group and
 scenario with its number, indented by depth.
@@ -34,6 +39,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from hdl_architect.core.actions import ActionWalk, performed_as_dict
+from hdl_architect.core.gherkin import gherkin_rows
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.resources import part_def
 from hdl_architect.drawing.sequence import (
@@ -63,6 +69,10 @@ MAP_HEADING = "| Section | Group or scenario |"
 MAP_DASHES = "|" + "-" * 16 + "|" + "-" * 60 + "|"  # sets the widths (Pandoc)
 MAP_CAPTION = ": The scenarios of {top}, by group (groups in bold)."
 INDENT = "\u00a0" * 4  # a non-breaking space survives Pandoc and Word
+GHERKIN_HEADING = "| Keyword | Context | Statement |"
+GHERKIN_DASHES = "|" + "-" * 10 + "|" + "-" * 24 + "|" + "-" * 52 + "|"
+GHERKIN_CAPTION = ": The Gherkin of {title}."
+INTERNAL_CONTEXT = "{top} (internal)"
 
 
 @dataclass
@@ -243,6 +253,9 @@ class ScenarioSection:
         doc = (definition.get("doc") or "").strip()
         if doc:
             blocks.append(described(doc))
+        rows = gherkin_rows(definition)
+        if rows:
+            blocks.append(self.gherkin_table(rows, title))
         has_steps = bool(definition.get("actions"))
         if not has_steps:
             blocks.append(NO_STEPS)
@@ -250,6 +263,26 @@ class ScenarioSection:
             blocks.append(self.diagram(scenario.perform, title))
         # no description or no steps: the rules scenario_001 and scenario_002
         return blocks
+
+    def gherkin_table(self, rows: list[dict], title: str) -> str:
+        """The scenario's rows, in order: what it is for (the walk below
+        shows how)."""
+        lines = [GHERKIN_HEADING, GHERKIN_DASHES]
+        lines += [self.gherkin_line(row) for row in rows]
+        caption = GHERKIN_CAPTION.format(title=escaped(title))
+        return "\n".join([*lines, "", caption])
+
+    def gherkin_line(self, row: dict) -> str:
+        cells = [row["keyword"], self.context_text(row["context"]), row["statement"]]
+        return "| " + " | ".join(escaped(cell) for cell in cells) + " |"
+
+    def context_text(self, context: str | None) -> str:
+        """A port as the row names it; the FPGA itself; nothing (a Given)."""
+        if context is None:
+            return ""
+        if context == "":
+            return INTERNAL_CONTEXT.format(top=self.top)
+        return context
 
     def diagram(self, perform: str, title: str) -> str:
         """The scenario's sequence diagram, written into `out`; a note when

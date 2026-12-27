@@ -56,6 +56,7 @@ def with_scenarios(sysml: Path, groups: list[dict], loose=()) -> None:
     package = model["package"]
     package["packages"] = [group(f"{TOP}Scenarios", *groups)]
     package.setdefault("actionDefs", []).extend(loose)
+    package["imports"].append({"name": "PartMetadata::*"})  # GherkinStep
     names = action_def_names(groups) + [d["name"] for d in loose]
     top = next(d for d in package["partDefs"] if d["name"] == TOP)
     top["performs"] = [{"name": name.lower(), "type": name} for name in names]
@@ -202,3 +203,42 @@ def test_a_description_keeps_its_line_breaks(design):
     text, _ = section(design)
     expected = "It arms.\n\nGiven:  ready\\\nWhen:  armed\\\nThen:  ARMED is high"
     assert expected in text
+
+
+def gherkin_step(keyword: str, statement: str, context=None) -> dict:
+    values = {"keyword": {"expr": f"GherkinKeyword::{keyword}"}, "statement": statement}
+    if context is not None:
+        values["context"] = context
+    return {"type": "GherkinStep", "values": values}
+
+
+def test_a_scenario_s_gherkin_is_a_table_under_its_description(design):
+    """docs/scenario-gherkin.md, section 5: Keyword, Context, Statement; a
+    Given names no port, "" is the FPGA itself."""
+    buzzer = scenario("Software_enables_buzzer", doc="Through DISCRETES.")
+    buzzer["metadata"] = [
+        gherkin_step("Given", "The FPGA is out of reset"),
+        gherkin_step("When", "Software writes BUZZER_EN = 1", "PS.FPD_CSR_2"),
+        gherkin_step("Then", "The FPGA drives the buzzer on", "BUZZER"),
+        gherkin_step("And", "The buzzer count | goes up", ""),
+    ]
+    with_scenarios(design, [group("Indicators", scenarios=[buzzer])])
+    text, _ = section(design)
+    after = text.split("Through DISCRETES.\n\n")[1]
+    assert after.splitlines()[:8] == [
+        "| Keyword | Context | Statement |",
+        "|----------|------------------------|"
+        "----------------------------------------------------|",
+        "| Given |  | The FPGA is out of reset |",
+        "| When | PS.FPD\\_CSR\\_2 | Software writes BUZZER\\_EN = 1 |",
+        "| Then | BUZZER | The FPGA drives the buzzer on |",
+        "| And | SensorHubFpga (internal) | The buzzer count \\| goes up |",
+        "",
+        ": The Gherkin of Software enables buzzer.",
+    ]
+
+
+def test_a_scenario_without_gherkin_has_no_table(design):
+    with_scenarios(design, [group("Indicators", scenarios=[scenario("Quiet")])])
+    text, _ = section(design)
+    assert "| Keyword |" not in text
