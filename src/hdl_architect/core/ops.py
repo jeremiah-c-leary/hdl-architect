@@ -1825,6 +1825,7 @@ def operations() -> dict:
     from hdl_architect.core.vendor_document_ops import VENDOR_DOCUMENT_OPERATIONS
     from hdl_architect.core.development_ops import DEVELOPMENT_OPERATIONS
     from hdl_architect.core.requirement_allocations import REQUIREMENT_OPERATIONS
+    from hdl_architect.core.scenario_gherkin import GHERKIN_OPERATIONS
     from hdl_architect.core.interface_standard_ops import (
         INTERFACE_STANDARD_OPERATIONS,
     )
@@ -1849,6 +1850,7 @@ def operations() -> dict:
         **DEVELOPMENT_OPERATIONS,
         **INTERFACE_STANDARD_OPERATIONS,
         **REQUIREMENT_OPERATIONS,
+        **GHERKIN_OPERATIONS,
     }
 
 

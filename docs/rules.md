@@ -254,6 +254,18 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the scenarios are the design's behaviour: what it does, step by step, and what its requirements are traced through. With none, the other rules of this step have nothing to check.
 - Fix: HA 2's [Actions] window: + Scenario; or `ha op add_action sheet=TOP name=NAME`.
 
+### scenario_005: Every scenario has its Gherkin: a When and a Then
+
+- Checks: each scenario of the FPGA for a When row and a Then row in its Gherkin.
+- Why: the When says what starts the scenario and the Then what is seen at the end, each at a port: what the walk joins and a test drives and checks.
+- Fix: HA 2's [Actions] window, the scenario's row: Properties…, Gherkin: [+ When], [+ Then]; or `ha op set_gherkin`.
+
+### scenario_006: Every Gherkin row's port carries its way
+
+- Checks: each row of each scenario's Gherkin: a When (and an And under it) names a port a stimulus can arrive by, a Then (and an And under it) a port a result can be seen at, or the FPGA itself; a Given's port, if any, is one of the FPGA's or a hard block's.
+- Why: the port is where the walk starts or ends and where a test drives or checks; a port renamed or deleted since, or one that cannot carry that way, would leave the row pointing nowhere.
+- Fix: HA 2's [Actions] window, the scenario's row: Properties…, Gherkin: the row's Context.
+
 ## Develop › Trace Requirements
 
 ### requirement_002: Every requirement reaches a part usage
