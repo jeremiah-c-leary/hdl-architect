@@ -5,7 +5,13 @@ CDC window): tests/ha2/processagree.test.mjs checks both find the same."""
 from __future__ import annotations
 
 from hdl_architect.core.addresses import has_registers
-from hdl_architect.core.cdc import TO_REVIEW, group_of, is_excluded, port_id
+from hdl_architect.core.cdc import (
+    TO_REVIEW,
+    group_of,
+    is_excluded,
+    port_id,
+    port_named,
+)
 from hdl_architect.core.clock_nets import Place
 from hdl_architect.core.model import literal_name
 from hdl_architect.core.ops import GLOBAL, short
@@ -88,71 +94,88 @@ def register_resets_say_their_polarity(design: Design) -> Checked:
 
 @rule(
     id="reset_004",
-    title="Every reset input has the same polarity",
+    title="The resets on one reset tree have the same polarity",
     step="define-resets",
-    checks="the polarity set on each leaf part def's reset input (the logic "
-    "that uses the reset sets it): all active low, or all active high. A "
-    "reset with no polarity set is left out (reset_003 asks a register "
-    "block's), and so is a wrapped IP's (a VendorIp such as the PS, a "
-    "UserIp): its vendor fixed it.",
-    why="one reset drives them all: leaves that wait for opposite levels are "
+    checks="each reset tree (a reset of the design: an FPGA pin or a leaf's "
+    "reset output, and every leaf reset input it reaches): the polarity "
+    "its inputs set (the logic that uses a reset sets it), and its "
+    "source's when the source sets one. Vendor IP and hard macros (the PS) "
+    "count. A reset with no polarity set is left out (reset_003 asks a "
+    "register block's). Different trees may differ.",
+    why="one reset drives the tree: inputs that wait for opposite levels are "
     "held in reset while the others run, or the other way round.",
-    fix="the leaf's part def window, [Port usages] tab, Active: the same "
-    "level as the others; or `ha op set_port_properties def=DEF port=PORT "
-    'settings=\'{"active": {"expr": "ActiveLevel::low"}}\'`.',
+    fix="the leaf's part def window, [Port usages] tab, Active: the source's "
+    "level (or the others'); or `ha op set_port_properties def=DEF "
+    'port=PORT settings=\'{"active": {"expr": "ActiveLevel::low"}}\'`.',
     go="part-def/ports",
 )
-def resets_share_one_polarity(design: Design) -> Checked:
-    """The user, 2026-12-27: "we do not have two part defs with opposite
-    polarity". Those on the less common side are found (all of them on a tie)."""
-    levels = [
-        (owner, port, literal_name(polarity_of(design, port)))
-        for owner, port in leaf_reset_inputs(design)
-        if not is_wrapped(design, part_def(design.model, owner))
-    ]
-    levels = [entry for entry in levels if entry[2] in ("low", "high")]
-    odd = odd_levels([level for _, _, level in levels])
-    found = [
+def reset_trees_share_one_polarity(design: Design) -> Checked:
+    """The owner, 2026-12-27: "only the resets on a reset tree are the same
+    polarity. So the reset going to the PS is its own tree"."""
+    found, checked = [], 0
+    nets = design.clock_nets
+    for start in nets.starts("reset"):
+        inputs = tree_inputs(design, nets, start.place)
+        checked += len(inputs)
+        found += tree_findings(start, inputs, level_of(design, start.usage))
+    return counted(found, checked)
+
+
+def tree_inputs(design: Design, nets, place: Place) -> list[tuple[str, str, str]]:
+    """(part def, port, level) of each leaf reset input the tree reaches
+    that sets a polarity, each part def's port once."""
+    found = {}
+    for sink in nets.feeds(place):
+        part, port_name = sink.end.split(".", 1)
+        owner = nets.part_type(sink.sheet, part)
+        port = port_named(design.cdc.ports_of(owner), port_name) or {}
+        level = level_of(design, port)
+        if level:
+            found[(owner, port_name)] = level
+    return [(owner, port, level) for (owner, port), level in found.items()]
+
+
+def level_of(design: Design, port: dict) -> str | None:
+    level = literal_name(polarity_of(design, port))
+    return level if level in ("low", "high") else None
+
+
+def tree_findings(start, inputs: list, source_level: str | None) -> list[Finding]:
+    """The inputs that differ from the source's level; with none set, those
+    on the less common side (all of them on a tie)."""
+    expected = source_level or common_level([level for _, _, level in inputs])
+    return [
         Finding(
-            f"{owner}.{port_id(port)}",
-            f"active {level}, while {others_of(levels, level)} active "
-            f"{opposite(level)}",
-            {"def": owner, "port": port_id(port)},
+            f"{owner}.{port}",
+            f"active {level}, on the reset tree of {start.place.path()} "
+            f"({tree_side(source_level, expected)})",
+            {"def": owner, "port": port},
         )
-        for owner, port, level in levels
-        if level in odd
+        for owner, port, level in inputs
+        if expected and level != expected
     ]
-    return counted(found, len(levels))
 
 
-def odd_levels(levels: list[str]) -> set[str]:
-    """The level fewer resets have; both on a tie; none when they agree."""
+def common_level(levels: list[str]) -> str | None:
+    """The level more inputs have: None when they all agree, TIE when as
+    many are low as high (then every input is found)."""
     low, high = levels.count("low"), levels.count("high")
     if not low or not high:
-        return set()
+        return None
     if low == high:
-        return {"low", "high"}
-    return {"low"} if low < high else {"high"}
+        return TIE
+    return "low" if low > high else "high"
 
 
-def opposite(level: str) -> str:
-    return "high" if level == "low" else "low"
+TIE = "tie"
 
 
-def others_of(levels: list, level: str) -> str:
-    names = [
-        f"{owner}.{port_id(port)}"
-        for owner, port, each in levels
-        if each == opposite(level)
-    ]
-    shown = ", ".join(names[:MAX_NAMED])
-    more = len(names) - MAX_NAMED
-    if more > 0:
-        return f"{shown} and {more} more are"
-    return f"{shown} {'is' if len(names) == 1 else 'are'}"
-
-
-MAX_NAMED = 3  # the others a finding names
+def tree_side(source_level: str | None, expected: str) -> str:
+    if source_level:
+        return f"its source is active {source_level}"
+    if expected == TIE:
+        return "as many of its inputs are active low as high"
+    return f"its other inputs are active {expected}"
 
 
 def is_register_block(design: Design, name: str) -> bool:
