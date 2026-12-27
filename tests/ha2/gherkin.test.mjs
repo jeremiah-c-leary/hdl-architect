@@ -199,3 +199,30 @@ test("Alt+↑ moves a row, Ctrl+Delete deletes one; undo takes it back", async (
     "the rows back",
   );
 });
+
+const countsShown = () =>
+  E(
+    page,
+    `[...document.querySelectorAll('#avTree .av-row[data-key]')]
+      .find((row) => row.textContent.includes(${JSON.stringify(SCENARIO)}))
+      .querySelector('.av-gherkin').textContent`,
+  );
+
+test("the scenario's row counts its rows, and ◌ for a port not chosen yet", async () => {
+  await E(page, "openActionsWindow()");
+  await waitFor(
+    async () => (await countsShown()) === "Given 1 · When 1 · Then 1 · And 1",
+    "the counts in the Scenarios window",
+  );
+  await openProperties();
+  await add("When");
+  await press("Tab"); // leave the list at ◌
+  await type("A second press");
+  await page.locator(".ap-dialog button.dlg-primary").click();
+  await saved(page);
+  await waitFor(
+    async () =>
+      (await countsShown()) === "Given 1 · When 2 · Then 1 · And 1 · ◌ 1",
+    "◌ counted",
+  );
+});

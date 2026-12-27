@@ -21,6 +21,7 @@ import * as portItems from "./portitems.js";
 
 const GHERKIN_STEP = "GherkinStep";
 const GHERKIN_KEYWORD = "GherkinKeyword";
+const KEYWORDS = ["Given", "When", "Then", "And"];
 const HARD_BLOCK = "HardMacro";
 const TURNED = { in: "out", out: "in" };
 /** A row's context in the list: none chosen yet (◌), none, the FPGA itself. */
@@ -102,6 +103,34 @@ function waysOf(port) {
     } else ways.add(item.direction);
   }
   return ways;
+}
+
+/**
+ * A scenario's rows counted, for its row in the [Scenarios] window:
+ * "Given 1 · When 1 · Then 1 · And 1", then "◌ 1" for each row still
+ * waiting for its port; "" when it has none.
+ */
+export function countsText(actionDefName) {
+  const rows = rowsOf(actionDefName);
+  const parts = KEYWORDS.map((keyword) => [keyword, countOf(rows, keyword)])
+    .filter(([, count]) => count > 0)
+    .map(([keyword, count]) => `${keyword} ${count}`);
+  const waiting = unsetCount(rows);
+  if (waiting) parts.push(`◌ ${waiting}`);
+  return parts.join(" · ");
+}
+
+function countOf(rows, keyword) {
+  return rows.filter((row) => row.keyword === keyword).length;
+}
+
+/** Rows that must name a port (a When, a Then, an And under them) and
+ * name none yet. */
+function unsetCount(rows) {
+  const kinds = rowKinds(rows);
+  return rows.filter(
+    (row, index) => kinds[index] !== "given" && row.context === null,
+  ).length;
 }
 
 // ------------------------------------------------------------------ the table

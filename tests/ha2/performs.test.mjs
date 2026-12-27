@@ -34,7 +34,7 @@ test("the Actions window lists what the sheet performs, and how far it is", asyn
   );
   // Its action def is in the behaviour's file: listed, not filed here.
   assert.deepEqual(row, [
-    ["ReadTemperature (another file)", "● walked · ⚠ 4", "5"],
+    ["ReadTemperature (another file)", "● walked · ⚠ 4", "", "5"],
   ]);
   assert.match(
     await E(page, "document.getElementById('avSummary').textContent"),

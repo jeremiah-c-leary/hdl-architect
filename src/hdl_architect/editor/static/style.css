@@ -1514,7 +1514,7 @@ svg text {
 }
 .av-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 220px 60px;
+  grid-template-columns: minmax(0, 1fr) 220px 240px 60px;
   gap: 8px;
   padding: 2px 12px 2px 0;
   cursor: default;
@@ -1554,6 +1554,11 @@ svg text {
 }
 .av-status.av-problems {
   color: var(--err);
+}
+.av-gherkin {
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
 }
 .av-steps {
   text-align: right;
