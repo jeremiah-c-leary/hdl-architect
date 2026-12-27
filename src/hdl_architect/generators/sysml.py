@@ -409,6 +409,8 @@ def action_def(d: dict, indent: str, owner: str | None = None) -> list[str]:
     body = doc(d["doc"], i2) if "doc" in d else []
     for c in d.get("comments", []):
         body += comment(c, i2)
+    for m in d.get("metadata", []):
+        body += metadata(m, i2)
     body += [line for p in d.get("parameters", []) for line in item(p, i2)]
     body += [line for i in d.get("items", []) for line in action_item(i, i2)]
     for a in d.get("actions", []):

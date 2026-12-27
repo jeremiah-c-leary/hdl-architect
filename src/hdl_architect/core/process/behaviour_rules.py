@@ -4,6 +4,7 @@ and walked into steps, and every requirement reaching a part usage."""
 from __future__ import annotations
 
 from hdl_architect.core.cdc import port_id
+from hdl_architect.core.gherkin import expected_ways, gherkin_contexts, gherkin_rows
 from hdl_architect.core.model import ModelError
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
@@ -91,6 +92,76 @@ def design_has_a_scenario(design: Design) -> Checked:
         return Checked(1)
     target = {"sheet": design.top}  # the Actions window: the FPGA's scenarios
     return counted([Finding(design.top, "no scenarios yet", target)], 1)
+
+
+WHERE_GHERKIN = WHERE_SCENARIOS + ": Properties…, Gherkin"
+
+
+@rule(
+    id="scenario_005",
+    title="Every scenario has its Gherkin: a When and a Then",
+    step="define-behaviour",
+    checks="each scenario of the FPGA for a When row and a Then row in its " "Gherkin.",
+    why="the When says what starts the scenario and the Then what is seen "
+    "at the end, each at a port: what the walk joins and a test drives and "
+    "checks.",
+    fix=WHERE_GHERKIN + ": [+ When], [+ Then]; or `ha op set_gherkin`.",
+    go="actions",
+)
+def scenarios_have_gherkin(design: Design) -> Checked:
+    scenarios = scenarios_of(design)
+    found = []
+    for scenario in scenarios:
+        keywords = {row["keyword"] for row in gherkin_rows(scenario)}
+        missing = [k for k in ("When", "Then") if k not in keywords]
+        if missing:
+            text = f"no {' and no '.join(missing)} yet"
+            found.append(
+                Finding(readable(scenario["name"]), text, scenario_target(scenario))
+            )
+    return counted(found, len(scenarios))
+
+
+@rule(
+    id="scenario_006",
+    title="Every Gherkin row's port carries its way",
+    step="define-behaviour",
+    checks="each row of each scenario's Gherkin: a When (and an And under "
+    "it) names a port a stimulus can arrive by, a Then (and an And under "
+    "it) a port a result can be seen at, or the FPGA itself; a Given's port, "
+    "if any, is one of the FPGA's or a hard block's.",
+    why="the port is where the walk starts or ends and where a test drives "
+    "or checks; a port renamed or deleted since, or one that cannot carry "
+    "that way, would leave the row pointing nowhere.",
+    fix=WHERE_GHERKIN + ": the row's Context.",
+    go="actions",
+)
+def gherkin_ports_carry(design: Design) -> Checked:
+    contexts = gherkin_contexts(design.model, design.top)
+    checked, found = 0, []
+    for scenario in scenarios_of(design):
+        rows = gherkin_rows(scenario)
+        for number, (row, way) in enumerate(zip(rows, expected_ways(rows)), 1):
+            checked += 1
+            problem = row_problem(row, way, contexts)
+            if problem:
+                ref = f"{readable(scenario['name'])}, row {number} ({row['keyword']})"
+                found.append(Finding(ref, problem, scenario_target(scenario)))
+    return counted(found, checked)
+
+
+def row_problem(row: dict, way: str | None, contexts: dict) -> str | None:
+    context = row["context"]
+    if context is None:
+        return None if way is None else "no port yet"
+    if context == "":
+        return None
+    if context not in contexts:
+        return f"{context} is not a port of the FPGA or of a hard block"
+    if way is not None and way not in contexts[context]:
+        seen = "a stimulus cannot arrive" if way == "in" else "a result cannot be seen"
+        return f"{seen} at {context}"
+    return None
 
 
 @rule(

@@ -775,6 +775,29 @@ HELP: dict[str, OpHelp] = {
         "(named from the text); its perform usage, which requirements and\n"
         "steps name, keeps its name: perform= stays the same.",
     ),
+    "set_gherkin": OpHelp(
+        "a scenario's Gherkin: its Given/When/Then rows, in order",
+        (
+            SHEET,
+            PERFORM_ON_SHEET,
+            arg(
+                "rows",
+                "JSON",
+                'every row, in order: {"keyword", "statement", "context"?};\n'
+                "keyword Given, When, Then or And; context a port of the FPGA\n"
+                '(BUTTON) or of a hard block on its sheet (PS.FPD_CSR_1), ""\n'
+                "for the FPGA itself, left out on a Given",
+            ),
+        ),
+        "ha op set_gherkin sheet=DacTuneFpga perform=software_tunes_the_DAC "
+        'rows=\'[{"keyword": "Given", "statement": "The FPGA is out of reset"}, '
+        '{"keyword": "When", "statement": "Software starts a tune", '
+        '"context": "start_tune"}]\'',
+        "The rows replace the scenario's Gherkin (rows=[] removes it). A When,\n"
+        "or an And under it, names a port a stimulus arrives by; a Then, or an\n"
+        "And under it, a port a result is seen at (ha check --step\n"
+        "define-behaviour says which do not).",
+    ),
     "allocate_requirement": OpHelp(
         "trace a requirement to a scenario, a part usage or a part def",
         (

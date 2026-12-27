@@ -723,3 +723,24 @@ SysON check (v2026.11, a scratch project, deleted): with
 `private import DroneReqs::**;` and the requirements in
 `package 'Spec A - Section 5'` inside DroneReqs, all three forms resolved:
 the requirement, the perform usage, the chain `sub.s1`, and `self`.
+
+## Version 0.21: a scenario's Gherkin (2026-12-27)
+
+The user wants a scenario's Given/When/Then as rows, each tied to the port it
+happens on, instead of free text in its description (docs/scenario-gherkin.md).
+No new construct: an action def may carry metadata, as a part def and a port
+already do, and the library adds `metadata def GherkinStep` and
+`enum def GherkinKeyword`. The rows are the action def's metadata usages, in
+order.
+
+| JSON | SysML |
+|---|---|
+| `"metadata": [{"type": "GherkinStep", "values": {"keyword": {"expr": "GherkinKeyword::When"}, "statement": "Software writes BUZZER_EN = 1", "context": "PS.FPD_CSR_2"}}]` on an action def | `@GherkinStep { keyword = GherkinKeyword::When; statement = "Software writes BUZZER_EN = 1"; context = "PS.FPD_CSR_2"; }` in the action def's body |
+
+SysML reserves `when`, `then`, `and` and `port`: the enum's literals are
+capitalized and the attribute naming the port is `context`. SysON check
+(v2026.11, a scratch project, deleted): with lowercase literals only the enum
+def loaded, and with `attribute port` the metadata def lost the attribute and
+the action def did not load; with `Given`/`When`/`Then`/`And` and `context`,
+all four `@GherkinStep` usages loaded on the action def in the order written
+(the first's statement read back as the first line, the last's as the last).

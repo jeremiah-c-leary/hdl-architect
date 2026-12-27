@@ -40,6 +40,7 @@ from hdl_architect.core import part_paths
 from hdl_architect.core.model import ModelError, _JsonModel
 from hdl_architect.core.port_items import loader_port_defs, port_items
 from hdl_architect.core.resources import ROLL_UP_KINDS, part_generals
+from hdl_architect.core.gherkin import gherkin_rows
 
 # A step's status: how far its part's side is described.
 PERFORMED = "performed"  # a leaf performs it
@@ -118,6 +119,7 @@ class PerformedAction:
     steps: list[Step]
     flows: list[ItemFlow] = field(default_factory=list)  # between its steps
     tree: dict | None = None  # a scenario's paths and branches (scenario_tree.py)
+    gherkin: list[dict] = field(default_factory=list)  # its rows (scenario_gherkin)
 
 
 @dataclass
@@ -156,6 +158,7 @@ class ActionWalk:
         made = PerformedAction(
             owner["name"], perform["name"], action["name"], items, steps, flows
         )
+        made.gherkin = gherkin_rows(action)
         if is_ordered(action):
             from hdl_architect.core.scenario_tree import ScenarioTree
 
@@ -695,6 +698,7 @@ def performed_as_dict(action: PerformedAction) -> dict:
         "steps": [step_as_dict(step) for step in action.steps],
         "flows": [flow_as_dict(flow) for flow in action.flows],
         "tree": action.tree,
+        "gherkin": action.gherkin,
     }
 
 
