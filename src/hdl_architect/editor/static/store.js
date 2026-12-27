@@ -178,8 +178,13 @@ export async function applyOp(op, args, after) {
     return null;
   }
   const countBefore = allSysmlPackages().length;
+  // The server writes the files: until it answers, the page is not saved
+  // (the status said "saved" meanwhile, and a test reading the file then
+  // found it unchanged: the datasheet test's flake in CI, #184, #185).
+  setStatus("saving…");
   const res = await runOp(op, args);
   if (res.error) {
+    setStatus(editor.stale ? "changed on disk: reload" : "saved"); // refused
     if (res.error.code === "interfaces") alert(res.error.message);
     render();
     showHint(res.error.code === "interfaces" ? "" : res.error.message);
