@@ -4,11 +4,14 @@ CDC window): tests/ha2/processagree.test.mjs checks both find the same."""
 
 from __future__ import annotations
 
+from hdl_architect.core.addresses import has_registers
 from hdl_architect.core.cdc import TO_REVIEW, group_of, is_excluded, port_id
 from hdl_architect.core.clock_nets import Place
+from hdl_architect.core.model import literal_name
 from hdl_architect.core.ops import GLOBAL, short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
+from hdl_architect.core.resources import part_def, part_generals
 from hdl_architect.core.synchronous_ops import is_asynchronous, synchronous_to
 
 CDC_WINDOW = "HA 2's [CDC] window"
@@ -43,6 +46,65 @@ def resets_have_a_style(design: Design) -> Checked:
         if not isinstance(reset_style_of(design, port), bool)
     ]
     return counted(found, len(inputs))
+
+
+WRAPPED_KINDS = ("VendorIp", "UserIp")  # flow/ip_scaffold.is_wrapped
+
+
+@rule(
+    id="reset_003",
+    title="Every register block's reset says its polarity",
+    step="define-resets",
+    checks="the reset input of each leaf part with registers of its own "
+    "(a subordinate port on a memory-mapped bus; not a wrapped IP) for its "
+    "polarity: active low or high.",
+    why="`ha regs` gives PeakRDL the block's reset style from it, and never "
+    "guesses one (the user, 2026-12-08: every reset port says its "
+    "polarity); without it `ha regs` refuses the block.",
+    fix="the leaf's part def window, [Port usages] tab, Active, or "
+    "`ha op set_port_properties def=DEF port=PORT "
+    'settings=\'{"active": {"expr": "ActiveLevel::high"}}\'` (or low).',
+    go="part-def/ports",
+)
+def register_resets_say_their_polarity(design: Design) -> Checked:
+    """Sensor hub trial C1, issue 7: `ha check` was green, then `ha regs`
+    refused all five register blocks."""
+    inputs = [
+        (owner, port)
+        for owner, port in leaf_reset_inputs(design)
+        if is_register_block(design, owner)
+    ]
+    found = [
+        Finding(
+            f"{owner}.{port_id(port)}",
+            "no polarity yet (active low or high)",
+            {"def": owner, "port": port_id(port)},
+        )
+        for owner, port in inputs
+        if literal_name(polarity_of(design, port)) not in ("low", "high")
+    ]
+    return counted(found, len(inputs))
+
+
+def is_register_block(design: Design, name: str) -> bool:
+    definition = part_def(design.model, name)
+    if is_wrapped(design, definition):
+        return False
+    return has_registers(design.model, definition)
+
+
+def is_wrapped(design: Design, definition: dict) -> bool:
+    generals = part_generals(design.model, definition)
+    return any(kind in generals for kind in WRAPPED_KINDS)
+
+
+def polarity_of(design: Design, port: dict):
+    """The port's own `active`, else its port def's default."""
+    values = port.get("redefines") or {}
+    value = values.get("active")
+    if value is None:
+        value = design.cdc.parameter(port.get("type"), "active")[1]
+    return value.get("expr") if isinstance(value, dict) else value
 
 
 def leaf_reset_inputs(design: Design) -> list[tuple[str, dict]]:
