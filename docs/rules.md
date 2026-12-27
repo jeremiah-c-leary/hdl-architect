@@ -182,11 +182,11 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: `ha regs` gives PeakRDL the block's reset style from it, and never guesses one (the user, 2026-12-08: every reset port says its polarity); without it `ha regs` refuses the block.
 - Fix: the leaf's part def window, [Port usages] tab, Active, or `ha op set_port_properties def=DEF port=PORT settings='{"active": {"expr": "ActiveLevel::high"}}'` (or low).
 
-### reset_004: Every reset input has the same polarity
+### reset_004: The resets on one reset tree have the same polarity
 
-- Checks: the polarity set on each leaf part def's reset input (the logic that uses the reset sets it): all active low, or all active high. A reset with no polarity set is left out (reset_003 asks a register block's), and so is a wrapped IP's (a VendorIp such as the PS, a UserIp): its vendor fixed it.
-- Why: one reset drives them all: leaves that wait for opposite levels are held in reset while the others run, or the other way round.
-- Fix: the leaf's part def window, [Port usages] tab, Active: the same level as the others; or `ha op set_port_properties def=DEF port=PORT settings='{"active": {"expr": "ActiveLevel::low"}}'`.
+- Checks: each reset tree (a reset of the design: an FPGA pin or a leaf's reset output, and every leaf reset input it reaches): the polarity its inputs set (the logic that uses a reset sets it), and its source's when the source sets one. Vendor IP and hard macros (the PS) count. A reset with no polarity set is left out (reset_003 asks a register block's). Different trees may differ.
+- Why: one reset drives the tree: inputs that wait for opposite levels are held in reset while the others run, or the other way round.
+- Fix: the leaf's part def window, [Port usages] tab, Active: the source's level (or the others'); or `ha op set_port_properties def=DEF port=PORT settings='{"active": {"expr": "ActiveLevel::low"}}'`.
 
 ## Develop › Detail Architecture › Clock Domain Crossing
 
