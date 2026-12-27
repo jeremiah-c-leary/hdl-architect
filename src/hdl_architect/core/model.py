@@ -522,6 +522,8 @@ class _JsonModel:
                 for u in d.get("ports", []):
                     errors += self._unknown_settings(f, d, u)
                     errors += self._missing_size(f, d, u)
+                for part in d.get("parts", []):
+                    errors += self._expression_generics(f, d, part)
         if errors:
             raise ModelError(
                 "the model has problems (a reference that does not resolve may "
@@ -556,6 +558,33 @@ class _JsonModel:
             for key in usage["redefines"]
             if key not in known
         ]
+
+    def _expression_generics(self, f: Path, owner: dict, part: dict) -> list[str]:
+        """A part usage gives its part def's generics values, such as 8. An
+        expression (an FPGA attribute's name) cannot be written into the
+        generated VHDL's generic map yet: refused here, not as a traceback
+        in `ha scaffold` (sensor hub trial C1, issue 8)."""
+        generics = self._generic_names(part.get("type", ""))
+        return [
+            f"{f.name}: {owner['name']}.{part['name']}: {key} = {value['expr']}: "
+            "a generic's value must be a number, true/false or text, such as "
+            "8 (passing a value down from the FPGA is not supported yet)"
+            for key, value in (part.get("redefines") or {}).items()
+            if isinstance(value, dict) and key in generics
+        ]
+
+    def _generic_names(self, name: str, seen=None) -> set[str]:
+        """The generics of a part def: its own and those it specializes."""
+        entry = self.defs.get(name)
+        seen = seen if seen is not None else set()
+        if entry is None or entry[0] != "partDefs" or name in seen:
+            return set()
+        seen.add(name)
+        definition = entry[1]
+        names = {a["name"] for a in definition.get("attributes", []) if is_generic(a)}
+        for general in definition.get("specializes", []):
+            names |= self._generic_names(general, seen)
+        return names
 
     def _port_attribute_names(self, name: str, seen=None) -> set[str] | None:
         """The attributes of a port def: its own, its base's (conjugateOf) and
