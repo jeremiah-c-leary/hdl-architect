@@ -86,6 +86,75 @@ def register_resets_say_their_polarity(design: Design) -> Checked:
     return counted(found, len(inputs))
 
 
+@rule(
+    id="reset_004",
+    title="Every reset input has the same polarity",
+    step="define-resets",
+    checks="the polarity set on each leaf part def's reset input (the logic "
+    "that uses the reset sets it): all active low, or all active high. A "
+    "reset with no polarity set is left out (reset_003 asks a register "
+    "block's), and so is a wrapped IP's (a VendorIp such as the PS, a "
+    "UserIp): its vendor fixed it.",
+    why="one reset drives them all: leaves that wait for opposite levels are "
+    "held in reset while the others run, or the other way round.",
+    fix="the leaf's part def window, [Port usages] tab, Active: the same "
+    "level as the others; or `ha op set_port_properties def=DEF port=PORT "
+    'settings=\'{"active": {"expr": "ActiveLevel::low"}}\'`.',
+    go="part-def/ports",
+)
+def resets_share_one_polarity(design: Design) -> Checked:
+    """The user, 2026-12-27: "we do not have two part defs with opposite
+    polarity". Those on the less common side are found (all of them on a tie)."""
+    levels = [
+        (owner, port, literal_name(polarity_of(design, port)))
+        for owner, port in leaf_reset_inputs(design)
+        if not is_wrapped(design, part_def(design.model, owner))
+    ]
+    levels = [entry for entry in levels if entry[2] in ("low", "high")]
+    odd = odd_levels([level for _, _, level in levels])
+    found = [
+        Finding(
+            f"{owner}.{port_id(port)}",
+            f"active {level}, while {others_of(levels, level)} active "
+            f"{opposite(level)}",
+            {"def": owner, "port": port_id(port)},
+        )
+        for owner, port, level in levels
+        if level in odd
+    ]
+    return counted(found, len(levels))
+
+
+def odd_levels(levels: list[str]) -> set[str]:
+    """The level fewer resets have; both on a tie; none when they agree."""
+    low, high = levels.count("low"), levels.count("high")
+    if not low or not high:
+        return set()
+    if low == high:
+        return {"low", "high"}
+    return {"low"} if low < high else {"high"}
+
+
+def opposite(level: str) -> str:
+    return "high" if level == "low" else "low"
+
+
+def others_of(levels: list, level: str) -> str:
+    names = [
+        f"{owner}.{port_id(port)}"
+        for owner, port, each in levels
+        if each == opposite(level)
+    ]
+    shown = ", ".join(names[:MAX_NAMED])
+    more = len(names) - MAX_NAMED
+    if more > 0:
+        return f"{shown} and {more} more are"
+    return f"{shown} {'is' if len(names) == 1 else 'are'}"
+
+
+MAX_NAMED = 3  # the others a finding names
+
+
 def is_register_block(design: Design, name: str) -> bool:
     definition = part_def(design.model, name)
     if is_wrapped(design, definition):
