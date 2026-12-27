@@ -761,13 +761,14 @@ HELP: dict[str, OpHelp] = {
         "Its perform usage is named from the text: software_tunes_the_DAC.",
     ),
     "set_action_properties": OpHelp(
-        "a scenario's name, description (its Gherkin) or group",
+        "a scenario's name, description, group or Gherkin rows",
         (
             SHEET,
             PERFORM_ON_SHEET,
             arg("name", "TEXT", 'readable text: "Software tunes the DAC"'),
-            arg("doc", "TEXT", "its description, e.g. Given/When/Then lines"),
+            arg("doc", "TEXT", "its description: free text the rows do not say"),
             arg("group", "JSON", 'the group it is filed in, e.g. ["Bring-up"]'),
+            arg("gherkin", "JSON", "its Gherkin rows, as set_gherkin's rows="),
         ),
         "ha op set_action_properties sheet=DacTuneFpga "
         'perform=software_tunes_the_DAC doc="Given ... When ... Then ..."',

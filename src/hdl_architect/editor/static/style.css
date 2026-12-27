@@ -1587,6 +1587,58 @@ svg text {
   width: 100%;
   font-family: inherit;
 }
+/* a scenario's Gherkin rows (gherkinrows.js) */
+.ap-dialog {
+  min-width: 720px;
+}
+/* Name, Group and Description in a column, as wide as the rows below. */
+.ap-dialog .est-field {
+  display: grid;
+  grid-template-columns: 7em 1fr;
+  gap: 8px;
+}
+.ap-dialog .est-field input,
+.ap-dialog .est-field select {
+  width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+}
+.gk-section {
+  margin-top: 10px;
+}
+.gk-title {
+  font-weight: bold;
+  margin-bottom: 4px;
+}
+.gk-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, auto) 5em 1fr auto;
+  gap: 4px 8px;
+  align-items: center;
+}
+.gk-head {
+  color: var(--muted);
+  font-size: 12px;
+}
+.gk-keyword {
+  font-weight: bold;
+}
+.gk-unset {
+  color: var(--warn);
+}
+.gk-row-buttons {
+  display: flex;
+  gap: 2px;
+}
+.gk-row-button {
+  padding: 0 4px;
+  font-size: 11px;
+}
+.gk-add {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
 /* a part def's Actions window (partactionswindow.js) */
 #partActionsView {
   position: fixed;

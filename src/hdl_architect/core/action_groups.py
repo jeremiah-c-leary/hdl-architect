@@ -44,6 +44,7 @@ import re
 from dataclasses import dataclass
 
 from hdl_architect.core import action_ops
+from hdl_architect.core.scenario_gherkin import set_gherkin
 from hdl_architect.core.ops import (
     NAME_RE,
     Model,
@@ -56,6 +57,8 @@ from hdl_architect.core.ops import (
 
 # The schema version that has packages inside packages.
 GROUPS_SCHEMA_VERSION = "0.12"
+# What a scenario's Properties… may change (set_action_properties).
+PROPERTIES = ("name", "doc", "group", "gherkin")
 # A sheet's own package for its groups: `<sheet>Scenarios`.
 SHEET_PACKAGE_SUFFIX = "Scenarios"
 # What a group may hold, moved up a level when the group is deleted.
@@ -436,11 +439,14 @@ def set_action_properties(
 ) -> Result:
     """Properties… of a scenario the sheet performs: its name (readable text;
     the action def's identifier is made from it: "Software arms motors" ->
-    `Software_arms_motors`), its description (the action def's doc: the
-    Gherkin) and its group (a list of names). Each is changed only if given."""
+    `Software_arms_motors`), its description (the action def's doc), its
+    group (a list of names) and its Gherkin rows (scenario_gherkin's
+    set_gherkin). Each is changed only if given."""
     filing = filing_of(model, sheet)
     definition = performed_def(model, filing, perform)
     notes = []
+    if properties.get("gherkin") is not None:
+        set_gherkin(model, sheet, perform, properties["gherkin"])
     if properties.get("name") is not None:
         new_name = identifier_of(properties["name"])
         notes += rename_def(model, definition["name"], new_name).notes
@@ -596,10 +602,10 @@ GROUP_OPERATIONS = {
             m,
             a["sheet"],
             a["perform"],
-            {key: a[key] for key in ("name", "doc", "group") if key in a},
+            {key: a[key] for key in PROPERTIES if key in a},
         ),
         ["sheet", "perform"],
-        ["name", "doc", "group"],
+        list(PROPERTIES),
     ),
     "copy_action_groups": (
         lambda m, a: copy_action_groups(m, a["sheet"], a["source"]),

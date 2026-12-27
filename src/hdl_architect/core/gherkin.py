@@ -68,7 +68,15 @@ def gherkin_contexts(model, top: str) -> dict[str, set]:
 
 
 def ways(port_def_of, port: dict, port_items) -> set:
-    return {item["direction"] for item in port_items(port_def_of, port)}
+    found = set()
+    for item in port_items(port_def_of, port):
+        found |= both_ways(item["direction"])
+    return found
+
+
+def both_ways(direction: str) -> set:
+    """An inout item (a bidirectional pin) goes in and out."""
+    return {"in", "out"} if direction == "inout" else {direction}
 
 
 def expected_ways(rows: list[dict]) -> list[str | None]:

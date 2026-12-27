@@ -57,7 +57,16 @@ def fpga_ports() -> list[dict]:
         {"name": "BUTTON", "type": "BitIn"},
         {"name": "LED", "type": "BitOut"},
         {"name": "INT", "type": "BitOut"},
+        {"name": "GPIO", "type": "GpioPin"},
     ]
+
+
+def gpio_pin() -> dict:
+    """A bidirectional pin: its one item goes both ways."""
+    return {
+        "name": "GpioPin",
+        "items": [{"name": "level", "direction": "inout", "type": "Level"}],
+    }
 
 
 @pytest.fixture
@@ -68,6 +77,7 @@ def folder(tmp_path, monkeypatch) -> Path:
     doc = json.loads(file.read_text(encoding="utf-8"))
     package = doc["package"]
     package["partDefs"].append(ps_def())
+    package.setdefault("portDefs", []).append(gpio_pin())
     fpga = next(d for d in package["partDefs"] if d["name"] == TOP)
     fpga.setdefault("ports", []).extend(fpga_ports())
     fpga.setdefault("parts", []).append({"name": "PS", "type": "Ps"})
@@ -223,3 +233,30 @@ def test_a_port_deleted_since_is_found(folder):
         "Button lights LED, row 4 (Then): LED is not a port of the FPGA or of a "
         "hard block"
     ]
+
+
+def test_an_inout_port_carries_both_ways(folder):
+    rows = [
+        {"keyword": "When", "statement": "x", "context": "GPIO"},
+        {"keyword": "Then", "statement": "y", "context": "GPIO"},
+    ]
+    run("set_gherkin", sheet=TOP, perform=PERFORM, rows=rows)
+    assert found(folder, "scenario_006") == []
+
+
+def test_properties_save_the_rows_with_a_new_name_in_one_op(folder):
+    session = Session(folder)
+    session.run(
+        "set_action_properties",
+        sheet=TOP,
+        perform=PERFORM,
+        name="Button press lights LED",
+        gherkin=[WHEN, THEN],
+    )
+    session.save()
+    renamed = [
+        a
+        for a in session.doc["package"]["packages"][0].get("actionDefs", [])
+        if a["name"] == "Button_press_lights_LED"
+    ]
+    assert len(renamed[0]["metadata"]) == 2
