@@ -81,9 +81,10 @@ SysML element it makes.
   design's source of truth. Box positions go in a `.layout.json` file in
   `ha/`, one for each model file, never in the model.
 - From the design's folder, with the venv active, `ha check` checks the
-  model files (ha.toml's paths, or `--path DIR`); `ha check --step` lists the process's steps
-  and what each still needs (`ha check --step define-resets` for one
-  step, `--json` for agents, `ha check --explain reset_002` for one rule;
+  model files (ha.toml's paths, or `--path DIR`); `ha check --activity` lists the process's
+  tasks and sub-processes (BPMN's activities) and what each still needs
+  (`ha check --activity define-resets` for one, `--json` for agents;
+  `--step` is the old, deprecated name, `ha check --explain reset_002` for one rule;
   every rule is in docs/rules.md); and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
 - `ha add-port --list` lists the interfaces (port defs) by family, as
@@ -127,7 +128,7 @@ SysML element it makes.
   command changes nothing and says why.
 - The commands guess nothing unless you add `--automatic`: without it, a
   new block has no `clk` or `rst` and a new port no clock, so you add and
-  set each one yourself (`ha check --step` names what is left). With it,
+  set each one yourself (`ha check --activity` names what is left). With it,
   they guess as HA 2 does: a new block is born with `clk` and `rst`, and a
   new port is synchronous to its block's only clock. HA 2 always guesses.
 

@@ -3,7 +3,7 @@
     ha new DIR --top NAME [--device D]         start a new design
     ha serve    --path DIR ...                 HA 2, the drawing editor
     ha check    --path DIR ...                 check the model (schema, names, imports)
-    ha check    --step [STEP] | --explain RULE | --rules   the process rules
+    ha check    --activity [NAME] | --explain RULE | --rules   the process rules
     ha update-library [--check]                bring the design's library/ up to date
     ha import-requirements                     the requirements (ReqIF) into the model
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
@@ -56,21 +56,25 @@ def _check(argv) -> int:
         prog="ha check",
         description="Check every model file on the search path (--path, "
         "else ha.toml's [model] paths); or "
-        "check the design against the process rules (--step, --explain, "
+        "check the design against the process rules (--activity, --explain, "
         "--rules), with ha.toml's [model] paths and top.",
     )
     ap.add_argument("--path", action="append", dest="paths", metavar="DIR")
     ap.add_argument(
-        "--step",
+        "--activity",
         nargs="?",
         const="",
-        metavar="STEP",
-        help="the steps and their findings; with STEP (e.g. define-resets), "
-        "that step's rules and findings. Exit 1 when there are findings.",
+        metavar="NAME",
+        help="the process's tasks and sub-processes and their findings; with "
+        "NAME (e.g. define-resets, a task, or detail-architecture, a "
+        "sub-process), its rules and findings. Exit 1 when there are findings.",
     )
+    # --step: the old name of --activity (deprecated 2026-12-27, Decided 9 of
+    # the process phases): it still works, warns, and is not in --help.
+    ap.add_argument("--step", nargs="?", const="", help=argparse.SUPPRESS)
     ap.add_argument("--explain", metavar="RULE", help="what a rule checks, and why")
     ap.add_argument("--rules", action="store_true", help="every rule (docs/rules.md)")
-    ap.add_argument("--json", action="store_true", help="--step's results as JSON")
+    ap.add_argument("--json", action="store_true", help="--activity's results as JSON")
     ap.add_argument("--config", help="settings file (default: ha.toml here or above)")
     a = ap.parse_args(argv)
     if a.explain:
@@ -81,6 +85,9 @@ def _check(argv) -> int:
         print(rules_markdown(), end="")
         return 0
     if a.step is not None:
+        print(DEPRECATED_STEP, file=sys.stderr)
+        a.activity = a.step if a.activity is None else a.activity
+    if a.activity is not None:
         return _check_step(a)
     paths = a.paths or _settings_paths(a.config)
     if not paths:
@@ -127,8 +134,11 @@ def _explain_rule(rule_id: str) -> int:
     return 0
 
 
+DEPRECATED_STEP = "ha: --step is deprecated, use --activity"
+
+
 def _check_step(a) -> int:
-    """`ha check --step [STEP]`: exit 1 when the step (or any) has findings."""
+    """`ha check --activity [NAME]`: exit 1 when it (or any) has findings."""
     import json
 
     from hdl_architect.core.design_facts import design_settings
@@ -138,10 +148,13 @@ def _check_step(a) -> int:
     from hdl_architect.core.process.steps import PROCESS, step_named
     from hdl_architect.core.process.text import overview_lines, step_json, step_lines
 
-    step = step_named(a.step) if a.step else PROCESS
+    step = step_named(a.activity) if a.activity else PROCESS
     if step is None:
         slugs = ", ".join(each.slug for each in PROCESS.walk() if each is not PROCESS)
-        print(f"error: no step {a.step} (the steps: {slugs})", file=sys.stderr)
+        print(
+            f"error: no activity {a.activity} (the activities: {slugs})",
+            file=sys.stderr,
+        )
         return 2
     try:
         settings = design_settings(a.config)

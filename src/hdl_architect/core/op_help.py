@@ -267,7 +267,7 @@ HELP: dict[str, OpHelp] = {
         "in HA 2, it takes its part def's only clock). A reset or SYSREF\n"
         "says its clock with its clock_port setting instead\n"
         "(ha op set_port_properties).",
-        ("ha check --step clock-domain-crossing",),
+        ("ha check --activity clock-domain-crossing",),
     ),
     "add_clock_group": OpHelp(
         "a new, empty clock group of the FPGA (put clocks in it next)",
@@ -280,7 +280,7 @@ HELP: dict[str, OpHelp] = {
         "connection between two groups is a crossing to review\n"
         "(set_cdc_review). Then: set_clock_group puts each clock in it,\n"
         "set_clock_group_doc says why its clocks are synchronous.",
-        ("ha op set_clock_group --help", "ha check --step clock-domain-crossing"),
+        ("ha op set_clock_group --help", "ha check --activity clock-domain-crossing"),
     ),
     "set_clock_group": OpHelp(
         "put a clock in a clock group (out of any other), or in none",
@@ -295,7 +295,7 @@ HELP: dict[str, OpHelp] = {
         ),
         "ha op set_clock_group def=ButtonLedFpga clock=clk group=SYS_CLK",
         "The clocks to group are cdc_001's findings\n"
-        "(ha check --step clock-domain-crossing).",
+        "(ha check --activity clock-domain-crossing).",
     ),
     "set_clock_group_doc": OpHelp(
         "a clock group's justification: why its clocks are synchronous",
@@ -344,7 +344,7 @@ HELP: dict[str, OpHelp] = {
         "ha op set_cdc_review def=ButtonLedFpga launch=btn0 capture=BTN_SYNC.d "
         'status=mitigated doc="BTN_SYNC synchronizes it to clk."',
         "The crossings to review are cdc_003's findings, each LAUNCH ->\n"
-        "CAPTURE (ha check --step clock-domain-crossing).",
+        "CAPTURE (ha check --activity clock-domain-crossing).",
     ),
     "set_port_mitigation": OpHelp(
         "how a part copes with a crossing into its asynchronous port",
@@ -796,7 +796,7 @@ HELP: dict[str, OpHelp] = {
         '"context": "start_tune"}]\'',
         "The rows replace the scenario's Gherkin (rows=[] removes it). A When,\n"
         "or an And under it, names a port a stimulus arrives by; a Then, or an\n"
-        "And under it, a port a result is seen at (ha check --step\n"
+        "And under it, a port a result is seen at (ha check --activity\n"
         "define-behaviour says which do not).",
     ),
     "allocate_requirement": OpHelp(
@@ -819,7 +819,7 @@ HELP: dict[str, OpHelp] = {
         "ha op allocate_requirement requirement=BL-03 to=BTN_SYNC",
         "The requirements come from ha import-requirements; the ones not\n"
         "traced yet are requirement_002's findings\n"
-        "(ha check --step trace-requirements).",
+        "(ha check --activity trace-requirements).",
         ("ha op remove_requirement_allocation --help",),
     ),
     "remove_requirement_allocation": OpHelp(

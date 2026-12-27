@@ -50,23 +50,24 @@ with no model files, so it never overwrites anything. From a terminal:
   Sheets heading folds the whole section. Port defs are in the Package
   window.
 - **See what to do next:** the Process section, under Sheets, draws the
-  process's steps (BPMN: start, steps, end; sub-processes inside frames).
-  Each step's badge is its number of findings, ✓ when there are none, ?
+  process in BPMN: a start event, tasks, sub-processes (frames with tasks
+  inside) and an end event. Each task's badge is its number of findings, ✓ when there are none, ?
   when a rule cannot check yet, or NA when none of its rules apply to the
   design (Memory Map with no part that has registers; its window lists them
-  under Not applicable, each with why); greyed steps have no rules yet. Click a
+  under Not applicable, each with why); greyed tasks have no rules yet. Click a
   sub-process's name to fold it: it shows ⊞ and the sum of its findings.
-  The badges follow every change. Click a step to open its window: what
-  the step is for, its coverage (how many of its checks pass), To do (each
+  The badges follow every change. Click a task or sub-process to open its
+  window (titled with its name and kind, e.g. "Define Resets (task)"): what
+  it is for, its coverage (how many of its checks pass), To do (each
   failing rule with "n of m", why and how to fix, and its findings, each
   with [Go] to where it is fixed) and Done. A port's Properties… opens on
-  top of the step window: Save brings you back to it, the finding gone and
+  top of the activity window: Save brings you back to it, the finding gone and
   the next [Go] focused, so Enter, fix, Save works down the list. A
-  window (part def, Package, CDC, Memory map, Actions) sets the step window
-  aside; closing it brings the step window back, up to date. A sheet or
+  window (part def, Package, CDC, Memory map, Actions) sets the activity window
+  aside; closing it brings the activity window back, up to date. A sheet or
   the Requirements mode closes it; a clock or reset port on no net opens
-  its sheet with the port's net menu. `ha check --step` prints the
-  same, and `ha check --step <step> --json` gives agents each finding's
+  its sheet with the port's net menu. `ha check --activity` prints the
+  same, and `ha check --activity <name> --json` gives agents each finding's
   place (`docs/rules.md`).
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.

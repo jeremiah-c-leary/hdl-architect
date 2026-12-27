@@ -43,7 +43,7 @@ export function refreshStep(findStep) {
 }
 
 function redraw() {
-  const step = latestFind(shown.step.step);
+  const step = latestFind(shown.step.activity);
   if (!step) return closeStep();
   shown = { ...shown, step };
   drawWindow();
@@ -65,7 +65,7 @@ export function closeStep() {
 }
 
 export function shownStep() {
-  return shown ? shown.step.step : null;
+  return shown ? shown.step.activity : null;
 }
 
 svg.$("stepClose").onclick = closeStep;
@@ -115,7 +115,7 @@ function focusFirst() {
 // ------------------------------------------------------------------ the window
 
 function drawWindow() {
-  svg.$("stepTitle").textContent = shown.step.name;
+  svg.$("stepTitle").textContent = `${shown.step.name} (${shown.step.kind})`;
   const body = svg.$("stepBody");
   body.replaceChildren(purposeLine());
   if (shown.step.greyed) body.append(greyedNote());
@@ -133,7 +133,8 @@ function purposeLine() {
 }
 
 function greyedNote() {
-  return dom.element("p", "sw-greyed", "HA has no rules for this step yet.");
+  const kind = shown.step.kind;
+  return dom.element("p", "sw-greyed", `HA has no rules for this ${kind} yet.`);
 }
 
 function ruleSections() {
@@ -351,7 +352,9 @@ function commandLine() {
     "sw-muted sw-command",
     "For agents and scripts: ",
   );
-  line.append(dom.element("code", "", `ha check --step ${shown.step.step}`));
+  line.append(
+    dom.element("code", "", `ha check --activity ${shown.step.activity}`),
+  );
   line.append(" (", dom.element("code", "", "--json"), ")");
   return line;
 }

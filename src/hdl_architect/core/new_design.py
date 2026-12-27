@@ -312,6 +312,6 @@ def next_steps(folder: str) -> str:
     2026-12-20: only the GUI, by a path inside the HA checkout, was named)."""
     return (
         f"next: cd {folder}\n"
-        "  ha check --step       what each process step still needs\n"
+        "  ha check --activity   what each process activity still needs\n"
         "  ha serve --path .     or draw it in HA 2"
     )
