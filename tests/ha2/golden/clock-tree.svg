@@ -317,7 +317,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 #actionsView[hidden] { display: none; }
 #avSummary { color: #6b7686; font-size: 12px; }
 #avTree { font-size: 13px; padding: 6px 0px; }
-.av-row { display: grid; grid-template-columns: minmax(0px, 1fr) 220px 60px; gap: 8px; padding: 2px 12px 2px 0px; cursor: default; white-space: nowrap; }
+.av-row { display: grid; grid-template-columns: minmax(0px, 1fr) 220px 240px 60px; gap: 8px; padding: 2px 12px 2px 0px; cursor: default; white-space: nowrap; }
 .av-row:focus { outline: none; }
 .av-row.cur { background: color-mix(in srgb, #2f6fde 18%, transparent); }
 .av-heading { color: #6b7686; font-size: 11px; border-bottom: 1px solid #d8dde5; }
@@ -327,6 +327,7 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .av-number { margin-right: 8px; color: #6b7686; }
 .av-status { color: #6b7686; font-weight: 400; }
 .av-status.av-problems { color: #c0392b; }
+.av-gherkin { color: #6b7686; font-weight: 400; white-space: nowrap; }
 .av-steps { text-align: right; color: #6b7686; font-weight: 400; }
 .av-fixed { color: #6b7686; }
 .av-undescribed { color: #b8571b; }

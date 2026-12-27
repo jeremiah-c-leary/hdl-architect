@@ -5,7 +5,7 @@
 // how far each is walked.
 //
 //   ▼ 1.0  Status and control                         2 of 8 walked · ⚠ 1
-//        Software enables buzzer                     ● walked          3
+//        Software enables buzzer   ● walked   Given 1 · When 1 · Then 1   3
 //     ▼ 1.1  External indicators                     0 of 2 walked
 //
 // In a group its own actions come first, then its groups, like an outline.
@@ -24,6 +24,7 @@ import * as actionTree from "./actiontree.js";
 import * as actions from "./actions.js";
 import * as dialogs from "./dialogs.js";
 import * as dom from "./dom.js";
+import * as gherkinRows from "./gherkinrows.js";
 import * as groupPropertiesWindow from "./groupproperties.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
@@ -188,6 +189,7 @@ function headingRow() {
   row.append(
     dom.element("span", "av-name", "Name"),
     dom.element("span", "av-status", "Status"),
+    dom.element("span", "av-gherkin", "Gherkin"),
     dom.element("span", "av-steps", "Steps"),
   );
   return row;
@@ -234,7 +236,12 @@ function groupCells(row) {
   name.append(arrow, dom.element("span", "av-number", row.node.number));
   name.append(document.createTextNode(row.node.name));
   const status = dom.element("span", "av-status", summaryOfNode(row.node));
-  return [name, status, dom.element("span", "av-steps", "")];
+  return [
+    name,
+    status,
+    dom.element("span", "av-gherkin", ""),
+    dom.element("span", "av-steps", ""),
+  ];
 }
 
 function foldArrow(group) {
@@ -249,18 +256,29 @@ function actionCells(row) {
     name.append(dom.element("small", "av-fixed", " (another file)"));
   if (!actionDescription(row.entry))
     name.append(dom.element("small", "av-undescribed", " ⚠ no description"));
-  const status = actionStatus.statusOf(row.entry.perform);
-  const statusCell = dom.element(
+  return [
+    name,
+    statusCell(row.entry),
+    gherkinCell(row.entry),
+    dom.element("span", "av-steps", stepCount(row.entry)),
+  ];
+}
+
+function statusCell(entry) {
+  const status = actionStatus.statusOf(entry.perform);
+  const cell = dom.element(
     "span",
     "av-status",
     actionStatus.statusText(status),
   );
-  if (status && status.problems) statusCell.classList.add("av-problems");
-  return [
-    name,
-    statusCell,
-    dom.element("span", "av-steps", stepCount(row.entry)),
-  ];
+  if (status && status.problems) cell.classList.add("av-problems");
+  return cell;
+}
+
+/** "Given 1 · When 1 · Then 1": the scenario's Gherkin rows counted. */
+function gherkinCell(entry) {
+  const text = gherkinRows.countsText(entry.actionDef);
+  return dom.element("span", "av-gherkin", text);
 }
 
 /** A scenario's description: its action def's doc ("" when none). */
