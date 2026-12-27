@@ -176,6 +176,12 @@ only, and belongs to one step of the process (HA 2's PROCESS pane). Run
 - Why: the scaffold's skeletons and the SDD's reset table need it, and the CDC review reads it.
 - Fix: the leaf's part def window, [Port usages] tab, Reset style, or `ha op set_port_properties def=DEF port=PORT settings='{"synchronous": false}'` (true: synchronous).
 
+### reset_003: Every register block's reset says its polarity
+
+- Checks: the reset input of each leaf part with registers of its own (a subordinate port on a memory-mapped bus; not a wrapped IP) for its polarity: active low or high.
+- Why: `ha regs` gives PeakRDL the block's reset style from it, and never guesses one (the user, 2026-12-08: every reset port says its polarity); without it `ha regs` refuses the block.
+- Fix: the leaf's part def window, [Port usages] tab, Active, or `ha op set_port_properties def=DEF port=PORT settings='{"active": {"expr": "ActiveLevel::high"}}'` (or low).
+
 ## Develop › Detail Architecture › Clock Domain Crossing
 
 ### cdc_001: Every clock is in a clock group
