@@ -1,6 +1,6 @@
 // The process rules HA 2 also checks live as you edit (the process
 // outline, slice 2b, 2026-12-19): core/process/ has them for `ha check
-// --step` (and later the PROCESS pane), while HA 2's problem line, [Port
+// --activity` (and later the PROCESS pane), while HA 2's problem line, [Port
 // usages] tab, CDC window and Package window keep their own JavaScript
 // (the editor imports no generator; the user chose this over the server
 // replacing them). This checks the two find the same, on the router with a

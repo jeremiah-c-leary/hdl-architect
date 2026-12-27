@@ -362,7 +362,7 @@ class Store:
 
     def process(self, top: str) -> dict:
         """The process's steps and badges for `top` (core.process, the PROCESS
-        pane; the same as `ha check --step --json`), or {"error": ...}."""
+        pane; the same as `ha check --activity --json`), or {"error": ...}."""
         from hdl_architect.core.process.design import Design
         from hdl_architect.core.process.results import Results
         from hdl_architect.core.process.steps import PROCESS

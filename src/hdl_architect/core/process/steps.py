@@ -1,14 +1,18 @@
-"""The steps of the design process, as the PROCESS pane draws them (the
-process outline, 2026-12-19). A step with steps inside is a BPMN
-sub-process: it folds, and its badge sums its steps' findings, each once.
-Steps HA has no rules for yet are greyed: Scaffold Design, Implement,
-Build and the SDD only need other steps done, and that is deferred (the
-user, 2026-12-19: "I want to see how the rest of the design works out").
+"""The activities of the design process, as the PROCESS pane draws them
+(the process outline, 2026-12-19), in BPMN's terms: a sub-process has
+activities inside (it folds, and its badge sums their findings, each
+once); a task has none. The code still calls each one a Step (process
+phases outline, P4). Activities HA has no rules for yet are greyed:
+Scaffold Design, Implement, Build and the SDD only need others done, and
+that is deferred (the user, 2026-12-19: "I want to see how the rest of
+the design works out").
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+
+TASK, SUB_PROCESS = "task", "sub-process"
 
 
 @dataclass(frozen=True)
@@ -18,6 +22,16 @@ class Step:
     steps: tuple[Step, ...] = ()
     greyed: bool = False
     purpose: str = ""  # what the step is for, one line (its window says it)
+
+    @property
+    def kind(self) -> str:
+        """BPMN's word for it: a sub-process has activities inside, a task
+        has none (the owner, 2026-12-27: HA says task and sub-process)."""
+        return SUB_PROCESS if self.steps else TASK
+
+    def label(self) -> str:
+        """ "Detail Architecture (sub-process)"."""
+        return f"{self.name} ({self.kind})"
 
     def walk(self):
         """This step and every step inside it, depth first."""
@@ -66,7 +80,7 @@ PURPOSES = {
 
 
 def slug_of(name: str) -> str:
-    """ "Select FPGA Device" -> "select-fpga-device" (what --step takes)."""
+    """ "Select FPGA Device" -> "select-fpga-device" (what --activity takes)."""
     return name.lower().replace(" ", "-")
 
 

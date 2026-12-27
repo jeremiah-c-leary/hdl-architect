@@ -61,7 +61,7 @@ design = Design(_JsonModel([sys.argv[1]]), sys.argv[2])
 print(json.dumps(step_json(Results(design).of_step(step_named(sys.argv[3])))))
 `;
 
-/** The core's result for one step (`ha check --step STEP --json`). */
+/** The core's result for one activity (`ha check --activity NAME --json`). */
 function coreStep(slug) {
   const out = execFileSync("python3", ["-c", PYTHON, server.dir, TOP, slug]);
   return JSON.parse(out.toString());
@@ -97,7 +97,7 @@ async function closeWindows() {
 test("a step's window says what it is for, its coverage, To do and Done, as the core", async () => {
   const core = coreStep("create-system-model");
   await openStep("create-system-model");
-  assert.equal(await text("#stepTitle"), "Create System Model");
+  assert.equal(await text("#stepTitle"), "Create System Model (task)");
   assert.match(
     await text(".sw-purpose"),
     /^Create Quote › Create System Model: the FPGA in its system/,
@@ -274,7 +274,7 @@ test("a step none of whose rules apply: NA, and why, under Not applicable", asyn
 
 test("a greyed step's window says HA has no rules for it yet", async () => {
   await openStep("build");
-  assert.match(await text("#stepBody"), /HA has no rules for this step yet/);
+  assert.match(await text("#stepBody"), /HA has no rules for this task yet/);
   await closeWindows();
   assert.equal(await isHidden("stepView"), true, "Escape closes it");
 });

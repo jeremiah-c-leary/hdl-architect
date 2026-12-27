@@ -5,7 +5,7 @@
 // none, ? when a rule cannot check yet. A greyed step has no rules yet.
 //
 // The steps, rules and badges are the core's (core/process, GET
-// /api/process: the same as `ha check --step --json`); this module only
+// /api/process: the same as `ha check --activity --json`); this module only
 // draws them. A sub-process folds (its header, or the ⊞ of a folded one):
 // folded, it shows BPMN's ⊞ and the sum of its findings, each counted once.
 // Clicking a step opens its window (stepwindow.js, slice 5).
@@ -24,7 +24,8 @@ const BADGE_ROOM = 24; // right of a step, for its badge
 const EVENT_RADIUS = 6;
 const NO_RULES = "–";
 
-/** The server's last answer (core.process step_json, the whole process),
+/** The server's last answer (core.process step_json, the whole process: BPMN
+ * activities, each a task or a sub-process),
  * or {error}; null until the first answer. */
 let latest = null;
 let latestTop = null; // the FPGA it is of
@@ -54,8 +55,8 @@ export async function refreshProcess() {
 
 /** The step with this slug in the last results; null if there is none. */
 function findStep(slug) {
-  const walk = (step) => [step, ...step.steps.flatMap(walk)];
-  return walk(latest).find((each) => each.step === slug) || null;
+  const walk = (step) => [step, ...step.activities.flatMap(walk)];
+  return walk(latest).find((each) => each.activity === slug) || null;
 }
 
 async function fetchProcess() {
@@ -78,7 +79,7 @@ function drawPane() {
   const drawing = svg.el("svg", { class: "process", width: WIDTH }, pane);
   addArrowHead(drawing);
   const area = { left: 0, right: WIDTH, top: 4, depth: 0, path: [] };
-  const bottom = drawSequence(drawing, latest.steps, area);
+  const bottom = drawSequence(drawing, latest.activities, area);
   drawing.setAttribute("height", bottom + 4);
 }
 
@@ -141,8 +142,8 @@ function drawFlow(parent, centre, top) {
 // ------------------------------------------------------------------ a step
 
 function drawStep(parent, step, area) {
-  if (!step.steps.length) return drawTask(parent, step, area);
-  if (folded.has(step.step)) return drawFolded(parent, step, area);
+  if (!step.activities.length) return drawTask(parent, step, area);
+  if (folded.has(step.activity)) return drawFolded(parent, step, area);
   return drawOpen(parent, step, area);
 }
 
@@ -190,7 +191,7 @@ function drawOpen(parent, step, area) {
   const header = { x: area.left + 8, y: area.top + 15, class: "pr-header" };
   foldOnClick(svg.el("text", header, group, `▾ ${step.name}`), step);
   const inside = insideOf(area, step);
-  const bottom = drawSequence(group, step.steps, inside) + 8;
+  const bottom = drawSequence(group, step.activities, inside) + 8;
   frame.setAttribute("height", bottom - area.top);
   return bottom;
 }
@@ -207,21 +208,22 @@ function insideOf(area, step) {
 
 function stepGroup(parent, step, kind) {
   const greyed = step.greyed ? " pr-greyed" : "";
-  const current = step.step === stepWindow.shownStep() ? " pr-current" : "";
+  const current = step.activity === stepWindow.shownStep() ? " pr-current" : "";
   const group = svg.el("g", { class: kind + greyed + current }, parent);
-  group.dataset.step = step.step;
+  group.dataset.step = step.activity;
   return group;
 }
 
 function foldOnClick(element, step) {
   element.classList.add("pr-fold");
-  element.addEventListener("click", () => toggleFold(step.step));
+  element.addEventListener("click", () => toggleFold(step.activity));
 }
 
 /** Open the window of the step with this slug, as a click on it would
  *  (the Requirements pane's [How to import…]); nothing before the results. */
 export function openStepNamed(slug) {
-  const found = latest && !latest.error && stepWithPath(latest.steps, slug, []);
+  const found =
+    latest && !latest.error && stepWithPath(latest.activities, slug, []);
   if (!found) return;
   stepWindow.openStep(found.step, found.path);
   drawPane();
@@ -231,8 +233,8 @@ export function openStepNamed(slug) {
  *  steps above it, as the pane gives them. */
 function stepWithPath(steps, slug, path) {
   for (const step of steps) {
-    if (step.step === slug) return { step, path };
-    const found = stepWithPath(step.steps, slug, [...path, step.name]);
+    if (step.activity === slug) return { step, path };
+    const found = stepWithPath(step.activities, slug, [...path, step.name]);
     if (found) return found;
   }
   return null;

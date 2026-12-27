@@ -1,5 +1,5 @@
 """The process rules (the process outline, slice 2a, 2026-12-19): the
-registry, the steps, `ha check --step/--explain/--rules`, and
+registry, the activities, `ha check --activity/--explain/--rules`, and
 docs/rules.md."""
 
 from __future__ import annotations
@@ -243,7 +243,7 @@ def test_without_registers_the_memory_map_is_not_applicable(design, capsys):
     assert memory_map.badge() == "NA"
     reasons = {each.checked.not_applicable for each in memory_map.rules}
     assert reasons == {"no part has registers (a subordinate bus port)"}
-    ha(["check", "--step", "memory-map"])
+    ha(["check", "--activity", "memory-map"])
     assert "  – address_001  " in capsys.readouterr().out
 
 
@@ -288,38 +288,55 @@ def test_a_greyed_step_runs_no_rules(design):
 # ---------------------------------------------------------------- ha check
 
 
-def test_check_step_lists_the_steps_and_fails_with_findings(design, capsys):
-    code = ha(["check", "--step"])
+def test_check_activity_lists_the_activities_and_fails_with_findings(design, capsys):
+    code = ha(["check", "--activity"])
     out = capsys.readouterr().out
     assert code == 1  # a new design's FPGA has no description and no parts yet
     lines = out.splitlines()
-    assert lines[0] == "Create Quote"
+    assert lines[0] == "Create Quote (sub-process)"
     assert re.fullmatch(r"  Select FPGA Device +1", lines[4])  # device_004
-    assert "    Define Resets" in out and "  Build                      –" in out
+    assert "  Detail Architecture (sub-process)" in out
+    assert "    Define Resets" in out and re.search(r"\n  Build +–\n", out)
 
 
-def test_check_one_step_lists_its_rules_and_findings(design, capsys):
-    code = ha(["check", "--step", "decompose-fpga"])
+def test_step_is_the_deprecated_name_of_activity(design, capsys):
+    """Decided 9 of the process phases: --step still works, but warns."""
+    assert ha(["check", "--step", "decompose-fpga"]) == 1
+    captured = capsys.readouterr()
+    assert captured.err == "ha: --step is deprecated, use --activity\n"
+    assert captured.out.startswith("Decompose FPGA (task, in Create Quote):")
+
+
+def test_step_is_not_in_help(capsys):
+    with pytest.raises(SystemExit):
+        ha(["check", "--help"])
+    out = capsys.readouterr().out
+    assert "--activity" in out and "--step" not in out
+
+
+def test_check_one_activity_lists_its_rules_and_findings(design, capsys):
+    code = ha(["check", "--activity", "decompose-fpga"])
     out = capsys.readouterr().out
     assert code == 1
-    assert out.startswith("Decompose FPGA (Create Quote): 2 findings\n")
+    assert out.startswith("Decompose FPGA (task, in Create Quote): 2 findings\n")
     assert "  ✗ description_001  Every part def has a description   " in out
     assert "        HubFpga: no description yet" in out
     assert "        HubFpga: no parts yet" in out
 
 
-def test_check_a_step_without_findings_exits_0(design, capsys):
+def test_check_an_activity_without_findings_exits_0(design, capsys):
     ha(["op", "set_part_number", f"def={TOP}", "number=xczu1cg-sbva484-1-e"])
     capsys.readouterr()
-    assert ha(["check", "--step", "select-fpga-device"]) == 0
+    assert ha(["check", "--activity", "select-fpga-device"]) == 0
     assert "no findings" in capsys.readouterr().out
 
 
-def test_check_step_json_is_for_agents(design, capsys):
-    ha(["check", "--step", "decompose-fpga", "--json"])
+def test_check_activity_json_is_for_agents(design, capsys):
+    ha(["check", "--activity", "decompose-fpga", "--json"])
     result = json.loads(capsys.readouterr().out)
     description = result["rules"][0]
-    assert (result["step"], result["badge"]) == ("decompose-fpga", "2")
+    assert (result["activity"], result["kind"]) == ("decompose-fpga", "task")
+    assert (result["badge"], result["activities"]) == ("2", [])
     assert description["id"] == "description_001"
     assert description["findings"] == [
         {
@@ -351,15 +368,20 @@ def test_explain_says_what_a_rule_checks_and_where_to_fix_it(capsys):
     assert ha(["check", "--explain", "reset_002"]) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == "reset_002: Every reset has a reset style"
-    assert lines[1] == "Step:   Develop › Detail Architecture › Define Resets"
-    assert [line[:8] for line in lines[2:]] == ["Checks: ", "Why:    ", "Fix:    "]
+    where = "Develop › Detail Architecture › Define Resets (task)"
+    assert lines[1] == f"Activity: {where}"
+    assert [line[:10] for line in lines[2:]] == [
+        "Checks:   ",
+        "Why:      ",
+        "Fix:      ",
+    ]
 
 
 def test_unknown_steps_and_rules_are_refused(design, capsys):
     assert ha(["check", "--explain", "nothing_001"]) == 2
-    assert ha(["check", "--step", "nowhere"]) == 2
+    assert ha(["check", "--activity", "nowhere"]) == 2
     err = capsys.readouterr().err
-    assert "no rule nothing_001" in err and "no step nowhere" in err
+    assert "no rule nothing_001" in err and "no activity nowhere" in err
 
 
 def test_check_path_still_checks_the_files(design, capsys):
@@ -392,5 +414,5 @@ def test_the_fpga_needs_its_device_s_part_number(design, capsys, number, said):
     if number:
         ha(["op", "set_part_number", f"def={TOP}", f"number={number}"])
     capsys.readouterr()
-    assert ha(["check", "--step", "select-fpga-device"]) == 1
+    assert ha(["check", "--activity", "select-fpga-device"]) == 1
     assert f"{TOP}: {said}" in capsys.readouterr().out

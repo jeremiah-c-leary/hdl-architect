@@ -18,7 +18,7 @@ after(async () => {
   await server.stop();
 });
 
-/** `ha check --step --json`: the core's steps and badges. */
+/** `ha check --activity --json`: the core's activities and badges. */
 const PYTHON = `
 import json, sys
 from hdl_architect.core.model import _JsonModel
@@ -37,7 +37,7 @@ function coreProcess() {
 
 /** Every step under `step`, depth first. */
 function walk(step) {
-  return step.steps.flatMap((inner) => [inner, ...walk(inner)]);
+  return step.activities.flatMap((inner) => [inner, ...walk(inner)]);
 }
 
 /** What the pane shows: each step's badge ("" when it has none). */
@@ -66,11 +66,13 @@ test("the pane draws every step of the core's process, with its badge", async ()
   const steps = walk(coreProcess());
   const shown = await shownBadges();
   const opens = await Promise.all(
-    steps.map((step) => (step.steps.length ? isOpen(step.step) : true)),
+    steps.map((step) =>
+      step.activities.length ? isOpen(step.activity) : true,
+    ),
   );
   assert.ok(opens.every(Boolean), "every sub-process starts open");
-  for (const step of steps.filter((each) => !each.steps.length))
-    assert.equal(shown[step.step], expectedBadge(step), step.step);
+  for (const step of steps.filter((each) => !each.activities.length))
+    assert.equal(shown[step.activity], expectedBadge(step), step.activity);
 });
 
 test("a greyed step has no badge", async () => {
@@ -86,7 +88,7 @@ test("a greyed step has no badge", async () => {
 
 test("clicking a sub-process's header folds it: ⊞ and the sum of its findings", async () => {
   const detail = walk(coreProcess()).find(
-    (step) => step.step === "detail-architecture",
+    (step) => step.activity === "detail-architecture",
   );
   await clickStep('[data-step="detail-architecture"] .pr-header');
   assert.equal(await isOpen("detail-architecture"), false);
@@ -118,7 +120,9 @@ test("the badges follow the model: a new FPGA port no hardware is wired to", asy
   assert.equal(
     await badge(),
     expectedBadge(
-      walk(coreProcess()).find((step) => step.step === "create-system-model"),
+      walk(coreProcess()).find(
+        (step) => step.activity === "create-system-model",
+      ),
     ),
   );
 });
