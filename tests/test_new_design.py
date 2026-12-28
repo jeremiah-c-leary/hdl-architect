@@ -205,3 +205,31 @@ def test_a_new_design_has_a_system_holding_the_fpga(tmp_path):
     assert system["parts"] == [{"name": "FPGA", "type": "DroneGncFpga"}]
     layout = json.loads((tmp_path / "ha" / "drone_gnc_fpga.layout.json").read_text())
     assert layout["sheets"]["DroneGncFpgaSystem"]["parts"]["FPGA"]["col"] == 1
+
+
+# ---------------------------------------------------------------- the project's name
+
+
+def test_ha_new_names_the_project(tmp_path, capsys):
+    folder = tmp_path / "design"
+    args = [str(folder), "--top", "SensorHubFpga", "--project", "sensor_hub"]
+    assert new_design.main(args) == 0
+    settings, _ = load(str(folder / "ha.toml"))
+    assert settings["scaffold"]["project"] == "sensor_hub"
+    assert 'project "' not in capsys.readouterr().out
+
+
+def test_without_a_project_the_folder_names_it_and_says_so(tmp_path, capsys):
+    folder = tmp_path / "design"
+    assert new_design.main([str(folder), "--top", "SensorHubFpga"]) == 0
+    settings, _ = load(str(folder / "ha.toml"))
+    assert settings["scaffold"]["project"] == "design"
+    out = capsys.readouterr().out
+    assert 'project "design" (the folder\'s name; ha new --project NAME' in out
+
+
+def test_refuses_a_bad_project_name(tmp_path):
+    with pytest.raises(NewDesignError) as raised:
+        create_design(tmp_path / "x", "HubFpga", project="sensor hub")
+    assert raised.value.code == "bad_project"
+    assert not (tmp_path / "x").exists()

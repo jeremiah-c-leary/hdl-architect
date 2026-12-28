@@ -46,8 +46,11 @@ HA 2 keeps every drawing in `ha/`, beside `sysml/`.
 Then the FPGA's sheet opens. From a terminal, the same step is (with the
 venv active: `source .venv/bin/activate`):
 
-    ha new designs/my_design --top MyDesignFpga --device XCZU3EG
+    ha new designs/my_design --top MyDesignFpga --device XCZU3EG --project my_design
     ha new --list-devices                  # the devices to choose from
+
+`--project` names the project (ha.toml's `[scaffold] project`, which the
+first `ha scaffold` uses); without it the project takes the folder's name.
 
 ## 3. A first drawing
 
