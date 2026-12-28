@@ -72,7 +72,9 @@ def definition(model, name: str) -> dict:
 
 
 def wires(sheet: dict, kind: str = "connections") -> list[list[str]]:
-    return [wire["ends"] for wire in sheet.get(kind, [])]
+    """A sheet's wires of `kind`, in a fixed order (a move adds the wires it
+    makes again after the others)."""
+    return sorted(wire["ends"] for wire in sheet.get(kind, []))
 
 
 def test_moving_in_splits_each_wire_at_a_new_edge_port(design):
@@ -88,10 +90,10 @@ def test_moving_in_splits_each_wire_at_a_new_edge_port(design):
     assert wires(definition(model, SYSTEM))[:2] == [
         ["FPGA.alarm0_n", "ALARMS.a0_out"],
         ["FPGA.alarm1_n", "ALARMS.a1_out"],
-    ]
+    ]  # sorted: the two i2c wires come after
     assert result.notes == [
         "moved 2 part(s) into ALARMS; added 2 port(s) (a0_out, a1_out); "
-        "rewired 2 wire(s)"
+        "removed no ports; rewired 2 wire(s)"
     ]
 
 
@@ -163,3 +165,70 @@ def test_a_subsystem_inside_the_fpga_too(design):
     assert wires(definition(model, TOP), "bindings") == [["alarm0_n", "SUB.blk_clk"]]
     assert wires(definition(model, "Sub"), "bindings") == [["blk_clk", "BLK.clk"]]
     assert {"name": "blk_clk", "type": "ClockIn"} in definition(model, "Sub")["ports"]
+
+
+def fpga_with_blocks(model) -> dict:
+    """On the FPGA's sheet: TS (its csr wired to XBAR's m2, with an address
+    window), XBAR, both clocked from the FPGA's clk, and an empty SUB."""
+    for name, kind in (("Ts", "Rtl"), ("Xbar", "Rtl"), ("Sub", "Subsystem")):
+        ops.add_part_def(model, TOP, name, kind)
+        ops.add_part(model, TOP, name.upper(), def_name=name)
+    definition(model, "Ts")["ports"].append({"name": "csr", "type": "BitIn"})
+    definition(model, "Xbar")["ports"].append({"name": "m2", "type": "BitOut"})
+    fpga = definition(model, TOP)
+    fpga["ports"].append({"name": "clk", "type": "ClockIn"})
+    fpga["connections"] = [{"ends": ["XBAR.m2", "TS.csr"], "attributes": ["w"]}]
+    fpga["bindings"] = [{"ends": ["clk", "TS.clk"]}, {"ends": ["clk", "XBAR.clk"]}]
+    return fpga
+
+
+@pytest.mark.parametrize("order", [["TS", "XBAR"], ["XBAR", "TS"]])
+def test_one_at_a_time_keeps_the_wire_and_shares_the_clock(design, order):
+    """The owner's case, 2026-12-28: moved one by one, TS's csr lost its
+    wire to the crossbar, and each block got its own clock port."""
+    model = model_of(design)
+    fpga = fpga_with_blocks(model)
+    for name in order:
+        move_into(model, TOP, [name], "SUB")
+    sub = definition(model, "Sub")
+    assert wires(sub) == [["TS.csr", "XBAR.m2"]] or wires(sub) == [
+        ["XBAR.m2", "TS.csr"]
+    ]
+    assert sub["connections"][0]["attributes"] == ["w"], "its window came too"
+    clock = f"{order[0].lower()}_clk"
+    born = ["clk", "rst"]  # a subsystem is born with its own clk and rst
+    assert [port["name"] for port in sub["ports"]] == born + [clock]
+    assert wires(sub, "bindings") == sorted([[clock, "TS.clk"], [clock, "XBAR.clk"]])
+    assert wires(fpga, "bindings") == [["clk", f"SUB.{clock}"]]
+    assert "connections" not in fpga
+
+
+def test_moving_both_out_again_leaves_the_container_bare(design):
+    model = model_of(design)
+    fpga = fpga_with_blocks(model)
+    move_into(model, TOP, ["TS", "XBAR"], "SUB")
+    move_out(model, "Sub", ["TS"])
+    move_out(model, "Sub", ["XBAR"])
+    sub = definition(model, "Sub")
+    assert [port["name"] for port in sub["ports"]] == ["clk", "rst"]  # born
+    assert "bindings" not in sub
+    assert wires(fpga, "bindings") == [["clk", "TS.clk"], ["clk", "XBAR.clk"]]
+    assert [sorted(ends) for ends in wires(fpga)] == [["TS.csr", "XBAR.m2"]]
+
+
+def test_a_requirement_allocation_goes_with_the_part(design):
+    model = model_of(design)
+    fpga = fpga_with_blocks(model)
+    fpga["allocations"] = [{"from": "FC_02", "to": "TS"}]
+    move_into(model, TOP, ["TS"], "SUB")
+    assert fpga["allocations"] == [{"from": "FC_02", "to": "SUB.TS"}]
+    move_out(model, "Sub", ["TS"])
+    assert fpga["allocations"] == [{"from": "FC_02", "to": "TS"}]
+
+
+def test_a_scenario_step_allocation_is_still_refused(design):
+    model = model_of(design)
+    fpga = fpga_with_blocks(model)
+    fpga["allocations"] = [{"from": "tune.sendWrite", "to": "TS.write"}]
+    with pytest.raises(ops.OpError, match=r"scenario step \(tune.sendWrite\)"):
+        move_into(model, TOP, ["TS"], "SUB")
