@@ -252,20 +252,8 @@
       },
       {
         "name": "UART",
-        "doc": "Asynchronous serial.",
-        "isAbstract": true,
-        "items": [
-          {
-            "name": "tx",
-            "direction": "out",
-            "type": "UartData"
-          },
-          {
-            "name": "rx",
-            "direction": "in",
-            "type": "UartData"
-          }
-        ]
+        "doc": "Asynchronous serial. Each kind (DTE/DCE both ways, Transmitter or Receiver one way) says which way the characters go.",
+        "isAbstract": true
       },
       {
         "name": "MDIO",
@@ -876,12 +864,50 @@
             "direction": "in",
             "type": "Logic"
           }
+        ],
+        "items": [
+          {
+            "name": "tx",
+            "direction": "out",
+            "type": "UartData"
+          },
+          {
+            "name": "rx",
+            "direction": "in",
+            "type": "UartData"
+          }
         ]
       },
       {
         "name": "UartDce",
         "doc": "UART, the DCE side (a USB-UART bridge).",
         "conjugateOf": "UartDte"
+      },
+      {
+        "name": "UartTransmitter",
+        "doc": "UART, transmit only: one line, txd, out of this end (the P1 review, 2026-12-28). A design that only sends uses it alone; one that sends and receives has a UartTransmitter and a UartReceiver port, so each line says its own clock (txd is timed by the sender's clock, a received line is asynchronous).",
+        "specializes": [
+          "UART"
+        ],
+        "attributes": [
+          {
+            "name": "txd",
+            "direction": "out",
+            "type": "Logic"
+          }
+        ],
+        "items": [
+          {
+            "name": "tx",
+            "direction": "out",
+            "type": "UartData"
+          }
+        ]
+      },
+      {
+        "name": "UartReceiver",
+        "doc": "The other end of a UartTransmitter: receive only, one line, rxd, into this end. Asynchronous to the receiver's clock: synchronise it before use.",
+        "conjugateOf": "UartTransmitter"
       },
       {
         "name": "Axi4StreamTransmitter",

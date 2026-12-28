@@ -163,7 +163,11 @@ interfaces by family; each interface shows its description. The SPI family
 has four kinds: 4-wire, 3-wire (a bidirectional SDIO), read only (SCLK, CSB
 and SDO: an ADC that only sends) and write only (SCLK, CSB and SDI: a DAC
 that only takes); each carries only the transfers it can make (a read-only
-SPI has `read` and `readData`, no `write`).
+SPI has `read` and `readData`, no `write`). The UART family has `UartDte`/`UartDce`
+(both lines) and two one-way kinds: `UartTransmitter` (txd only, the sender)
+and its mirror `UartReceiver` (the receiver). A design that only sends or only receives
+uses one of them; one that does both has a TX and an RX port, so each line
+says its own clock.
 
 A HW part's port names its interface's **protocol standard** in its
 Properties… (`@ProtocolStandard`, named `InterfaceStandard` before
