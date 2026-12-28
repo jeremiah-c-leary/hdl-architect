@@ -225,25 +225,8 @@
       },
       {
         "name": "SPI",
-        "doc": "Serial Peripheral Interface.",
-        "isAbstract": true,
-        "items": [
-          {
-            "name": "write",
-            "direction": "out",
-            "type": "SpiWrite"
-          },
-          {
-            "name": "read",
-            "direction": "out",
-            "type": "SpiRead"
-          },
-          {
-            "name": "readData",
-            "direction": "in",
-            "type": "SpiReadData"
-          }
-        ]
+        "doc": "Serial Peripheral Interface. Each kind (3-wire, 4-wire, read only, write only) says which transfers go by it.",
+        "isAbstract": true
       },
       {
         "name": "I2C",
@@ -584,6 +567,23 @@
             "direction": "inout",
             "type": "Logic"
           }
+        ],
+        "items": [
+          {
+            "name": "write",
+            "direction": "out",
+            "type": "SpiWrite"
+          },
+          {
+            "name": "read",
+            "direction": "out",
+            "type": "SpiRead"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "SpiReadData"
+          }
         ]
       },
       {
@@ -618,12 +618,108 @@
             "direction": "in",
             "type": "Logic"
           }
+        ],
+        "items": [
+          {
+            "name": "write",
+            "direction": "out",
+            "type": "SpiWrite"
+          },
+          {
+            "name": "read",
+            "direction": "out",
+            "type": "SpiRead"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "SpiReadData"
+          }
         ]
       },
       {
         "name": "Spi4WireTarget",
         "doc": "SPI 4-wire target.",
         "conjugateOf": "Spi4WireController"
+      },
+      {
+        "name": "SpiReadOnlyController",
+        "doc": "SPI, read only: SCLK, CSB and SDO out of the target, no SDI (an ADC that only sends its samples).",
+        "specializes": [
+          "SPI"
+        ],
+        "attributes": [
+          {
+            "name": "sclk",
+            "direction": "out",
+            "type": "Logic"
+          },
+          {
+            "name": "csb",
+            "direction": "out",
+            "type": "Logic",
+            "doc": "Chip select, active low."
+          },
+          {
+            "name": "sdo",
+            "direction": "in",
+            "type": "Logic"
+          }
+        ],
+        "items": [
+          {
+            "name": "read",
+            "direction": "out",
+            "type": "SpiRead"
+          },
+          {
+            "name": "readData",
+            "direction": "in",
+            "type": "SpiReadData"
+          }
+        ]
+      },
+      {
+        "name": "SpiReadOnlyTarget",
+        "doc": "The other end of a SpiReadOnlyController.",
+        "conjugateOf": "SpiReadOnlyController"
+      },
+      {
+        "name": "SpiWriteOnlyController",
+        "doc": "SPI, write only: SCLK, CSB and SDI into the target, no SDO (a DAC that only takes its codes).",
+        "specializes": [
+          "SPI"
+        ],
+        "attributes": [
+          {
+            "name": "sclk",
+            "direction": "out",
+            "type": "Logic"
+          },
+          {
+            "name": "csb",
+            "direction": "out",
+            "type": "Logic",
+            "doc": "Chip select, active low."
+          },
+          {
+            "name": "sdi",
+            "direction": "out",
+            "type": "Logic"
+          }
+        ],
+        "items": [
+          {
+            "name": "write",
+            "direction": "out",
+            "type": "SpiWrite"
+          }
+        ]
+      },
+      {
+        "name": "SpiWriteOnlyTarget",
+        "doc": "The other end of a SpiWriteOnlyController.",
+        "conjugateOf": "SpiWriteOnlyController"
       },
       {
         "name": "I2cController",
