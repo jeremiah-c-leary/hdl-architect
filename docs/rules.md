@@ -292,3 +292,56 @@ for one rule.
 - Checks: each imported requirement for a part usage it reaches: allocated to it, to its part def, or to a scenario whose steps it performs.
 - Why: a requirement no part meets is not designed for; the SDD's 6 traces each one.
 - Fix: HA 2's Requirements mode: select the requirement, click the part.
+
+## Phases
+
+Each phase adds to the one before it: a phase counts everything the
+phases before it count. Run `ha check --phase <name>` for one phase
+(exit 1 until it is green), `ha check --phases` for every activity by
+every phase.
+
+### Bid (`bid`)
+
+Holds:
+
+- Create Quote › Create System Model: description_002, standard_001, standard_002, system_001, system_002, system_003, vendor_001
+- Create Quote › Decompose FPGA: description_001, name_001, part_001, port_001, port_002, port_003
+- Create Quote › Estimate: device_001, estimate_001
+- Create Quote › Select FPGA Device: device_002, device_003, device_004
+
+### Architecture (`architecture`)
+
+Adds to Bid:
+
+- Develop › Import Requirements: requirement_001
+- Develop › Detail Architecture › Define Clocks: clock_001, clock_002, clock_003
+- Develop › Detail Architecture › Define Resets: reset_001, reset_002, reset_003, reset_004
+- Develop › Detail Architecture › Clock Domain Crossing: cdc_001, cdc_002, cdc_003, cdc_004, cdc_005
+- Develop › Detail Architecture › Memory Map: address_001, address_002, address_003
+- Develop › Define Behaviour: scenario_001, scenario_003, scenario_005, scenario_006 (only these)
+
+### Preliminary design (`preliminary-design`)
+
+Adds to Architecture:
+
+- Develop › Define Behaviour: item_001, scenario_002, scenario_004 (the rest)
+- Develop › Trace Requirements: requirement_002
+
+### Simulation (`simulation`)
+
+Adds to Preliminary design:
+
+- Develop › Scaffold Design: needs checks HA does not have yet
+- Develop › Implement: needs checks HA does not have yet
+
+### Build (`build`)
+
+Adds to Simulation:
+
+- Develop › Build: needs checks HA does not have yet
+
+### Documentation (`documentation`)
+
+Adds to Build:
+
+- Develop › Document › SDD: needs checks HA does not have yet

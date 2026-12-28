@@ -4,6 +4,7 @@
     ha serve    --path DIR ...                 HA 2, the drawing editor
     ha check    --path DIR ...                 check the model (schema, names, imports)
     ha check    --activity [NAME] | --explain RULE | --rules   the process rules
+    ha check    --phase NAME | --phases        the process by phase
     ha update-library [--check]                bring the design's library/ up to date
     ha import-requirements                     the requirements (ReqIF) into the model
     ha ir       --path DIR ... --top NAME      dump the elaborated IR as JSON
@@ -72,9 +73,25 @@ def _check(argv) -> int:
     # --step: the old name of --activity (deprecated 2026-12-27, Decided 9 of
     # the process phases): it still works, warns, and is not in --help.
     ap.add_argument("--step", nargs="?", const="", help=argparse.SUPPRESS)
+    ap.add_argument(
+        "--phase",
+        metavar="NAME",
+        help="one phase's activities and rules (bid, architecture, "
+        "preliminary-design, simulation, build, documentation). Exit 1 until "
+        "it is green.",
+    )
+    ap.add_argument(
+        "--phases",
+        action="store_true",
+        help="every activity by every phase, as a table (exit 0)",
+    )
     ap.add_argument("--explain", metavar="RULE", help="what a rule checks, and why")
     ap.add_argument("--rules", action="store_true", help="every rule (docs/rules.md)")
-    ap.add_argument("--json", action="store_true", help="--activity's results as JSON")
+    ap.add_argument(
+        "--json",
+        action="store_true",
+        help="--activity's, --phase's or --phases' results as JSON",
+    )
     ap.add_argument("--config", help="settings file (default: ha.toml here or above)")
     a = ap.parse_args(argv)
     if a.explain:
@@ -89,6 +106,8 @@ def _check(argv) -> int:
         a.activity = a.step if a.activity is None else a.activity
     if a.activity is not None:
         return _check_step(a)
+    if a.phase is not None or a.phases:
+        return _check_phase(a)
     paths = a.paths or _settings_paths(a.config)
     if not paths:
         ap.error("needs --path or an ha.toml with [model] paths")
@@ -141,10 +160,6 @@ def _check_step(a) -> int:
     """`ha check --activity [NAME]`: exit 1 when it (or any) has findings."""
     import json
 
-    from hdl_architect.core.design_facts import design_settings
-    from hdl_architect.core.model import ModelError, _JsonModel
-    from hdl_architect.core.process.design import Design
-    from hdl_architect.core.process.results import Results
     from hdl_architect.core.process.steps import PROCESS, step_named
     from hdl_architect.core.process.text import overview_lines, step_json, step_lines
 
@@ -156,13 +171,10 @@ def _check_step(a) -> int:
             file=sys.stderr,
         )
         return 2
-    try:
-        settings = design_settings(a.config)
-        model = _JsonModel(a.paths or settings.paths)
-    except ModelError as e:
-        print(f"error: {e}", file=sys.stderr)
+    results = _process_results(a)
+    if results is None:
         return 1
-    result = Results(Design(model, settings.top)).of_step(step)
+    result = results.of_step(step)
     if a.json:
         print(json.dumps(step_json(result), indent=2, ensure_ascii=False))
     elif step is PROCESS:
@@ -170,6 +182,66 @@ def _check_step(a) -> int:
     else:
         print("\n".join(step_lines(result)))
     return 1 if result.findings() else 0
+
+
+def _process_results(a):
+    """The design's process results, or None (the error said)."""
+    from hdl_architect.core.design_facts import design_settings
+    from hdl_architect.core.model import ModelError, _JsonModel
+    from hdl_architect.core.process.design import Design
+    from hdl_architect.core.process.results import Results
+
+    try:
+        settings = design_settings(a.config)
+        model = _JsonModel(a.paths or settings.paths)
+    except ModelError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return None
+    return Results(Design(model, settings.top))
+
+
+def _check_phase(a) -> int:
+    """`ha check --phase NAME` (exit 1 until it is green) or `--phases`."""
+    from hdl_architect.core.process.phases import PHASES, phase_named
+
+    phase = phase_named(a.phase) if a.phase else None
+    if a.phase and phase is None:
+        slugs = ", ".join(each.slug for each in PHASES)
+        print(f"error: no phase {a.phase} (the phases: {slugs})", file=sys.stderr)
+        return 2
+    results = _process_results(a)
+    if results is None:
+        return 1
+    if phase is None:
+        return _print_table(results, a.json)
+    return _print_phase(results, phase, a.json)
+
+
+def _print_table(results, as_json: bool) -> int:
+    import json
+
+    from hdl_architect.core.process.phase_text import table_json, table_lines
+
+    if as_json:
+        print(json.dumps(table_json(results), indent=2, ensure_ascii=False))
+    else:
+        print("\n".join(table_lines(results)))
+    return 0
+
+
+def _print_phase(results, phase, as_json: bool) -> int:
+    import json
+
+    from hdl_architect.core.process.phase_text import is_green, phase_json
+    from hdl_architect.core.process.phase_text import phase_lines
+    from hdl_architect.core.process.steps import PROCESS
+
+    result = results.of_phase(PROCESS, phase)
+    if as_json:
+        print(json.dumps(phase_json(result, phase), indent=2, ensure_ascii=False))
+    else:
+        print("\n".join(phase_lines(result, phase)))
+    return 0 if is_green(result) else 1
 
 
 # ---------------------------------------------------------------- model operations
