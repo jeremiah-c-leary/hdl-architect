@@ -61,14 +61,18 @@ class NewDesignError(Exception):
 # ---------------------------------------------------------------- what it makes
 
 
-def create_design(folder, top: str, device: str | None = None) -> list[str]:
+def create_design(
+    folder, top: str, device: str | None = None, project: str | None = None
+) -> list[str]:
     """Write a new design into `folder` (created if missing). Returns the
-    files written, relative to the folder."""
+    files written, relative to the folder. `project` names the project
+    (ha.toml's [scaffold] project); without it, the folder's name."""
     folder = Path(folder)
     check_request(folder, top, device)
+    check_project_name(project)
     folder.mkdir(parents=True, exist_ok=True)
     written = copy_library(folder)
-    settings = settings_text(top, project_name(folder, top))
+    settings = settings_text(top, project or project_name(folder, top))
     (folder / SETTINGS_FILE).write_text(settings, encoding="utf-8")
     top_file = f"{MODEL_FOLDER}/{top_file_name(top)}"
     write_model_file(folder / top_file, top_document(top, None))
@@ -155,6 +159,15 @@ def project_name(folder: Path, top: str) -> str:
     return name if name[:1].isalpha() else top_file_name(top).removesuffix(".json")
 
 
+def default_project_note(folder: Path, top: str) -> str:
+    """Say the name the project got, and how to choose another."""
+    name = project_name(folder, top)
+    return (
+        f'project "{name}" (the folder\'s name; ha new --project NAME names '
+        "it, or edit ha.toml's [scaffold] project)"
+    )
+
+
 def top_file_name(top: str) -> str:
     """DroneGncFpga -> drone_gnc_fpga.json"""
     words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", top)
@@ -211,6 +224,17 @@ def check_top_name(top: str) -> None:
             "bad_name",
             f"'{top}' is not a name: use a letter, then letters, digits and "
             "single underscores (e.g. DroneGncFpga)",
+        )
+
+
+def check_project_name(project: str | None) -> None:
+    """A project name, when given, is a name as a part def's is (the P1
+    trial, 2026-12-28: `ha new design` made a project named "design")."""
+    if project is not None and not NAME_PATTERN.match(project):
+        raise NewDesignError(
+            "bad_project",
+            f"'{project}' is not a project name: use a letter, then letters, "
+            "digits and single underscores (e.g. sensor_hub)",
         )
 
 
@@ -288,6 +312,11 @@ def main(argv=None) -> int:
     parser.add_argument("--top", help="the FPGA part def's name")
     parser.add_argument("--device", help="the target device (e.g. XCZU3EG)")
     parser.add_argument(
+        "--project",
+        help="the project's name (ha.toml's [scaffold] project; default: the "
+        "folder's name)",
+    )
+    parser.add_argument(
         "--list-devices", action="store_true", help="list the devices and exit"
     )
     args = parser.parse_args(argv)
@@ -297,12 +326,14 @@ def main(argv=None) -> int:
     if not args.folder or not args.top:
         parser.error("give the folder and --top")
     try:
-        written = create_design(args.folder, args.top, args.device)
+        written = create_design(args.folder, args.top, args.device, args.project)
     except NewDesignError as error:
         print(f"error: {error.message}", file=sys.stderr)
         return 1
     for name in written:
         print(f"created {Path(args.folder) / name}")
+    if not args.project:
+        print(default_project_note(Path(args.folder), args.top))
     print(next_steps(args.folder))
     return 0
 
