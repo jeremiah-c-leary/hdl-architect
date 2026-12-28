@@ -21,10 +21,16 @@ import * as menus from "./menus.js";
 import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
 import * as partMove from "./partmove.js";
+import * as selection from "./selection.js";
 
 export function partMenu(event, sheet, part) {
   const component = { sheet, part, def: model.partType(sheet, part) };
+  component.parts = selection.partsFor(part);
   const position = { x: event.clientX, y: event.clientY };
+  if (component.parts.length > 1) {
+    menus.menu(position.x, position.y, severalEntries(component));
+    return;
+  }
   menus.menu(position.x, position.y, [
     { head: `${component.part} : ${component.def}` },
     propertiesEntry(component),
@@ -34,6 +40,14 @@ export function partMenu(event, sheet, part) {
     { sep: true },
     deleteEntry(component),
   ]);
+}
+
+/** The menu of a part in a selection of several: what acts on all. */
+function severalEntries(component) {
+  const entries = partMove.moveEntries(component);
+  const head = { head: `${component.parts.length} parts selected` };
+  if (entries.length) return [head, ...entries];
+  return [head, { head: "Nothing moves them all (no container takes them)" }];
 }
 
 // ------------------------------------------------------------------ the groups

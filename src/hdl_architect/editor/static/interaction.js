@@ -37,6 +37,7 @@ import {
 } from "./edits.js";
 import { hideMenu, isInMenu } from "./menus.js";
 import { render } from "./render.js";
+import * as selection from "./selection.js";
 
 // ------------------------------------------------------------------ interaction
 export function openSheet(n) {
@@ -203,6 +204,10 @@ window.addEventListener("mouseup", (ev) => {
   if (d.kind === "part") {
     if (editor.armed) {
       connectArmed({ part: d.part });
+      return;
+    }
+    if (d.shift && !d.ctrl) {
+      shiftSelect(d.part);
       return;
     }
     if (!d.ctrl && takesPartClick(d.part, ev)) return;
@@ -397,3 +402,15 @@ document.addEventListener("keydown", (e) => {
     moveColumn(editor.sheet, editor.sel.name, e.key === "ArrowLeft" ? -1 : 1);
   }
 });
+
+/** Shift+click a part: it joins the selection, or leaves it. */
+function shiftSelect(part) {
+  selection.toggle(part);
+  render();
+  const count = selection.selectedParts().length;
+  showHint(
+    count > 1
+      ? `${count} parts selected. Right-click one of them to move them all.`
+      : "",
+  );
+}

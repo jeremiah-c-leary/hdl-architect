@@ -22,6 +22,7 @@ import * as modes from "./modes.js";
 import * as nets from "./nets.js";
 import * as problems from "./problems.js";
 import * as sidePanel from "./sidepanel.js";
+import * as selection from "./selection.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
 import * as synchronous from "./synchronous.js";
@@ -499,10 +500,7 @@ function drawCrossingBadge(component) {
 }
 
 function componentClass(part) {
-  const selected = state.editor.sel;
-  if (selected && selected.kind === "part" && selected.name === part.name)
-    return "comp sel";
-  return "comp";
+  return selection.isSelected(part.name) ? "comp sel" : "comp";
 }
 
 function componentText({ part, defName }) {

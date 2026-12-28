@@ -153,3 +153,41 @@ test("Move into ▸ a HW assembly, then Move out to the system sheet", async () 
   assert.ok(names.includes("A0"), "back on the system sheet");
   assert.deepEqual(page.errors, []);
 });
+
+/** Click part usage `name` on the open sheet with Shift held. */
+async function shiftClickPart(page, name) {
+  const box = await page
+    .locator(`rect.comp[data-part="${name}"]`)
+    .boundingBox();
+  await page.keyboard.down("Shift");
+  await page.mouse.click(box.x + box.width / 2, box.y + 8);
+  await page.keyboard.up("Shift");
+}
+
+test("Shift+click selects several parts; Move into moves them all", async () => {
+  const page = await openPage(server.url, "");
+  const system = await E(page, "editor.sheet");
+  for (const name of ["B0", "B1"])
+    await E(
+      page,
+      `applyOp('add_part', { sheet: '${system}', name: '${name}', def: 'Opto' })`,
+    );
+  await saved(page);
+  await shiftClickPart(page, "B0");
+  await shiftClickPart(page, "B1");
+  const selected = await E(
+    page,
+    "[...document.querySelectorAll('rect.comp.sel')].map((r) => r.dataset.part)",
+  );
+  assert.deepEqual(selected.sort(), ["B0", "B1"]);
+  await rightClickPart(page, "B1");
+  const menu = await E(page, "document.getElementById('menu').innerText");
+  assert.match(menu, /^2 parts selected/);
+  await page.hover('.mi:text-matches("^Move into")');
+  await page.click('.mi:text-matches("^ALARMS \\\\(Alarms\\\\)")');
+  await saved(page);
+  const inside = await E(page, "partsOf('Alarms').map((part) => part.name)");
+  assert.deepEqual(inside.sort(), ["B0", "B1"]);
+  assert.equal(await E(page, "editor.sel"), null, "the selection is cleared");
+  assert.deepEqual(page.errors, []);
+});
