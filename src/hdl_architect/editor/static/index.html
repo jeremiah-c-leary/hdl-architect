@@ -89,8 +89,14 @@
             <!-- the phase picked: phasepick.js -->
             <select id="phasePick" aria-label="Phase"></select>
           </h2>
-          <!-- the pane is too narrow for it on the title line -->
-          <div id="phaseStatus"></div>
+          <!-- the pane is too narrow for these on the title line -->
+          <div id="processBar">
+            <!-- every activity by every phase: phasetable.js -->
+            <button id="phasesOpen" title="Every activity by every phase">
+              Phases…
+            </button>
+            <span id="phaseStatus"></span>
+          </div>
           <div id="process"></div>
         </section>
       </aside>
@@ -196,6 +202,17 @@
       <div class="pk-split">
         <div id="pkTree" class="pk-tree"></div>
         <div id="pkDetail" class="pk-detail-pane"></div>
+      </div>
+    </div>
+    <!-- every activity by every phase: [Phases…] on the PROCESS title line opens it (phasetable.js) -->
+    <div id="phasesView" hidden>
+      <div class="ct-bar">
+        <b>Phases</b>
+        <span class="rv-spacer"></span>
+        <button id="phasesClose" title="Close (Esc)">Close</button>
+      </div>
+      <div class="ct-body">
+        <div id="phasesBody"></div>
       </div>
     </div>
     <!-- a process activity's window (a task or a sub-process): the PROCESS pane opens it (stepwindow.js) -->

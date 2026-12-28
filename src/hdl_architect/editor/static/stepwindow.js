@@ -3,7 +3,10 @@
 // is for; its coverage (how many of its checks pass); To do, each failing
 // rule with "n of m", why and how to fix, and its findings with [Go]; and
 // Done, the rules that pass. The results are the core's (GET /api/process,
-// via processpane.js); [Go] is stepgo.js's.
+// via processpane.js); [Go] is stepgo.js's. In a phase (the cell's of the
+// [Phases…] table, or the one picked in the pane) it counts only that
+// phase's rules and lists the others under Later phases (process phases,
+// slice 4).
 import * as dom from "./dom.js";
 import * as phasePick from "./phasepick.js";
 import * as stepGo from "./stepgo.js";
@@ -13,7 +16,8 @@ const SHOWN_FINDINGS = 5; // a rule's findings shown before "▸ n more"
 /** The pane redraws on it, to unmark the step. */
 export const STEP_CLOSED_EVENT = "ha2:step-closed";
 
-/** The step shown: its result (core.process step_json) and its path. */
+/** The step shown: its result (core.process step_json), its path, and the
+ *  phase it was opened in (null: the phase picked in the pane). */
 let shown = null;
 /** How to find a step in the latest results (processpane.js's findStep). */
 let latestFind = null;
@@ -24,10 +28,11 @@ const unfolded = new Set();
 
 // ------------------------------------------------------------------ open and close
 
-/** Open the window on a step: `step` is its result, `path` the steps above it. */
-export function openStep(step, path) {
+/** Open the window on a step: `step` is its result, `path` the steps above
+ *  it, `phase` the phase to count (a slug; none: the pane's pick). */
+export function openStep(step, path, phase = null) {
   stopWatching();
-  shown = { step, path };
+  shown = { step, path, phase };
   latestFind = null;
   unfolded.clear();
   svg.$("stepView").hidden = false;
@@ -59,10 +64,20 @@ function focusWasLost() {
 }
 
 export function closeStep() {
+  shut({ away: false });
+}
+
+/** Close it because [Go] went to a sheet or a mode: a window that stepped
+ *  aside for this one (the [Phases…] table) stays away. */
+function leaveStep() {
+  shut({ away: true });
+}
+
+function shut(detail) {
   stopWatching();
   svg.$("stepView").hidden = true;
   shown = null;
-  window.dispatchEvent(new Event(STEP_CLOSED_EVENT));
+  window.dispatchEvent(new CustomEvent(STEP_CLOSED_EVENT, { detail }));
 }
 
 export function shownStep() {
@@ -116,14 +131,26 @@ function focusFirst() {
 // ------------------------------------------------------------------ the window
 
 function drawWindow() {
-  svg.$("stepTitle").textContent = `${shown.step.name} (${shown.step.kind})`;
+  svg.$("stepTitle").textContent = titleText();
   const body = svg.$("stepBody");
   body.replaceChildren(purposeLine());
-  const note = phasePick.phaseNote(shown.step.activity);
+  const note = phasePick.phaseNote(windowPhase(), shown.step.activity);
   if (note) body.append(dom.element("p", "sw-phase", note));
   if (shown.step.greyed) body.append(greyedNote());
   else body.append(...ruleSections());
   body.append(commandLine());
+}
+
+/** The phase counted: the one it was opened in, else the pane's pick. */
+function windowPhase() {
+  return shown.phase || phasePick.pickedSlug();
+}
+
+/** "Define Behaviour (task)", and " · Architecture" in a phase. */
+function titleText() {
+  const title = `${shown.step.name} (${shown.step.kind})`;
+  const phase = phasePick.phaseNamed(windowPhase());
+  return phase ? `${title} · ${phase.name}` : title;
 }
 
 /** "Create Quote › Create System Model: what it is for." */
@@ -141,7 +168,7 @@ function greyedNote() {
 }
 
 function ruleSections() {
-  const rules = shown.step.rules;
+  const { rules, later } = rulesByPhase();
   const toDo = rules.filter((each) => each.findings.length || each.blocked);
   const done = rules.filter((each) => isDone(each) && !each.notApplicable);
   const notApplicable = rules.filter((each) => each.notApplicable);
@@ -150,7 +177,22 @@ function ruleSections() {
     toDoSection(toDo),
     doneSection(done),
     notApplicableSection(notApplicable),
+    laterSection(later),
   ].filter(Boolean);
+}
+
+/** The rules the window's phase counts, and the ones a later phase does. */
+function rulesByPhase() {
+  const all = shown.step.rules;
+  const ids = phasePick.rulesIn(windowPhase(), shown.step.activity);
+  if (!ids) return { rules: all, later: [] };
+  const rules = all.filter((each) => ids.includes(each.id));
+  return { rules, later: all.filter((each) => !ids.includes(each.id)) };
+}
+
+/** The findings to do: each (rule, element) once. */
+function toDoCount(rules) {
+  return rules.reduce((total, each) => total + each.findings.length, 0);
 }
 
 function isDone(rule) {
@@ -166,7 +208,7 @@ function coverageLine(rules, toDo, done) {
   const line = dom.element("div", "sw-coverage");
   line.append(dom.element("b", "", "Coverage"), coverageBar(passed, checked));
   line.append(dom.element("b", "", countText(passed, checked)));
-  const rest = `· ${shown.step.findings} to do in ${toDo.length} rules · ${done.length} rules done`;
+  const rest = `· ${toDoCount(rules)} to do in ${toDo.length} rules · ${done.length} rules done`;
   line.append(dom.element("span", "sw-muted", rest));
   return line;
 }
@@ -194,7 +236,7 @@ function coverageBar(passed, checked) {
 function toDoSection(rules) {
   const section = dom.element("section", "sw-todo");
   const heading = dom.element("h3", "", "To do ");
-  heading.append(dom.element("span", "sw-count", `(${shown.step.findings})`));
+  heading.append(dom.element("span", "sw-count", `(${toDoCount(rules)})`));
   section.append(heading, ...rules.map(ruleBlock));
   return section;
 }
@@ -283,7 +325,7 @@ function goCell(rule, finding) {
  * closes; any other place (a sheet, a mode) closes it. */
 function goToFinding(place, target) {
   const windowId = stepGo.windowOf(place);
-  if (!windowId && !stepGo.opensOnTop(place)) closeStep();
+  if (!windowId && !stepGo.opensOnTop(place)) leaveStep();
   stepGo.goToPlace(place, target);
   if (windowId) stepAsideFor(windowId);
 }
@@ -349,15 +391,42 @@ function notApplicableRow(rule) {
   return row;
 }
 
+// ------------------------------------------------------------------ later phases
+
+/** The rules a later phase counts, grey, each with that phase. */
+function laterSection(rules) {
+  if (!rules.length) return null;
+  const section = dom.element("section", "sw-later");
+  const heading = `Later phases (${rules.length} rules, not counted here)`;
+  section.append(dom.element("h3", "", heading), ...rules.map(laterRow));
+  return section;
+}
+
+function laterRow(rule) {
+  const row = dom.element("div", "sw-done-rule");
+  row.dataset.rule = rule.id;
+  row.append(dom.element("span", "sw-done-title", rule.title));
+  const phase = phasePick.phaseCounting(rule.id, shown.step.activity);
+  const count = dom.element("span", "sw-rule-count");
+  count.append(dom.element("code", "", rule.id), ` · ${phase}`);
+  row.append(count);
+  return row;
+}
+
 function commandLine() {
   const line = dom.element(
     "div",
     "sw-muted sw-command",
     "For agents and scripts: ",
   );
-  line.append(
-    dom.element("code", "", `ha check --activity ${shown.step.activity}`),
-  );
+  line.append(dom.element("code", "", commandText()));
   line.append(" (", dom.element("code", "", "--json"), ")");
   return line;
+}
+
+/** `ha check --phase architecture` in a phase, else `--activity NAME`. */
+function commandText() {
+  const phase = phasePick.phaseNamed(windowPhase());
+  if (phase) return `ha check --phase ${phase.phase}`;
+  return `ha check --activity ${shown.step.activity}`;
 }

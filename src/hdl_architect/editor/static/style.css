@@ -212,13 +212,109 @@ svg.process {
   border: 1px solid var(--line);
   border-radius: 3px;
 }
+#processBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+}
+#phasesOpen {
+  padding: 0 4px;
+  font-size: 11px;
+}
+/* the [Phases…] window (phasetable.js) */
+#phasesBody {
+  padding: 10px 14px;
+}
+.pt-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+.pt-table th,
+.pt-table td {
+  padding: 3px 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+.pt-table th {
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+.pt-table td.pt-name {
+  text-align: left;
+}
+.pt-sub .pt-name {
+  font-weight: 600;
+}
+.pt-depth-1 {
+  padding-left: 22px !important;
+}
+.pt-depth-2 {
+  padding-left: 38px !important;
+}
+.pt-cell {
+  cursor: pointer;
+}
+.pt-cell:hover {
+  background: var(--bg);
+}
+.pt-cell:focus {
+  outline: 2px solid #3b82f6;
+  outline-offset: -2px;
+}
+.pt-done {
+  color: #2f8f57;
+  font-weight: 700;
+}
+.pt-count,
+.pt-unknown,
+.pt-na {
+  color: #fff;
+  border-radius: 9px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #c27c0e;
+}
+.pt-unknown {
+  background: #8a94a6;
+}
+.pt-na {
+  background: #b9c0cc;
+}
+.pt-out {
+  color: #b4bac4;
+}
+.pt-none {
+  color: var(--muted);
+}
+.pt-part {
+  color: var(--muted);
+  font-size: 11px;
+}
+.pt-table .pt-green {
+  background: #e7f4ec;
+}
+.pt-table th.pt-green {
+  color: #2f8f57;
+}
+.pt-table th.pt-picked {
+  box-shadow: inset 0 -3px 0 #3b82f6;
+}
+.pt-foot td {
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.pt-legend {
+  margin-top: 10px;
+}
+.sw-later h3,
+.sw-later .sw-done-title {
+  color: var(--muted);
+}
 #phaseStatus {
   color: var(--muted);
   font-size: 11px;
-  margin: 0 0 4px;
-}
-#phaseStatus:empty {
-  display: none;
 }
 .sw-phase {
   color: var(--muted);
@@ -1775,7 +1871,8 @@ svg text {
 }
 /* the CDC window (cdcwindow.js): above the Package window, below a part def's */
 /* a process step's window (stepwindow.js) */
-#stepView {
+#stepView,
+#phasesView {
   position: fixed;
   left: 270px;
   top: 110px;
@@ -1789,7 +1886,8 @@ svg text {
   display: flex;
   flex-direction: column;
 }
-#stepView[hidden] {
+#stepView[hidden],
+#phasesView[hidden] {
   display: none;
 }
 #stepBody {
