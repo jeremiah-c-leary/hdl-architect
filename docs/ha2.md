@@ -198,8 +198,9 @@ through an edge port across the edge. An outside end already wired to an
 edge port reuses it (a bus, a clock or a reset stays one port), so the
 order of the moves does not matter; a new edge port is named
 `<part>_<port>` (rename it after). Requirement allocations go with the
-part. `ha op move_into sheet=S parts=A,B into=C` and `ha op move_out
-sheet=C parts=A` move several at once. Not yet: a part a scenario step is
+part. **Shift+click** parts to select several (Shift+click again takes one out);
+the menu of a selected part then moves them all. `ha op move_into
+sheet=S parts=A,B into=C` and `ha op move_out sheet=C parts=A` do the same. Not yet: a part a scenario step is
 allocated to, or a clock group path goes through (refused, with the
 reason).
 

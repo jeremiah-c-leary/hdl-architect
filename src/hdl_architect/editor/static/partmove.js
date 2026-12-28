@@ -1,20 +1,23 @@
-// HA 2: moving a part usage into a HW assembly or subsystem on its sheet,
+// HA 2: moving part usages into a HW assembly or subsystem on their sheet,
 // or out of one to the sheet above (core/move_parts.py; the user,
 // 2026-12-28, docs/board-level-mockup.md, D2 mockup). The part's menu:
 //
 //   Move into ▸  ALARMS (Alarms)        the containers on this sheet that
-//                                       may hold it, each used once
+//                                       may hold them, each used once
 //   Move out to SensorHubFpgaSystem     on a container's own sheet
 //
-// One undo step each; the server adds or removes the edge ports and
-// rewires, and says what it did on the hint line.
-import * as model from "./model.js";
-import * as store from "./store.js";
+// With several parts selected (selection.js, Shift+click) the entries move
+// them all: `component.parts`. One undo step each; the server adds or
+// removes the edge ports and rewires, and says what it did on the hint line.
 import * as layout from "./layout.js";
+import * as model from "./model.js";
+import * as selection from "./selection.js";
+import * as store from "./store.js";
 
 const CONTAINER_KINDS = ["HwAssembly", "Subsystem", "ComponentSubsystem"];
 
-/** The part menu's move entries for `component` = {sheet, part, def}. */
+/** The part menu's move entries for `component` = {sheet, part, def,
+ * parts}. */
 export function moveEntries(component) {
   return [...intoEntries(component), ...outEntries(component)];
 }
@@ -33,18 +36,31 @@ function intoEntry(component, target) {
   };
 }
 
-/** The containers on the part's sheet it may go into. */
+/** The containers on the parts' sheet they may all go into. */
 function targetsFor(component) {
-  const { sheet, part, def } = component;
+  const { sheet } = component;
+  const moving = partsOf(component);
   return model
     .partsOf(sheet)
-    .filter((usage) => usage.name !== part)
-    .map((usage) => ({
-      name: usage.name,
-      def: model.partType(sheet, usage.name),
-    }))
+    .filter((usage) => !moving.includes(usage.name))
+    .map((usage) => targetOf(sheet, usage))
     .filter((target) => isMovableContainer(target.def))
-    .filter((target) => model.sheetMayHold(target.def, def));
+    .filter((target) => holdsAll(target.def, component));
+}
+
+function targetOf(sheet, usage) {
+  return { name: usage.name, def: model.partType(sheet, usage.name) };
+}
+
+/** The parts the entries move: the selection, or the one part. */
+function partsOf(component) {
+  return component.parts || [component.part];
+}
+
+function holdsAll(container, component) {
+  return partsOf(component).every((part) =>
+    model.sheetMayHold(container, model.partType(component.sheet, part)),
+  );
 }
 
 function isMovableContainer(def) {
@@ -65,26 +81,29 @@ function outEntries(component) {
   const { sheet } = component;
   if (!isMovableContainer(sheet)) return [];
   const outer = model.sheetContaining(sheet);
-  if (!outer || !model.sheetMayHold(outer, component.def)) return [];
+  if (!outer || !holdsAll(outer, component)) return [];
   return [{ label: `Move out to ${outer}`, act: () => moveOut(component) }];
 }
 
 // ------------------------------------------------------------------ the ops
 
 function moveInto(component, target) {
-  const { sheet, part } = component;
-  const args = { sheet, parts: [part], into: target };
-  return store.applyOp("move_into", args, () => forgetPlace(sheet, part));
+  const { sheet } = component;
+  const parts = partsOf(component);
+  const args = { sheet, parts, into: target };
+  return store.applyOp("move_into", args, () => forgetPlaces(sheet, parts));
 }
 
 function moveOut(component) {
-  const { sheet, part } = component;
-  const args = { sheet, parts: [part] };
-  return store.applyOp("move_out", args, () => forgetPlace(sheet, part));
+  const { sheet } = component;
+  const parts = partsOf(component);
+  const args = { sheet, parts };
+  return store.applyOp("move_out", args, () => forgetPlaces(sheet, parts));
 }
 
-/** The part left this sheet: its place on it goes (the other sheet lays it
- * out as a new part). */
-function forgetPlace(sheet, part) {
-  delete layout.sheetLayout(sheet).parts[part];
+/** The parts left this sheet: their places on it go (the other sheet lays
+ * them out as new parts), and so does the selection. */
+function forgetPlaces(sheet, parts) {
+  for (const part of parts) delete layout.sheetLayout(sheet).parts[part];
+  selection.clear();
 }
