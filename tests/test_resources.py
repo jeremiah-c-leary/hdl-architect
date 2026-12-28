@@ -225,6 +225,16 @@ def test_set_estimate_changes_a_leaf_s_counts_and_keeps_its_doc(wifi_copy):
     assert resource_report([wifi_copy], TOP).top.used["lut"] == 960 - 250 + 500
 
 
+def test_set_estimate_refuses_a_hw_part(wifi_copy):
+    from hdl_architect.core import ops
+
+    _, model = load_ops_model(wifi_copy)
+    with pytest.raises(ops.OpError) as raised:
+        ops.set_estimate(model, "Ad9208", FAMILY, {"lut": 10})
+    assert raised.value.code == "board_part"
+    assert "on the board, not in the FPGA" in str(raised.value)
+
+
 def test_set_estimate_with_no_counts_removes_it(wifi_copy):
     from hdl_architect.core import ops
 

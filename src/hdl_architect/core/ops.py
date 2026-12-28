@@ -1444,6 +1444,7 @@ def set_estimate(model: Model, def_name: str, family: str, values: dict) -> Resu
     """Set a leaf part def's estimate in a device family's resources; no
     values (or all zero) removes it."""
     file, pkg, definition = model.part_def(def_name)
+    _refuse_board_part(model, definition)
     _refuse_roll_up(model, definition)
     names = _resource_names(model, family)
     _check_estimate_values(values, names, family)
@@ -1460,6 +1461,17 @@ def estimate_name(family: str) -> str:
     """ZynqUltraScalePlusResources -> zynqUltraScalePlusEstimate."""
     base = family.removesuffix("Resources")
     return base[0].lower() + base[1:] + "Estimate"
+
+
+def _refuse_board_part(model: Model, definition: dict) -> None:
+    """A HW part is on the board, not in the FPGA: it uses none of the
+    FPGA's resources (the P1 trial, 2026-12-28)."""
+    if "HwPart" in _part_generals(model, definition["name"]):
+        raise OpError(
+            "board_part",
+            f"{definition['name']} is a HW part: it is on the board, not in "
+            "the FPGA, so it has no estimate.",
+        )
 
 
 def _refuse_roll_up(model: Model, definition: dict) -> None:

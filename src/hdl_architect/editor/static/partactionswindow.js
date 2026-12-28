@@ -303,6 +303,8 @@ const TABS = [
     key: "attributes",
     label: "Attributes",
     count: () => estimateTab.problemCount(),
+    // its estimate: a board part (HW, the system) uses none of the FPGA's
+    shownFor: (def) => !model.isOnTheBoard(def),
   },
   {
     key: "datasheet",
