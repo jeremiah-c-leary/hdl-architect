@@ -159,7 +159,11 @@ An interface is a pair of port defs, one per role: the side that drives the
 signals (`Spi4WireController`) and its mirror (`Spi4WireTarget`,
 `conjugateOf` the first). Each belongs to a **family**: an abstract port def
 its driving role specializes (`Spi4WireController :> SPI`). The menus list
-interfaces by family; each interface shows its description.
+interfaces by family; each interface shows its description. The SPI family
+has four kinds: 4-wire, 3-wire (a bidirectional SDIO), read only (SCLK, CSB
+and SDO: an ADC that only sends) and write only (SCLK, CSB and SDI: a DAC
+that only takes); each carries only the transfers it can make (a read-only
+SPI has `read` and `readData`, no `write`).
 
 - **Add a port ▸ family ▸ interface** opens the **New port** window: the
   name (a suggestion is filled in), the interface's **settings** (its
