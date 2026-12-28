@@ -67,7 +67,10 @@ export function columnMenu(event, column) {
 
 /** "Add Rtl…", "Add Subsystem…", ...: a new part def of that kind, and a part of it. */
 function newPartEntries(place) {
-  return generalTab.kindsAvailable().map((kind) => ({
+  const kinds = generalTab
+    .kindsAvailable()
+    .filter((kind) => model.sheetMayHold(place.sheet, kind));
+  return kinds.map((kind) => ({
     label: `Add ${kind}…`,
     act: () => addNewPart(place, kind),
   }));
@@ -123,7 +126,7 @@ const LEVELS = ["Design", "IP", "Library"];
 function partDefsByLevel(sheet) {
   const byLevel = new Map();
   for (const name of model.instantiablePartDefNames()) {
-    if (name === sheet) continue;
+    if (name === sheet || !model.sheetMayHold(sheet, name)) continue;
     const level = model.levelOfDefinition(name) || "Design";
     if (!byLevel.has(level)) byLevel.set(level, []);
     byLevel.get(level).push(name);

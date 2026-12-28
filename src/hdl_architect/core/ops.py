@@ -889,10 +889,13 @@ def add_part(
     if (kind is None) == (def_name is None):
         raise OpError("bad_request", "give either a kind or a part def")
     if def_name is not None:  # written as short as it can be (decision 17)
-        type_ = model.reference(model.part_def(def_name)[2], sheet)
+        chosen = model.part_def(def_name)[2]
+        _refuse_misplaced(model, sheet, chosen)
+        type_ = model.reference(chosen, sheet)
     else:
         if short(kind) not in KINDS or kind not in model.part_defs:
             raise OpError("not_found", f"no kind {kind}")
+        _refuse_misplaced(model, sheet, model.part_def(kind)[2])
         taken, base = _def_names(model), pascal(name) or "Part"
         type_, i = base, 2
         while type_ in taken:
@@ -904,6 +907,21 @@ def add_part(
     model.ensure_part_import(pkg, type_)
     sheet.setdefault("parts", []).append({"name": name, "type": type_})
     return Result({file}, data={"type": type_})
+
+
+def _refuse_misplaced(model: Model, sheet: dict, part_def: dict) -> None:
+    """The sheet rules (core/sheet_rules.py): a part goes only on a sheet
+    of its place."""
+    from hdl_architect.core.sheet_rules import misplaced
+
+    reason = misplaced(
+        sheet["name"],
+        _def_generals(model, sheet),
+        part_def["name"],
+        _def_generals(model, part_def),
+    )
+    if reason:
+        raise OpError("wrong_sheet", reason)
 
 
 def add_part_def(model: Model, top: str, name: str, kind: str) -> Result:
@@ -1485,6 +1503,15 @@ def _refuse_roll_up(model: Model, definition: dict) -> None:
             f"{definition['name']} is {what}: its resources are the sum of its "
             "parts. Break it down, and estimate the parts.",
         )
+
+
+def _def_generals(model: Model, definition: dict) -> set[str]:
+    """A part def's name and every part def it specializes (found from the
+    definition itself: its own name may be one of two)."""
+    found = {definition["name"]}
+    for general in definition.get("specializes", []):
+        found |= _part_generals(model, general)
+    return found
 
 
 def _part_generals(model: Model, name: str) -> set[str]:

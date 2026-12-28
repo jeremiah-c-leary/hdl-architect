@@ -36,6 +36,27 @@ async function hoverEntry(label) {
 const newestMenu = () =>
   E(page, "[...document.querySelectorAll('.menu-box')].pop().innerText");
 
+test("the menus offer only what the open sheet may hold: no board parts on the FPGA's sheet", async () => {
+  await E(
+    page,
+    `applyOp('add_part_def', { top: '${TOP}', name: 'Sensor', kind: 'HwPart' })`,
+  );
+  await saved(page);
+  await page.keyboard.press("Escape");
+  await rightClickColumn();
+  const menu = await E(page, "document.getElementById('menu').innerText");
+  assert.match(menu, /Add Rtl…/);
+  assert.doesNotMatch(menu, /Add HwPart…|Add SystemPart…|Add FpgaPart…/);
+  await page.click(
+    '#menu .mi:text-matches("^Add an instance of a library part")',
+  );
+  await page.waitForSelector("#menu:not([hidden])");
+  const levels = await E(page, "document.getElementById('menu').innerText");
+  // Sensor (a HW part, Design level) is left out, so Design is too
+  assert.doesNotMatch(levels, /Design/);
+  await page.keyboard.press("Escape");
+});
+
 test("Add an instance of a library part…: by level, an IP's by its group folder", async () => {
   const root = (await (await fetch(`${server.url}/api/ip`)).json()).roots[0]
     .folder;

@@ -685,7 +685,7 @@ def test_a_new_block_is_born_with_a_clock_and_a_reset(wifi):
             {"name": "clk", "type": "ClockIn"},
             {"name": "rst", "type": "ResetIn", "redefines": {"clock_port": "clk"}},
         ]
-    hw = ops.add_part(m, TOP, "board_thing", kind="HwPart").data["type"]
+    hw = ops.add_part_def(m, TOP, "BoardThing", "HwPart").data["type"]
     assert "ports" not in m.part_def(hw)[2], "board-level parts: no clock"
     uart = ops.add_part(m, TOP, "uart9", def_name="Uart").data["type"]
     assert uart == "Uart", "an existing def is not changed"

@@ -4,6 +4,7 @@ broken down, every port typed by a port def that says what it carries."""
 from __future__ import annotations
 
 from hdl_architect.core.cdc import is_excluded, port_id
+from hdl_architect.core.design_facts import used_part_defs
 from hdl_architect.core.model import is_generic, snake_name
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
@@ -14,6 +15,7 @@ from hdl_architect.core.resources import (
     part_def,
     part_generals,
 )
+from hdl_architect.core.sheet_rules import misplaced
 from hdl_architect.core.vhdl_names import name_problem, prefix_problem
 
 STEP = "decompose-fpga"
@@ -65,6 +67,52 @@ def subsystems_are_broken_down(design: Design) -> Checked:
         if not concrete_parts(definition)
     ]
     return counted(found, len(roll_ups))
+
+
+@rule(
+    id="part_002",
+    title="Every part is on a sheet of its level",
+    step=STEP,
+    checks="each part usage on the system sheet, a HW assembly's sheet, the "
+    "FPGA's and each subsystem's: the system sheet holds the FPGA, HW parts "
+    "and HW assemblies; an assembly's sheet holds HW parts and assemblies; "
+    "the FPGA's and a subsystem's hold only what goes inside the FPGA.",
+    why="a board part has no HDL and an FPGA block needs a container: a part "
+    "on the wrong sheet is generated, estimated and checked as the wrong "
+    "thing.",
+    fix="delete the part usage and add it on a sheet of its level (HA 2's "
+    "Library pane lists only what the open sheet may hold), or `ha op "
+    "delete_part sheet=SHEET name=PART` then `ha add-part-usage`.",
+    go="sheet",
+)
+def parts_are_on_their_level(design: Design) -> Checked:
+    model = design.model
+    root = design.facts.context_sheet or design.top
+    found, checked = [], 0
+    for sheet in used_part_defs(model, root):
+        placed = [(part, def_of(model, part)) for part in sheet.get("parts", [])]
+        placed = [(part, definition) for part, definition in placed if definition]
+        checked += len(placed)
+        found += misplaced_parts(model, sheet, placed)
+    return counted(found, checked)
+
+
+def def_of(model, part: dict) -> dict | None:
+    entry = model.defs.entry(part["type"], kinds=("partDefs",))
+    return entry.definition if entry else None
+
+
+def misplaced_parts(model, sheet: dict, placed: list) -> list[Finding]:
+    """A finding per part usage on `sheet` that its sheet may not hold."""
+    sheet_kinds = part_generals(model, sheet)
+    found = []
+    for part, definition in placed:
+        kinds = part_generals(model, definition)
+        reason = misplaced(sheet["name"], sheet_kinds, definition["name"], kinds)
+        if reason:
+            where = f"{sheet['name']}.{part['name']}"
+            found.append(Finding(where, reason, {"sheet": sheet["name"]}))
+    return found
 
 
 @rule(

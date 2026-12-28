@@ -643,6 +643,33 @@ export function isOnTheBoard(name) {
   return BOARD_KINDS.includes(kindOf(name));
 }
 
+// ------------------------------------------------------------------ sheet rules
+// Which part defs a sheet may hold (the user, 2026-12-28; the same table as
+// core/sheet_rules.py): the system sheet the FPGA, HW parts and HW
+// assemblies; an assembly's sheet HW parts and assemblies; the FPGA's and
+// each subsystem's what goes inside the FPGA.
+const PLACE_HOLDS = {
+  system: ["fpga", "board"],
+  board: ["board"],
+  fpga: ["inside"],
+  inside: ["inside"],
+};
+const BOARD_PART_KINDS = ["HwPart", "HwAssembly"];
+
+/** Where a part def belongs: system, fpga, board or inside. */
+export function placeOf(name) {
+  const kind = kindOf(name);
+  if (kind === "SystemPart") return "system";
+  if (isFpga(name)) return "fpga";
+  if (BOARD_PART_KINDS.includes(kind)) return "board";
+  return "inside";
+}
+
+/** Whether `sheet`'s sheet may hold a part of `name`. */
+export function sheetMayHold(sheet, name) {
+  return PLACE_HOLDS[placeOf(sheet)].includes(placeOf(name));
+}
+
 /**
  * A part def inside the FPGA: not on the board, and not the FPGA itself.
  * Only these can be a crossbar or a clock domain crossing (the user,
