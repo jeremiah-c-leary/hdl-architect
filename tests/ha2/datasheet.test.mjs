@@ -71,6 +71,12 @@ test("a board part has the tab, marked ⚠ until it has a document", async () =>
   );
 });
 
+test("a board part has no Attributes tab: it uses none of the FPGA's resources", async () => {
+  await openDatasheet(BOARD_PART);
+  const labels = await tabLabels();
+  assert.ok(!labels.some((label) => label.startsWith("Attributes")), labels);
+});
+
 test("the part number saves when the field is left", async () => {
   await typeAndTab("datasheet|partNumber", "AD9208BBPZ-3G");
   assert.equal(boardPart().redefines.partNumber, "AD9208BBPZ-3G");
