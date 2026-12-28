@@ -40,7 +40,7 @@ for one rule.
 
 ### system_003: Every HW part connects to the FPGA
 
-- Checks: each HW part usage on the system sheet for a wire to the FPGA; a system sheet with no HW parts yet is a finding.
+- Checks: each HW part usage on the system sheet, and in the HW assemblies on it, for a wire to the FPGA (through the assembly's edge ports); a system sheet with no HW parts yet is a finding.
 - Why: the system sheet shows the hardware the FPGA talks to: a part not wired to it says nothing about the FPGA's interfaces.
 - Fix: wire one of its ports to the FPGA on the system sheet (`ha connect --sheet SYSTEM PART.PORT FPGA.PORT`), or delete it from the sheet (`ha delete-part SYSTEM.PART`).
 

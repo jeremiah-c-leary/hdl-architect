@@ -29,6 +29,7 @@ KINDS_IN_ORDER = (
     "FpgaPart",
     "Fpga",
     "HwPart",
+    "HwAssembly",
     "Subsystem",
     "ComponentSubsystem",
     "Rtl",

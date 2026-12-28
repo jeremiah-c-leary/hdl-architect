@@ -42,6 +42,7 @@ BOARD_KIND = "HwPart"
 CROSSING_PART = "ClockDomainCrossing"
 CONTAINER_KINDS = {
     "SystemPart",
+    "HwAssembly",
     "FpgaPart",
     "Fpga",
     "Subsystem",

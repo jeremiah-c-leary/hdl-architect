@@ -37,26 +37,42 @@ def system_holds_the_fpga(design: Design) -> Checked:
 
 
 class SystemSheet:
-    """The system sheet's FPGA part usage, HW part usages and wires."""
+    """The system sheet's FPGA part usage, HW part usages and wires. HW
+    parts inside a HW assembly count too, by their path
+    (`AlarmInputs.ALARM0`): a wire reaches the FPGA through the assembly's
+    edge ports (the user, 2026-12-28)."""
 
     def __init__(self, design: Design):
-        model = design.model
-        self.definition = part_def(model, design.facts.context_sheet)
+        self.model = design.model
+        self.definition = part_def(self.model, design.facts.context_sheet)
         parts = self.definition.get("parts", [])
         self.fpga = next(
             (part["name"] for part in parts if short(part["type"]) == design.top), ""
         )
-        self.hw_parts = [
-            part["name"]
-            for part in parts
-            if "HwPart" in part_generals(model, part_def(model, short(part["type"])))
-        ]
-        self.wires = [
-            wire.get("ends", []) for wire in self.definition.get("connections", [])
-        ]
-        self.hw_defs = sorted(
-            {short(part["type"]) for part in parts if part["name"] in self.hw_parts}
-        )
+        self.wires = wires_of(self.definition)
+        self.reached: dict[str, bool] = {}
+        self.hw_defs_found: set[str] = set()
+        self.walk(self.definition, "", self.to_fpga)
+        self.hw_parts = list(self.reached)
+        self.hw_defs = sorted(self.hw_defs_found)
+
+    def to_fpga(self, end: str) -> bool:
+        return "." in end and end.split(".")[0] == self.fpga
+
+    def walk(self, sheet: dict, prefix: str, reaches) -> None:
+        """Every HW part on `sheet` and in the assemblies on it; `reaches`
+        says whether a wire end on `sheet` leads to the FPGA."""
+        wires = wires_of(sheet)
+        for part in sheet.get("parts", []):
+            definition = part_def(self.model, short(part["type"]))
+            kinds = part_generals(self.model, definition)
+            ports = ports_reaching(wires, part["name"], reaches)
+            if "HwPart" in kinds:
+                self.reached[prefix + part["name"]] = bool(ports)
+                self.hw_defs_found.add(definition["name"])
+            elif "HwAssembly" in kinds:
+                inner = prefix + part["name"] + "."
+                self.walk(definition, inner, edge_reaches(ports))
 
     def ports_wired(self, part: str) -> set[str]:
         """The ports of part usage `part` a wire ends on."""
@@ -68,10 +84,29 @@ class SystemSheet:
         }
 
     def wired_to_fpga(self, part: str) -> bool:
-        return any(
-            {end.split(".")[0] for end in ends} >= {part, self.fpga}
-            for ends in self.wires
-        )
+        return self.reached.get(part, False)
+
+
+def wires_of(sheet: dict) -> list[list[str]]:
+    """The ends of every connection and binding on a sheet."""
+    wires = sheet.get("connections", []) + sheet.get("bindings", [])
+    return [wire.get("ends", []) for wire in wires]
+
+
+def ports_reaching(wires: list, part: str, reaches) -> set[str]:
+    """The ports of part usage `part` on a wire with an end that `reaches`."""
+    found = set()
+    for ends in wires:
+        mine = [end for end in ends if end.startswith(part + ".")]
+        if mine and any(reaches(end) for end in ends if end not in mine):
+            found |= {end.split(".", 1)[1] for end in mine}
+    return found
+
+
+def edge_reaches(ports: set[str]):
+    """Inside an assembly: an end reaches the FPGA when it is one of these
+    edge ports (written bare, without a part)."""
+    return lambda end: "." not in end and end in ports
 
 
 @rule(
@@ -120,8 +155,9 @@ def nothing_yet(element: str, detail: str, sheet: SystemSheet) -> Checked:
     id="system_003",
     title="Every HW part connects to the FPGA",
     step=STEP,
-    checks="each HW part usage on the system sheet for a wire to the FPGA; "
-    "a system sheet with no HW parts yet is a finding.",
+    checks="each HW part usage on the system sheet, and in the HW assemblies "
+    "on it, for a wire to the FPGA (through the assembly's edge ports); a "
+    "system sheet with no HW parts yet is a finding.",
     why="the system sheet shows the hardware the FPGA talks to: a part not "
     "wired to it says nothing about the FPGA's interfaces.",
     fix="wire one of its ports to the FPGA on the system sheet (`ha connect "
