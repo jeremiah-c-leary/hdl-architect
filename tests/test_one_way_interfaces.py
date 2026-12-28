@@ -1,8 +1,9 @@
-"""The one-way SPI interfaces in HA's library (the P1 trial review,
-2026-12-28): a read-only SPI (an ADC: SCLK, CSB, SDO) and a write-only one
-(a DAC: SCLK, CSB, SDI), each carrying only the transfers it can make. The
-SPI family's items moved from SPI itself onto each kind, so a one-way kind
-does not inherit the other way's."""
+"""The one-way interfaces in HA's library (the P1 trial review,
+2026-12-28): a read-only SPI (an ADC: SCLK, CSB, SDO), a write-only one
+(a DAC: SCLK, CSB, SDI) and a one-way UART (UartTransmitter, mirror UartReceiver), each
+carrying only the transfers it can make. The SPI and UART families' items
+moved from the family onto each kind, so a one-way kind does not inherit the
+other way's."""
 
 from __future__ import annotations
 
@@ -61,3 +62,15 @@ def test_the_two_way_kinds_still_carry_every_transfer(kind):
 
 def test_the_family_itself_carries_none():
     assert "items" not in port_def_of("SPI")
+
+
+def test_a_one_way_uart_carries_one_line_and_one_way():
+    assert signals("UartTransmitter") == [("txd", "out")]
+    assert carried("UartTransmitter") == [("tx", "out")]
+    assert carried("UartReceiver") == [("tx", "in")]
+
+
+def test_the_two_way_uart_still_carries_both():
+    assert carried("UartDte") == [("tx", "out"), ("rx", "in")]
+    assert carried("UartDce") == [("tx", "in"), ("rx", "out")]
+    assert "items" not in port_def_of("UART")
