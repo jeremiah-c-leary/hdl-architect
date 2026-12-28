@@ -202,6 +202,28 @@ svg.process {
 .pr-greyed .pr-name {
   fill: var(--muted);
 }
+#phasePick {
+  margin-left: 4px;
+  font-size: 11px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+#phaseStatus {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0 0 4px;
+}
+#phaseStatus:empty {
+  display: none;
+}
+.sw-phase {
+  color: var(--muted);
+  font-style: italic;
+}
 .pr-sub > rect:first-of-type {
   stroke: var(--wire);
   stroke-width: 1.3;
@@ -211,6 +233,15 @@ svg.process {
 }
 .pr-depth-1 > rect:first-of-type {
   fill: var(--edge);
+}
+/* outside the phase picked: dashed and grey, no badge, still clickable */
+.pr-dimmed rect,
+.pr-sub.pr-dimmed > rect:first-of-type {
+  stroke: var(--line);
+  stroke-dasharray: 4 3;
+}
+.pr-dimmed text {
+  fill: var(--muted);
 }
 .pr-plus {
   fill: var(--panel);

@@ -8,8 +8,10 @@
 // /api/process: the same as `ha check --activity --json`); this module only
 // draws them. A sub-process folds (its header, or the ⊞ of a folded one):
 // folded, it shows BPMN's ⊞ and the sum of its findings, each counted once.
-// Clicking a step opens its window (stepwindow.js, slice 5).
+// Clicking a step opens its window (stepwindow.js, slice 5). The phase
+// picked on the title line (phasepick.js) dims the activities outside it.
 import * as model from "./model.js";
+import * as phasePick from "./phasepick.js";
 import * as state from "./state.js";
 import * as stepWindow from "./stepwindow.js";
 import * as svg from "./svg.js";
@@ -24,8 +26,8 @@ const BADGE_ROOM = 24; // right of a step, for its badge
 const EVENT_RADIUS = 6;
 const NO_RULES = "–";
 
-/** The server's last answer (core.process step_json, the whole process: BPMN
- * activities, each a task or a sub-process),
+/** The server's last answer (core.process process_json, the whole process:
+ * BPMN activities, each a task or a sub-process; and the phases),
  * or {error}; null until the first answer. */
 let latest = null;
 let latestTop = null; // the FPGA it is of
@@ -39,7 +41,15 @@ export function startProcess() {
   window.addEventListener(state.MODEL_SAVED_EVENT, refreshProcess);
   window.addEventListener(state.SHEET_OPENED_EVENT, refreshOnNewFpga);
   window.addEventListener(stepWindow.STEP_CLOSED_EVENT, drawPane);
+  window.addEventListener(phasePick.PHASE_PICKED_EVENT, showPhasePicked);
+  phasePick.startPhasePick();
   return refreshProcess();
+}
+
+/** Another phase picked: the pane, and the activity window if open. */
+function showPhasePicked() {
+  drawPane();
+  if (!latest.error) stepWindow.refreshStep(findStep);
 }
 
 /** Another sheet: check again only if it belongs to another FPGA. */
@@ -49,6 +59,7 @@ function refreshOnNewFpga() {
 
 export async function refreshProcess() {
   latest = await fetchProcess();
+  phasePick.showPhases(latest.phases);
   drawPane();
   if (!latest.error) stepWindow.refreshStep(findStep);
 }
@@ -208,8 +219,10 @@ function insideOf(area, step) {
 
 function stepGroup(parent, step, kind) {
   const greyed = step.greyed ? " pr-greyed" : "";
+  const dimmed = phasePick.phaseView(step).dimmed ? " pr-dimmed" : "";
   const current = step.activity === stepWindow.shownStep() ? " pr-current" : "";
-  const group = svg.el("g", { class: kind + greyed + current }, parent);
+  const marks = greyed + dimmed + current;
+  const group = svg.el("g", { class: kind + marks }, parent);
   group.dataset.step = step.activity;
   return group;
 }
@@ -259,19 +272,21 @@ function toggleFold(slug) {
 
 const BADGE_KIND = { "✓": "pr-done", "?": "pr-unknown", NA: "pr-na" };
 
-/** The step's badge: a count of findings, ✓ or ?; none when greyed. */
+/** The step's badge in the phase picked: a count of findings, ✓ or ?; none
+ *  when greyed or outside the phase. */
 function drawBadge(group, step, centre) {
-  if (step.greyed || step.badge === NO_RULES) return;
-  const kind = BADGE_KIND[step.badge] || "pr-count";
+  const view = phasePick.phaseView(step);
+  if (step.greyed || view.dimmed || view.badge === NO_RULES) return;
+  const kind = BADGE_KIND[view.badge] || "pr-count";
   const badge = svg.el("g", { class: `pr-badge ${kind}` }, group);
   svg.el("circle", { cx: centre.x, cy: centre.y, r: 9.5 }, badge);
-  svg.el("text", { x: centre.x, y: centre.y + 4 }, badge, step.badge);
-  svg.tip(badge, badgeText(step));
+  svg.el("text", { x: centre.x, y: centre.y + 4 }, badge, view.badge);
+  svg.tip(badge, badgeText(view));
 }
 
-function badgeText(step) {
-  if (step.badge === "✓") return "Done: no findings";
-  if (step.badge === "?") return "A rule cannot check yet";
-  if (step.badge === "NA") return "Not applicable to this design";
-  return `${step.findings} finding${step.findings === 1 ? "" : "s"}`;
+function badgeText(view) {
+  if (view.badge === "✓") return "Done: no findings";
+  if (view.badge === "?") return "A rule cannot check yet";
+  if (view.badge === "NA") return "Not applicable to this design";
+  return `${view.findings} finding${view.findings === 1 ? "" : "s"}`;
 }

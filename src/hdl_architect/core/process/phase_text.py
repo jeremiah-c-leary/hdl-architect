@@ -69,6 +69,33 @@ def phase_summary(result: StepResult, phase: Phase) -> dict:
     }
 
 
+def phase_badges(result: StepResult, phase: Phase) -> dict:
+    """Each activity in the phase by slug: its badge and findings there, and
+    the rules the phase counts (HA 2's PROCESS pane dims the others)."""
+    found = {}
+    for inner in result.steps:
+        found[inner.step.slug] = {
+            "badge": inner.badge(),
+            "findings": len(inner.findings()),
+            "partial": phase.partial(inner.step),
+            "rules": [each.rule.id for each in inner.rules],
+        }
+        found.update(phase_badges(inner, phase))
+    return found
+
+
+def process_json(results: Results) -> dict:
+    """GET /api/process: the whole process (`ha check --activity --json`)
+    and each phase's summary and badges (outline P2: HA 2 never works the
+    phases out for itself)."""
+    phases = []
+    for phase in PHASES:
+        result = results.of_phase(PROCESS, phase)
+        summary = {**phase_summary(result, phase), "footer": footer(result)}
+        phases.append({**summary, "activities": phase_badges(result, phase)})
+    return {**step_json(results.of_step(PROCESS)), "phases": phases}
+
+
 def phase_json(result: StepResult, phase: Phase) -> dict:
     activities = [step_json(inner) for inner in result.steps]
     return {**phase_summary(result, phase), "activities": activities}

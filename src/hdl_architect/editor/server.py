@@ -361,16 +361,16 @@ class Store:
         return addresses.report_as_dict(report)
 
     def process(self, top: str) -> dict:
-        """The process's steps and badges for `top` (core.process, the PROCESS
-        pane; the same as `ha check --activity --json`), or {"error": ...}."""
+        """The process's activities and badges for `top` (core.process, the
+        PROCESS pane; `ha check --activity --json`), with each phase's badges
+        (`ha check --phase`), or {"error": ...}."""
         from hdl_architect.core.process.design import Design
+        from hdl_architect.core.process.phase_text import process_json
         from hdl_architect.core.process.results import Results
-        from hdl_architect.core.process.steps import PROCESS
-        from hdl_architect.core.process.text import step_json
 
         try:
             model = core_model._JsonModel(self.paths)
-            return step_json(Results(Design(model, top)).of_step(PROCESS))
+            return process_json(Results(Design(model, top)))
         except core_model.ModelError as e:
             return {"error": str(e)}
 

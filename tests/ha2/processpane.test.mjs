@@ -127,13 +127,16 @@ test("the badges follow the model: a new FPGA port no hardware is wired to", asy
   );
 });
 
+// the word Process: the heading's middle is the phase list (phasepick.js)
+const ON_THE_WORD = { position: { x: 20, y: 6 } };
+
 test("the PROCESS heading folds the pane", async () => {
-  await page.click("#processHeading");
+  await page.click("#processHeading", ON_THE_WORD);
   assert.equal(
     await E(page, "document.getElementById('process').hidden"),
     true,
   );
-  await page.click("#processHeading");
+  await page.click("#processHeading", ON_THE_WORD);
   assert.equal(
     await E(page, "document.getElementById('process').hidden"),
     false,
