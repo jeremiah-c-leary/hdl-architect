@@ -51,6 +51,36 @@ ESTIMATE_FAMILY = "ZynqUltraScalePlusResources"
 
 
 HELP: dict[str, OpHelp] = {
+    # ------------------------------------------------------------ moving parts
+    "move_into": OpHelp(
+        "move part usages into a HW assembly or subsystem on the same sheet",
+        (
+            arg("sheet", "SHEET", "the part def whose sheet they are on now"),
+            arg("parts", "PART,...", "the part usages to move (commas between)"),
+            arg("into", "PART", "the HW assembly's or subsystem's part usage"),
+        ),
+        "ha op move_into sheet=SensorHubFpgaSystem parts=ALARM0,ALARM1 " "into=ALARMS",
+        "One undo step. A wire that now crosses the edge gets an edge port of\n"
+        "the same interface (<part>_<port>): the outside half keeps its kind,\n"
+        "the inside half is a bind. One outside end wired to several parts\n"
+        "that move gets one edge port (a bus stays one bus). Refused: a\n"
+        "container with more than one part usage, a part on the wrong level\n"
+        "(part_002), and (not yet supported) a part a scenario step is\n"
+        "allocated to or a clock group path goes through.",
+        ("move_out",),
+    ),
+    "move_out": OpHelp(
+        "move part usages out of a HW assembly or subsystem, to the sheet above",
+        (
+            arg("sheet", "SHEET", "the HW assembly's or subsystem's part def"),
+            arg("parts", "PART,...", "the part usages to move (commas between)"),
+        ),
+        "ha op move_out sheet=AlarmInputs parts=ALARM3",
+        "One undo step. An edge port only the leaving parts used is removed\n"
+        "and its wire made direct again; one another part inside still uses\n"
+        "stays. A wire to a part that stays inside gets a new edge port.",
+        ("move_into",),
+    ),
     # ------------------------------------------------------------ the target
     "set_device": OpHelp(
         "make a device the FPGA's target",

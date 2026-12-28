@@ -20,6 +20,7 @@ import * as interaction from "./interaction.js";
 import * as menus from "./menus.js";
 import * as model from "./model.js";
 import * as partActionsWindow from "./partactionswindow.js";
+import * as partMove from "./partmove.js";
 
 export function partMenu(event, sheet, part) {
   const component = { sheet, part, def: model.partType(sheet, part) };
@@ -29,6 +30,7 @@ export function partMenu(event, sheet, part) {
     propertiesEntry(component),
     flipEntry(component),
     ...windowsEntries(component),
+    ...partMove.moveEntries(component),
     { sep: true },
     deleteEntry(component),
   ]);
