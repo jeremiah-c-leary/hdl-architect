@@ -291,6 +291,36 @@
         }
       },
       {
+        "name": "SpiSboa621",
+        "doc": "SPI as TI's application brief SBOA621 describes it (the P1 review, 2026-12-28): a controller drives SCLK and an active-low CS, data on PICO and POCI, modes 0-3 by CPOL and CPHA. SPI has no formal standard; a part's datasheet gives its mode and timing. A library standard: picked, not edited.",
+        "specializes": [
+          "ProtocolStandard"
+        ],
+        "redefines": {
+          "standardName": "SPI",
+          "documentNumber": "SBOA621",
+          "title": "Understanding the SPI Bus",
+          "revision": "August 2025",
+          "date": "2025-08",
+          "source": "Texas Instruments, https://www.ti.com/lit/pdf/sboa621"
+        }
+      },
+      {
+        "name": "I2cUm10204",
+        "doc": "The I2C bus as NXP's UM10204 specifies it (the P1 review, 2026-12-28): SDA and SCL, open drain, Standard-mode to Ultra Fast-mode. A library standard: picked, not edited.",
+        "specializes": [
+          "ProtocolStandard"
+        ],
+        "redefines": {
+          "standardName": "I2C",
+          "documentNumber": "UM10204",
+          "title": "I2C-bus specification and user manual",
+          "revision": "7.0",
+          "date": "2021-10-01",
+          "source": "NXP, https://www.nxp.com/docs/en/user-guide/UM10204.pdf"
+        }
+      },
+      {
         "name": "GherkinStep",
         "doc": "On a scenario (an action def the FPGA performs): one line of its Gherkin, in order (the user, 2026-12-27). It says what the scenario is for, independent of the block diagram; the scenario's steps say how. HA 2: the scenario's Properties\u2026, Gherkin.",
         "attributes": [

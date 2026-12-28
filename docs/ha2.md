@@ -175,6 +175,12 @@ Properties… (`@ProtocolStandard`, named `InterfaceStandard` before
 **Unknown** when it is not found out yet. Unknown passes `standard_001`
 (something was picked); an empty pick fails it. The electrical side
 (LVCMOS33) is not a protocol standard: it is the pins' I/O standard.
+The library brings two standards every design can pick: `SpiSboa621`
+(SPI, TI's SBOA621 *Understanding the SPI Bus*) and `I2cUm10204` (NXP's
+UM10204 *I2C-bus specification and user manual*, Rev. 7.0). They are picked,
+not edited or deleted; a design wanting other values defines its own. A
+discrete's standard is usually an internal document (the board's ICD),
+defined in the design.
 
 ## Sheets and HW assemblies
 

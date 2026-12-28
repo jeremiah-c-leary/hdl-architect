@@ -104,7 +104,9 @@ test("the window lists the standards, says where they are defined", async () => 
   const options = await page.locator(`${LIST} option`).allInnerTexts();
   assert.deepEqual(options, [
     "(none)",
+    "I2cUm10204: I2C, rev 7.0",
     "JESD8C_01: LVCMOS 3.3 V",
+    "SpiSboa621: SPI, rev August 2025",
     "Unknown (not found out yet)",
   ]);
   assert.equal(await page.locator("dialog[open] .ps-fixed button").count(), 0);
@@ -118,7 +120,8 @@ test("the window lists the standards, says where they are defined", async () => 
 test("by keyboard: Tab to the list, ↓ picks, arrows pick Yes, Enter saves", async () => {
   await openProperties();
   await tabTo("select.ps-standard");
-  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown"); // the library's I2cUm10204
+  await page.keyboard.press("ArrowDown"); // the design's JESD8C_01
   await tabTo(".ps-fixed input");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");

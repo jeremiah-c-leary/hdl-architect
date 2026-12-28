@@ -33,6 +33,7 @@ from hdl_architect.core.interface_ops import (
     metadata_package,
     name_taken,
 )
+from hdl_architect.core.def_refs import is_library_file
 from hdl_architect.core.ops import Model, OpError, Result, _port, short
 
 PROTOCOL_STANDARD = "ProtocolStandard"
@@ -156,12 +157,24 @@ def define_interface_standard(
     if not values.get("standardName"):
         raise OpError("bad_request", "a standard needs its short name (standardName)")
     if existing is not None:
+        refuse_library_standard(model, existing)
         existing["redefines"] = values
         return Result({owning_file(model, existing)}, data=named(model, existing))
     check_standard_name(model, name)
     file, pkg = interfaces_package(model, top)
     add_standard_def(model, file, pkg, name, values)
     return Result({file}, data=named(model, pkg["metadataDefs"][-1]))
+
+
+def refuse_library_standard(model: Model, definition: dict) -> None:
+    """A library standard (SpiSboa621, I2cUm10204) is picked, not changed:
+    the library is copied into every design."""
+    if is_library_file(owning_file(model, definition)):
+        raise OpError(
+            "library",
+            f"{definition['name']} is a library standard: pick it, or define "
+            "your own under another name",
+        )
 
 
 def named(model: Model, definition: dict) -> dict:
@@ -239,6 +252,7 @@ def delete_interface_standard(model: Model, name: str) -> Result:
     definition = model_standard_defs(model).get(short_name)
     if definition is None or short_name in BASES | {UNKNOWN}:
         raise OpError("not_found", f"no interface standard {short_name}")
+    refuse_library_standard(model, definition)
     users = ports_picking(model, short_name)
     if users:
         raise OpError(
