@@ -21,7 +21,7 @@ the user wanted them, R5).
 Type is the general port def the port's def specializes (for the other
 role, the one it mirrors; Clock, Reset or Sysref for those); Type and Fixed
 come from the standard the port picks (`@UM10204 { fixed = true; }`, a
-metadata def specializing InterfaceStandard: core/interface_standard_ops.py)
+metadata def specializing ProtocolStandard: core/interface_standard_ops.py)
 on the hardware part's port first (it owns the interface), then the FPGA's;
 not said: the general port def and "?", with a warning. A port that still
 carries the standard's fields itself (before 2026-12-17) is read as it is,

@@ -88,15 +88,15 @@ const NEW_ROW = '#pkTree [data-id="action:newStandard"]';
 test("with no interfaces package yet, Design has the New standard… row", async () => {
   await openPackage();
   const rows = await page.locator("#pkTree .pk-node").allInnerTexts();
-  const group = rows.lastIndexOf("▼ interface standards");
+  const group = rows.lastIndexOf("▼ protocol standards");
   assert.ok(group > 0, "the group is there");
-  assert.equal(rows[group + 1], "New standard…");
+  assert.equal(rows[group + 1], "New protocol standard…");
 });
 
 test("by keyboard: Enter on the row, type, the new one is selected", async () => {
   await page.focus(NEW_ROW);
   await page.keyboard.press("Enter");
-  await page.waitForSelector("dialog[open] >> text=New interface standard");
+  await page.waitForSelector("dialog[open] >> text=New protocol standard");
   await page.keyboard.type("LVCMOS 3.3 V");
   await page.keyboard.press("Tab");
   await page.keyboard.type("JESD8C.01");
@@ -112,7 +112,7 @@ test("by keyboard: Enter on the row, type, the new one is selected", async () =>
     documentNumber: "JESD8C.01",
   });
   const text = await page.locator("#pkDetail").innerText();
-  assert.match(text, /interface standard · Design/);
+  assert.match(text, /protocol standard · Design/);
   assert.match(text, /⚠ no title, no revision, no date yet/);
 });
 

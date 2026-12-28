@@ -1,10 +1,10 @@
 """Interface standards (the user, 2026-12-15 and 2026-12-17; the SDD's 4.3
 and 2.2): each standard is defined once, as a metadata def specializing the
-library's InterfaceStandard with its document's values, and a hardware
+library's ProtocolStandard with its document's values, and a hardware
 part's port picks it by name, saying beside it whether the interface is
 fixed (schema 0.18):
 
-    metadata def UM10204 :> InterfaceStandard {
+    metadata def UM10204 :> ProtocolStandard {
         attribute :>> standardName = "I2C";
         attribute :>> documentNumber = "UM10204"; ...
     }
@@ -17,7 +17,7 @@ port defs stay generic (option A, decided 2026-12-17). Standards live in
 the design's interfaces package, like its port defs.
 
 Before 2026-12-17 a port carried the standard's fields itself
-(`@InterfaceStandard { standardName = ...; fixed = true; }`). Those are
+(`@ProtocolStandard { standardName = ...; fixed = true; }`). Those are
 still read, and `migrate_interface_standards` turns them into standard
 defs (identical ones merged), leaving each port its pick and Fixed.
 """
@@ -35,7 +35,14 @@ from hdl_architect.core.interface_ops import (
 )
 from hdl_architect.core.ops import Model, OpError, Result, _port, short
 
-INTERFACE_STANDARD = "InterfaceStandard"
+PROTOCOL_STANDARD = "ProtocolStandard"
+# its name before 2026-12-28 (the user: name it for what it asks for): a
+# design whose library copy is older still reads
+OLD_BASE = "InterfaceStandard"
+BASES = {PROTOCOL_STANDARD, OLD_BASE}
+# the library's answer when the standard is not found out yet: passes
+# standard_001 (something was picked) and needs no document
+UNKNOWN = "UnknownProtocol"
 TEXT_FIELDS = ("standardName", "documentNumber", "title", "revision", "date", "source")
 FIXED = "fixed"
 YES = {True, "true", "yes", "1"}
@@ -57,7 +64,7 @@ DOCUMENT_LABELS = {
 
 
 def standard_defs(packages) -> dict[str, dict]:
-    """InterfaceStandard and every metadata def specializing it, by name.
+    """ProtocolStandard and every metadata def specializing it, by name.
     `packages`: the model's top-level packages."""
     found: dict[str, dict] = {}
     for pkg in packages:
@@ -73,7 +80,7 @@ def collect_metadata_defs(pkg: dict, found: dict) -> None:
 
 
 def is_standard(name: str, defs: dict, seen: frozenset = frozenset()) -> bool:
-    if name == INTERFACE_STANDARD:
+    if name in BASES:
         return True
     definition = defs.get(name)
     if definition is None or name in seen:
@@ -104,13 +111,13 @@ def interface_standard(port: dict, defs: dict) -> dict | None:
         if name in defs:
             values = standard_values(name, defs)
             values.update(applied.get("values") or {})
-            values["name"] = None if name == INTERFACE_STANDARD else name
+            values["name"] = None if name in BASES else name
             return values
     return None
 
 
 def has_own_fields(port: dict) -> bool:
-    """An old port: @InterfaceStandard carrying the standard's fields."""
+    """An old port: @ProtocolStandard carrying the standard's fields."""
     return bool(own_fields(port))
 
 
@@ -142,7 +149,7 @@ def define_interface_standard(
     an existing one new values (every port that picks it follows)."""
     check_library(model)
     existing = model_standard_defs(model).get(name)
-    if name == INTERFACE_STANDARD:
+    if name in BASES:
         existing = None
     kept = (existing.get("redefines") or {}) if existing is not None else {}
     values = checked_text(fields, kept)
@@ -169,10 +176,10 @@ def named(model: Model, definition: dict) -> dict:
 def add_standard_def(
     model: Model, file: str, pkg: dict, name: str, values: dict
 ) -> None:
-    ensure_metadata_import(model, pkg, INTERFACE_STANDARD)
+    ensure_metadata_import(model, pkg, PROTOCOL_STANDARD)
     definition = {
         "name": name,
-        "specializes": [INTERFACE_STANDARD],
+        "specializes": [PROTOCOL_STANDARD],
         "redefines": values,
     }
     pkg.setdefault("metadataDefs", []).append(definition)
@@ -230,7 +237,7 @@ def delete_interface_standard(model: Model, name: str) -> Result:
     picks it."""
     short_name = short(name)
     definition = model_standard_defs(model).get(short_name)
-    if definition is None or short_name == INTERFACE_STANDARD:
+    if definition is None or short_name in BASES | {UNKNOWN}:
         raise OpError("not_found", f"no interface standard {short_name}")
     users = ports_picking(model, short_name)
     if users:
@@ -293,12 +300,12 @@ def apply_standard(model: Model, pkg: dict, port: dict, choice: dict) -> None:
     defs = model_standard_defs(model)
     name = str(choice.get("standard") or "").strip()
     fixed = fixed_value(choice.get(FIXED))
-    if name and (name not in defs or name == INTERFACE_STANDARD):
+    if name and (name not in defs or name in BASES):
         raise OpError("not_found", f"no interface standard {name}")
     remove_standard(port, defs)
     if not name and fixed is None:
         return
-    type_name = name or INTERFACE_STANDARD
+    type_name = name or PROTOCOL_STANDARD
     ensure_metadata_import(model, pkg, type_name)
     applied: dict = {"type": type_name}
     if fixed is not None:
@@ -326,7 +333,7 @@ def checked_text(fields: dict, kept: dict | None = None) -> dict:
     if unknown:
         raise OpError(
             "bad_field",
-            f"{', '.join(sorted(unknown))}: not a field of InterfaceStandard "
+            f"{', '.join(sorted(unknown))}: not a field of ProtocolStandard "
             f"({', '.join(TEXT_FIELDS)})",
         )
     merged = {**(kept or {}), **fields}
@@ -366,10 +373,10 @@ def fixed_value(value) -> bool | None:
 
 
 def check_library(model: Model) -> None:
-    if metadata_package(model, INTERFACE_STANDARD) is None:
+    if metadata_package(model, PROTOCOL_STANDARD) is None:
         raise OpError(
             "old_library",
-            "no InterfaceStandard: the design's copy of the library is older "
+            "no ProtocolStandard: the design's copy of the library is older "
             "(run `ha update-library` in the design's folder)",
         )
 
@@ -411,7 +418,7 @@ def packages_in(pkg: dict) -> list[dict]:
 
 def applied_values(port: dict) -> dict:
     for applied in port.get("metadata", []):
-        if short(applied["type"]) == INTERFACE_STANDARD:
+        if short(applied["type"]) in BASES:
             return dict(applied.get("values") or {})
     return {}
 
@@ -424,7 +431,7 @@ def own_fields(port: dict) -> dict:
 def standard_for(model: Model, top: str, values: dict, made: list, changed: set) -> str:
     """An existing standard with exactly these values, else a new one."""
     for name, definition in model_standard_defs(model).items():
-        if name != INTERFACE_STANDARD and definition.get("redefines") == values:
+        if name not in BASES and definition.get("redefines") == values:
             return name
     name = free_name(model, suggested_name(values))
     file, pkg = interfaces_package(model, top)

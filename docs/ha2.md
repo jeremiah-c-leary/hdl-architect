@@ -165,6 +165,13 @@ and SDO: an ADC that only sends) and write only (SCLK, CSB and SDI: a DAC
 that only takes); each carries only the transfers it can make (a read-only
 SPI has `read` and `readData`, no `write`).
 
+A HW part's port names its interface's **protocol standard** in its
+Properties… (`@ProtocolStandard`, named `InterfaceStandard` before
+2026-12-28): one defined in the Package window's **protocol standards**, or
+**Unknown** when it is not found out yet. Unknown passes `standard_001`
+(something was picked); an empty pick fails it. The electrical side
+(LVCMOS33) is not a protocol standard: it is the pins' I/O standard.
+
 - **Add a port ▸ family ▸ interface** opens the **New port** window: the
   name (a suggestion is filled in), the interface's **settings** (its
   undirected attributes, e.g. a discrete's `active` and `differential`;

@@ -4,7 +4,11 @@ and the standards and documents of both."""
 from __future__ import annotations
 
 from hdl_architect.core.cdc import port_id
-from hdl_architect.core.interface_standard_ops import DOCUMENT_LABELS, document_gaps
+from hdl_architect.core.interface_standard_ops import (
+    DOCUMENT_LABELS,
+    UNKNOWN,
+    document_gaps,
+)
 from hdl_architect.core.ops import short
 from hdl_architect.core.process.design import Design
 from hdl_architect.core.process.rules import Checked, Finding, counted, rule
@@ -12,7 +16,7 @@ from hdl_architect.core.resources import part_def, part_generals
 
 STEP = "create-system-model"
 NO_SYSTEM_SHEET = "no system part def holds the FPGA yet (system_001)"
-UNSAID = {"standardName": "standard", "fixed": "Fixed"}
+UNSAID = {"standardName": "protocol standard", "fixed": "Fixed"}
 DOCUMENT_FIELDS = ("number", "title", "revision", "date")
 
 
@@ -169,14 +173,15 @@ def hw_part_defs_are_described(design: Design) -> Checked:
 
 @rule(
     id="standard_001",
-    title="Every FPGA interface says its standard and whether it is Fixed",
+    title="Every FPGA interface says its protocol standard and whether it is " "Fixed",
     step=STEP,
     checks="each FPGA port's interface (the hardware part's port first, it "
-    "owns the interface; else the FPGA port) for an interface standard and "
-    "its Fixed setting.",
+    "owns the interface; else the FPGA port) for a protocol standard (Unknown "
+    "counts: it was picked) and its Fixed setting.",
     why="the SDD's 4.3 lists each interface's type and whether it can change.",
-    fix="the port's Properties… (pick a standard, tick Fixed), or `ha op "
-    "set_interface_standard def=DEF port=PORT standard=NAME fixed=true`.",
+    fix="the port's Properties… (pick a protocol standard, or Unknown; tick "
+    "Fixed), or `ha op set_interface_standard def=DEF port=PORT "
+    "standard=NAME fixed=true` (standard=UnknownProtocol: not found out yet).",
     go="properties",
 )
 def interfaces_say_their_standard(design: Design) -> Checked:
@@ -201,10 +206,10 @@ def interfaces_say_their_standard(design: Design) -> Checked:
 
 @rule(
     id="standard_002",
-    title="Every interface standard's document is complete",
+    title="Every protocol standard's document is complete",
     step=STEP,
-    checks="each interface standard an FPGA interface uses for its document: "
-    "number, title, revision and date.",
+    checks="each protocol standard an FPGA interface uses (not Unknown) for "
+    "its document: number, title, revision and date.",
     why="the SDD's 2.2 lists the industry documents the interfaces follow.",
     fix="the Package window's [Standards] tab, or [Edit NAME…] in a port's "
     "Properties…, or `ha op define_interface_standard top=TOP name=NAME "
@@ -215,6 +220,8 @@ def standards_are_complete(design: Design) -> Checked:
     documents: dict[str, list[str]] = {}
     for row in design.interface_rows:
         standard = row.standard
+        if standard.get("name") == UNKNOWN:
+            continue
         if standard.get("name") or standard.get("standardName"):
             documents.setdefault(standard_label(row), labelled_gaps(standard))
     found = [
