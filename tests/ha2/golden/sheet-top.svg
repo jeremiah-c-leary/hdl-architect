@@ -35,8 +35,33 @@ svg.process { display: block; font-size: 11.5px; }
 .pr-greyed rect { fill: #f6f7f9; stroke: #d8dde5; }
 .pr-greyed .pr-name { fill: #6b7686; }
 #phasePick { margin-left: 4px; font-size: 11px; text-transform: none; letter-spacing: 0px; color: #1d2430; background: #f6f7f9; border: 1px solid #d8dde5; border-radius: 3px; }
-#phaseStatus { color: #6b7686; font-size: 11px; margin: 0px 0px 4px; }
-#phaseStatus:empty { display: none; }
+#processBar { display: flex; align-items: center; gap: 6px; margin: 0px 0px 4px; }
+#phasesOpen { padding: 0px 4px; font-size: 11px; }
+#phasesBody { padding: 10px 14px; }
+.pt-table { border-collapse: collapse; width: 100%; }
+.pt-table th, .pt-table td { padding: 3px 8px; text-align: center; white-space: nowrap; }
+.pt-table th { font-weight: 600; border-bottom: 1px solid #d8dde5; }
+.pt-table td.pt-name { text-align: left; }
+.pt-sub .pt-name { font-weight: 600; }
+.pt-depth-1 { padding-left: 22px !important; }
+.pt-depth-2 { padding-left: 38px !important; }
+.pt-cell { cursor: pointer; }
+.pt-cell:hover { background: #f6f7f9; }
+.pt-cell:focus { outline: 2px solid rgb(59, 130, 246); outline-offset: -2px; }
+.pt-done { color: rgb(47, 143, 87); font-weight: 700; }
+.pt-count, .pt-unknown, .pt-na { color: rgb(255, 255, 255); border-radius: 9px; padding: 0px 6px; font-size: 11px; font-weight: 700; background: rgb(194, 124, 14); }
+.pt-unknown { background: rgb(138, 148, 166); }
+.pt-na { background: rgb(185, 192, 204); }
+.pt-out { color: rgb(180, 186, 196); }
+.pt-none { color: #6b7686; }
+.pt-part { color: #6b7686; font-size: 11px; }
+.pt-table .pt-green { background: rgb(231, 244, 236); }
+.pt-table th.pt-green { color: rgb(47, 143, 87); }
+.pt-table th.pt-picked { box-shadow: rgb(59, 130, 246) 0px -3px 0px inset; }
+.pt-foot td { border-top: 1px solid #d8dde5; font-weight: 600; }
+.pt-legend { margin-top: 10px; }
+.sw-later h3, .sw-later .sw-done-title { color: #6b7686; }
+#phaseStatus { color: #6b7686; font-size: 11px; }
 .sw-phase { color: #6b7686; font-style: italic; }
 .pr-sub &gt; rect:first-of-type { stroke: #34495e; stroke-width: 1.3; }
 .pr-depth-0 &gt; rect:first-of-type { fill: #f1f3f6; }
@@ -374,8 +399,8 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .pa-shared { padding-left: 24px; }
 #packageView { position: fixed; inset: 40px 30px; z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
 #packageView[hidden] { display: none; }
-#stepView { position: fixed; left: 270px; top: 110px; width: min(1080px, -300px + 100vw); max-height: calc(-140px + 100vh); z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
-#stepView[hidden] { display: none; }
+#stepView, #phasesView { position: fixed; left: 270px; top: 110px; width: min(1080px, -300px + 100vw); max-height: calc(-140px + 100vh); z-index: 5; background: #ffffff; border: 1px solid #d8dde5; border-radius: 8px; box-shadow: rgba(0, 0, 0, 0.25) 0px 10px 40px; display: flex; flex-direction: column; }
+#stepView[hidden], #phasesView[hidden] { display: none; }
 #stepBody { padding: 10px 14px; }
 #stepBody h3 { font-size: 13px; margin: 12px 0px 6px; }
 .sw-purpose { margin-bottom: 8px; }

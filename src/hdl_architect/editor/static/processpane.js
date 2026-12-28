@@ -12,6 +12,7 @@
 // picked on the title line (phasepick.js) dims the activities outside it.
 import * as model from "./model.js";
 import * as phasePick from "./phasepick.js";
+import * as phaseTable from "./phasetable.js";
 import * as state from "./state.js";
 import * as stepWindow from "./stepwindow.js";
 import * as svg from "./svg.js";
@@ -43,12 +44,14 @@ export function startProcess() {
   window.addEventListener(stepWindow.STEP_CLOSED_EVENT, drawPane);
   window.addEventListener(phasePick.PHASE_PICKED_EVENT, showPhasePicked);
   phasePick.startPhasePick();
+  phaseTable.startPhaseTable();
   return refreshProcess();
 }
 
 /** Another phase picked: the pane, and the activity window if open. */
 function showPhasePicked() {
   drawPane();
+  phaseTable.showResults(latest);
   if (!latest.error) stepWindow.refreshStep(findStep);
 }
 
@@ -60,6 +63,7 @@ function refreshOnNewFpga() {
 export async function refreshProcess() {
   latest = await fetchProcess();
   phasePick.showPhases(latest.phases);
+  phaseTable.showResults(latest);
   drawPane();
   if (!latest.error) stepWindow.refreshStep(findStep);
 }

@@ -75,10 +75,20 @@ with no model files, so it never overwrites anything. From a terminal:
   are dimmed (dashed, grey, no badge, still clickable); the badges count
   only the phase's rules, and the line under the title says what is left
   ("Architecture: 10 to go"; ◌ when the phase needs checks HA does not
-  have yet, ? when a rule cannot check yet). An activity's window says
-  when the phase counts only some of its rules ("In Architecture:
-  scenario_001, ..."), or that it is not in the phase. The pick is not
-  saved; `ha check --phase architecture` prints the same.
+  have yet, ? when a rule cannot check yet). An activity's window then
+  counts only the phase's rules, says when the phase takes only some
+  ("In Architecture: scenario_001, ...") or none, and lists the others
+  under Later phases. The pick is not saved; `ha check --phase
+  architecture` prints the same.
+- **See every phase at once:** [Phases…], under the Process title, opens
+  a table: the activities (indented by sub-process) by the phases. A cell
+  is ✓, a number of findings, ?, NA, · (not in the phase) or ◌ (HA has no
+  rules yet); "(4 of 7 rules)" when the phase counts only some. A column
+  goes green when every cell is ✓, NA or ·; its foot says what is left.
+  The focus starts on the picked phase's first cell to do; the arrow keys
+  move it, Enter (or a click) opens the activity window on that phase's
+  rules, and closing it brings the table back on the same cell. Escape
+  closes the table. `ha check --phases` prints the same.
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.
 - **Wire two existing ports:** click one port (it turns orange), then click

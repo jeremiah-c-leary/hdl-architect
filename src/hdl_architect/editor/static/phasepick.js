@@ -59,7 +59,7 @@ function showStatus() {
 }
 
 function pickedPhase() {
-  return phases.find((each) => each.phase === picked) || null;
+  return phaseNamed(picked);
 }
 
 /**
@@ -75,11 +75,43 @@ export function phaseView(step) {
   return { dimmed: false, badge: inside.badge, findings: inside.findings };
 }
 
+// ------------------------------------------------------------------ by phase
+// For the activity window and the [Phases…] table: a phase by its slug
+// ("all" or none: the whole process, every rule).
+
+export function pickedSlug() {
+  return picked;
+}
+
+export function allPhases() {
+  return phases;
+}
+
+export function phaseNamed(slug) {
+  return phases.find((each) => each.phase === slug) || null;
+}
+
+/** The ids of the activity's rules the phase counts; null: every rule. */
+export function rulesIn(slug, activity) {
+  const phase = phaseNamed(slug);
+  if (!phase) return null;
+  const inside = phase.activities[activity];
+  return inside ? inside.rules : [];
+}
+
+/** The first phase counting the activity's rule: its name. */
+export function phaseCounting(ruleId, activity) {
+  const counts = (phase) =>
+    (phase.activities[activity] || { rules: [] }).rules.includes(ruleId);
+  const found = phases.find(counts);
+  return found ? found.name : "";
+}
+
 /** The activity window's line on the phase: "" when there is nothing to say. */
-export function phaseNote(slug) {
-  const phase = pickedPhase();
+export function phaseNote(slug, activity) {
+  const phase = phaseNamed(slug);
   if (!phase) return "";
-  const inside = phase.activities[slug];
+  const inside = phase.activities[activity];
   if (!inside) return `Not in ${phase.name}: a later phase counts it.`;
   if (!inside.partial) return "";
   const rules = inside.rules.join(", ");
