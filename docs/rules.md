@@ -70,6 +70,12 @@ for one rule.
 - Why: a subsystem is the sum of its parts: it has no estimate or RTL of its own until it is broken down.
 - Fix: open its sheet in HA 2 and add parts (right-click a column), or `ha add-part-def DEF --kind Rtl` then `ha add-part-usage SHEET.PART --def DEF`.
 
+### part_002: Every part is on a sheet of its level
+
+- Checks: each part usage on the system sheet, a HW assembly's sheet, the FPGA's and each subsystem's: the system sheet holds the FPGA, HW parts and HW assemblies; an assembly's sheet holds HW parts and assemblies; the FPGA's and a subsystem's hold only what goes inside the FPGA.
+- Why: a board part has no HDL and an FPGA block needs a container: a part on the wrong sheet is generated, estimated and checked as the wrong thing.
+- Fix: delete the part usage and add it on a sheet of its level (HA 2's Library pane lists only what the open sheet may hold), or `ha op delete_part sheet=SHEET name=PART` then `ha add-part-usage`.
+
 ### port_001: Every port has a port def
 
 - Checks: every port of the FPGA and of the part defs inside it for a port def (its interface).
@@ -305,7 +311,7 @@ every phase.
 Holds:
 
 - Create Quote › Create System Model: description_002, standard_001, standard_002, system_001, system_002, system_003, vendor_001
-- Create Quote › Decompose FPGA: description_001, name_001, part_001, port_001, port_002, port_003
+- Create Quote › Decompose FPGA: description_001, name_001, part_001, part_002, port_001, port_002, port_003
 - Create Quote › Estimate: device_001, estimate_001
 - Create Quote › Select FPGA Device: device_002, device_003, device_004
 
