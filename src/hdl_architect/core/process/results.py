@@ -6,6 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from hdl_architect.core.process.design import Design
+from hdl_architect.core.process.phases import Phase
 from hdl_architect.core.process.rules import Checked, Rule, rules_of_step, run
 from hdl_architect.core.process.steps import Step
 
@@ -69,3 +70,15 @@ class Results:
             () if step.greyed else tuple(map(self.of_rule, rules_of_step(step.slug)))
         )
         return StepResult(step, rules, tuple(map(self.of_step, step.steps)))
+
+    def of_phase(self, step: Step, phase: Phase) -> StepResult:
+        """The step's results in a phase: only its activities in the phase,
+        and only the rules the phase counts."""
+        rules = [] if step.greyed else rules_of_step(step.slug)
+        counted = [each for each in rules if each.id in phase.rules]
+        inner = [each for each in step.steps if phase.has(each)]
+        return StepResult(
+            step,
+            tuple(map(self.of_rule, counted)),
+            tuple(self.of_phase(each, phase) for each in inner),
+        )

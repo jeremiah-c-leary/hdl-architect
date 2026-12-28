@@ -313,5 +313,6 @@ def next_steps(folder: str) -> str:
     return (
         f"next: cd {folder}\n"
         "  ha check --activity   what each process activity still needs\n"
+        "  ha check --phases     the same, by phase (bid, architecture, ...)\n"
         "  ha serve --path .     or draw it in HA 2"
     )

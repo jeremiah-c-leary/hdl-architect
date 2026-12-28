@@ -128,12 +128,15 @@ for one rule."""
 
 
 def rules_markdown() -> str:
+    # phase_text builds on this module, so it is imported here
+    from hdl_architect.core.process.phase_text import phases_markdown
+
     blocks = [RULES_LEAD]
     for step in PROCESS.walk():
         rules = [each for each in all_rules() if each.step == step.slug]
         if rules:
             blocks.append(step_section(step.slug, rules))
-    return "\n\n".join(blocks) + "\n"
+    return "\n\n".join([*blocks, phases_markdown()]) + "\n"
 
 
 def step_section(slug: str, rules: list[Rule]) -> str:

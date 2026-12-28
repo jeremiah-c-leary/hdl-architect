@@ -85,7 +85,10 @@ SysML element it makes.
   tasks and sub-processes (BPMN's activities) and what each still needs
   (`ha check --activity define-resets` for one, `--json` for agents;
   `--step` is the old, deprecated name, `ha check --explain reset_002` for one rule;
-  every rule is in docs/rules.md); and `ha report addresses`, `ha report resources` and
+  every rule is in docs/rules.md); `ha check --phase architecture` checks
+  one phase (Bid, Architecture, Preliminary design, Simulation, Build,
+  Documentation; exit 1 until it is green) and `ha check --phases` prints
+  every activity by every phase; and `ha report addresses`, `ha report resources` and
   `ha report actions` print the reports (they read `ha.toml`).
 - `ha add-port --list` lists the interfaces (port defs) by family, as
   HA 2's **Add a port ▸** menu does; `ha add-part-def --list` lists the
