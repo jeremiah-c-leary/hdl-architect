@@ -69,6 +69,16 @@ with no model files, so it never overwrites anything. From a terminal:
   its sheet with the port's net menu. `ha check --activity` prints the
   same, and `ha check --activity <name> --json` gives agents each finding's
   place (`docs/rules.md`).
+- **See one phase:** the list on the Process title line starts on All (the
+  whole process, as above). Pick a phase (Bid, Architecture, Preliminary
+  design, Simulation, Build, Documentation) and the activities outside it
+  are dimmed (dashed, grey, no badge, still clickable); the badges count
+  only the phase's rules, and the line under the title says what is left
+  ("Architecture: 10 to go"; ◌ when the phase needs checks HA does not
+  have yet, ? when a rule cannot check yet). An activity's window says
+  when the phase counts only some of its rules ("In Architecture:
+  scenario_001, ..."), or that it is not in the phase. The pick is not
+  saved; `ha check --phase architecture` prints the same.
 - **Connect two components:** click one, Ctrl+click the other. Each gets a
   new port named after the other, facing it, and a wire joins them.
 - **Wire two existing ports:** click one port (it turns orange), then click

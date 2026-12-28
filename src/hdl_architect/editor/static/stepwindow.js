@@ -5,6 +5,7 @@
 // Done, the rules that pass. The results are the core's (GET /api/process,
 // via processpane.js); [Go] is stepgo.js's.
 import * as dom from "./dom.js";
+import * as phasePick from "./phasepick.js";
 import * as stepGo from "./stepgo.js";
 import * as svg from "./svg.js";
 
@@ -118,6 +119,8 @@ function drawWindow() {
   svg.$("stepTitle").textContent = `${shown.step.name} (${shown.step.kind})`;
   const body = svg.$("stepBody");
   body.replaceChildren(purposeLine());
+  const note = phasePick.phaseNote(shown.step.activity);
+  if (note) body.append(dom.element("p", "sw-phase", note));
   if (shown.step.greyed) body.append(greyedNote());
   else body.append(...ruleSections());
   body.append(commandLine());

@@ -194,3 +194,20 @@ def test_the_rules_doc_lists_what_each_phase_adds():
         text.replace("(the rest)", "")
     )
     assert "- Develop › Document › SDD: needs checks HA does not have yet" in text
+
+
+# ---------------------------------------------------------------- GET /api/process
+
+
+def test_the_process_json_gives_each_phase_s_badges(design):
+    from hdl_architect.core.process.phase_text import process_json
+
+    answer = process_json(results(design))
+    assert answer["activity"] == "process" and answer["activities"]
+    assert [each["phase"] for each in answer["phases"]] == ORDER
+    architecture = answer["phases"][1]
+    assert "trace-requirements" not in architecture["activities"]
+    behaviour = architecture["activities"]["define-behaviour"]
+    assert behaviour["partial"] is True
+    assert set(behaviour["rules"]) == ARCHITECTURE_SCENARIOS
+    assert architecture["footer"].endswith("to go ?")
