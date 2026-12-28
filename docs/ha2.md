@@ -190,14 +190,18 @@ ports (`system_003` names a HW part inside as `SYSTEM.ASSEMBLY.PART`).
 
 **Move into ▸** on a part's menu moves it into a HW assembly or subsystem
 on the same sheet (one used once, that may hold it); **Move out to SHEET**
-on a container's own sheet moves it back up. One undo step each: a wire
-that crosses the container's edge gets an edge port of the same interface
-(`<part>_<port>`), one outside end wired to several parts gets one shared
-edge port (a bus stays one bus), and moving out removes an edge port no part
-inside uses any more. `ha op move_into sheet=S parts=A,B into=C` and
-`ha op move_out sheet=C parts=A` move several at once. Not yet: a part a
-scenario step is allocated to, or a clock group path goes through (refused,
-with the reason).
+on a container's own sheet moves it back up. One undo step each. A move
+deletes the moving parts' wires (followed through the container's edge
+ports to the real far ends) and edge ports nothing uses any more, then
+wires each pair again for where the parts are now: direct on one sheet,
+through an edge port across the edge. An outside end already wired to an
+edge port reuses it (a bus, a clock or a reset stays one port), so the
+order of the moves does not matter; a new edge port is named
+`<part>_<port>` (rename it after). Requirement allocations go with the
+part. `ha op move_into sheet=S parts=A,B into=C` and `ha op move_out
+sheet=C parts=A` move several at once. Not yet: a part a scenario step is
+allocated to, or a clock group path goes through (refused, with the
+reason).
 
 - **Add a port ▸ family ▸ interface** opens the **New port** window: the
   name (a suggestion is filled in), the interface's **settings** (its
