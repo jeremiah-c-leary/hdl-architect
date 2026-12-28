@@ -246,3 +246,20 @@ def test_rename_carries_the_ports_with_it(sysml):
     assert port_of(sysml, "Baro")["metadata"] == [
         {"type": "I2cBus", "values": {"fixed": True}}
     ]
+
+
+@pytest.mark.parametrize("name", ["SpiSboa621", "I2cUm10204"])
+def test_a_library_standard_is_picked_with_its_document_complete(sysml, name):
+    """The P1 review, 2026-12-28: the library gives every design SPI's and
+    I2C's documents, so an agent picks one instead of guessing."""
+    assert pick(sysml, "Baro", f"standard={name}", "fixed=true") == 0
+    assert report_row(sysml, name)["level"] == "Library"
+
+
+def test_a_library_standard_is_neither_edited_nor_deleted(sysml, capsys):
+    capsys.readouterr()
+    edit = ["name=SpiSboa621", "standardName=SPI", "title=Mine"]
+    assert op(sysml, "define_interface_standard", f"top={TOP}", *edit) != 0
+    assert "is a library standard" in capsys.readouterr().err
+    assert op(sysml, "delete_interface_standard", "name=I2cUm10204") != 0
+    assert "is a library standard" in capsys.readouterr().err
