@@ -94,15 +94,19 @@ test("the window lists the standards, says where they are defined", async () => 
   const text = await page.locator("dialog[open]").innerText();
   assert.match(
     text,
-    /Interface standard \(on DacInterface: every DacInterface part\):/,
+    /Protocol standard \(on DacInterface: every DacInterface part\):/,
   );
   assert.match(
     text,
-    /Standards are defined in Package → interface standards\./,
+    /Protocol standards are defined in Package → protocol standards/,
   );
   assert.equal(await page.locator(LIST).inputValue(), "");
   const options = await page.locator(`${LIST} option`).allInnerTexts();
-  assert.deepEqual(options, ["(none)", "JESD8C_01: LVCMOS 3.3 V"]);
+  assert.deepEqual(options, [
+    "(none)",
+    "JESD8C_01: LVCMOS 3.3 V",
+    "Unknown (not found out yet)",
+  ]);
   assert.equal(await page.locator("dialog[open] .ps-fixed button").count(), 0);
   const fixed = await page
     .locator("dialog[open] .ps-fixed input:checked")

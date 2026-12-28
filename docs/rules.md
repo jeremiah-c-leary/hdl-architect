@@ -14,15 +14,15 @@ for one rule.
 - Why: the system sheet is the FPGA's context: a reader learns what each part around the FPGA is and does there.
 - Fix: the part def window's [Part def] tab, Description, or `ha op set_doc def=DEF text=TEXT`.
 
-### standard_001: Every FPGA interface says its standard and whether it is Fixed
+### standard_001: Every FPGA interface says its protocol standard and whether it is Fixed
 
-- Checks: each FPGA port's interface (the hardware part's port first, it owns the interface; else the FPGA port) for an interface standard and its Fixed setting.
+- Checks: each FPGA port's interface (the hardware part's port first, it owns the interface; else the FPGA port) for a protocol standard (Unknown counts: it was picked) and its Fixed setting.
 - Why: the SDD's 4.3 lists each interface's type and whether it can change.
-- Fix: the port's Properties… (pick a standard, tick Fixed), or `ha op set_interface_standard def=DEF port=PORT standard=NAME fixed=true`.
+- Fix: the port's Properties… (pick a protocol standard, or Unknown; tick Fixed), or `ha op set_interface_standard def=DEF port=PORT standard=NAME fixed=true` (standard=UnknownProtocol: not found out yet).
 
-### standard_002: Every interface standard's document is complete
+### standard_002: Every protocol standard's document is complete
 
-- Checks: each interface standard an FPGA interface uses for its document: number, title, revision and date.
+- Checks: each protocol standard an FPGA interface uses (not Unknown) for its document: number, title, revision and date.
 - Why: the SDD's 2.2 lists the industry documents the interfaces follow.
 - Fix: the Package window's [Standards] tab, or [Edit NAME…] in a port's Properties…, or `ha op define_interface_standard top=TOP name=NAME documentNumber=... title=... revision=... date=...`.
 

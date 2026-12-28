@@ -1,6 +1,6 @@
 // HA 2: interface standards defined once (core/interface_standard_ops.py;
 // the user, 2026-12-17): each a metadata def specializing the library's
-// InterfaceStandard, with its document's values, in the design's
+// ProtocolStandard, with its document's values, in the design's
 // interfaces package. A hardware part's port picks one by name
 // (portstandard.js). They are managed in the Package window (the user,
 // 2026-12-17): its [New standard…] row opens the window below, and a
@@ -23,9 +23,11 @@ import * as model from "./model.js";
 import * as state from "./state.js";
 import * as store from "./store.js";
 
-export const BASE = "InterfaceStandard";
+export const BASE = "ProtocolStandard";
+// its name before 2026-12-28: a design whose library copy is older
+const OLD_BASE = "InterfaceStandard";
 const FIELDS = [
-  ["standardName", "Standard", "I2C, DShot600, LVCMOS 3.3 V"],
+  ["standardName", "Protocol", "I2C, DShot600, SGMII"],
   ["documentNumber", "Number", "UM10204"],
   ["title", "Title", "I2C-bus specification and user manual"],
   ["revision", "Revision", "7.0"],
@@ -55,7 +57,7 @@ function shortName(name) {
 }
 
 function isStandard(name, defs, seen = new Set()) {
-  if (name === BASE) return true;
+  if (isBase(name)) return true;
   const definition = defs.get(name);
   if (!definition || seen.has(name)) return false;
   seen.add(name);
@@ -63,15 +65,20 @@ function isStandard(name, defs, seen = new Set()) {
   return generals.some((general) => isStandard(shortName(general), defs, seen));
 }
 
-/** The design's standards (not InterfaceStandard itself), by name. */
+/** Whether `name` is the base itself, by either name. */
+export function isBase(name) {
+  return name === BASE || name === OLD_BASE;
+}
+
+/** The design's standards (not ProtocolStandard itself), by name. */
 export function standardNames() {
   const defs = metadataDefs();
   return [...defs.keys()]
-    .filter((name) => name !== BASE && isStandard(name, defs))
+    .filter((name) => !isBase(name) && isStandard(name, defs))
     .sort();
 }
 
-/** Whether `name` is InterfaceStandard or a standard. */
+/** Whether `name` is ProtocolStandard or a standard. */
 export function isStandardName(name) {
   return isStandard(shortName(name), metadataDefs());
 }
@@ -82,8 +89,17 @@ export function valuesOf(name) {
   return (definition && definition.redefines) || {};
 }
 
-/** "UM10204: I2C, rev 7.0 (NXP)": how the list shows a standard. */
+/** The library's answer when the standard is not found out yet. */
+export const UNKNOWN = "UnknownProtocol";
+
+/** How the list shows a standard: Unknown says what it means. */
 export function label(name) {
+  if (name === UNKNOWN) return "Unknown (not found out yet)";
+  return documentLabel(name);
+}
+
+/** "UM10204: I2C, rev 7.0 (NXP)". */
+function documentLabel(name) {
   const values = valuesOf(name);
   const revision = values.revision ? `, rev ${values.revision}` : "";
   const source = values.source || "";
@@ -99,7 +115,7 @@ export function label(name) {
  * together by [Save standard] or Enter in a field (every port that picks
  * it follows: one save, one undo step). Saving each field as it changed
  * made overlapping saves, and the pane's redraw took the focus away
- * between fields. InterfaceStandard and other metadata defs have none.
+ * between fields. ProtocolStandard and other metadata defs have none.
  */
 export function standardLines(row) {
   if (!isEditable(row)) return [];
@@ -117,7 +133,7 @@ export function standardLines(row) {
 }
 
 function isEditable(row) {
-  return row.standard && row.level !== "Library" && row.name !== BASE;
+  return row.standard && row.level !== "Library" && !isBase(row.name);
 }
 
 function saveOnEnter(event, save) {
@@ -182,7 +198,7 @@ export function suggestedName(text) {
 function standardDialog(form) {
   const problem = dom.element("div", "mm-dlg-problem");
   return {
-    title: "New interface standard",
+    title: "New protocol standard",
     hint: "Defined once; ports pick it by its name in their Properties….",
     body: [...standardRows(form), problem],
     canSave: () => problemsOf(form).length === 0,

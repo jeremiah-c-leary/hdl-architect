@@ -22,7 +22,7 @@ export const KINDS = [
   ["actionDefs", "action defs", "action def"],
   ["partDefs", "part defs", "part def"],
   ["attributeDefs", "attribute defs", "attribute def"],
-  ["interfaceStandards", "interface standards", "interface standard"],
+  ["interfaceStandards", "protocol standards", "protocol standard"],
   ["metadataDefs", "metadata defs", "metadata def"],
 ];
 
@@ -73,7 +73,7 @@ function standardsWithoutPackage() {
   return {
     id: `kind::${STANDARDS}`,
     type: "kind",
-    label: "interface standards",
+    label: "protocol standards",
     note: "",
     children: [newStandardNode()],
   };
@@ -133,7 +133,7 @@ function newStandardNode() {
   return {
     id: "action:newStandard",
     type: "action",
-    label: "New standard…",
+    label: "New protocol standard…",
     note: "",
     action: "newStandard",
     children: [],

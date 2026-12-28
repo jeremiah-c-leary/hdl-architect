@@ -23,7 +23,8 @@ const FIXED_CHOICES = [
   ["no", "No", false],
   ["unsaid", "Not said", null],
 ];
-const WHERE_DEFINED = "Standards are defined in Package → interface standards.";
+const WHERE_DEFINED =
+  "Protocol standards are defined in Package → protocol standards (Unknown: not found out yet).";
 const OLD_PORT =
   "This port carries its standard's fields itself (from before standards " +
   "were defined once): run `ha op migrate_interface_standards top=…` to " +
@@ -55,7 +56,7 @@ function fixedOf(applied) {
 function pickedName(applied) {
   if (!applied) return NONE;
   const name = applied.type.split("::").pop();
-  return name === standards.BASE ? NONE : name;
+  return standards.isBase(name) ? NONE : name;
 }
 
 function isOld(applied) {
@@ -127,9 +128,9 @@ export function standardBlock(def, fields) {
   const heading = dom.element(
     "div",
     "hint-s",
-    `Interface standard (on ${def}: every ${def} part):`,
+    `Protocol standard (on ${def}: every ${def} part):`,
   );
-  const rows = [heading, formDialog.labelled("Standard", fields.list)];
+  const rows = [heading, formDialog.labelled("Protocol standard", fields.list)];
   rows.push(dom.element("div", "hint-s ps-where", WHERE_DEFINED));
   rows.push(plainRow("Fixed", fields.fixed));
   if (fields.old) rows.push(dom.element("div", "hint-s ps-old", OLD_PORT));

@@ -498,7 +498,7 @@
           "$ref": "#/$defs/Doc"
         },
         "specializes": {
-          "description": "`:> A`: a kind of another metadata def (0.18: a standard defined once, `metadata def UM10204 :> InterfaceStandard`).",
+          "description": "`:> A`: a kind of another metadata def (0.18: a standard defined once, `metadata def UM10204 :> ProtocolStandard`).",
           "type": "array",
           "items": {
             "$ref": "#/$defs/QualifiedName"

@@ -1,6 +1,6 @@
 """Interface standards (core/interface_standard_ops.py; the user, 2026-12-15
 and 2026-12-17; the SDD's 4.3 and 2.2): each standard is defined once, a
-metadata def specializing InterfaceStandard with its document's values
+metadata def specializing ProtocolStandard with its document's values
 (schema 0.18), and a hardware part's port picks it by name, with Fixed
 beside it. `standardName`, not `standard`: a SysML keyword (SysON check,
 2026-12-15). Ports from before carry the fields themselves; the migration
@@ -77,7 +77,7 @@ def test_a_standard_is_defined_once_in_the_interfaces_package(sysml):
     doc = interfaces_file(sysml)
     assert doc["schemaVersion"] == "0.18"
     assert doc["package"]["metadataDefs"] == [
-        {"name": "UM10204", "specializes": ["InterfaceStandard"], "redefines": I2C}
+        {"name": "UM10204", "specializes": ["ProtocolStandard"], "redefines": I2C}
     ]
     assert "PartMetadata::*" in [each["name"] for each in doc["package"]["imports"]]
 
@@ -114,7 +114,7 @@ def test_a_new_standard_is_shown_with_its_values(sysml, capsys):
     capsys.readouterr()
     assert define_i2c(sysml) == 0
     out = capsys.readouterr().out
-    assert "[ADDED]   metadata def UM10204 :> InterfaceStandard  (" in out
+    assert "[ADDED]   metadata def UM10204 :> ProtocolStandard  (" in out
     assert "revision = 7.0, date = 2021-10-01" in out
 
 
@@ -156,7 +156,7 @@ def test_the_sysml_text_defines_it_once_and_the_port_picks_it(sysml):
     assert define_i2c(sysml) == 0
     assert pick(sysml, "Baro", "standard=UM10204", "fixed=true") == 0
     interfaces = "\n".join(sysml_text.package(interfaces_file(sysml)["package"])[0])
-    assert "metadata def UM10204 :> InterfaceStandard {" in interfaces
+    assert "metadata def UM10204 :> ProtocolStandard {" in interfaces
     assert 'attribute :>> revision = "7.0";' in interfaces
     design = "\n".join(sysml_text.package(model_file(sysml)["package"])[0])
     assert "@UM10204 { fixed = true; }" in design
@@ -167,7 +167,7 @@ def write_old_port(sysml, definition: str, values: dict) -> None:
     path = Path(sysml) / "sensor_hub_fpga.json"
     doc = json.loads(path.read_text())
     owner = next(d for d in doc["package"]["partDefs"] if d["name"] == definition)
-    applied = {"type": "InterfaceStandard", "values": values}
+    applied = {"type": "ProtocolStandard", "values": values}
     owner["ports"][0]["metadata"] = [applied]
     if "PartMetadata::*" not in [each["name"] for each in doc["package"]["imports"]]:
         doc["package"]["imports"].append({"name": "PartMetadata::*"})

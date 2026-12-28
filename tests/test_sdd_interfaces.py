@@ -12,7 +12,7 @@ import pytest
 
 from hdl_architect.core.model import _JsonModel
 from hdl_architect.core.new_design import create_design
-from hdl_architect.core.interface_standard_ops import suggested_name
+from hdl_architect.core.interface_standard_ops import is_standard, suggested_name
 from hdl_architect.sdd.industry_documents import industry_table
 from hdl_architect.sdd.interfaces import interfaces_markdown, setting
 from hdl_architect.sdd.word import grouped_lines, TABLE
@@ -134,7 +134,7 @@ def standard_named(pkg: dict, fields: dict) -> str:
     while any(each["name"] == name for each in defs):
         name += "_2"
     defs.append(
-        {"name": name, "specializes": ["InterfaceStandard"], "redefines": fields}
+        {"name": name, "specializes": ["ProtocolStandard"], "redefines": fields}
     )
     return name
 
@@ -145,7 +145,7 @@ def with_old_standard(sysml: Path, definition: str, port: str, values: dict):
     model = json.loads(path.read_text())
     owner = next(d for d in model["package"]["partDefs"] if d["name"] == definition)
     found = next(each for each in owner["ports"] if each["name"] == port)
-    applied = {"type": "InterfaceStandard", "values": values}
+    applied = {"type": "ProtocolStandard", "values": values}
     found.setdefault("metadata", []).append(applied)
     path.write_text(json.dumps(model, indent=2))
 
@@ -319,7 +319,7 @@ def test_one_finding_per_hardware_port_without_a_standard(design):
     _, problems = section(design)
     assert not [problem for problem in problems if "Esc.ESC_10" in problem]
     esc = [text for text in findings([design], TOP, "standard_001") if "ESC_10" in text]
-    assert esc == ["Esc.ESC_10: no standard and no Fixed yet"]
+    assert esc == ["Esc.ESC_10: no protocol standard and no Fixed yet"]
 
 
 def test_two_different_standards_at_the_two_ends_are_warned_about(design):
@@ -370,3 +370,39 @@ def test_an_old_port_is_read_and_warned_to_be_migrated(design):
 
 def test_an_address_setting_is_shown_in_hex():
     assert setting("base", 0xA00000000) == "base 0xA00000000"
+
+
+def picks(sysml: Path, definition: str, port: str, applied: dict) -> None:
+    """Port `port` of `definition` carries `applied` as it is."""
+    path = sysml / FILE
+    model = json.loads(path.read_text())
+    owner = next(d for d in model["package"]["partDefs"] if d["name"] == definition)
+    found = next(each for each in owner["ports"] if each["name"] == port)
+    found.setdefault("metadata", []).append(applied)
+    model["schemaVersion"] = "0.18"
+    path.write_text(json.dumps(model, indent=2))
+
+
+def test_unknown_passes_standard_001_and_needs_no_document(design):
+    """The user, 2026-12-28: picking Unknown is picking something; an empty
+    pick fails. Unknown has no document to complete."""
+    with_system(design)
+    picks(
+        design, "Esc", "ESC_10", {"type": "UnknownProtocol", "values": {"fixed": True}}
+    )
+    text, _ = section(design)
+    assert "| ESC10 | ESC\\_10 | Unknown | Yes |" in table_rows(text)
+    assert not [
+        each for each in findings([design], TOP, "standard_001") if "ESC_10" in each
+    ]
+    assert findings([design], TOP, "standard_002") == []
+
+
+def test_a_library_copy_on_the_old_name_is_still_read():
+    """A design whose library copy predates the rename (InterfaceStandard):
+    its standards still count as standards until `ha update-library`."""
+    defs = {
+        "InterfaceStandard": {"name": "InterfaceStandard"},
+        "UM10204": {"name": "UM10204", "specializes": ["InterfaceStandard"]},
+    }
+    assert is_standard("UM10204", defs)

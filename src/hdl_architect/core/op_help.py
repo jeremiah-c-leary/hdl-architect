@@ -143,7 +143,7 @@ HELP: dict[str, OpHelp] = {
         "standardName=I2C documentNumber=UM10204 "
         "title='I2C-bus specification and user manual' revision=7.0 "
         "date=2021-10-01 source=NXP",
-        "A metadata def specializing InterfaceStandard, in the design's\n"
+        "A metadata def specializing ProtocolStandard, in the design's\n"
         "interfaces package. An existing name gets the values given (the\n"
         "others are kept; field='' clears one), and every port that picks it\n"
         "follows. 2.2 lists the document.",

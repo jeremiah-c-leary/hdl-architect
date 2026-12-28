@@ -64,7 +64,7 @@ def definitions_report(model: Model, level_of) -> dict:
         row["deletable"] = is_deletable(entry, row)
         if row["standard"]:
             row["deletable"] = (
-                row["level"] != "Library" and row["name"] != "InterfaceStandard"
+                row["level"] != "Library" and row["name"] != "ProtocolStandard"
             )
         row["unused"] = row["deletable"] and all(
             not each["usedBy"] for each in roles_of(row, by_qualified)

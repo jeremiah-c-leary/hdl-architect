@@ -98,7 +98,7 @@ export async function portProperties(def, portName) {
 }
 
 /** What the Save sends; the standard only when it changed (an older
- * library has no InterfaceStandard, and a port left alone needs none). */
+ * library has no ProtocolStandard, and a port left alone needs none). */
 function propertiesArgs(form, portName) {
   const args = {
     def: form.def,
