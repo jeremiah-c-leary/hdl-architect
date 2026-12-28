@@ -188,6 +188,17 @@ ports are bound to the HW parts inside. HA generates nothing from it: no
 HDL, no estimate, no clocks. The system rules follow a wire through its edge
 ports (`system_003` names a HW part inside as `SYSTEM.ASSEMBLY.PART`).
 
+**Move into ▸** on a part's menu moves it into a HW assembly or subsystem
+on the same sheet (one used once, that may hold it); **Move out to SHEET**
+on a container's own sheet moves it back up. One undo step each: a wire
+that crosses the container's edge gets an edge port of the same interface
+(`<part>_<port>`), one outside end wired to several parts gets one shared
+edge port (a bus stays one bus), and moving out removes an edge port no part
+inside uses any more. `ha op move_into sheet=S parts=A,B into=C` and
+`ha op move_out sheet=C parts=A` move several at once. Not yet: a part a
+scenario step is allocated to, or a clock group path goes through (refused,
+with the reason).
+
 - **Add a port ▸ family ▸ interface** opens the **New port** window: the
   name (a suggestion is filled in), the interface's **settings** (its
   undirected attributes, e.g. a discrete's `active` and `differential`;

@@ -5,7 +5,14 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { E, openPage, startServer, status, waitFor } from "./harness.mjs";
+import {
+  E,
+  openPage,
+  saved,
+  startServer,
+  status,
+  waitFor,
+} from "./harness.mjs";
 
 let emptyFolder;
 let server;
@@ -98,5 +105,51 @@ test("the system sheet's column menu adds board parts and HW assemblies, not FPG
   assert.match(menu, /Add HwPart…/);
   assert.match(menu, /Add HwAssembly…/);
   assert.doesNotMatch(menu, /Add Rtl…|Add Subsystem…/);
+  assert.deepEqual(page.errors, []);
+});
+
+/** Right-click part usage `name` on the open sheet, with the mouse. */
+async function rightClickPart(page, name) {
+  const box = await page
+    .locator(`rect.comp[data-part="${name}"]`)
+    .boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + 8, { button: "right" });
+  await page.waitForSelector("#menu:not([hidden])");
+}
+
+test("Move into ▸ a HW assembly, then Move out to the system sheet", async () => {
+  const page = await openPage(server.url, "");
+  const system = await E(page, "editor.sheet");
+  const top = system.replace(/System$/, "");
+  for (const [name, kind] of [
+    ["Alarms", "HwAssembly"],
+    ["Opto", "HwPart"],
+  ])
+    await E(
+      page,
+      `applyOp('add_part_def', { top: '${top}', name: '${name}', kind: '${kind}' })`,
+    );
+  for (const [name, def] of [
+    ["ALARMS", "Alarms"],
+    ["A0", "Opto"],
+  ])
+    await E(
+      page,
+      `applyOp('add_part', { sheet: '${system}', name: '${name}', def: '${def}' })`,
+    );
+  await saved(page);
+  await rightClickPart(page, "A0");
+  await page.hover('.mi:text-matches("^Move into")');
+  await page.click('.mi:text-matches("^ALARMS \\\\(Alarms\\\\)")');
+  await saved(page);
+  const inside = () => E(page, "partsOf('Alarms').map((part) => part.name)");
+  assert.deepEqual(await inside(), ["A0"]);
+  await E(page, "openSheet('Alarms')");
+  await rightClickPart(page, "A0");
+  await page.click(`.mi:text-matches("^Move out to ${system}")`);
+  await saved(page);
+  assert.deepEqual(await inside(), []);
+  const names = await E(page, `partsOf('${system}').map((part) => part.name)`);
+  assert.ok(names.includes("A0"), "back on the system sheet");
   assert.deepEqual(page.errors, []);
 });
