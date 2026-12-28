@@ -26,6 +26,7 @@ export const OP_REFUSED_EVENT = "ha2:op-refused";
 export const undoListeners = [];
 export const CONTAINER_KINDS = new Set([
   "SystemPart",
+  "HwAssembly",
   "FpgaPart",
   "Fpga",
   "Subsystem",

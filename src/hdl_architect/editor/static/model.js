@@ -636,7 +636,7 @@ function isFpga(name) {
 }
 
 /** The board's parts and the system around the FPGA: not developed here. */
-const BOARD_KINDS = ["SystemPart", "HwPart"];
+const BOARD_KINDS = ["SystemPart", "HwPart", "HwAssembly"];
 
 /** A part def on the board, outside the FPGA (a system or a HW part). */
 export function isOnTheBoard(name) {

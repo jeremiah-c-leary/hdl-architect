@@ -22,6 +22,7 @@
     "FpgaPart": "#c96a61",
     "Fpga": "#c96a61",
     "HwPart": "#7c5cc4",
+    "HwAssembly": "#a48fd9",
     "Subsystem": "#6b7280",
     "ComponentSubsystem": "#5f7a6a",
     "Container": "#6b7280",

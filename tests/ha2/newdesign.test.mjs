@@ -86,3 +86,17 @@ test("a folder with a model: no Start box; it opens on the system sheet", async 
   assert.equal(await startBoxShown(page), false);
   assert.equal(await E(page, "editor.sheet"), "DroneGncFpgaSystem");
 });
+
+test("the system sheet's column menu adds board parts and HW assemblies, not FPGA blocks", async () => {
+  const page = await openPage(server.url, "");
+  const box = await page.locator('#canvas [data-col="0"]').boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 20, {
+    button: "right",
+  });
+  await page.waitForSelector("#menu:not([hidden])");
+  const menu = await E(page, "document.getElementById('menu').innerText");
+  assert.match(menu, /Add HwPart…/);
+  assert.match(menu, /Add HwAssembly…/);
+  assert.doesNotMatch(menu, /Add Rtl…|Add Subsystem…/);
+  assert.deepEqual(page.errors, []);
+});

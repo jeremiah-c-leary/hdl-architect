@@ -23,6 +23,11 @@
         ]
       },
       {
+        "name": "HwAssembly",
+        "doc": "A group of HW parts on the board, outside the FPGA (the user, 2026-12-28): a board or a module, or only a grouping (alarm inputs, enables). It holds HW parts and HW assemblies, wired to its edge ports; HA generates nothing from it (no HDL, no estimate, no clocks). A subsystem for the board.",
+        "isAbstract": true
+      },
+      {
         "name": "FpgaPart",
         "doc": "The FPGA (master: FPGA Part Def).",
         "isAbstract": true,

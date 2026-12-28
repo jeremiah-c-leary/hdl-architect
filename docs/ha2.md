@@ -38,7 +38,7 @@ with no model files, so it never overwrites anything. From a terminal:
 | a sheet's edge ports | the sheet's part def's own ports |
 | a solid wire between components | `connect a.p to b.q` |
 | a dashed wire from an edge port | `bind p = a.q` |
-| a component's kind (its colour, HA 1's: grey Subsystem, green Rtl, orange VendorIp, blue HardMacro, yellow RegisterFile, purple HwPart, red FPGA) | what its part def specializes; change it on the part def itself: the Package window (select it), or IP mode for an IP |
+| a component's kind (its colour, HA 1's: grey Subsystem, green Rtl, orange VendorIp, blue HardMacro, yellow RegisterFile, purple HwPart, light purple HwAssembly, red FPGA) | what its part def specializes; change it on the part def itself: the Package window (select it), or IP mode for an IP |
 | an interface (port def) on a port | the port's `type`; a port may have none while exploring (drawn hollow; filled = has one) |
 
 ## Doing things
@@ -171,6 +171,22 @@ Properties… (`@ProtocolStandard`, named `InterfaceStandard` before
 **Unknown** when it is not found out yet. Unknown passes `standard_001`
 (something was picked); an empty pick fails it. The electrical side
 (LVCMOS33) is not a protocol standard: it is the pins' I/O standard.
+
+## Sheets and HW assemblies
+
+Each sheet holds only the part defs of its level (the user, 2026-12-28):
+the system sheet the FPGA, HW parts and HW assemblies; a HW assembly's sheet
+HW parts and assemblies; the FPGA's and each subsystem's what goes inside
+the FPGA. The column menu and **Add an instance of a library part…** list
+only those; `ha add-part-usage` refuses the rest, and `part_002` finds parts
+placed before.
+
+A **HW assembly** (`HwAssembly`) is a group of HW parts on the board: a
+board or module, or only a grouping (alarm inputs, enables). It is a
+subsystem for the board: double-click it to open its sheet, where its edge
+ports are bound to the HW parts inside. HA generates nothing from it: no
+HDL, no estimate, no clocks. The system rules follow a wire through its edge
+ports (`system_003` names a HW part inside as `SYSTEM.ASSEMBLY.PART`).
 
 - **Add a port ▸ family ▸ interface** opens the **New port** window: the
   name (a suggestion is filled in), the interface's **settings** (its
