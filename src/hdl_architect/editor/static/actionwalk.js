@@ -50,6 +50,7 @@ import * as state from "./state.js";
 import * as statusbar from "./statusbar.js";
 import * as store from "./store.js";
 import * as svg from "./svg.js";
+import * as walkFanOut from "./walkfanout.js";
 import * as walkNext from "./walknext.js";
 
 /** A walk's start, before its first action: {actionName, port, at}; null if none. */
@@ -107,6 +108,7 @@ function treeHere(action) {
   return {
     from: { step: node.step, port: branch.port },
     at: branch.at,
+    fanOut: branch.fanOut || null,
     fromEnd: `${node.part}.${branch.port}`,
     arriving: branch.arriving,
   };
@@ -120,12 +122,21 @@ function isLastExit(exit, open) {
   );
 }
 
-/** For the footprint: the part the walk is at, and the wire that leads there. */
+/** For the footprint: the parts the walk is at (▶), and the wires that lead there. */
 function hereOf(action) {
   const here = walkHere(action);
   if (!here) return null;
-  const atEnd = `${here.at.part}.${here.at.port}`;
-  return { part: here.at.part, wire: footprint.endsKey(here.fromEnd, atEnd) };
+  const ends = walkFanOut.isFanOut(here)
+    ? walkFanOut.markedEnds(here)
+    : [here.at];
+  return {
+    parts: ends.map((end) => end.part),
+    wires: ends.map((end) => wireTo(here, end)),
+  };
+}
+
+function wireTo(here, end) {
+  return footprint.endsKey(here.fromEnd, `${end.part}.${end.port}`);
 }
 
 // ------------------------------------------------------------------ the clicks
@@ -218,7 +229,7 @@ function openArrivalMenu(here, place) {
 function takePartClick(partName, event) {
   const action = walkedAction();
   if (!action) return false;
-  const here = walkHere(action);
+  const here = partHere(walkHere(action), partName);
   if (!takesClickOn(action, here, partName)) return false;
   menuPlace = { x: event.clientX, y: event.clientY };
   const entries = here
@@ -227,6 +238,12 @@ function takePartClick(partName, event) {
   // After this click is done: the page hides menus on a click.
   setTimeout(() => menus.menu(menuPlace.x, menuPlace.y, entries));
   return true;
+}
+
+/** At a fan-out: the walk at the clicked part, if the port leads there. */
+function partHere(here, partName) {
+  if (!walkFanOut.isFanOut(here)) return here;
+  return walkFanOut.atPart(here, partName);
 }
 
 /** The part the walk is at; or, before the first action, any part. */
@@ -366,6 +383,7 @@ function showWalkHint() {
 
 function walkHint(action) {
   const here = walkHere(action);
+  if (walkFanOut.isFanOut(here)) return walkFanOut.hintText(here);
   if (here) {
     const defName = model.partType(state.editor.sheet, here.at.part);
     const port = walkNext.portLabel(defName, here.at.port);

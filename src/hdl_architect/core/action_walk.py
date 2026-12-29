@@ -233,10 +233,10 @@ def check_sends_to(model: Model, found, sender: tuple, receiver: tuple) -> None:
     leaf = action_ops.performed_def(model, part_def, action)
     for segment in segments_of(leaf):
         for send in segment.sends:
-            route = part_paths.trace(
+            reached = part_paths.routes(
                 found.owner, (part, send.port), action_ops.def_of(model)
             )
-            if route.end == receiver:
+            if any(route.end == receiver for route in reached):
                 return
     raise OpError(
         "no_wire",

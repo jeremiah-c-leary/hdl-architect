@@ -296,6 +296,11 @@ class ScenarioTree:
             "to": None,
             "next": [],
         }
+        reached = part_paths.routes(
+            self.owner, (leaf.step.part, port), self.walk.def_of
+        )
+        if len(reached) > 1:
+            return self.fan_out(leaf, made, (sends, reached))
         route = self.route((leaf.step.part, port))
         made["crossings"] = crossing_dicts(route.crossings)
         if route.sheet_port:
@@ -310,6 +315,36 @@ class ScenarioTree:
         made["arriving"] = self.arriving(leaf, sends[0])
         self.follow(leaf, made, sends)
         return made
+
+    def fan_out(self, leaf: Leaf, made: dict, sent: tuple) -> dict:
+        """The port feeds more than one part (a reset net): the branch is
+        walked once a step at any of them takes what is sent (the user,
+        2026-12-29: one is enough); until then it is open, and the walk
+        picks the part (`fanOut`, each {part, port})."""
+        sends, reached = sent
+        ends = [route.end for route in reached if route.end is not None]
+        made.update(state=OPEN, to=f"{len(ends)} parts", at=None)
+        made["fanOut"] = [{"part": part, "port": port} for part, port in ends]
+        made["arriving"] = self.arriving(leaf, sends[0])
+        made["crossings"] = []
+        for route in reached:
+            if route.end is not None:
+                self.follow_to(leaf, made, (sends, route))
+        return made
+
+    def follow_to(self, leaf: Leaf, made: dict, sent: tuple) -> None:
+        """One of a fan-out's places: the steps there that take what is sent."""
+        sends, route = sent
+        part, at_port = route.end
+        branch = {"at": {"part": part, "port": at_port}, "next": [], "state": OPEN}
+        self.follow(leaf, branch, sends)
+        if not branch["next"]:
+            return
+        if not made["next"]:
+            made.update(at=branch["at"], to=f"{part}.{at_port}")
+            made["crossings"] = crossing_dicts(route.crossings)
+        made["next"] += branch["next"]
+        made["state"] = branch["state"]
 
     # ------------------------------------------------------------ the wires
 
