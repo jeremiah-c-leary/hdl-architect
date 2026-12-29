@@ -6,7 +6,7 @@ The plan for building `process-phases.md` (Decided 1-10). Each slice is one PR, 
 
 ## Decided (P1-P4 agreed by the owner, 2026-12-27)
 
-- P1. **Phases live in HA, in one file:** `core/process/phases.py`, beside `steps.py`. A phase is its name, its slug (`bid`, `architecture`, `preliminary-design`, `simulation`, `build`, `documentation`) and what it adds to the phase before it: whole activities, or only some of an activity's rules (Architecture's Define Behaviour: scenario_001, 003, 005, 006). Each phase includes everything before it.
+- P1. **Phases live in HA, in one file:** `core/process/phases.py`, beside `steps.py`. A phase is its name, its slug (`bid`, `architecture`, `preliminary-design`, `simulation`, `build`, `documentation`) and what it adds to the phase before it: whole activities, or only some of an activity's rules (Architecture's Define Behaviour: scenario_003, 005, 006; scenario_001 moved to Preliminary design 2026-12-29). Each phase includes everything before it.
 - P2. **The PROCESS pane and the table come from the server.** `GET /api/process` also answers with the phases (which rules each one counts). HA 2 reads the core's answer and never works phases out for itself, as with the badges today (Decided 13 of the process outline: one place for the rules).
 - P3. **The JSON follows BPMN terms (Decided 8):**
   - `"step"` becomes `"activity"`;
@@ -43,7 +43,7 @@ The plan for building `process-phases.md` (Decided 1-10). Each slice is one PR, 
 - The title line becomes `PROCESS    Phase [▾]  …    Architecture: 10 to go`.
 - The list holds "All" (today's view, the default) and the six phases.
 - In a phase, activities outside it are dimmed: dashed outline, grey name, no badge, still clickable (Decided 1). A sub-process's badge counts only the phase's rules.
-- An activity that counts only some of its rules in this phase says so in its window: "In Architecture: scenario_001, 003, 005, 006".
+- An activity that counts only some of its rules in this phase says so in its window: "In Architecture: scenario_003, 005, 006".
 - The pick is not saved in the design (Decided 5). It lasts until you change it or reload.
 - Tests: dimming, badge counts and the heading count, checked against `ha check --phase` (agreement test).
 

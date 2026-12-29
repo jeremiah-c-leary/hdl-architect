@@ -27,7 +27,6 @@ ORDER = [
     "documentation",
 ]
 ARCHITECTURE_SCENARIOS = {
-    "scenario_001",
     "scenario_003",
     "scenario_005",
     "scenario_006",
@@ -159,7 +158,7 @@ def test_check_phases_is_the_table_indented_by_sub_process(design, capsys):
     clocks = next(each for each in lines if each.startswith("    Define Clocks"))
     assert clocks.split()[2] == "·"  # not in Bid
     behaviour = next(each for each in lines if each.startswith("  Define Behaviour"))
-    assert "(4 rules)" in behaviour
+    assert "(3 rules)" in behaviour
     sdd = next(each for each in lines if each.startswith("    SDD"))
     assert sdd.split()[1:] == ["·"] * 5 + ["◌"]
 
@@ -187,12 +186,14 @@ def test_the_rules_doc_lists_what_each_phase_adds():
     text = phases_markdown()
     assert "### Architecture (`architecture`)" in text
     assert (
-        "- Develop › Define Behaviour: scenario_001, scenario_003, scenario_005, "
-        "scenario_006 (only these)"
+        "- Develop › Define Behaviour: scenario_003, scenario_005, scenario_006 "
+        "(only these)"
     ) in text
-    assert "- Develop › Define Behaviour: item_001, scenario_002, scenario_004 " in (
-        text.replace("(the rest)", "")
+    later = (
+        "- Develop › Define Behaviour: item_001, scenario_001, scenario_002, "
+        "scenario_004 "
     )
+    assert later in text.replace("(the rest)", "")
     assert "- Develop › Document › SDD: needs checks HA does not have yet" in text
 
 

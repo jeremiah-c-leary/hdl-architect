@@ -324,13 +324,13 @@ Adds to Bid:
 - Develop › Detail Architecture › Define Resets: reset_001, reset_002, reset_003, reset_004
 - Develop › Detail Architecture › Clock Domain Crossing: cdc_001, cdc_002, cdc_003, cdc_004, cdc_005
 - Develop › Detail Architecture › Memory Map: address_001, address_002, address_003
-- Develop › Define Behaviour: scenario_001, scenario_003, scenario_005, scenario_006 (only these)
+- Develop › Define Behaviour: scenario_003, scenario_005, scenario_006 (only these)
 
 ### Preliminary design (`preliminary-design`)
 
 Adds to Architecture:
 
-- Develop › Define Behaviour: item_001, scenario_002, scenario_004 (the rest)
+- Develop › Define Behaviour: item_001, scenario_001, scenario_002, scenario_004 (the rest)
 - Develop › Trace Requirements: requirement_002
 
 ### Simulation (`simulation`)

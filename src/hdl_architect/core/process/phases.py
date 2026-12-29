@@ -60,6 +60,8 @@ def add(name: str, activities: frozenset, rules: frozenset) -> tuple:
 # What each phase adds to the one before (the mockup's section 3, agreed by
 # the owner 2026-12-27). Architecture counts only the scenarios described
 # (with Gherkin); Preliminary design adds the rest of Define Behaviour.
+# scenario_001 (descriptions) moved to Preliminary design (the owner,
+# 2026-12-29): the Gherkin rows say enough for now; decided later.
 PHASES = build(
     [
         ("Bid", ("create-quote",)),
@@ -68,7 +70,6 @@ PHASES = build(
             (
                 "import-requirements",
                 "detail-architecture",
-                "scenario_001",
                 "scenario_003",
                 "scenario_005",
                 "scenario_006",

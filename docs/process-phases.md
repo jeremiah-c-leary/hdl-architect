@@ -106,7 +106,7 @@ Develop
     Define Resets               ·        2              2             2         2         2
     Clock Domain Crossing       ·        3              3             3         3         3
     Memory Map                  ·        ✓              ✓             ✓         ✓         ✓
-  Define Behaviour              ·        2 (4 rules)    7             7         7         7
+  Define Behaviour              ·        2 (3 rules)    7             7         7         7
   Trace Requirements            ·        ·              4             4         4         4
   Scaffold Design               ·        ·              ·             ◌         ◌         ◌
   Implement                     ·        ·              ·             ◌         ◌         ◌
@@ -132,7 +132,7 @@ Develop
 | Phase | Adds to the one before | Reads as |
 |---|---|---|
 | Bid | Create System Model, Decompose FPGA, Estimate, Select FPGA Device (today's Create Quote) | enough to price it |
-| Architecture | Import Requirements; Detail Architecture (clocks, resets, CDC, memory map); Define Behaviour's scenario_001, 003, 005, 006 (scenarios described, with Gherkin) | the structure and the intent |
+| Architecture | Import Requirements; Detail Architecture (clocks, resets, CDC, memory map); Define Behaviour's scenario_003, 005, 006 (scenarios with Gherkin; scenario_001 moved to Preliminary design 2026-12-29) | the structure and the intent |
 | Preliminary design | the rest of Define Behaviour (walked: scenario_002, 004, item_001); Trace Requirements | how each scenario is done, traced |
 | Simulation | Scaffold Design, Implement | RTL written and simulated |
 | Build | Build | a bitstream |
