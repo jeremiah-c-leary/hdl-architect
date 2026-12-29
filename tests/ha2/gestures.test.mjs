@@ -104,9 +104,9 @@ const portY = (part, port) =>
   );
 
 async function dragBy(part, distance) {
-  const box = await page
-    .locator(`rect.comp[data-part="${part}"]`)
-    .boundingBox();
+  const comp = page.locator(`rect.comp[data-part="${part}"]`);
+  await comp.scrollIntoViewIfNeeded();
+  const box = await comp.boundingBox();
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -136,4 +136,25 @@ test("the part you drag leads: its wire partner follows, on either side", async 
     await portY("processing", "adc_if"),
     "the wire is straight",
   );
+});
+
+const layoutOf = (part) =>
+  E(
+    page,
+    `JSON.parse(JSON.stringify(sheetLayout(editor.sheet).parts.${part}))`,
+  );
+
+test("a part dropped onto its neighbour is pushed down, and its partner follows", async () => {
+  // the user, 2026-12-29: the part moved down but its wires' ports stayed.
+  // temp_if is right of Control (the left end used to win), below ethernet
+  const mine = await layoutOf("temp_if");
+  const offset = (await portY("temp_if", "temp_read")) - mine.y;
+  const above = await layoutOf("ethernet");
+  assert.equal(above.col, mine.col, "ethernet shares temp_if's column");
+  await dragBy("temp_if", above.y + 5 - mine.y);
+  const now = await layoutOf("temp_if");
+  assert.ok(now.y >= above.y + above.h, `pushed below ethernet: ${now.y}`);
+  const end = await portY("temp_if", "temp_read");
+  assert.equal(end - now.y, offset, "its port moved with it");
+  assert.equal(await portY("Control", "temp_if"), end, "the wire is straight");
 });
