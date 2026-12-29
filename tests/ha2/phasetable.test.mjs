@@ -129,7 +129,7 @@ test("rows are indented by sub-process; a sub-process's row has no cells", async
     page,
     `document.querySelector('#phasesBody td[data-activity="define-behaviour"][data-phase="architecture"]').textContent`,
   );
-  assert.match(behaviour, /\(4 of 7 rules\)$/);
+  assert.match(behaviour, /\(3 of 7 rules\)$/);
   await closeAll();
 });
 
@@ -190,7 +190,6 @@ test("a cell's window counts only that phase's rules; the rest are under Later p
     "#stepBody .sw-rule code, #stepBody .sw-done .sw-rule-count code",
   );
   assert.deepEqual([...counted].sort(), [
-    "scenario_001",
     "scenario_003",
     "scenario_005",
     "scenario_006",
@@ -198,6 +197,7 @@ test("a cell's window counts only that phase's rules; the rest are under Later p
   const later = await shownText("#stepBody .sw-later .sw-rule-count");
   assert.deepEqual([...later].sort(), [
     "item_001 · Preliminary design",
+    "scenario_001 · Preliminary design",
     "scenario_002 · Preliminary design",
     "scenario_004 · Preliminary design",
   ]);
@@ -225,7 +225,7 @@ test("a task clicked in the pane counts the pane's phase the same way", async ()
   await waitFor(() => isShown("stepView"), "the activity window");
   assert.equal(
     (await shownText("#stepBody .sw-later .sw-rule-count")).length,
-    3,
+    4,
   );
   await pickPhase("all");
   assert.equal(

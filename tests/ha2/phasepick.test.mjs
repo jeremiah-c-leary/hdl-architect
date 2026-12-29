@@ -140,7 +140,7 @@ test("an activity counting only some rules in the phase says which", async () =>
   await clickStep("define-behaviour");
   assert.equal(
     await phaseNote(),
-    "In Architecture: scenario_001, scenario_003, scenario_005, scenario_006 " +
+    "In Architecture: scenario_003, scenario_005, scenario_006 " +
       "(a later phase counts the rest).",
   );
   await page.keyboard.press("Escape");

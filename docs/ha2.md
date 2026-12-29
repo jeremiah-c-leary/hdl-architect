@@ -77,7 +77,7 @@ with no model files, so it never overwrites anything. From a terminal:
   ("Architecture: 10 to go"; ◌ when the phase needs checks HA does not
   have yet, ? when a rule cannot check yet). An activity's window then
   counts only the phase's rules, says when the phase takes only some
-  ("In Architecture: scenario_001, ...") or none, and lists the others
+  ("In Architecture: scenario_003, ...") or none, and lists the others
   under Later phases. The pick is not saved; `ha check --phase
   architecture` prints the same.
 - **See every phase at once:** [Phases…], under the Process title, opens
