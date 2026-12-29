@@ -96,3 +96,44 @@ test("two components in one column are refused, and nothing changes", async () =
   );
   assert.equal(JSON.stringify(topOnDisk()), before);
 });
+
+const portY = (part, port) =>
+  E(
+    page,
+    `absPort(editor.sheet, geometry(editor.sheet), {kind: "part", part: "${part}", port: "${port}"}).y`,
+  );
+
+async function dragBy(part, distance) {
+  const box = await page
+    .locator(`rect.comp[data-part="${part}"]`)
+    .boundingBox();
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x, y + distance / 2);
+  await page.mouse.move(x, y + distance);
+  await page.mouse.up();
+  await saved(page);
+}
+
+test("the part you drag leads: its wire partner follows, on either side", async () => {
+  // the user, 2026-12-28: dragging the right-hand part moved nothing
+  const right = await E(
+    page,
+    `sheetLayout(editor.sheet).parts.processing.col > sheetLayout(editor.sheet).parts.adc_if.col`,
+  );
+  assert.ok(right, "processing is right of adc_if (the old rule: left leads)");
+  const before = await portY("adc_if", "processing");
+  await dragBy("processing", -40);
+  const after = await portY("adc_if", "processing");
+  assert.ok(
+    after < before - 20,
+    `adc_if.processing followed: ${before} -> ${after}`,
+  );
+  assert.equal(
+    after,
+    await portY("processing", "adc_if"),
+    "the wire is straight",
+  );
+});

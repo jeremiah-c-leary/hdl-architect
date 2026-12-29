@@ -149,8 +149,10 @@ with no model files, so it never overwrites anything. From a terminal:
 - **Undo / redo:** Ctrl+Z, Ctrl+Shift+Z (or the arrows at the top).
 
 The canvas keeps every wire horizontal where it can: between components the
-left end sets the height and the right end follows; an edge port follows the
-component port it is bound to. Two components in the same column cannot be
+part you drag leads and the other end follows, whichever side it is on
+(otherwise the left end sets the height and the right end follows); an edge
+port follows the component port it is bound to. A partner blocked by the part
+below it in its column cannot follow all the way. Two components in the same column cannot be
 wired ("maybe a level of hierarchy is missing", as HA 1 says).
 
 ## Interfaces

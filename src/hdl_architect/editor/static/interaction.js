@@ -80,6 +80,47 @@ export function svgPoint(ev) {
   return { x: ev.clientX - r.left, y: ev.clientY - r.top };
 }
 
+/** The ports a drag moved: a port, the ports a top resize moved past, or
+ * every wired port of a dragged part (the user, 2026-12-28: the part you
+ * drag leads, whichever side of its partner it is on). */
+function movedPorts(drag) {
+  if (drag.kind === "port") return [drag.port];
+  if (drag.kind === "resizeTop") return portsMovedByTop(drag);
+  if (drag.kind === "part") return wiredPorts(drag.part);
+  return [];
+}
+function portsMovedByTop(drag) {
+  const sheet = editor.sheet;
+  const top = sheetLayout(sheet).parts[drag.part].y;
+  return Object.keys(drag.offs).filter(
+    (name) =>
+      top + partPortLayout(sheet, drag.part, name).offset !==
+      drag.y0 + drag.offs[name],
+  );
+}
+function wiredPorts(part) {
+  const ends = drawnWires(editor.sheet).flatMap((wire) => [wire.a, wire.b]);
+  const mine = ends.filter((end) => end.kind === "part" && end.part === part);
+  return [...new Set(mine.map((end) => end.port))];
+}
+function followPartners(part, ports) {
+  const sheet = editor.sheet;
+  for (const port of ports) {
+    const end = { kind: "part", part, port };
+    for (const wire of drawnWires(sheet)) followEnd(sheet, wire, end);
+  }
+}
+/** Clock and reset tags have no wire: nothing follows them. */
+function followEnd(sheet, wire, end) {
+  const other = partnerOf(wire, end);
+  if (other) setAbsY(sheet, other, absPort(sheet, geometry(sheet), end).y);
+}
+function partnerOf(wire, end) {
+  if (endStr(wire.a) === endStr(end)) return wire.b;
+  if (endStr(wire.b) === endStr(end)) return wire.a;
+  return null;
+}
+
 export function startDrag(ev, what) {
   if (ev.button !== 0) return;
   ev.stopPropagation();
@@ -170,33 +211,9 @@ window.addEventListener("mouseup", (ev) => {
     // a move: one undo step, then lay the sheet out
     editor.undo.push(d.snap);
     editor.redo = [];
-    // dragging a port, or a component's top past its ports, moves ports: their
-    // wire partners follow them (otherwise settling would pull them back)
-    const moved =
-      d.kind === "port"
-        ? [d.port]
-        : d.kind === "resizeTop"
-          ? Object.keys(d.offs).filter(
-              (n) =>
-                sheetLayout(editor.sheet).parts[d.part].y +
-                  partPortLayout(editor.sheet, d.part, n).offset !==
-                d.y0 + d.offs[n],
-            )
-          : [];
-    for (const port of moved) {
-      const D = editor.sheet;
-      const end = { kind: "part", part: d.part, port };
-      for (const w of drawnWires(D)) {
-        // clock/reset tags have no wire: nothing follows them
-        const other =
-          endStr(w.a) === endStr(end)
-            ? w.b
-            : endStr(w.b) === endStr(end)
-              ? w.a
-              : null;
-        if (other) setAbsY(D, other, absPort(D, geometry(D), end).y);
-      }
-    }
+    // the moved ports lead: their wire partners follow them (otherwise
+    // settling would pull them back, or the left end would win)
+    followPartners(d.part, movedPorts(d));
     changed();
     return;
   }
