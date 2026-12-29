@@ -16,7 +16,7 @@ for one rule.
 
 ### standard_001: Every FPGA interface says its protocol standard and whether it is Fixed
 
-- Checks: each FPGA port's interface (the hardware part's port first, it owns the interface; else the FPGA port) for a protocol standard (Unknown counts: it was picked) and its Fixed setting.
+- Checks: each FPGA port's interface (the hardware part's port first, it owns the interface; through a HW assembly, the HW part inside; else the FPGA port) for a protocol standard (Unknown counts: it was picked) and its Fixed setting.
 - Why: the SDD's 4.3 lists each interface's type and whether it can change.
 - Fix: the port's Properties… (pick a protocol standard, or Unknown; tick Fixed), or `ha op set_interface_standard def=DEF port=PORT standard=NAME fixed=true` (standard=UnknownProtocol: not found out yet).
 

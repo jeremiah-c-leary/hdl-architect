@@ -212,7 +212,8 @@ def hw_part_defs_are_described(design: Design) -> Checked:
     title="Every FPGA interface says its protocol standard and whether it is " "Fixed",
     step=STEP,
     checks="each FPGA port's interface (the hardware part's port first, it "
-    "owns the interface; else the FPGA port) for a protocol standard (Unknown "
+    "owns the interface; through a HW assembly, the HW part inside; else the "
+    "FPGA port) for a protocol standard (Unknown "
     "counts: it was picked) and its Fixed setting.",
     why="the SDD's 4.3 lists each interface's type and whether it can change.",
     fix="the port's Properties… (pick a protocol standard, or Unknown; tick "
