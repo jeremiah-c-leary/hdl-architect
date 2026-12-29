@@ -32,11 +32,14 @@ export function portLabel(defName, portId) {
 export function nextAfter(action, lastExit) {
   const exit = openExit(action, lastExit);
   if (!exit) return null;
-  const arrival = farEndOf(exit.end);
-  if (!arrival || arrival.part === null) return null; // back at the sheet: done
   const from = { step: exit.step, port: exit.end.port };
   const fromEnd = model.endStr(exit.end);
-  return { from, at: arrival, fromEnd, arriving: exit.portItem };
+  const here = { from, fromEnd, arriving: exit.portItem };
+  const fanOut = partEndsOf(exit.end);
+  if (fanOut.length > 1) return { ...here, at: null, fanOut };
+  const arrival = farEndOf(exit.end);
+  if (!arrival || arrival.part === null) return null; // back at the sheet: done
+  return { ...here, at: arrival };
 }
 
 /** The last action's exit that nothing takes yet: the one picked last, else its first. */
@@ -66,15 +69,27 @@ function isLastExit(lastExit, step, port) {
 
 /** Where the one wire from a port leads: {part, port}; part null at the sheet's own port. */
 export function farEndOf(end) {
+  const ends = wireEndsOf(end);
+  if (ends.length !== 1) return null; // none, or more than one (a fan-out)
+  const far = ends[0];
+  return { part: far.kind === "edge" ? null : far.part, port: far.port };
+}
+
+/** The parts a port's wires lead to, {part, port} each (a fan-out: more than one). */
+export function partEndsOf(end) {
+  return wireEndsOf(end)
+    .filter((far) => far.kind !== "edge")
+    .map((far) => ({ part: far.part, port: far.port }));
+}
+
+function wireEndsOf(end) {
   const here = model.endStr(end);
   const ends = [];
   for (const wire of model.wiresOf(state.editor.sheet).wires) {
     if (model.endStr(wire.a) === here) ends.push(wire.b);
     else if (model.endStr(wire.b) === here) ends.push(wire.a);
   }
-  if (ends.length !== 1) return null; // none, or more than one (not walked)
-  const far = ends[0];
-  return { part: far.kind === "edge" ? null : far.part, port: far.port };
+  return ends;
 }
 
 /** Every action the part def performs, one per exit. */

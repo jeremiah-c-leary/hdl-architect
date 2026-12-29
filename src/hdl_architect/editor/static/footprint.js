@@ -43,7 +43,7 @@ function currentAction() {
  * - parts: {part name: [its step numbers]};
  * - wires: the keys (see wireKey) of the wires its items travel on;
  * - missing: the items with no wire, {sourceEnd, targetEnd, text};
- * - here: the part the walk is at (▶), or null.
+ * - here: the parts the walk is at (▶): one, or a fan-out's marked parts.
  */
 export function currentFootprint() {
   const action = currentAction();
@@ -54,18 +54,19 @@ export function currentFootprint() {
     missing: action.flows
       .filter((flow) => flow.wired === false)
       .map(missingLine),
-    here: null,
+    here: [],
   };
   addWalkHere(shownNow, walkHere(action));
   return shownNow;
 }
 
-/** The part the walk is at lights up (with ▶), and the wire that leads there. */
+/** The parts the walk is at light up (with ▶), and the wires that lead there. */
 function addWalkHere(shownNow, here) {
   if (!here) return;
-  shownNow.here = here.part;
-  shownNow.parts[here.part] = shownNow.parts[here.part] || [];
-  shownNow.wires.add(here.wire);
+  shownNow.here = here.parts;
+  for (const part of here.parts)
+    shownNow.parts[part] = shownNow.parts[part] || [];
+  for (const wire of here.wires) shownNow.wires.add(wire);
 }
 
 function stepNumbersByPart(steps) {

@@ -23,6 +23,7 @@ import * as laneMove from "./lanemove.js";
 import * as frames from "./scenarioframes.js";
 import * as state from "./state.js";
 import * as svg from "./svg.js";
+import * as walkFanOut from "./walkfanout.js";
 import * as walkNext from "./walknext.js";
 
 const SIZE = {
@@ -229,6 +230,10 @@ function addBox(scene, node) {
 
 /** The sends on one port: an arrow for each item; then where they lead. */
 function addBranch(scene, node, branch) {
+  if (isOpenFanOut(branch)) {
+    addFanOut(scene, node, branch);
+    return;
+  }
   const from = partLane(scene, node.part);
   const target = branchTarget(scene, branch);
   if (!isInsideClosedFrame(from, target, node)) {
@@ -237,6 +242,28 @@ function addBranch(scene, node, branch) {
       scene.rows.push({ message: { ...base, label: item } });
   }
   for (const next of branch.next) addNode(scene, next);
+}
+
+function isOpenFanOut(branch) {
+  return branch.state === "open" && !branch.at && Boolean(branch.fanOut);
+}
+
+/**
+ * A port that feeds more than one part, nothing walked yet: an arrow with
+ * its own ◌ to each part that does something with what arrives (the user,
+ * 2026-12-29: "one ◌ arrow per marked part"); clicking one opens that
+ * part's menu. Once one is walked, the others go.
+ */
+function addFanOut(scene, node, branch) {
+  const from = partLane(scene, node.part);
+  const fanOut = hereOfBranch(node, branch);
+  for (const end of walkFanOut.markedEnds(fanOut)) {
+    const one = { ...branch, at: end, fanOut: null };
+    const target = partLane(scene, end.part);
+    const base = branchMessage(node, one, { from, target });
+    for (const item of branch.items)
+      scene.rows.push({ message: { ...base, label: item } });
+  }
 }
 
 /** Both ends in one closed frame: the arrow is hidden inside it. */
@@ -259,7 +286,7 @@ function branchMessage(node, branch, ends) {
 
 /** An open arrival drawn at a closed frame's lifeline: that frame. */
 function closedFrameAt(lane, here) {
-  if (!here || lane === here.at.part) return null;
+  if (!here || !here.at || lane === here.at.part) return null;
   return lane;
 }
 
@@ -275,6 +302,7 @@ function hereOfBranch(node, branch) {
   return {
     from: { step: node.step, port: branch.port },
     at: branch.at,
+    fanOut: branch.fanOut || null,
     fromEnd: `${node.part}.${branch.port}`,
     arriving: branch.arriving,
   };

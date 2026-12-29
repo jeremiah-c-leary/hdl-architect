@@ -996,7 +996,7 @@ function drawFootprint(sheet) {
 /** "actions 1, 5", and "▶ next" on the part the walk is at. */
 function badgeText(sheet, partName, numbers) {
   const steps = numbers.length ? stepsText(numbers) : "";
-  if (sheet.footprint.here !== partName) return steps;
+  if (!sheet.footprint.here.includes(partName)) return steps;
   if (!steps) return "▶ next";
   return `${steps} · ▶ next`;
 }
@@ -1012,7 +1012,7 @@ function drawStepBadge(sheet, partName, text) {
     "text-anchor": "middle",
     class: "fp-badge",
   };
-  if (sheet.footprint.here === partName) attributes.class += " fp-here";
+  if (sheet.footprint.here.includes(partName)) attributes.class += " fp-here";
   svg.el("text", attributes, sheet.canvas, text);
 }
 

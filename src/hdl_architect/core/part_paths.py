@@ -79,24 +79,47 @@ def wire_ends(owner: dict, here: str) -> list[str]:
 
 def trace(owner: dict, end: tuple, def_of: DefOf) -> Route:
     """Where a part's port (path, port) leads: up through its containers'
-    boundaries, then down into the part at the far end."""
-    parts, port = end[0].split("."), end[1]
-    route = Route()
-    while True:
-        container = parts[:-1]
-        inside = def_at(owner, container, def_of)
-        others = wire_ends(inside or {}, f"{parts[-1]}.{port}")
-        if len(others) != 1:
-            return route
-        other = others[0]
-        if "." in other:
-            name, _, far_port = other.partition(".")
-            return descend(owner, (container + [name], far_port), route, def_of)
-        if not container:
-            route.sheet_port = other
-            return route
-        route.crossings.append(Crossing(".".join(container), other, inward=False))
-        parts, port = container, other
+    boundaries, then down into the part at the far end. Nowhere (an empty
+    Route) when it has no wire or leads to more than one place."""
+    found = routes(owner, end, def_of)
+    return found[0] if len(found) == 1 else Route()
+
+
+def routes(owner: dict, end: tuple, def_of: DefOf) -> list[Route]:
+    """Every place a part's port (path, port) leads: more than one where its
+    wires fan out (a reset synchronizer's rst_out feeds every part; the
+    button LED trial's J3, P1 2026-12-29)."""
+    parts = end[0].split(".")
+    return routes_up(owner, (parts, end[1]), Route(), def_of)
+
+
+def routes_up(owner: dict, at: tuple, route: Route, def_of: DefOf) -> list[Route]:
+    """From a part's port, over each of its wires in its container."""
+    parts, port = at
+    container = parts[:-1]
+    inside = def_at(owner, container, def_of) or {}
+    found = []
+    for other in wire_ends(inside, f"{parts[-1]}.{port}"):
+        found += route_to(owner, (container, other), copied(route), def_of)
+    return found
+
+
+def route_to(owner: dict, at: tuple, route: Route, def_of: DefOf) -> list[Route]:
+    """Over one wire: down into a part, out to the sheet's own port, or up
+    through the container's boundary."""
+    container, other = at
+    if "." in other:
+        name, _, far_port = other.partition(".")
+        return [descend(owner, (container + [name], far_port), route, def_of)]
+    if not container:
+        route.sheet_port = other
+        return [route]
+    route.crossings.append(Crossing(".".join(container), other, inward=False))
+    return routes_up(owner, (container, other), route, def_of)
+
+
+def copied(route: Route) -> Route:
+    return Route(route.end, route.sheet_port, list(route.crossings))
 
 
 def trace_from_sheet(owner: dict, port: str, def_of: DefOf) -> Route:
@@ -134,8 +157,14 @@ def is_wired(owner: dict, source: tuple, target: tuple, def_of: DefOf) -> bool:
     own) to `target`, across any frames; or to a part with parts of its own
     it enters there (an action it performs itself, walked by its items)."""
     if source[0] is None:
-        route = trace_from_sheet(owner, source[1], def_of)
+        found = [trace_from_sheet(owner, source[1], def_of)]
     else:
-        route = trace(owner, source, def_of)
+        found = routes(owner, source, def_of)
+    return any(leads_to(route, tuple(target)) for route in found)
+
+
+def leads_to(route: Route, target: tuple) -> bool:
+    """The route ends at `target`, or enters it on the way (a part with
+    parts of its own)."""
     entered = {(c.frame, c.port) for c in route.crossings if c.inward}
-    return route.end == tuple(target) or tuple(target) in entered
+    return route.end == target or target in entered
