@@ -34,6 +34,7 @@ class Row:
     device: str | None
     port: dict
     device_port: dict | None = None
+    device_def: str | None = None
     standard: dict = field(default_factory=dict)
     owner: str = ""
     owner_port: str = ""
@@ -73,14 +74,15 @@ class FpgaInterfaces:
     def rows_to(self, device: str, port: dict, ends: list[tuple]) -> list[Row]:
         """A row for each of the port's wires to `device`."""
         found = []
-        for other, other_port in ends:
+        for other, other_port, other_def in ends:
             if other == device:
-                row = Row(device, port, self.device_port(device, other_port))
+                device_port = self.device_port(other_def, other_port)
+                row = Row(device, port, device_port, other_def)
                 found.append(self.with_standard(row))
         return found
 
-    def device_port(self, device: str, name: str) -> dict | None:
-        ports = self.cdc.ports_of(self.cdc.part_type(self.sheet, device))
+    def device_port(self, device_def: str | None, name: str) -> dict | None:
+        ports = self.cdc.ports_of(device_def)
         return next((port for port in ports if port["name"] == name), None)
 
     def with_standard(self, row: Row) -> Row:
@@ -90,13 +92,12 @@ class FpgaInterfaces:
         own = self.standard_of(row.port, self.top)
         theirs = None
         if row.device_port:
-            device_def = self.cdc.part_type(self.sheet, row.device) or row.device
-            theirs = self.standard_of(row.device_port, device_def)
+            theirs = self.standard_of(row.device_port, row.device_def or row.device)
         if own and theirs and own != theirs:
             self.warn_differ(row)
         if theirs is not None or (own is None and row.device_port is not None):
             row.standard = theirs or {}
-            row.owner = self.cdc.part_type(self.sheet, row.device) or row.device
+            row.owner = row.device_def or row.device
             row.owner_port = row.device_port["name"]
         else:
             row.standard, row.owner, row.owner_port = (
@@ -136,7 +137,25 @@ class FpgaInterfaces:
         found: dict[str, list[tuple]] = {}
         for wire in self.cdc.definition(self.sheet).get("connections", []):
             add_wire_end(found, wire["ends"], own)
-        return found
+        return {
+            port: [end for each in ends for end in self.inside(self.sheet, each)]
+            for port, ends in found.items()
+        }
+
+    def inside(self, sheet: str, end: tuple, prefix: str = "") -> list[tuple]:
+        """(device, its port, its def) for a wire end on `sheet`; through a
+        HW assembly, the HW parts its edge port is bound to (named
+        ASSEMBLY.PART): the part inside owns the interface (the user,
+        2026-12-28), the assembly's edge port only passes it on."""
+        part, port = end
+        def_name = self.cdc.part_type(sheet, part)
+        if "HwAssembly" not in self.cdc.generals(def_name):
+            return [(prefix + part, port, def_name)]
+        return [
+            found
+            for inner in bound_to(self.cdc.definition(def_name), port)
+            for found in self.inside(def_name, inner, f"{prefix}{part}.")
+        ]
 
     def top_usages(self) -> set[str]:
         parts = self.cdc.parts_of(self.sheet)
@@ -190,8 +209,21 @@ def add_wire_end(found: dict[str, list[tuple]], ends: list[str], own: set[str]) 
                 devices.append(tuple(other))
 
 
+def bound_to(assembly: dict | None, edge_port: str) -> list[tuple]:
+    """The (part, port) ends inside `assembly` wired to its edge port."""
+    found = []
+    wires = (assembly or {}).get("bindings", []) + (assembly or {}).get(
+        "connections", []
+    )
+    for wire in wires:
+        ends = wire["ends"]
+        if edge_port in ends:
+            found += [tuple(end.split(".", 1)) for end in ends if "." in end]
+    return found
+
+
 def devices_of(ends: dict[str, list[tuple]]) -> set[str]:
-    return {device for devices in ends.values() for device, _ in devices}
+    return {device for devices in ends.values() for device, _, _ in devices}
 
 
 def natural(name: str) -> list:

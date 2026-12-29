@@ -91,3 +91,12 @@ def test_system_003_follows_the_wire_through_the_assembly(design):
 def test_the_hw_parts_inside_need_descriptions_too(design):
     wired_design(design)
     assert findings([design], TOP, "description_002") == ["Opto: no description yet"]
+
+
+def test_standard_001_asks_the_hw_part_inside_not_the_assembly(design):
+    """The user, 2026-12-28: an assembly's edge port only passes the
+    interface on; the HW part inside owns it (and 4.3 shows that part)."""
+    wired_design(design)
+    assert findings([design], TOP, "standard_001") == [
+        "Opto.out: no protocol standard and no Fixed yet"
+    ]
