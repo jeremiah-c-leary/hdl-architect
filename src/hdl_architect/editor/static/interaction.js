@@ -20,6 +20,7 @@ import {
   geometry,
   layOutSheet,
   partPortLayout,
+  resolveOverlaps,
   setAbsY,
   sheetLayout,
 } from "./layout.js";
@@ -102,6 +103,15 @@ function wiredPorts(part) {
   const ends = drawnWires(editor.sheet).flatMap((wire) => [wire.a, wire.b]);
   const mine = ends.filter((end) => end.kind === "part" && end.part === part);
   return [...new Set(mine.map((end) => end.port))];
+}
+const PARTS_ONLY = true; // resolveOverlaps: leave the sheet ports
+/** A dropped part is pushed clear of its neighbours first, so its partners
+ * follow where it ends up, not where it was dropped (the user, 2026-12-29:
+ * a part pushed down left its partners' ports behind). */
+function settleDropped(drag) {
+  if (drag.kind !== "part") return;
+  fitHeights(editor.sheet);
+  resolveOverlaps(editor.sheet, PARTS_ONLY);
 }
 function followPartners(part, ports) {
   const sheet = editor.sheet;
@@ -213,6 +223,7 @@ window.addEventListener("mouseup", (ev) => {
     editor.redo = [];
     // the moved ports lead: their wire partners follow them (otherwise
     // settling would pull them back, or the left end would win)
+    settleDropped(d);
     followPartners(d.part, movedPorts(d));
     changed();
     return;
