@@ -275,7 +275,7 @@ for one rule.
 
 ### scenario_004: Every walked scenario's walk matches its Gherkin
 
-- Checks: each walked scenario with Gherkin rows: each When's port (and an And's under it) is where a path of the walk starts, each Then's port (and an And's under it) where one ends. A Given, the FPGA itself and a row with no port are not checked.
+- Checks: each walked scenario with Gherkin rows: each When's port (and an And's under it) is where a path of the walk starts, each Then's port (and an And's under it) where one ends; a scenario with (internal) Then rows has a walked step that does something internal (an internal step in its part's Steps). A Given and a row with no port are not checked.
 - Why: the Gherkin says what the scenario is for and the walk how it is done: a walk that starts or ends elsewhere does something other than what the rows promise, and the SDD shows both side by side.
 - Fix: HA 2's [Actions] window, the scenario's row: walk it on from the row's port in the sequence diagram, or change the row's Context in Properties….
 

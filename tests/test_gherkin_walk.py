@@ -42,9 +42,32 @@ def test_a_walk_from_the_when_s_port_to_the_then_s_matches(design):
         },
         {"keyword": "And", "statement": "then starts", "context": "start_tune"},
         {"keyword": "Then", "statement": "The DAC is written", "context": "dac_spi"},
-        {"keyword": "And", "statement": "A count goes up", "context": ""},
     ]
     assert with_rows(design, rows) == []
+
+
+INTERNAL_ROWS = [
+    {"keyword": "When", "statement": "Software prepares", "context": "prepare_tune"},
+    {"keyword": "Then", "statement": "The DAC is written", "context": "dac_spi"},
+    {"keyword": "And", "statement": "A count goes up", "context": ""},
+]
+
+
+def test_an_internal_row_needs_a_walked_step_that_does_something_inside(design):
+    assert with_rows(design, INTERNAL_ROWS) == [
+        "SoftwareTunesTheDac, row 3 (internal): 1 (internal) row(s), but no step "
+        "of the walk does anything internal (an internal step in its part's Steps)"
+    ]
+
+
+def test_an_internal_step_of_a_walked_part_answers_it(design):
+    steps = [
+        {"accept": "Assert", "via": "enable"},
+        {"doc": "count the tunes"},
+        {"accept": "Deassert", "via": "enable"},
+    ]
+    design.run("set_action_body", action="RfOn", steps=steps)
+    assert with_rows(design, INTERNAL_ROWS) == []
 
 
 def test_a_row_the_walk_does_not_reach_is_found(design):

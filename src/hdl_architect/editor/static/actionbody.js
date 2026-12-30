@@ -6,9 +6,12 @@
 //   send tuneMode via dac_spi               Then  send tuneMode on dac_spi
 //   fork { send a; send b; }                Then  send a …  And  send b …
 //   loop { … } around the whole body        [✓] Repeat
+//   { doc: "store the sample" } (0.22)      Then  (internal) store the sample
 //
 // A line is {kind: "when" | "then" | "and", item, via}: for a When, `item`
-// is an item def; for a Then or an And, one of the action's own items.
+// is an item def; for a Then or an And, one of the action's own items. An
+// internal Then or And (the user, 2026-12-29) has `via` INTERNAL and its
+// `text` instead: something the part does inside itself, with no port.
 // Bodies this reading cannot show (a fork holding an accept, a loop inside
 // the body) are shown as they are, read only.
 import * as model from "./model.js";
@@ -17,6 +20,8 @@ import * as portItems from "./portitems.js";
 export const WHEN = "when";
 export const THEN = "then";
 export const AND = "and";
+/** The port list's choice for a step with no port (the user's "(internal)" Gherkin rows). */
+export const INTERNAL = "(internal)";
 /** A line's kind -> the way its port must carry the item. */
 const DIRECTION_OF = { when: "in", then: "out", and: "out" };
 
@@ -37,16 +42,39 @@ export function readingOf(steps) {
 
 function linesOfStep(step) {
   if (step.accept) return [line(WHEN, step.accept, step.via)];
-  if (step.send) return [line(THEN, step.send, step.via)];
-  if (step.fork && step.fork.every((branch) => branch.send))
+  if (step.send || isInternal(step)) return [lineOfSend(THEN, step)];
+  if (step.fork && step.fork.every(isSendOrInternal))
     return step.fork.map((branch, index) =>
-      line(index ? AND : THEN, branch.send, branch.via),
+      lineOfSend(index ? AND : THEN, branch),
     );
   return null;
 }
 
+/** An internal step (0.22): an action with no port, only its text. */
+export function isInternal(step) {
+  const keys = Object.keys(step);
+  return keys.length === 1 && keys[0] === "doc";
+}
+
+function isSendOrInternal(step) {
+  return Boolean(step.send) || isInternal(step);
+}
+
+/** A Then's or an And's line: a send, or an internal step with its text. */
+function lineOfSend(kind, step) {
+  if (isInternal(step))
+    return { kind, item: "", via: INTERNAL, text: step.doc };
+  return line(kind, step.send, step.via);
+}
+
 function line(kind, item, via) {
   return { kind, item, via };
+}
+
+/** A line with nothing left to choose: its port and item, or its text. */
+export function isWhole(each) {
+  if (each.via === INTERNAL) return Boolean((each.text || "").trim());
+  return Boolean(each.item && each.via);
 }
 
 // ------------------------------------------------------------------ lines to steps
@@ -61,8 +89,13 @@ export function stepsOf(lines, repeat) {
 
 function addStep(steps, each) {
   if (each.kind === WHEN) steps.push({ accept: each.item, via: each.via });
-  else if (each.kind === THEN) steps.push({ send: each.item, via: each.via });
-  else joinToPrevious(steps, { send: each.item, via: each.via });
+  else if (each.kind === THEN) steps.push(sendStepOf(each));
+  else joinToPrevious(steps, sendStepOf(each));
+}
+
+function sendStepOf(each) {
+  if (each.via === INTERNAL) return { doc: each.text.trim() };
+  return { send: each.item, via: each.via };
 }
 
 /** An And happens together with the step before it: they are a fork. */
@@ -121,6 +154,8 @@ function carries(port, itemDef, direction) {
 
 /** "transmit carries no SpiWrite out", or "" when the line is fine. */
 export function lineProblem(defName, action, each) {
+  if (each.via === INTERNAL)
+    return isWhole(each) ? "" : "an internal step with no text";
   const itemDef = itemDefOf(action, each);
   if (!itemDef) return `${each.item} is not one of its items`;
   const direction = directionOf(each.kind);

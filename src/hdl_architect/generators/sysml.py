@@ -455,7 +455,8 @@ def action_item(i: dict, indent: str) -> list[str]:
 
 class ForkNames:
     """Names the text needs and the file does not have (0.16): a fork's and
-    join's nodes, and its branches, made from what the branch does."""
+    join's nodes, its branches, and (0.22) internal steps, made from what
+    the step does."""
 
     def __init__(self) -> None:
         self.used: set[str] = set()
@@ -477,10 +478,31 @@ class ForkNames:
 
 def branch_base(step: dict) -> str:
     """`send stopWrite` → sendStopWrite; `accept : Assert via start_tune` →
-    acceptAssert."""
+    acceptAssert; an internal step from its text ("store the sample" →
+    storeTheSample)."""
+    if is_internal(step):
+        return internal_name(step["doc"])
     if "send" in step:
         return "send" + upper_first(step["send"])
     return "accept" + upper_first(step["accept"].split("::")[-1])
+
+
+INTERNAL_NAME_WORDS = 6
+
+
+def is_internal(step: dict) -> bool:
+    """An internal step (0.22): an action with no port, only its text."""
+    return set(step) == {"doc"}
+
+
+def internal_name(text: str) -> str:
+    """The first words of the text, lower camel case ("store the sample in
+    the sample buffer" → storeTheSampleInTheSample); "internal" if none."""
+    words = re.findall(r"[A-Za-z0-9]+", text)[:INTERNAL_NAME_WORDS]
+    if not words:
+        return "internal"
+    name = words[0].lower() + "".join(upper_first(w) for w in words[1:])
+    return name if name[0].isalpha() else "do" + upper_first(name)
 
 
 def upper_first(text: str) -> str:
@@ -533,7 +555,18 @@ def step_lines(step: dict, indent: str, names: ForkNames) -> list[str]:
         return [f"{indent}then loop {{"] + inner + [f"{indent}}}"]
     if "fork" in step:
         return fork_lines(step["fork"], indent, names)
+    if is_internal(step):
+        return internal_lines(f"{indent}then ", step, (indent, names.branch(step)))
     return [f"{indent}then {single_step(step)};"]
+
+
+def internal_lines(lead: str, step: dict, named: tuple) -> list[str]:
+    """`then action storeTheSample { doc /* store the sample */ }` (0.22):
+    an action with no port; its text is all it says."""
+    indent, name = named
+    return (
+        [f"{lead}action {name} {{"] + doc(step["doc"], indent + IND) + [f"{indent}}}"]
+    )
 
 
 def single_step(step: dict) -> str:
@@ -549,9 +582,18 @@ def fork_lines(branches: list[dict], indent: str, names: ForkNames) -> list[str]
     named = [(names.branch(step), step) for step in branches]
     lines = [f"{indent}then fork {fork};"]
     lines += [f"{indent}{IND}then {name};" for name, _ in named]
-    lines += [f"{indent}action {name} {single_step(step)};" for name, step in named]
+    for name, step in named:
+        lines += branch_lines(name, step, indent)
     lines += [f"{indent}first {name} then {join};" for name, _ in named]
     return lines + [f"{indent}join {join};"]
+
+
+def branch_lines(name: str, step: dict, indent: str) -> list[str]:
+    """A fork's branch: `action sendStop send stop via spi;`, or an internal
+    step with its text."""
+    if is_internal(step):
+        return internal_lines(indent, step, (indent, name))
+    return [f"{indent}action {name} {single_step(step)};"]
 
 
 def package(pkg: dict) -> tuple[list[str], list[str]]:

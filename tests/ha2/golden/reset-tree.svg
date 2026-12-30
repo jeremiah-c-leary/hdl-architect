@@ -240,6 +240,9 @@ svg text { fill: #1d2430; font-size: 12px; user-select: none; }
 .seq-step-box { stroke: rgb(135, 149, 168); }
 #seqSvg .seq-step-name { font-weight: 600; fill: rgb(255, 255, 255); }
 #seqSvg .seq-step-detail { font-size: 10px; fill: rgba(255, 255, 255, 0.85); }
+.seq-internal-note { fill: #ffffff; stroke: rgb(135, 149, 168); stroke-dasharray: 3, 2; }
+#seqSvg .seq-internal-text { font-size: 10px; font-style: italic; text-anchor: middle; }
+.ps-text { width: 22em; }
 .seq-arrow { fill: none; stroke: #34495e; stroke-width: 1.6; marker-end: url("#seq-head"); }
 .seq-head { fill: #34495e; }
 .seq-head-missing { fill: #c0392b; }

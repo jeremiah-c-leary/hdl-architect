@@ -163,8 +163,9 @@ def gherkin_ports_carry(design: Design) -> Checked:
     step="define-behaviour",
     checks="each walked scenario with Gherkin rows: each When's port (and an "
     "And's under it) is where a path of the walk starts, each Then's port "
-    "(and an And's under it) where one ends. A Given, the FPGA itself and a "
-    "row with no port are not checked.",
+    "(and an And's under it) where one ends; a scenario with (internal) Then "
+    "rows has a walked step that does something internal (an internal step "
+    "in its part's Steps). A Given and a row with no port are not checked.",
     why="the Gherkin says what the scenario is for and the walk how it is "
     "done: a walk that starts or ends elsewhere does something other than "
     "what the rows promise, and the SDD shows both side by side.",
@@ -186,7 +187,51 @@ def walks_match_gherkin(design: Design) -> Checked:
             if problem:
                 ref = f"{readable(scenario['name'])}, row {number} ({row['keyword']})"
                 found.append(Finding(ref, problem, scenario_target(scenario)))
+        internal = internal_rows(rows)
+        if internal:
+            checked += 1
+            found += internal_problem(scenario, internal, tree)
     return counted(found, checked)
+
+
+def internal_rows(rows: list[dict]) -> list[int]:
+    """The numbers of the (internal) Then rows, and the Ands under them."""
+    ways = expected_ways(rows)
+    return [
+        number
+        for number, (row, way) in enumerate(zip(rows, ways), 1)
+        if way == "out" and row["context"] == ""
+    ]
+
+
+def internal_problem(scenario: dict, numbers: list[int], tree: dict) -> list:
+    """(internal) rows, but no walked step does anything internal (0.22)."""
+    if walked_internal_steps(tree):
+        return []
+    ref = f"{readable(scenario['name'])}, row {numbers[0]} (internal)"
+    text = (
+        f"{len(numbers)} (internal) row(s), but no step of the walk does "
+        "anything internal (an internal step in its part's Steps)"
+    )
+    return [Finding(ref, text, scenario_target(scenario))]
+
+
+def walked_internal_steps(tree: dict) -> list[str]:
+    """The text of every internal step the walk's nodes run, in order."""
+    found = []
+    for path in tree.get("paths", []):
+        found += node_internal(path.get("node"))
+    return found
+
+
+def node_internal(node: dict | None) -> list[str]:
+    if node is None:
+        return []
+    found = list(node.get("internal", []))
+    for branch in node.get("branches", []):
+        for child in branch.get("next", []):
+            found += node_internal(child)
+    return found
 
 
 def walked_with_gherkin(design: Design) -> list[tuple[dict, dict]]:

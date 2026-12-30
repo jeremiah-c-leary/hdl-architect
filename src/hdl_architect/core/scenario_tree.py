@@ -28,13 +28,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from hdl_architect.core import part_paths
+from hdl_architect.core.action_body import is_internal
 from hdl_architect.core.actions import (
     DECOMPOSED,
     PERFORMED,
     ItemFlow,
     ItemPort,
     Step,
-    body_steps_of,
     handoff_text,
     own_item_type,
     unqualified,
@@ -61,6 +61,7 @@ class Segment:
 
     accept: tuple[str, str] | None
     sends: list[Send] = field(default_factory=list)
+    internal: list[str] = field(default_factory=list)  # (0.22) its internal steps' text
 
 
 @dataclass
@@ -74,15 +75,30 @@ class Leaf:
 def segments_of(action: dict) -> list[Segment]:
     """The action def's Steps, cut before each When."""
     segments: list[Segment] = []
-    for step in body_steps_of(action.get("steps", [])):
+    for step in steps_in_order(action.get("steps", [])):
         if "accept" in step:
             segments.append(Segment((step["accept"], step["via"])))
             continue
         if not segments:
             segments.append(Segment(None))
+        if is_internal(step):
+            segments[-1].internal.append(step["doc"])
+            continue
         send = step["send"]
         segments[-1].sends.append(Send(send, own_item_type(action, send), step["via"]))
     return segments
+
+
+def steps_in_order(steps: list) -> list[dict]:
+    """Every accept, send and (0.22) internal step, inside loops and forks too."""
+    found = []
+    for step in steps:
+        inner = step.get("loop", step.get("fork"))
+        if inner is not None:
+            found += steps_in_order(inner)
+        elif "accept" in step or "send" in step or is_internal(step):
+            found.append(step)
+    return found
 
 
 def item_segments(step: Step) -> list[Segment]:
@@ -261,6 +277,7 @@ class ScenarioTree:
             "performedAs": leaf.step.performed_as,
             "again": ran >= len(leaf.segments),
             "accept": accept_dict(segment.accept),
+            "internal": list(segment.internal),
             "wait": self.wait_after(leaf),
         }
         made["branches"] = [

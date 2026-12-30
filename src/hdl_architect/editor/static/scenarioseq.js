@@ -36,6 +36,9 @@ const SIZE = {
   BOX_ROW: 40,
   MESSAGE_ROW: 28,
   DIVIDER_ROW: 30,
+  INTERNAL_ROW: 24, // an internal step's note on its part's lifeline
+  INTERNAL_W: 150,
+  INTERNAL_H: 18,
   SELF_LOOP: 24,
   OPEN_R: 7, // the ◌ at an arrival nothing takes yet
   FRAME_H: 22, // a frame's title, per level of nesting
@@ -210,7 +213,16 @@ function pathHeading(path, index) {
 
 function addNode(scene, node) {
   addBox(scene, node);
+  addInternal(scene, node);
   for (const branch of node.branches) addBranch(scene, node, branch);
+}
+
+/** What the step does inside its part (0.22): a note on its lifeline, no arrow (the user, 2026-12-29). */
+function addInternal(scene, node) {
+  const lane = partLane(scene, node.part);
+  if (lane !== node.part) return; // in a closed frame: not drawn
+  for (const text of node.internal || [])
+    scene.rows.push({ internal: { lane, text } });
 }
 
 /** The step's box, where it first appears. */
@@ -551,6 +563,7 @@ function rowsHeight(rows) {
 function rowHeight(row) {
   if (row.box) return SIZE.BOX_ROW;
   if (row.divider) return SIZE.DIVIDER_ROW;
+  if (row.internal) return SIZE.INTERNAL_ROW;
   return SIZE.MESSAGE_ROW;
 }
 
@@ -663,6 +676,7 @@ function drawRows(canvas, width) {
   for (const row of canvas.scene.rows) {
     if (row.box) drawBox(canvas, row.box, y);
     else if (row.divider) drawDivider(canvas, { text: row.divider, width }, y);
+    else if (row.internal) drawInternal(canvas, row.internal, y);
     else drawMessage(canvas, row.message, y);
     y += rowHeight(row);
   }
@@ -728,6 +742,24 @@ function tellStepMenu(group, step) {
 function partColor(part) {
   const defName = frames.partDefAt(part);
   return state.KIND_COLORS[model.kindOf(defName)] || "#8a8f98";
+}
+
+/** An internal step: a note on its part's lifeline, its text. */
+function drawInternal(canvas, internal, y) {
+  const x = laneX(canvas, internal.lane);
+  const group = svg.el("g", { class: "seq-internal" }, canvas.drawing);
+  const note = {
+    x: x - SIZE.INTERNAL_W / 2,
+    y: y + (SIZE.INTERNAL_ROW - SIZE.INTERNAL_H) / 2,
+    width: SIZE.INTERNAL_W,
+    height: SIZE.INTERNAL_H,
+    rx: 3,
+    class: "seq-internal-note",
+  };
+  svg.el("rect", note, group);
+  const place = { x, y: note.y + 13, class: "seq-internal-text" };
+  svg.el("text", place, group, svg.trunc(internal.text, 26));
+  svg.tip(group, `inside ${internal.lane}: ${internal.text}`);
 }
 
 /** "═══ tuneDac waits: Assert on start_tune ═══" across the lifelines. */
