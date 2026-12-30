@@ -77,6 +77,31 @@ export function descendInto(arrival) {
   return { at: here, crossings };
 }
 
+/**
+ * Every part inside that takes what arrives at `arrival` ({part, port}), as
+ * core/part_paths.py descend_all: more than one where the frame's binds fan
+ * out (a subsystem's rst feeds every part inside; P1, 2026-12-29). Each is
+ * {part, port}; the frame itself when its port is bound to nothing inside.
+ */
+export function partsInside(arrival) {
+  if (!isFrame(arrival.part)) return [arrival];
+  const inner = innerEnds(partDefAt(arrival.part), arrival.port);
+  if (!inner.length) return [arrival];
+  return inner.flatMap((end) =>
+    partsInside({ part: `${arrival.part}.${end.part}`, port: end.port }),
+  );
+}
+
+function innerEnds(defName, port) {
+  const definition = model.partDef(defName) || {};
+  return (definition.bindings || [])
+    .flatMap((bind) => farOf(bind, port))
+    .map((end) => {
+      const [part, inner] = end.split(".");
+      return { part, port: inner };
+    });
+}
+
 /** The inner part's port bound to the boundary port `port` of `defName`. */
 function boundInside(defName, port) {
   const definition = model.partDef(defName) || {};

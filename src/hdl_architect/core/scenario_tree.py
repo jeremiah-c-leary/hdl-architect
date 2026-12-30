@@ -191,7 +191,7 @@ class ScenarioTree:
         made = {
             "from": sheet_port,
             "continues": None,
-            "crossings": self.crossings_from_sheet(sheet_port),
+            "crossings": self.crossings_from_sheet(sheet_port, leaf.step.part),
             "awaits": None if sheet_port else self.trace_back(leaf, accept),
         }
         made["node"] = self.node(name)
@@ -214,7 +214,7 @@ class ScenarioTree:
         return {
             "from": port,
             "continues": name,
-            "crossings": self.crossings_from_sheet(port),
+            "crossings": self.crossings_from_sheet(port, leaf.step.part),
             "node": self.node(name),
         }
 
@@ -430,11 +430,18 @@ class ScenarioTree:
             for send in segment.sends
         )
 
-    def crossings_from_sheet(self, port: str | None) -> list[dict]:
+    def crossings_from_sheet(self, port: str | None, part: str) -> list[dict]:
+        """The frame edges from the sheet's port down to the part the path
+        starts at (one of several where the port fans out)."""
         if port is None:
             return []
-        route = part_paths.trace_from_sheet(self.owner, port, self.walk.def_of)
-        return crossing_dicts(route.crossings)
+        found = part_paths.routes_from_sheet(self.owner, port, self.walk.def_of)
+        if len(found) == 1:
+            return crossing_dicts(found[0].crossings)
+        for route in found:
+            if part_paths.leads_to_part(route, part):
+                return crossing_dicts(route.crossings)
+        return []
 
     def follow(self, leaf: Leaf, branch: dict, sends: list[Send]) -> None:
         """The steps the branch leads to: those that follow this one, else a

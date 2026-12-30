@@ -113,3 +113,41 @@ def test_a_hop_to_a_part_it_does_not_feed_is_refused(synchronized):
             {"part": "RST_SYNC", "port": "rst"},
             "SyncReset",
         )
+
+
+# ---------------------------------------------------------------- into a subsystem
+
+# ha2/fixtures/subsystem_fan_out: reset_fan_out with LED_CTRL and LED_CTRL2
+# moved into the subsystem LEDS (ha op move_into), its led_ctrl_rst bound to
+# both (the P1 trial's ADC, 2026-12-29: its rst feeds every part inside).
+SUBSYSTEM = Path(__file__).parent / "ha2" / "fixtures" / "subsystem_fan_out"
+
+
+@pytest.fixture
+def through_subsystem(tmp_path) -> Session:
+    shutil.copytree(SUBSYSTEM, tmp_path / "subsystem_fan_out")
+    session = Session(tmp_path / "subsystem_fan_out")
+    session.walk(
+        {"step": None, "port": "rst"}, {"part": "RST_SYNC", "port": "rst"}, "SyncReset"
+    )
+    return session
+
+
+def test_the_fan_out_goes_on_into_the_subsystem(through_subsystem):
+    branch = through_subsystem.branch()
+    assert branch["fanOut"] == [
+        {"part": "SPARE", "port": "rst"},
+        {"part": "LEDS.LED_CTRL", "port": "rst"},
+        {"part": "LEDS.LED_CTRL2", "port": "rst"},
+    ]
+
+
+def test_a_hop_to_a_part_inside_is_walked(through_subsystem):
+    through_subsystem.walk(
+        {"step": "syncReset", "port": "rst_sync"},
+        {"part": "LEDS.LED_CTRL2", "port": "rst"},
+        "LedOffOnReset",
+    )
+    branch = through_subsystem.branch()
+    assert branch["state"] == "walked"
+    assert [node["part"] for node in branch["next"]] == ["LEDS.LED_CTRL2"]

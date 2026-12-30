@@ -1,0 +1,224 @@
+{
+  "schemaVersion": "0.16",
+  "package": {
+    "name": "ResetWalkFpgaSys",
+    "doc": "The ResetWalkFpga FPGA: its boundary and what is inside it.",
+    "imports": [
+      {
+        "name": "PartKinds::*"
+      },
+      {
+        "name": "FpgaDevices::*"
+      },
+      {
+        "name": "PortDefs::*"
+      }
+    ],
+    "partDefs": [
+      {
+        "name": "ResetWalkFpga",
+        "specializes": [
+          "FpgaPart"
+        ],
+        "attributes": [
+          {
+            "name": "device",
+            "type": "XC7A35T",
+            "doc": "The target device."
+          },
+          {
+            "name": "resourceMargins",
+            "type": "Artix7Margins"
+          }
+        ],
+        "parts": [
+          {
+            "name": "LED_CTRL",
+            "type": "LEDCTRL"
+          },
+          {
+            "name": "LED_CTRL2",
+            "type": "LEDCTRL"
+          },
+          {
+            "name": "SPARE",
+            "type": "SPAREPART"
+          }
+        ],
+        "bindings": [
+          {
+            "ends": [
+              "led",
+              "LED_CTRL.led"
+            ]
+          },
+          {
+            "ends": [
+              "rst",
+              "LED_CTRL.rst"
+            ]
+          },
+          {
+            "ends": [
+              "rst",
+              "LED_CTRL2.rst"
+            ]
+          },
+          {
+            "ends": [
+              "rst",
+              "SPARE.rst"
+            ]
+          }
+        ],
+        "connections": [],
+        "performs": [
+          {
+            "name": "resetTurnsLedOff",
+            "type": "ResetTurnsLedOff"
+          }
+        ],
+        "ports": [
+          {
+            "name": "rst",
+            "type": "ResetIn"
+          },
+          {
+            "name": "led",
+            "type": "BitOut"
+          }
+        ],
+        "doc": "The P1 trial's ADC subsystem, made small (2026-12-29): the sheet's own rst is bound to three parts; two of them do something on it."
+      },
+      {
+        "name": "ResetWalkFpgaSystem",
+        "doc": "The system around the ResetWalkFpga FPGA: the FPGA and the board's other parts.",
+        "specializes": [
+          "SystemPart"
+        ],
+        "parts": [
+          {
+            "name": "FPGA",
+            "type": "ResetWalkFpga"
+          }
+        ]
+      },
+      {
+        "name": "RSTSYNC",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "syncReset",
+            "type": "SyncReset"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "SyncReset",
+            "items": [
+              {
+                "name": "synced",
+                "type": "Assert"
+              }
+            ],
+            "steps": [
+              {
+                "loop": [
+                  {
+                    "accept": "Assert",
+                    "via": "rst"
+                  },
+                  {
+                    "send": "synced",
+                    "via": "rst_sync"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "rst",
+            "type": "ResetIn"
+          },
+          {
+            "name": "rst_sync",
+            "type": "ResetOut"
+          }
+        ]
+      },
+      {
+        "name": "LEDCTRL",
+        "specializes": [
+          "Rtl"
+        ],
+        "performs": [
+          {
+            "name": "ledOffOnReset",
+            "type": "LedOffOnReset"
+          }
+        ],
+        "actionDefs": [
+          {
+            "name": "LedOffOnReset",
+            "items": [
+              {
+                "name": "off",
+                "type": "Deassert"
+              }
+            ],
+            "steps": [
+              {
+                "loop": [
+                  {
+                    "accept": "Assert",
+                    "via": "rst"
+                  },
+                  {
+                    "send": "off",
+                    "via": "led"
+                  }
+                ]
+              }
+            ]
+          }
+        ],
+        "ports": [
+          {
+            "name": "rst",
+            "type": "ResetIn"
+          },
+          {
+            "name": "led",
+            "type": "BitOut"
+          }
+        ]
+      },
+      {
+        "name": "SPAREPART",
+        "specializes": [
+          "Rtl"
+        ],
+        "ports": [
+          {
+            "name": "rst",
+            "type": "ResetIn"
+          }
+        ]
+      }
+    ],
+    "packages": [
+      {
+        "name": "ResetWalkFpgaScenarios",
+        "actionDefs": [
+          {
+            "name": "ResetTurnsLedOff"
+          }
+        ]
+      }
+    ]
+  }
+}
