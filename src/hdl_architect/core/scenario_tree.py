@@ -70,6 +70,7 @@ class Leaf:
     part_def: dict
     segments: list[Segment]
     repeats: bool
+    passes: bool = False  # no Steps of its own: it forwards what it takes
 
 
 def segments_of(action: dict) -> list[Segment]:
@@ -145,15 +146,17 @@ class ScenarioTree:
         self.waits: dict[str, dict] = {}  # what each step waits for now
         self.placed: set[str] = set()
         self.flows: list[ItemFlow] = []
+        self.arrived: dict[str, str] = {}  # the kind of item each step was handed
 
     def leaf(self, step: Step) -> Leaf | None:
         if step.part is None or step.status not in (PERFORMED, DECOMPOSED):
             return None
         part_def, _ = self.walk.model.get(step.part_def, "partDefs", step.part_def)
         action = self.walk.action_def(step.action_def, part_def)
-        segments = segments_of(action) or item_segments(step)
+        own = segments_of(action)
+        segments = own or item_segments(step)
         repeats = any("loop" in each for each in action.get("steps", []))
-        return Leaf(step, part_def, segments, repeats)
+        return Leaf(step, part_def, segments, repeats, passes=not own)
 
     # ------------------------------------------------------------ the paths
 
@@ -280,10 +283,31 @@ class ScenarioTree:
             "internal": list(segment.internal),
             "wait": self.wait_after(leaf),
         }
+        sends = self.passed_on(leaf, segment)
         made["branches"] = [
-            self.branch(leaf, port, sends) for port, sends in by_port(segment.sends)
+            self.branch(leaf, port, each) for port, each in by_port(sends)
         ]
         return made
+
+    def passed_on(self, leaf: Leaf, segment: Segment) -> list[Send]:
+        """What the segment sends. A step that forwards what it takes (a
+        crossbar's ForwardWriteResponse: in and out the same item def, no
+        Steps of its own) sends the kind it was handed: a block's
+        RegisterWriteError stays an error through the crossbar to HOST (the
+        P1 trial, 2026-12-29)."""
+        kind = self.arrived.pop(leaf.step.name, None)
+        if not (leaf.passes and kind and segment.accept):
+            return segment.sends
+        general = unqualified(segment.accept[0])
+        if general not in self.walk.item_line(kind):
+            return segment.sends
+        return [self.as_kind(send, general, kind) for send in segment.sends]
+
+    @staticmethod
+    def as_kind(send: Send, general: str, kind: str) -> Send:
+        if unqualified(send.item_type or "") != general:
+            return send
+        return Send(send.item, kind, send.port)
 
     def wait_after(self, leaf: Leaf) -> dict | None:
         """What the step waits for after this segment; None if it is done."""
@@ -449,6 +473,7 @@ class ScenarioTree:
         end = (branch["at"]["part"], branch["at"]["port"])
         for child in self.children_of(leaf.step.name):
             if self.reaches(child, end, sends):
+                self.note_arrival(child, sends)
                 self.placed.add(child)
                 self.hand_off(leaf, sends, child)
                 branch["next"].append(self.node(child))
@@ -457,6 +482,7 @@ class ScenarioTree:
             return
         waiting = self.waiting_at(end, sends)
         if waiting is not None:
+            self.note_arrival(waiting, sends)
             self.hand_off(leaf, sends, waiting)
             branch["next"].append(self.node(waiting))
             branch["state"] = CONTINUES
@@ -469,6 +495,12 @@ class ScenarioTree:
             and entry["action"] in self.leaves
             and entry["action"] not in self.placed
         ]
+
+    def note_arrival(self, name: str, sends: list[Send]) -> None:
+        """The kind of item the step is handed, for a step that forwards it."""
+        kinds = [send.item_type for send in sends if send.item_type]
+        if kinds:
+            self.arrived[name] = unqualified(kinds[0])
 
     def reaches(self, name: str, end: tuple, sends: list[Send]) -> bool:
         """The step starts with a When at `end` that takes what is sent."""
