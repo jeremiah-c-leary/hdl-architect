@@ -1115,6 +1115,21 @@ svg text {
   font-size: 10px;
   fill: rgba(255, 255, 255, 0.85);
 }
+/* An internal step (0.22): a note on its part's lifeline. */
+.seq-internal-note {
+  fill: var(--panel);
+  stroke: #8795a8;
+  stroke-dasharray: 3 2;
+}
+#seqSvg .seq-internal-text {
+  font-size: 10px;
+  font-style: italic;
+  text-anchor: middle;
+}
+/* An internal step's text in the Steps section. */
+.ps-text {
+  width: 22em;
+}
 .seq-arrow {
   fill: none;
   stroke: var(--wire);

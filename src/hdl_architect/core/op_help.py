@@ -769,7 +769,8 @@ HELP: dict[str, OpHelp] = {
                 "a list of steps; each is one of\n"
                 '  {"accept": ITEMDEF, "via": PORT}   wait for an item on a port\n'
                 '  {"send": ITEM, "via": PORT}        send an internal item\n'
-                '  {"fork": [STEP, STEP, ...]}        accepts and sends together\n'
+                '  {"doc": TEXT}                      do something inside, no port\n'
+                '  {"fork": [STEP, STEP, ...]}        sends (or internal) together\n'
                 '  {"loop": [STEP, ...]}              repeat these steps\n'
                 "[] removes the body",
             ),

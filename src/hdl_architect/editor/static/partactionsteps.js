@@ -20,6 +20,10 @@
 // a When's item def arriving on it, a Then's internal item it can send. A
 // new line is kept here until both are chosen; the item fills in when only
 // one fits. Enter on a line's item adds another line of the same kind.
+//
+// A Then's or an And's port list ends with (internal) (the user,
+// 2026-12-29): something the part does inside itself, with no port. Its
+// item becomes a text field; the text is the step (no name shown).
 import * as actionBody from "./actionbody.js";
 import * as dom from "./dom.js";
 import * as model from "./model.js";
@@ -204,7 +208,12 @@ function portChoices(where, each) {
     .map(model.portId)
     .filter((port) => carriedBy(where, port, direction).length);
   if (each.via && !ports.includes(each.via)) ports.push(each.via);
-  return ports.map((port) => [port, port]);
+  const choices = ports
+    .filter((port) => port !== actionBody.INTERNAL)
+    .map((port) => [port, port]);
+  if (each.kind !== actionBody.WHEN)
+    choices.push([actionBody.INTERNAL, actionBody.INTERNAL]);
+  return choices;
 }
 
 /** The item defs a port carries that way. */
@@ -218,6 +227,7 @@ function carriedBy(where, port, direction) {
 
 /** A When's item def, or a Then's internal item; Enter on it adds another line of the same kind. */
 function itemCell(where, each, place) {
+  if (each.via === actionBody.INTERNAL) return textCell(where, each, place);
   const cell = dom.element("td", "ps-item");
   const choices = itemChoices(where, each);
   const itemPicker = withChoose(choices, each.item);
@@ -231,6 +241,41 @@ function itemCell(where, each, place) {
   if (each.kind !== actionBody.WHEN && !choices.length)
     cell.append(dom.element("span", "hint-s", " add one under Internal items"));
   return cell;
+}
+
+/** An internal step's text: saved when left, or by Enter (which adds another line of the same kind). */
+function textCell(where, each, place) {
+  const cell = dom.element("td", "ps-item");
+  const field = dom.element("input", "ps-text");
+  field.type = "text";
+  field.value = each.text || "";
+  field.placeholder = "what it does inside (store the sample in the buffer)";
+  field.dataset.role = roleOf(where, place, "item");
+  field.onchange = () => changeText(where, place, field.value);
+  field.onkeydown = (event) => {
+    if (event.key !== "Enter" || !field.value.trim()) return;
+    event.preventDefault();
+    enterOnText(where, { place, each }, field.value);
+  };
+  cell.append(field);
+  return cell;
+}
+
+function changeText(where, place, text) {
+  const each = place.draft || where.reading.lines[place.index];
+  if ((each.text || "") === text) return Promise.resolve();
+  return changeLine(where, place, { ...lineOfPlace(where, place), text });
+}
+
+/** Enter: the text is saved, then a new line of the same kind follows it. */
+async function enterOnText(where, entered, text) {
+  await changeText(where, entered.place, text);
+  const now = { ...where, reading: readingOfDef(where.name) }; // as saved
+  addLine(now, entered.each.kind);
+}
+
+function lineOfPlace(where, place) {
+  return place.draft ? lineOf(place.draft) : where.reading.lines[place.index];
 }
 
 /** What the line's port carries: a When's item defs, a Then's internal items (all, while no port is chosen); the one it names, even if not. */
@@ -301,7 +346,7 @@ function withChoose(choices, selected) {
 
 function problemCell(where, each, place) {
   const cell = dom.element("td", "ps-problem");
-  if (place.draft || !each.item || !each.via) return cell;
+  if (place.draft || !actionBody.isWhole(each)) return cell;
   const action = model.definition(where.name);
   const problem = actionBody.lineProblem(where.defName, action, each);
   if (problem) cell.append(dom.element("span", "pk-problems", `⚠ ${problem}`));
@@ -410,20 +455,51 @@ function moveLine(where, index, move) {
 
 /** A line changed: a saved one is saved; a draft fills its item if only one fits, and is saved once whole. */
 function changeLine(where, place, changed) {
+  if (losesText(where, place, changed)) {
+    redraw();
+    return Promise.resolve();
+  }
   const fitted = withOnlyItem(where, changed);
+  if (!place.draft && !actionBody.isWhole(fitted))
+    return redraftLine(where, place, fitted);
   if (!place.draft) {
     const lines = [...where.reading.lines];
     lines[place.index] = fitted;
-    save(where, lines, where.reading.repeat);
-    return;
+    return save(where, lines, where.reading.repeat);
   }
   Object.assign(place.draft, fitted);
-  if (place.draft.item && place.draft.via) saveDraft(where, place.draft);
-  else refocus(where, place);
+  if (actionBody.isWhole(place.draft)) return saveDraft(where, place.draft);
+  refocus(where, place);
+  return Promise.resolve();
 }
 
-/** A new port: the item stays if the port carries it, else the only one it does, else none yet. */
+/** A saved line that is no longer whole (a send turned internal, no text yet): it waits as a draft in its place, its text to type. */
+function redraftLine(where, place, fitted) {
+  for (const other of draftsOf(where.name))
+    if (other.at > place.index) other.at -= 1;
+  const draft = { ...fitted, at: place.index };
+  draftsOf(where.name).unshift(draft);
+  current.set(where.name, { draft });
+  const lines = where.reading.lines.filter(
+    (each, index) => index !== place.index,
+  );
+  return save(where, actionBody.regrouped(lines), where.reading.repeat).then(
+    () => focusRole(roleOf(where, { draft }, "item")),
+  );
+}
+
+/** An internal step turned into a send loses its text: ask first. */
+function losesText(where, place, changed) {
+  const before = lineOfPlace(where, place);
+  const leaving =
+    before.via === actionBody.INTERNAL && changed.via !== actionBody.INTERNAL;
+  if (!leaving || !(before.text || "").trim()) return false;
+  return !window.confirm(`Drop the text "${before.text}"?`);
+}
+
+/** A new port: the item stays if the port carries it, else the only one it does, else none yet. An internal step has no item. */
 function withOnlyItem(where, each) {
+  if (each.via === actionBody.INTERNAL) return { ...each, item: "" };
   if (!each.via) return each;
   const fitting = itemChoicesFor(where, each);
   if (fitting.includes(each.item)) return each;
@@ -461,13 +537,15 @@ function saveDraft(where, draft) {
   const lines = [...where.reading.lines];
   lines.splice(draft.at, 0, lineOf(draft));
   current.set(where.name, { index: draft.at });
-  save(where, actionBody.regrouped(lines), where.reading.repeat).then(() =>
-    focusRole(roleOf(where, { index: draft.at }, "item")),
+  return save(where, actionBody.regrouped(lines), where.reading.repeat).then(
+    () => focusRole(roleOf(where, { index: draft.at }, "item")),
   );
 }
 
 function lineOf(draft) {
-  return { kind: draft.kind, item: draft.item, via: draft.via };
+  const made = { kind: draft.kind, item: draft.item, via: draft.via };
+  if (draft.via === actionBody.INTERNAL) made.text = draft.text || "";
+  return made;
 }
 
 function refocus(where, place) {
@@ -520,8 +598,9 @@ function addButtons(where) {
 
 function addTitle(kind) {
   if (kind === actionBody.WHEN) return "Wait until an item arrives on a port";
-  if (kind === actionBody.THEN) return "Send one of its items on a port";
-  return "Send one of its items together with the Then before";
+  if (kind === actionBody.THEN)
+    return "Send one of its items on a port, or do something inside: (internal)";
+  return "Together with the Then before: send an item, or do something inside";
 }
 
 function canAddAnd(where) {

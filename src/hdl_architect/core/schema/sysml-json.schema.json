@@ -29,7 +29,8 @@
         "0.18",
         "0.19",
         "0.20",
-        "0.21"
+        "0.21",
+        "0.22"
       ]
     },
     "package": {
@@ -936,7 +937,7 @@
       }
     },
     "ActionDef": {
-      "description": "SysML `action def`: a behaviour. Body order in the generated text: doc, comments, metadata, parameters, items, actions (steps), bindings, flows, then the body's steps (0.16).",
+      "description": "SysML `action def`: a behaviour. Body order in the generated text: doc, comments, metadata, parameters, items, actions (steps), bindings, flows, then the body's steps (0.16). (0.22) A body step may be internal: an action with no port, only its text.",
       "type": "object",
       "required": [
         "name"
@@ -1080,6 +1081,9 @@
           "$ref": "#/$defs/SendStep"
         },
         {
+          "$ref": "#/$defs/InternalStep"
+        },
+        {
           "$ref": "#/$defs/ForkStep"
         },
         {
@@ -1149,6 +1153,9 @@
               },
               {
                 "$ref": "#/$defs/SendStep"
+              },
+              {
+                "$ref": "#/$defs/InternalStep"
               }
             ]
           }
@@ -1204,6 +1211,19 @@
           "type": "string",
           "minLength": 1
         },
+        "doc": {
+          "$ref": "#/$defs/Doc"
+        }
+      }
+    },
+    "InternalStep": {
+      "description": "(0.22) SysML action step with no port: `then action storeTheSample { doc /* store the sample in the sample buffer */ }`. Something the part does inside itself (an \"(internal)\" Gherkin row: the user, 2026-12-29). The text is all it says; the generated text names the action from its first words (the file does not, as for a fork's branches).",
+      "type": "object",
+      "required": [
+        "doc"
+      ],
+      "additionalProperties": false,
+      "properties": {
         "doc": {
           "$ref": "#/$defs/Doc"
         }

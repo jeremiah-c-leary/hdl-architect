@@ -49,6 +49,7 @@ from hdl_architect.core.ops import Model, OpError, Result, _part_generals, ident
 from hdl_architect.core.port_items import ops_port_defs, port_items
 
 BODY_SCHEMA_VERSION = "0.16"
+INTERNAL_SCHEMA_VERSION = "0.22"  # an internal step: an action with no port
 # a step's kind -> the direction its port must carry the item in
 DIRECTIONS = {"accept": "in", "send": "out"}
 
@@ -77,10 +78,13 @@ def body_of(model: Model, action: str) -> Body:
 
 
 def uses_body(model: Model, body: Body) -> None:
-    """A file with a body is schema 0.16 at least."""
+    """A file with a body is schema 0.16 at least; 0.22 with an internal step."""
+    wanted = BODY_SCHEMA_VERSION
+    if internal_steps(body.action.get("steps", [])):
+        wanted = INTERNAL_SCHEMA_VERSION
     doc = model.docs[body.file]
-    if version_of(doc["schemaVersion"]) < version_of(BODY_SCHEMA_VERSION):
-        doc["schemaVersion"] = BODY_SCHEMA_VERSION
+    if version_of(doc["schemaVersion"]) < version_of(wanted):
+        doc["schemaVersion"] = wanted
 
 
 def version_of(text: str) -> tuple:
@@ -361,6 +365,23 @@ def every_step(steps: list) -> list[dict]:
     return found
 
 
+def is_internal(step: dict) -> bool:
+    """An internal step (0.22): an action with no port, only its text."""
+    return set(step) == {"doc"}
+
+
+def internal_steps(steps: list) -> list[dict]:
+    """Every internal step, inside loops and forks too."""
+    found = []
+    for step in steps:
+        inner = step.get("loop", step.get("fork"))
+        if inner is not None:
+            found += internal_steps(inner)
+        elif is_internal(step):
+            found.append(step)
+    return found
+
+
 def prune(action: dict, drops) -> int:
     """Remove the accepts and sends `drops(step)` picks, wherever they are;
     a fork left with one step is that step, and an empty fork or loop goes.
@@ -386,6 +407,8 @@ def pruned_step(step: dict, drops) -> list[dict]:
     if "fork" in step:
         inner = pruned(step["fork"], drops)
         return [{"fork": inner}] if len(inner) > 1 else inner
+    if is_internal(step):  # no port or item to lose
+        return [step]
     return [] if drops(step) else [step]
 
 
@@ -469,6 +492,8 @@ def step_paths(steps: list, above: list) -> list[tuple[list, dict]]:
 
 
 def step_problems(model: Model, body: Body, step: dict) -> list[str]:
+    if is_internal(step):
+        return [] if step["doc"].strip() else ["An internal step with no text."]
     kind = "accept" if "accept" in step else "send"
     direction = DIRECTIONS[kind]
     type_ = step["accept"] if kind == "accept" else item_type(body.action, step["send"])

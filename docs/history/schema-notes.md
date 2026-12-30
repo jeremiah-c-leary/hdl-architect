@@ -744,3 +744,29 @@ def loaded, and with `attribute port` the metadata def lost the attribute and
 the action def did not load; with `Given`/`When`/`Then`/`And` and `context`,
 all four `@GherkinStep` usages loaded on the action def in the order written
 (the first's statement read back as the first line, the last's as the last).
+
+## Version 0.22: internal steps (2026-12-29)
+
+The P1 trial's scenarios have "(internal)" rows (store the sample in the
+buffer, clear the latch): something a part does inside itself, with no port.
+A leaf's steps could only accept or send by a port, so such a row had no step
+(the agent wrote it in the action def's description). The user: "we should
+examine it". An internal step is an ordinary SysML action step with no port,
+and its text is all it says (the user: text only; step names stay hidden, as
+decided 2026-12-12). The generated text names the action from the first words
+of the text, as it names a fork's branches; the file does not.
+
+| JSON | SysML |
+|---|---|
+| `{"doc": "store the sample in the sample buffer"}` in an action def's `steps` (or in a `fork`) | `then action storeTheSampleInTheSample { doc /* store the sample in the sample buffer */ }`; in a fork, `then storeThe…;` and the action declared after the branches |
+
+SysON check (v2026.11, scratch projects, deleted): the printer's own text for
+the DAC tune with an internal step after a send and one in a fork loaded with
+every element: the internal steps are `ActionUsage`s with their
+`Documentation`, and the successions run start → accept → send →
+rememberTheTuneIsStarted → accept → fork1 → {sendStopWrite, forgetTheTune} →
+join1 → done inside the loop.
+
+Found on the way (not changed here): inside an action def, an item named like
+a port of its part def hides the port, so `via sample` resolves to the item
+`sample` (the P1 AdcChannel's SampleAdc has the clash).
