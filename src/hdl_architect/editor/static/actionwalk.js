@@ -90,6 +90,7 @@ export function walkHere(action) {
     return {
       from: { step: null, port: start.port },
       at: start.at,
+      fanOut: start.fanOut || null,
       fromEnd: start.port,
     };
   if (action.tree) return treeHere(action);
@@ -145,20 +146,35 @@ function wireTo(here, end) {
 function takeSheetPortClick(end) {
   const action = walkedAction();
   if (!action || !startsAWalk(end)) return false;
-  const far = walkNext.farEndOf(end);
-  if (!far || far.part === null) {
-    statusbar.showHint(
-      `${end.port} has no one wire to a part: no walk from it.`,
-    );
+  if (!startAt(action.name, end.port)) {
+    statusbar.showHint(`${end.port} has no wire to a part: no walk from it.`);
     return true;
   }
-  start = { actionName: action.name, port: end.port, at: far };
   if (scenarioSeq.isAuthored(action)) {
-    startInside(far);
+    if (start.at) startInside(start.at);
     startInTheDiagram();
   }
   render.render();
   showWalkHint();
+  return true;
+}
+
+/**
+ * The walk starts at the sheet's own port: at the one part its wire leads
+ * to, or at a fan-out when it is
+ * bound to more than one (a subsystem's rst; the P1 trial, 2026-12-29).
+ * False if it leads to no part.
+ */
+function startAt(actionName, port) {
+  const edge = { kind: "edge", port };
+  const ends = walkNext.partEndsOf(edge).flatMap(scenarioFrames.partsInside);
+  if (ends.length > 1) {
+    start = { actionName, port, at: null, fanOut: ends };
+    return true;
+  }
+  const far = walkNext.farEndOf(edge);
+  if (!far || far.part === null) return false;
+  start = { actionName, port, at: far };
   return true;
 }
 
@@ -195,18 +211,17 @@ function forgetWhereTheWalkIs() {
  * walk starts there again, its ◌ waiting, as after a click on the port.
  */
 export function startAgainAt(actionName, port) {
-  const far = walkNext.farEndOf({ kind: "edge", port });
-  if (!far || far.part === null) return;
-  start = { actionName, port, at: far };
-  startInside(far);
+  if (!startAt(actionName, port)) return;
+  if (start.at) startInside(start.at);
   render.render();
   showWalkHint();
   sequenceView.redraw();
 }
 
-/** The sequence takes over: it widens, and the start's menu opens at its ◌. */
+/** The sequence takes over: it widens, and the start's menu opens at its ◌
+ *  (at a fan-out, the user picks the ◌ first). */
 function startInTheDiagram() {
-  scenarioSeq.openMenuOnNextDraw();
+  if (start.at) scenarioSeq.openMenuOnNextDraw();
   sequenceView.widenDock();
   sequenceView.redraw();
 }

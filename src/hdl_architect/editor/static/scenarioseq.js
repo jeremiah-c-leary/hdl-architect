@@ -269,13 +269,27 @@ function isOpenFanOut(branch) {
 function addFanOut(scene, node, branch) {
   const from = partLane(scene, node.part);
   const fanOut = hereOfBranch(node, branch);
-  for (const end of walkFanOut.markedEnds(fanOut)) {
+  for (const end of oneEndPerLane(scene, walkFanOut.markedEnds(fanOut))) {
     const one = { ...branch, at: end, fanOut: null };
     const target = partLane(scene, end.part);
     const base = branchMessage(node, one, { from, target });
     for (const item of branch.items)
       scene.rows.push({ message: { ...base, label: item } });
   }
+}
+
+/**
+ * The fan-out's ends, one per lifeline: parts inside a closed frame share
+ * its lifeline, and one ◌ there opens it (then each part has its own).
+ */
+function oneEndPerLane(scene, ends) {
+  const seen = new Set();
+  return ends.filter((end) => {
+    const lane = frames.shownPart(end.part, scene.stepParts);
+    if (seen.has(lane)) return false;
+    seen.add(lane);
+    return true;
+  });
 }
 
 /** Both ends in one closed frame: the arrow is hidden inside it. */
@@ -324,6 +338,7 @@ function pendingHere(start) {
   return {
     from: { step: null, port: start.port },
     at: start.at,
+    fanOut: start.fanOut || null,
     fromEnd: start.port,
   };
 }
@@ -333,14 +348,24 @@ function addPendingStart(scene, start) {
   if (scene.rows.length)
     scene.rows.push({ divider: `a new path: in by ${start.port}` });
   const here = pendingHere(start);
-  const target = partLane(scene, start.at.part);
+  if (walkFanOut.isFanOut(here)) {
+    for (const end of oneEndPerLane(scene, walkFanOut.markedEnds(here)))
+      addPendingArrow(scene, start, { ...here, at: end, fanOut: null });
+    return;
+  }
+  addPendingArrow(scene, start, here);
+}
+
+/** One ◌ arrow from the sheet's port to where the walk would arrive. */
+function addPendingArrow(scene, start, here) {
+  const target = partLane(scene, here.at.part);
   const message = {
     from: sheetLane(scene, start.port, "in"),
     to: target,
     label: `in by ${start.port}`,
     open: here,
     closedFrame: closedFrameAt(target, here),
-    tip: `${start.port} → ${start.at.part}.${start.at.port}`,
+    tip: `${start.port} → ${here.at.part}.${here.at.port}`,
     crossings: start.crossings || [],
   };
   message.pending = true;

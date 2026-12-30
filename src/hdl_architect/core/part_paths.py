@@ -110,7 +110,7 @@ def route_to(owner: dict, at: tuple, route: Route, def_of: DefOf) -> list[Route]
     container, other = at
     if "." in other:
         name, _, far_port = other.partition(".")
-        return [descend(owner, (container + [name], far_port), route, def_of)]
+        return descend_all(owner, (container + [name], far_port), route, def_of)
     if not container:
         route.sheet_port = other
         return [route]
@@ -123,27 +123,47 @@ def copied(route: Route) -> Route:
 
 
 def trace_from_sheet(owner: dict, port: str, def_of: DefOf) -> Route:
-    """Where the sheet's own port leads, down to the part that takes it."""
-    inner = [end for end in wire_ends(owner, port) if "." in end]
-    if len(inner) != 1:
-        return Route()
-    name, _, far_port = inner[0].partition(".")
-    return descend(owner, ([name], far_port), Route(), def_of)
+    """Where the sheet's own port leads, down to the part that takes it;
+    nowhere (an empty Route) when it leads to more than one part."""
+    found = routes_from_sheet(owner, port, def_of)
+    return found[0] if len(found) == 1 else Route()
 
 
-def descend(owner: dict, at: tuple, route: Route, def_of: DefOf) -> Route:
-    """Into a part with parts of its own, through its binds, to the part
-    that has none (or stops at one whose port is bound to nothing inside)."""
+def routes_from_sheet(owner: dict, port: str, def_of: DefOf) -> list[Route]:
+    """Every part the sheet's own port leads to, down to the part that takes
+    it: more than one where its binds fan out (a subsystem's rst feeds every
+    part inside; the P1 trial's ADC subsystem, 2026-12-29)."""
+    found = []
+    for end in wire_ends(owner, port):
+        if "." in end:
+            name, _, far_port = end.partition(".")
+            found += descend_all(owner, ([name], far_port), Route(), def_of)
+    return found
+
+
+def descend_all(owner: dict, at: tuple, route: Route, def_of: DefOf) -> list[Route]:
+    """Into a part with parts of its own, through its binds, to each part
+    that has none (or that stops at a port bound to nothing inside): more
+    than one where the binds fan out (a subsystem's rst feeds every part
+    inside; the P1 trial's ADC, 2026-12-29)."""
     parts, port = at
-    while True:
-        inside = def_at(owner, parts, def_of) or {}
-        inner = [end for end in wire_ends(inside, port) if "." in end]
-        if not inside.get("parts") or len(inner) != 1:
-            route.end = (".".join(parts), port)
-            return route
-        route.crossings.append(Crossing(".".join(parts), port, inward=True))
-        name, _, port = inner[0].partition(".")
-        parts = parts + [name]
+    inside = def_at(owner, parts, def_of) or {}
+    inner = [end for end in wire_ends(inside, port) if "." in end]
+    if not inside.get("parts") or not inner:
+        return [stop_at(at, route)]
+    found = []
+    for end in inner:
+        name, _, far_port = end.partition(".")
+        down = copied(route)
+        down.crossings.append(Crossing(".".join(parts), port, inward=True))
+        found += descend_all(owner, (parts + [name], far_port), down, def_of)
+    return found
+
+
+def stop_at(at: tuple, route: Route) -> Route:
+    parts, port = at
+    route.end = (".".join(parts), port)
+    return route
 
 
 def sheet_port_of(owner: dict, end: tuple, def_of: DefOf) -> str | None:
@@ -157,10 +177,16 @@ def is_wired(owner: dict, source: tuple, target: tuple, def_of: DefOf) -> bool:
     own) to `target`, across any frames; or to a part with parts of its own
     it enters there (an action it performs itself, walked by its items)."""
     if source[0] is None:
-        found = [trace_from_sheet(owner, source[1], def_of)]
+        found = routes_from_sheet(owner, source[1], def_of)
     else:
         found = routes(owner, source, def_of)
     return any(leads_to(route, tuple(target)) for route in found)
+
+
+def leads_to_part(route: Route, part: str) -> bool:
+    """The route ends at the part (path), or enters it on the way."""
+    entered = {c.frame for c in route.crossings if c.inward}
+    return bool(route.end) and route.end[0] == part or part in entered
 
 
 def leads_to(route: Route, target: tuple) -> bool:
