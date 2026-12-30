@@ -394,5 +394,47 @@ def requirements_reach_a_part(design: Design) -> Checked:
     return counted(found, len(trace.identifiers))
 
 
+@rule(
+    id="requirement_003",
+    title="Every scenario traces to a requirement",
+    step="trace-requirements",
+    checks="each scenario of the FPGA (a perform usage) for a requirement "
+    "allocated to it.",
+    why="a scenario no requirement asks for is either a requirement the "
+    "package is missing or behaviour nobody asked for: the trace runs both "
+    "ways (requirement_002 is the other way).",
+    fix="HA 2's Requirements mode: select the requirement, [+ Scenario…], "
+    "pick the scenario. Or, if nothing asks for it, delete the scenario.",
+    go="actions",
+)
+def scenarios_trace_to_a_requirement(design: Design) -> Checked:
+    if not design.model.requirements:
+        return Checked(0, blocked="no requirements imported yet")
+    performs = part_def(design.model, design.top).get("performs", [])
+    traced = traced_scenarios(design)
+    found = [
+        Finding(
+            readable(short(perform["type"])),
+            "traces to no requirement",
+            perform_target(perform),
+        )
+        for perform in performs
+        if perform["name"] not in traced
+    ]
+    return counted(found, len(performs))
+
+
+def traced_scenarios(design: Design) -> set[str]:
+    """The perform usages a requirement is allocated to."""
+    requirements = {entry.requirement["name"] for entry in design.model.requirements}
+    allocations = part_def(design.model, design.top).get("allocations", [])
+    return {each["to"] for each in allocations if each["from"] in requirements}
+
+
+def perform_target(perform: dict) -> dict:
+    """Go opens the scenario's row, as the other scenario rules do."""
+    return {"name": short(perform["type"])}
+
+
 def scenario_target(scenario: dict) -> dict:
     return {"name": scenario["name"]}

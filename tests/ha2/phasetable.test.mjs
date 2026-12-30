@@ -212,7 +212,10 @@ test("a · cell's window says the activity is not in the phase", async () => {
   const note = await shownText("#stepBody .sw-phase");
   assert.deepEqual(note, ["Not in Bid: a later phase counts it."]);
   const later = await shownText("#stepBody .sw-later .sw-rule-count");
-  assert.deepEqual(later, ["requirement_002 · Preliminary design"]);
+  assert.deepEqual(later, [
+    "requirement_002 · Preliminary design",
+    "requirement_003 · Preliminary design",
+  ]);
   await closeAll();
 });
 
