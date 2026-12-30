@@ -69,12 +69,40 @@
         "doc": "The answer to a register write: done, or an error."
       },
       {
+        "name": "RegisterWriteOkay",
+        "specializes": [
+          "RegisterWriteResponse"
+        ],
+        "doc": "A register write done (AXI OKAY). Kept apart from an error so a scenario's walk follows the right answer (the user, 2026-12-29)."
+      },
+      {
+        "name": "RegisterWriteError",
+        "specializes": [
+          "RegisterWriteResponse"
+        ],
+        "doc": "A register write refused: no register there (AXI SLVERR), or no block at that address (DECERR)."
+      },
+      {
         "name": "RegisterReadRequest",
         "doc": "One register read: the address to read."
       },
       {
         "name": "RegisterReadData",
         "doc": "The answer to a register read: the data, or an error."
+      },
+      {
+        "name": "RegisterReadOkay",
+        "specializes": [
+          "RegisterReadData"
+        ],
+        "doc": "A register read answered with its data (AXI OKAY)."
+      },
+      {
+        "name": "RegisterReadError",
+        "specializes": [
+          "RegisterReadData"
+        ],
+        "doc": "A register read refused: no register there (AXI SLVERR), or no block at that address (DECERR)."
       },
       {
         "name": "StreamPacket",
