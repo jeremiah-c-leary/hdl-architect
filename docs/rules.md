@@ -299,6 +299,12 @@ for one rule.
 - Why: a requirement no part meets is not designed for; the SDD's 6 traces each one.
 - Fix: HA 2's Requirements mode: select the requirement, click the part.
 
+### requirement_003: Every scenario traces to a requirement
+
+- Checks: each scenario of the FPGA (a perform usage) for a requirement allocated to it.
+- Why: a scenario no requirement asks for is either a requirement the package is missing or behaviour nobody asked for: the trace runs both ways (requirement_002 is the other way).
+- Fix: HA 2's Requirements mode: select the requirement, [+ Scenario…], pick the scenario. Or, if nothing asks for it, delete the scenario.
+
 ## Phases
 
 Each phase adds to the one before it: a phase counts everything the
@@ -331,7 +337,7 @@ Adds to Bid:
 Adds to Architecture:
 
 - Develop › Define Behaviour: item_001, scenario_001, scenario_002, scenario_004 (the rest)
-- Develop › Trace Requirements: requirement_002
+- Develop › Trace Requirements: requirement_002, requirement_003
 
 ### Simulation (`simulation`)
 
