@@ -8,12 +8,16 @@ verifier a ready environment; agents run tools only through doit).
                               the block (written by hand, reviewed in the MR)
 
 The tasks: `regs` (ha regs), `compile` (the top's questa target), `test`
-(one subtask per test: `test:platform`, the platform register test) and
-`sdd` (ha gen sdd). A test runs its FuseSoC target into build/<test>/,
-checks its log with ELFWS against its waiver file, and writes JUnit to
-build/reports/<test>.xml. doit's state file is build/.doit.db, so nothing
-of doit's is committed. Every path in the generated file is relative to the
-workspace, so the file is the same on every machine.
+(one subtask per test: `test:platform`, the platform register test), `sdd`
+(ha gen sdd) and `fmt` (rdlfmt on the hand-written .rdl files: `fmt:fix`
+rewrites them, `fmt:check` only checks, with JUnit for CI; the user,
+2026-12-31, after the P1 designer ran rdlfmt by hand).
+
+A test runs its FuseSoC target into build/<test>/, checks its log with ELFWS
+against its waiver file, and writes JUnit to build/reports/<test>.xml.
+doit's state file is build/.doit.db, so nothing of doit's is committed.
+Every path in the generated file is relative to the workspace, so the file
+is the same on every machine.
 """
 
 from __future__ import annotations
@@ -113,6 +117,8 @@ the tasks, `doit list --all` the tests too.
     doit compile         the design, compiled with Questa (the questa target)
     doit test            every test; `doit test:platform` runs one
     doit sdd             the SDD, from the model (ha gen sdd)
+    doit fmt             format each hand-written .rdl (rdlfmt), then check
+    doit fmt:check       check only: JUnit in build/reports/fmt.xml (CI)
 
 A test runs its FuseSoC target into build/<test>/, checks the log with ELFWS
 against the waiver file beside its block, and writes JUnit to
@@ -120,7 +126,9 @@ build/reports/<test>.xml. In CI, run `doit -a test`: -a reruns every task,
 so an up-to-date result never hides a failure.
 """
 
+import subprocess
 from pathlib import Path
+from xml.etree import ElementTree
 
 CONFIG = $config
 TOP_CORE = $top_core
@@ -204,6 +212,69 @@ def test_task(test):
         "file_dep": design_files() + [test["waivers"]],
         "targets": [str(report)],
     }
+
+
+def rdl_files():
+    """The hand-written .rdl files: every one outside gen/ (HA writes those)."""
+    found = files(["."], ["**/*.rdl"])
+    return [path for path in found if "gen" not in Path(path).parts]
+
+
+def task_fmt():
+    """Each hand-written .rdl in rdlfmt's style: fix, then check."""
+    paths = rdl_files()
+    report = REPORTS / "fmt.xml"
+    yield {"name": None, "doc": "format each hand-written .rdl (rdlfmt), then check"}
+    yield {
+        "name": "fix",
+        "doc": "rewrite each hand-written .rdl in rdlfmt's style",
+        "actions": [f"rdlfmt {' '.join(paths)}"] if paths else [],
+        "file_dep": paths,
+    }
+    yield {
+        "name": "check",
+        "doc": "check each hand-written .rdl (rdlfmt --check); JUnit for CI",
+        "actions": [f"mkdir -p {REPORTS}", (check_format, [paths, str(report)])],
+        "file_dep": paths,
+        "targets": [str(report)],
+    }
+
+
+def check_format(paths, report):
+    """rdlfmt --check on each file, one JUnit case each; fails if any fails."""
+    cases = [format_case(path) for path in paths]
+    write_junit(report, "rdlfmt", cases)
+    for path, diff in cases:
+        if diff is not None:
+            print(f"{path}: not in rdlfmt's style (doit fmt fixes it)\\n{diff}")
+    return all(diff is None for _, diff in cases)
+
+
+def format_case(path):
+    """(path, None) when formatted, else (path, rdlfmt's diff)."""
+    result = subprocess.run(["rdlfmt", "--diff", path], capture_output=True, text=True)
+    if result.returncode == 0:
+        return path, None
+    return path, (result.stdout + result.stderr).strip()
+
+
+def write_junit(report, suite, cases):
+    failures = sum(diff is not None for _, diff in cases)
+    root = ElementTree.Element("testsuites")
+    attributes = {"name": suite, "tests": str(len(cases)), "failures": str(failures)}
+    node = ElementTree.SubElement(root, "testsuite", attributes)
+    for path, diff in cases:
+        add_case(node, suite, path, diff)
+    tree = ElementTree.ElementTree(root)
+    tree.write(report, encoding="unicode", xml_declaration=True)
+
+
+def add_case(node, suite, path, diff):
+    """One JUnit test case: a failure, with rdlfmt's diff, when not formatted."""
+    case = ElementTree.SubElement(node, "testcase", {"classname": suite, "name": path})
+    if diff is not None:
+        failure = ElementTree.SubElement(case, "failure", {"message": "not formatted"})
+        failure.text = diff
 
 
 def task_sdd():
