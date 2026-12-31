@@ -17,7 +17,7 @@ the part's library instead of its RTL. From the part's ports in the model:
 - any other output: its inactive level; an inout: 'Z'; inputs: unused.
 
 A root (a port a memory map starts from) gets the UVM agent instead,
-`axil_root_bfm` (ws/vip/axil_uvm), named <entity>_<port> for the test.
+`axil_root_bfm` (axil_uvm, under a [vip] path), named <entity>_<port> for the test.
 
 Each BFM instance looks up its own ID, and its clocks' periods, in
 platform_lib.platform_ids_pkg, by its VHDL path in the testbench
@@ -315,7 +315,7 @@ def has_root_component(body: Body) -> bool:
 
 
 def root_component() -> list[str]:
-    """axil_root_bfm's component (ws/vip/axil_uvm, SystemVerilog)."""
+    """axil_root_bfm's component (axil_uvm under a [vip] path, SystemVerilog)."""
     ports = [
         ("awaddr", "out", 32), ("awprot", "out", 3), ("awvalid", "out", 0),
         ("awready", "in", 0), ("wdata", "out", 32), ("wstrb", "out", 4),

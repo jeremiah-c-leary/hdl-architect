@@ -243,6 +243,7 @@ class Settings:
     project: str | None
     ip_paths: list
     file: Path | None  # the ha.toml they came from
+    vip_paths: list = field(default_factory=list)  # [vip] paths
 
 
 def parse_args(argv) -> argparse.Namespace:
@@ -317,6 +318,7 @@ def load_settings(args) -> Settings | int:
         project=chosen["project"],
         ip_paths=cfg.get("ip", {}).get("paths", []),
         file=cfg_file,
+        vip_paths=cfg.get("vip", {}).get("paths", []),
     )
 
 
@@ -413,10 +415,23 @@ def start_run(settings: Settings) -> Run | int:
         return 1
     answers = project_answers(settings)
     run = Run(settings, top, model, answers, find_cores(settings.workspace))
+    add_vip_libraries(run)
     report = addresses.address_report(settings.paths, settings.top)
     run.maps = register_maps.Maps(report, lambda name: leaf_registers(run, name))
     set_window_generics(run, report)
     return run
+
+
+def add_vip_libraries(run: Run) -> None:
+    """Each [vip] folder: a library in fusesoc.conf, its cores known to this
+    run (the platform test depends on the UVM VIP's core). No copy is made:
+    FuseSoC finds the cores where they are (the user, 2026-12-30)."""
+    for folder in map(Path, run.settings.vip_paths):
+        if not folder.is_dir():
+            run.problems.append(f"[vip] path {folder} is not a folder")
+            continue
+        add_fusesoc_library(run.ws, folder.name, folder)
+        run.cores.update(find_cores(folder))
 
 
 def set_window_generics(run: Run, report: addresses.AddressReport) -> None:
