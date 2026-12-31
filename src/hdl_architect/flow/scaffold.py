@@ -69,6 +69,7 @@ from hdl_architect.core.resources import part_def
 from hdl_architect.flow import (
     component_subsystem,
     crossbar_generics,
+    doit_tasks,
     ip_scaffold,
     pins_file,
     platform_testbench,
@@ -859,6 +860,8 @@ def write_container_core(run: Run, inst: Instance, gen: Path, regs: list) -> Non
     core_file = gen / f"{ent}.core"
     core_file.write_text("CAPI=2:\n" + yaml.safe_dump(core, sort_keys=False))
     run.cores[run.key(inst.definition)] = (core_file, core)
+    if inst is run.top:
+        doit_tasks.write_tasks(run, (core_file, core))
 
 
 # ---------------------------------------------------------------- the pins
