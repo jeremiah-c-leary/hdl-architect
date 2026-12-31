@@ -3,12 +3,15 @@
     doc/sdd/sdd_config.yaml   the title page, Word template, tailoring
     doc/sdd/<section file>    one per section (did.section_file_name), with
                               starting text from the model
+    doc/sdd/sdd_waivers.yaml  ELFWS waivers for ha gen sdd's warnings (the
+                              workspace's `doit sdd` checks its log with them)
     <unit's folder>/doc/sdd/<entity>.md
                               each software unit's design text, for a unit
                               scaffolded before `ha scaffold` wrote it (not
                               an IP's: its folder is not the design's)
 
-The folder is next to ha.toml. A file that is already there is never
+The folder is in the workspace (ha.toml's [scaffold] workspace), or next to
+ha.toml when there is none. A file that is already there is never
 overwritten: it belongs to the person writing the SDD (delete it to start
 again from the model).
 """
@@ -30,11 +33,37 @@ from hdl_architect.sdd.did import (
     SECTIONS,
     Paragraph,
 )
-from hdl_architect.sdd.facts import FOLDER, DesignFacts, design_facts, design_settings
+from hdl_architect.sdd.facts import (
+    FOLDER,
+    WAIVERS,
+    DesignFacts,
+    design_facts,
+    design_settings,
+    sdd_root,
+)
 from hdl_architect.sdd.hand_text import section_file
 from hdl_architect.sdd.settings import FIELDS, FILE_NAME
 from hdl_architect.sdd.starting_text import sentence_lines, starting_text
 from hdl_architect.sdd.units import Places
+
+WAIVER_TEXT = """\
+# ELFWS waivers for `ha gen sdd`'s warnings. Yours: `ha scaffold-sdd` writes
+# this file once and never again. `doit sdd` runs ha gen sdd, then ELFWS on
+# its log with these rules: a warning no rule matches fails it. Each warning
+# is `warning: <id>: <text>`, where <id> is a section ("4.2") or a process
+# rule ("scenario_001"); quote a section, or YAML reads it as a number. Waive
+# only what this document will not fill in, each rule with a justification
+# (comment); the rest is still to write. `elfws check-rules <this file>`
+# checks it. For example:
+#
+#   suppress:
+#     rules:
+#       "4.2":
+#         - msg: "nothing takes pulse at ADC\\.CH[1-3] yet"
+#           comment: each scenario follows one channel; the others are alike
+suppress:
+  rules: {}
+"""
 
 CONFIG_HEADER = f"""\
 # The Software Design Description's settings ({DID}): what the SDD needs
@@ -81,7 +110,7 @@ def main(argv=None) -> int:
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    for path, text in scaffold_files(design.folder / FOLDER, facts).items():
+    for path, text in scaffold_files(sdd_root(design) / FOLDER, facts).items():
         print(write_once(path, text))
     for path, text in designer_files(model, design).items():
         print(write_once(path, text))
@@ -93,7 +122,8 @@ def parse_arguments(argv) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ha scaffold-sdd",
         description="Create the hand-written files of the Software Design "
-        "Description in doc/sdd/, next to ha.toml. Existing files are kept.",
+        "Description in doc/sdd/, in the workspace (or next to ha.toml when "
+        "there is none). Existing files are kept.",
     )
     parser.add_argument("--config", help="settings file (default: ha.toml)")
     return parser.parse_args(argv)
@@ -102,6 +132,7 @@ def parse_arguments(argv) -> argparse.Namespace:
 def scaffold_files(folder: Path, facts: DesignFacts) -> dict[Path, str]:
     return {
         folder / FILE_NAME: config_text(facts),
+        folder / WAIVERS: WAIVER_TEXT,
         **{
             section_file(folder, section): section_text(
                 section, paragraphs, starting_text(section, facts)

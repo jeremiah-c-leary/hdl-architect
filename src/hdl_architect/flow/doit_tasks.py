@@ -3,13 +3,16 @@ scaffold` (the user, 2026-12-30: the scaffold hands the designer and the
 verifier a ready environment; agents run tools only through doit).
 
     ws/gen/doit_tasks.py      every run: the tasks the model implies
+    ws/gen/elfws_ha.py        every run: the ELFWS parser for ha's own logs
+                              (a copy of flow/elfws_ha.py; `doit sdd` uses it)
     ws/dodo.py                once: imports them; the designer's own tasks
     <top>/waivers/<log>.yaml  once: ELFWS waivers for each test's log, beside
                               the block (written by hand, reviewed in the MR)
 
 The tasks: `regs` (ha regs), `compile` (the top's questa target), `test`
 (one subtask per test: `test:platform`, the platform register test), `sdd`
-(ha gen sdd) and `fmt` (rdlfmt on the hand-written .rdl files: `fmt:fix`
+(ha gen sdd, then ELFWS on its log with doc/sdd/sdd_waivers.yaml; the user,
+2026-12-31) and `fmt` (rdlfmt on the hand-written .rdl files: `fmt:fix`
 rewrites them, `fmt:check` only checks, with JUnit for CI; the user,
 2026-12-31, after the P1 designer ran rdlfmt by hand).
 
@@ -29,6 +32,7 @@ from string import Template
 from hdl_architect.flow import platform_testbench
 
 TASKS_FILE = Path("gen") / "doit_tasks.py"
+HA_PARSER = Path("gen") / "elfws_ha.py"
 DODO = "dodo.py"
 WAIVERS = "waivers"
 TOOL = "modelsim"  # FuseSoC's work folder for a target is <target>-<tool>
@@ -46,8 +50,17 @@ def write_tasks(run, top_core: tuple[Path, dict]) -> None:
     path.parent.mkdir(exist_ok=True)
     if not path.is_file() or path.read_text() != text:
         path.write_text(text)
+    write_parser(run.ws / HA_PARSER)
     write_once(run.ws / DODO, DODO_TEXT)
     write_once(top / WAIVERS / f"{Path(platform_testbench.LOG).stem}.yaml", WAIVER)
+
+
+def write_parser(path: Path) -> None:
+    """The ELFWS parser for ha's logs, copied as it is (rewritten when HA's
+    copy changes)."""
+    text = Path(__file__).with_name(HA_PARSER.name).read_text()
+    if not path.is_file() or path.read_text() != text:
+        path.write_text(text)
 
 
 def write_once(path: Path, text: str) -> None:
@@ -116,7 +129,8 @@ the tasks, `doit list --all` the tests too.
     doit regs            each block's register VHDL (ha regs)
     doit compile         the design, compiled with Questa (the questa target)
     doit test            every test; `doit test:platform` runs one
-    doit sdd             the SDD, from the model (ha gen sdd)
+    doit sdd             the SDD in build/sdd/ (ha gen sdd), its warnings
+                         checked by ELFWS: JUnit in build/reports/sdd.xml
     doit fmt             format each hand-written .rdl (rdlfmt), then check
     doit fmt:check       check only: JUnit in build/reports/fmt.xml (CI)
 
@@ -135,6 +149,9 @@ TOP_CORE = $top_core
 MODEL = $model
 BUILD = Path("build")
 REPORTS = BUILD / "reports"
+SDD = Path("doc") / "sdd"
+SDD_OUT = BUILD / "sdd"
+HA_PARSER = Path("gen") / "elfws_ha.py"
 TESTS = $tests
 
 
@@ -152,8 +169,8 @@ def model_files():
 
 
 def sdd_files():
-    """The SDD's hand-written files (ha scaffold-sdd), beside ha.toml."""
-    return files([Path(CONFIG).parent / "doc" / "sdd"], ["**/*.*"])
+    """The SDD's hand-written files (ha scaffold-sdd), in doc/sdd/."""
+    return files([SDD], ["**/*.*"])
 
 
 def design_files():
@@ -278,10 +295,24 @@ def add_case(node, suite, path, diff):
 
 
 def task_sdd():
-    """The SDD, from the model (ha gen sdd; needs ha scaffold-sdd once)."""
+    """The SDD, from the model (ha gen sdd; needs ha scaffold-sdd once), then
+    ELFWS on its log: ELFWS decides, so ha's own exit code is not used."""
+    command = f"ha gen sdd --config {CONFIG}"
+    log = SDD_OUT / "sdd.log"
+    report = REPORTS / "sdd.xml"
+    check = (
+        f"elfws report --parser {HA_PARSER} --junit {report} "
+        f"{log} {SDD / 'sdd_waivers.yaml'} {REPORTS / 'sdd'}.elfws.txt"
+    )
     return {
-        "actions": [f"ha gen sdd --config {CONFIG}"],
-        "file_dep": model_files() + sdd_files(),
+        "actions": [
+            f"mkdir -p {SDD_OUT} {REPORTS}",
+            f"echo '$$ {command}' > {log}",
+            f"{command} >> {log} 2>&1 || true",
+            check,
+        ],
+        "file_dep": model_files() + sdd_files() + [str(HA_PARSER)],
+        "targets": [str(report)],
     }
 ''')
 

@@ -12,7 +12,7 @@ from xml.etree import ElementTree
 import pytest
 from test_ip_scaffold import project, scaffold_design, scaffold_ip  # noqa: F401
 
-from hdl_architect.flow import register_maps
+from hdl_architect.flow import elfws_ha, register_maps
 
 WAIVERS = Path("fpga") / "drone_fpga" / "waivers" / "platform_test.yaml"
 
@@ -115,3 +115,15 @@ def test_fmt_check_fails_on_an_unformatted_rdl_and_fmt_fixes_it(project):  # noq
     assert (ws / BLOCK_RDL).read_text() == starter
     assert (ws / GEN_RDL).read_text() == messy
     assert junit_failures(ws) == []
+
+
+def test_the_ha_parser_is_copied_and_the_sdd_task_checks_with_it(project):  # noqa: F811
+    """`doit sdd`: ha gen sdd into build/sdd/, then ELFWS on its log with
+    doc/sdd/sdd_waivers.yaml (the user, 2026-12-31)."""
+    ws = scaffold(project)
+    copied = (ws / "gen" / "elfws_ha.py").read_text()
+    assert copied == Path(elfws_ha.__file__).read_text()
+    text = (ws / "gen" / "doit_tasks.py").read_text()
+    assert 'SDD = Path("doc") / "sdd"' in text
+    assert "elfws report --parser {HA_PARSER}" in text
+    assert "echo '$ {command}' > {log}" in text

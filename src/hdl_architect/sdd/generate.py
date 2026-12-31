@@ -1,15 +1,16 @@
 """`ha gen sdd`: the Software Design Description (DI-IPSC-81435A).
 
 Reads the model (ha.toml's [model] paths and top) and the hand-written
-doc/sdd/ files next to ha.toml (`ha scaffold-sdd` creates them), and writes
+doc/sdd/ files (`ha scaffold-sdd` creates them; in the workspace, or next to
+ha.toml when there is none), and writes these, in build/sdd/ beside them:
 
-    gen/doc/sdd/sdd.md           the document as Markdown
-    gen/doc/sdd/sdd.docx         the same, as Word (through Pandoc)
-    gen/doc/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
-    gen/doc/sdd/sdd_deployment.svg  section 4.1's deployment diagram, every run
-    gen/doc/sdd/sdd_block_*.svg  section 4.1's block diagrams, redrawn every run
-    gen/doc/sdd/sdd_clock_tree.svg, sdd_reset_tree.svg  section 4.1's trees
-    gen/doc/sdd/sdd_symbol_*.svg  section 5's Symbols, one per unit
+    build/sdd/sdd.md           the document as Markdown
+    build/sdd/sdd.docx         the same, as Word (through Pandoc)
+    build/sdd/sdd_context.svg  the system sheet (Figure 1), redrawn every run
+    build/sdd/sdd_deployment.svg  section 4.1's deployment diagram, every run
+    build/sdd/sdd_block_*.svg  section 4.1's block diagrams, redrawn every run
+    build/sdd/sdd_clock_tree.svg, sdd_reset_tree.svg  section 4.1's trees
+    build/sdd/sdd_symbol_*.svg  section 5's Symbols, one per unit
 
 So far: the front matter (title page, table of contents, header and footer),
 sections 1 to 3, and section 4.1 with its deployment and block diagrams,
@@ -45,6 +46,7 @@ from hdl_architect.sdd.facts import (
     OUTPUT,
     design_facts,
     design_settings,
+    sdd_root,
 )
 from hdl_architect.sdd.detailed_design import detailed_design_markdown
 from hdl_architect.sdd.hand_text import read_hand_text
@@ -77,12 +79,12 @@ def main(argv=None) -> int:
     args = parse_arguments(argv)
     try:
         design = design_settings(args.config)
-        settings = load_settings(design.folder / FOLDER)
+        settings = load_settings(sdd_root(design) / FOLDER)
         model = _JsonModel(design.paths)
     except ModelError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
-    out = Path(args.out) if args.out else design.folder / OUTPUT
+    out = Path(args.out) if args.out else sdd_root(design) / OUTPUT
     out.mkdir(parents=True, exist_ok=True)
     facts = design_facts(model, design.top, design.ip_paths)
     problems = draw_context(model, design.top, out)
@@ -130,10 +132,11 @@ def parse_arguments(argv) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="ha gen sdd",
         description="The Software Design Description (DI-IPSC-81435A), as "
-        "Markdown and Word, from the model and the hand-written doc/sdd/ files.",
+        "Markdown and Word, from the model and the hand-written doc/sdd/ files. "
+        "Each gap is a line `warning: <section or rule>: <text>` on stderr.",
     )
     parser.add_argument("--config", help="settings file (default: ha.toml)")
-    parser.add_argument("--out", help="output folder (default: gen/doc/sdd)")
+    parser.add_argument("--out", help="output folder (default: build/sdd)")
     return parser.parse_args(argv)
 
 

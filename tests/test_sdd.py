@@ -1,6 +1,6 @@
 """The SDD (DI-IPSC-81435A): `ha scaffold-sdd` writes doc/sdd/ with starting
 text from the model, which is then the writer's; `ha gen sdd` puts it under
-the DID's headings in gen/doc/sdd/sdd.md and sdd.docx, with the title page
+the DID's headings in build/sdd/sdd.md and sdd.docx, with the title page
 from sdd_config.yaml and the system sheet drawn as sdd_context.svg."""
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from hdl_architect.core.files import layout_file
 from hdl_architect.core.new_design import create_design
 from hdl_architect.sdd import generate, scaffold
 from hdl_architect.sdd.did import TAILORED_OUT
+from hdl_architect.sdd.facts import design_settings, sdd_root
 from settings_file import set_scaffold
 
 FAMILY = "ZynqUltraScalePlusResources"  # the XCZU1CG's resources def
@@ -31,7 +32,7 @@ FILLED = {
     "prepared_by": "Dolor Sit Engineering",
     "distribution_statement": "DISTRIBUTION STATEMENT A.",
 }
-LINK = "../../gen/doc/sdd/sdd_context.svg"
+LINK = "../../build/sdd/sdd_context.svg"
 SECTION_1 = f"""\
 # 1 Scope
 
@@ -139,7 +140,17 @@ def scaffold_sdd(design) -> None:
 
 
 def sdd_folder(design):
-    return design / "doc" / "sdd"
+    """doc/sdd/: in the workspace that ha.toml names (a new design's ws/)."""
+    return root(design) / "doc" / "sdd"
+
+
+def out_folder(design):
+    """build/sdd/, beside doc/sdd/: what ha gen sdd writes."""
+    return root(design) / "build" / "sdd"
+
+
+def root(design):
+    return sdd_root(design_settings(str(design / "ha.toml")))
 
 
 def section_file(design):
@@ -299,7 +310,7 @@ def add_document(design, part_def: str, values: dict) -> None:
 def run_gen(design, capsys) -> tuple[int, str, str]:
     code = generate.main(["--config", str(design / "ha.toml")])
     out, err = capsys.readouterr()
-    markdown = (design / "gen" / "doc" / "sdd" / "sdd.md").read_text()
+    markdown = (out_folder(design) / "sdd.md").read_text()
     return code, markdown, err
 
 
@@ -365,7 +376,7 @@ def test_a_filled_in_sdd_has_no_warnings_and_its_word_file_repeats(design, capsy
         "![Figure 1. The hub.](sdd_context.svg)\n\nAfter the figure."
     )
     assert expected in markdown
-    out = design / "gen" / "doc" / "sdd"
+    out = out_folder(design)
     assert (out / "sdd_context.svg").is_file()
     first = (out / "sdd.docx").read_bytes()
     with zipfile.ZipFile(out / "sdd.docx") as word:
@@ -577,8 +588,8 @@ def test_4_1_has_the_writer_s_text_then_the_deployment_and_block_diagrams(
         "##### Leaf\n\n"  # the part fill_in walks its scenario on
     )
     assert expected in markdown
-    assert (design / "gen" / "doc" / "sdd" / "sdd_block_SensorHubFpga.svg").is_file()
-    assert (design / "gen" / "doc" / "sdd" / "sdd_deployment.svg").is_file()
+    assert (out_folder(design) / "sdd_block_SensorHubFpga.svg").is_file()
+    assert (out_folder(design) / "sdd_deployment.svg").is_file()
 
 
 def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys):
@@ -614,7 +625,7 @@ def test_each_sheet_has_its_diagram_then_each_part_def_on_it_once(design, capsys
     assert err.count("description_001: Filter: no description yet") == 1
     assert "description_001: Tap: no description yet" in err
     assert "description_001: Sense:" not in err
-    out = design / "gen" / "doc" / "sdd"
+    out = out_folder(design)
     names = sorted(picture.name for picture in out.glob("sdd_block_*.svg"))
     assert names == [
         "sdd_block_Filter.svg",
@@ -642,7 +653,7 @@ def test_part_usages_of_one_part_def_share_its_entry(design, capsys):
 
 def test_a_block_diagram_of_a_part_def_no_longer_used_is_removed(design, capsys):
     fill_in(design)
-    old = design / "gen" / "doc" / "sdd" / "sdd_block_Gone.svg"
+    old = out_folder(design) / "sdd_block_Gone.svg"
     old.parent.mkdir(parents=True, exist_ok=True)
     old.write_text("<svg/>")
     run_gen(design, capsys)
@@ -669,7 +680,7 @@ def test_a_sheet_never_opened_in_ha_2_is_named_not_drawn(design, capsys):
     assert "4.1: no block diagram of Filter: Filter has no layout yet" in err
     assert "##### Filter" in markdown
     assert "\\[no block diagram yet\\]" in markdown
-    assert not (design / "gen" / "doc" / "sdd" / "sdd_block_Filter.svg").exists()
+    assert not (out_folder(design) / "sdd_block_Filter.svg").exists()
 
 
 def test_the_resource_table_is_small_lined_right_aligned_and_headed_centred(
@@ -679,7 +690,7 @@ def test_the_resource_table_is_small_lined_right_aligned_and_headed_centred(
     rows, the numbers right aligned and their headings centred."""
     fill_in(design)
     run_gen(design, capsys)
-    with zipfile.ZipFile(design / "gen" / "doc" / "sdd" / "sdd.docx") as word:
+    with zipfile.ZipFile(out_folder(design) / "sdd.docx") as word:
         document = word.read("word/document.xml").decode()
         styles = word.read("word/styles.xml").decode()
     style = re.search(r'<w:style [^>]*w:styleId="SmallTable".*?</w:style>', styles)
@@ -699,7 +710,7 @@ def test_figures_and_their_captions_are_centred_table_captions_not(design, capsy
     """The user, 2026-12-17: "center the symbol" (5.x's Symbols are narrow)."""
     fill_in(design)
     run_gen(design, capsys)
-    with zipfile.ZipFile(design / "gen" / "doc" / "sdd" / "sdd.docx") as word:
+    with zipfile.ZipFile(out_folder(design) / "sdd.docx") as word:
         styles = word.read("word/styles.xml").decode()
     for name, centred in (("Figure", True), ("ImageCaption", True), ("Caption", False)):
         style = re.search(
@@ -718,7 +729,7 @@ def test_4_2_has_the_writer_s_text_then_the_fpga_s_scenarios(design, capsys):
     assert "The software asks for one sample of each ADC." in part
     picture = "sdd_scenario_software_samples_the_adcs.svg"
     assert f"![Sequence diagram of Software samples the adcs.]({picture})" in part
-    drawn = (design / "gen" / "doc" / "sdd" / picture).read_text()
+    drawn = (out_folder(design) / picture).read_text()
     assert ">1 sample</text>" in drawn and ">leaf</text>" in drawn
 
 
