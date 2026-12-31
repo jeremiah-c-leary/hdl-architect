@@ -50,3 +50,13 @@ def test_scaffold_needs_no_scaffold_section(tmp_path):
     settings = scaffold.load_settings(args)
     assert settings.workspace == tmp_path / "ws"
     assert settings.templates == config.HA_TEMPLATES
+
+
+def test_vip_paths_are_relative_and_not_model_paths(tmp_path):
+    """[vip]: verification IP folders (no model file), relative to ha.toml."""
+    (tmp_path / "ha.toml").write_text(
+        '[model]\npaths = ["m"]\ntop = "T"\n[vip]\npaths = ["../vip"]\n'
+    )
+    cfg, _ = config.load(tmp_path / "ha.toml")
+    assert cfg["vip"]["paths"] == [str(tmp_path / "../vip")]
+    assert cfg["model"]["paths"] == [str(tmp_path / "m")]

@@ -363,3 +363,50 @@ def test_regs_ip_skips_ips_without_registers(project):
     assert scaffold_ip(project, IP) == 0
     assert register_vhdl.main_ip(["--config", ha_toml(project)]) == 0
     assert not (ip_folder(project) / "gen" / "rtl" / f"{ENTITY}_regs.vhd").exists()
+
+
+VIP_CORE = """CAPI=2:
+name: vip:hdl_architect:axil_uvm:0.1.0
+filesets:
+  rtl:
+    files: [axil_root_bfm.sv]
+    file_type: systemVerilogSource
+"""
+
+
+def add_vip(project: Path) -> Path:
+    """A VIP folder beside the design, named in ha.toml's [vip] paths."""
+    folder = project / "vip"
+    (folder / "axil_uvm").mkdir(parents=True)
+    (folder / "axil_uvm" / "axil_uvm.core").write_text(VIP_CORE)
+    with open(ha_toml(project), "a", encoding="utf-8") as settings:
+        settings.write('\n[vip]\npaths = ["../vip"]\n')
+    return folder
+
+
+def test_vip_paths_go_into_fusesoc_conf_not_copied(project):
+    """[vip] (the user, 2026-12-30): the scaffold adds the folder to
+    fusesoc.conf, so the VIP is found in place and nobody edits the file."""
+    add_vip(project)
+    scaffold_ip(project)
+    scaffold_design(project)
+    conf = (project / "ws" / "fusesoc.conf").read_text()
+    assert "[library.vip]\nlocation = ../vip\n" in conf
+    assert not (project / "ws" / "vip").exists()
+
+
+def test_a_second_scaffold_keeps_one_vip_entry(project):
+    add_vip(project)
+    scaffold_ip(project)
+    scaffold_design(project)
+    scaffold_design(project)
+    conf = (project / "ws" / "fusesoc.conf").read_text()
+    assert conf.count("[library.vip]") == 1
+
+
+def test_a_missing_vip_folder_is_a_warning(project, capsys):
+    with open(ha_toml(project), "a", encoding="utf-8") as settings:
+        settings.write('\n[vip]\npaths = ["../nowhere"]\n')
+    scaffold_ip(project)
+    assert scaffold_design(project) == 1
+    assert "is not a folder" in capsys.readouterr().out

@@ -10,7 +10,7 @@ The test, <top>_platform_test (in <top>_platform_test_pkg), directed (Questa
 Starter has no licence for randomize()): for each address space, through its
 root's agent, read each block's ID, write each a scratchpad value of its own,
 then read every scratchpad back at the bottom and the top of its window. Any
-UVM error fails the run (fail_on_uvm_errors, ws/vip/axil_uvm).
+UVM error fails the run (fail_on_uvm_errors, in axil_uvm).
 """
 
 from __future__ import annotations

@@ -27,7 +27,8 @@ its files are testbench files, in the top's gen/tb/platform/:
                                      (a copy of flow/elfws_questa_sim.py)
 
 Run it with `fusesoc run --target platform <the top's .core name>`. It needs
-the UVM VIP in the workspace (vip:hdl_architect:axil_uvm, over OVIP).
+the UVM VIP (vip:hdl_architect:axil_uvm, over OVIP), found through ha.toml's
+[vip] paths.
 
 What the test compiles, by each part's role in the model (first match):
 
@@ -451,8 +452,8 @@ def scaffold_platform_test(run, top_gen: Path, core: dict) -> None:
     run.notes += [note for note in plan.notes if note not in run.notes]
     if VIP not in run.cores:
         run.notes.append(
-            f"the platform test needs the UVM VIP ({VIP}) in the workspace: "
-            "copy ws/vip/ into it"
+            f"the platform test needs the UVM VIP ({VIP}): add its folder "
+            "to ha.toml's [vip] paths"
         )
     regs = top_gen / TB_DIR / "regs"
     if not (regs / "platform_regs.vhd").is_file():
