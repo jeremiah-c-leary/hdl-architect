@@ -161,7 +161,7 @@ def system_overview(facts: DesignFacts) -> str:
         parts.append(
             "<!--\nNo system sheet yet (a SystemPart with the FPGA on it).\n"
             "Once there is one, ha gen sdd draws it as "
-            "gen/doc/sdd/sdd_context.svg; show it with\n"
+            "build/sdd/sdd_context.svg; show it with\n"
             f"![Figure 1. ...]({CONTEXT_FROM_FOLDER})\n-->"
         )
     parts += [lines(paragraph) for paragraph in FILLER_AFTER]

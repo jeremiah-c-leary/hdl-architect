@@ -78,11 +78,11 @@ def test_its_headings_move_under_the_5_x_and_its_pictures_are_linked(design):
     picture.write_text("<svg/>")
     write_text(design, "# Block diagram\n\n![Inside.](uart_block.svg)\n\n## Rx\n")
     texts, uart = texts_of(design)
-    out = design / "design" / "gen" / "doc" / "sdd"
+    out = design / "design" / "build" / "sdd"
     out.mkdir(parents=True)
     assert texts.blocks(uart, out) == [
         "### Block diagram\n\n"
-        "![Inside.](../../../../ws/components/uart/doc/sdd/uart_block.svg)\n\n"
+        "![Inside.](../../../ws/components/uart/doc/sdd/uart_block.svg)\n\n"
         "#### Rx"
     ]
     assert texts.problems == []
