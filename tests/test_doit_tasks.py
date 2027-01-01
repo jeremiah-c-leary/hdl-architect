@@ -3,6 +3,7 @@ gen/doit_tasks.py every run, dodo.py and the test's waiver file once."""
 
 from __future__ import annotations
 
+import importlib.util
 import shutil
 import subprocess
 import sys
@@ -60,7 +61,17 @@ def test_doit_lists_the_tasks_and_the_platform_test(project):  # noqa: F811
     pytest.importorskip("doit")
     ws = scaffold(project)
     names = [line.split()[0] for line in doit_list(ws).splitlines()]
-    assert names == ["compile", "fmt", "regs", "sdd", "test"]
+    assert names == [
+        "build",
+        "check",
+        "compile",
+        "fmt",
+        "regen",
+        "regs",
+        "sdd",
+        "stacv",
+        "test",
+    ]
     every = doit_list(ws, "--all")
     assert "test:platform" in every
     assert "fmt:check" in every and "fmt:fix" in every
@@ -127,3 +138,71 @@ def test_the_ha_parser_is_copied_and_the_sdd_task_checks_with_it(project):  # no
     assert 'SDD = Path("doc") / "sdd"' in text
     assert "elfws report --parser {HA_PARSER}" in text
     assert "echo '$ {command}' > {log}" in text
+
+
+TOP = Path("fpga") / "drone_fpga"
+
+
+def generated_tasks(ws: Path):
+    """The generated tasks file as a module, to call its helpers."""
+    spec = importlib.util.spec_from_file_location(
+        "doit_tasks", ws / "gen" / "doit_tasks.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_build_knows_where_vivado_leaves_its_logs(project):  # noqa: F811
+    """`doit build` (the user, 2026-12-31): the synth target, then ELFWS on
+    Vivado's synth and impl logs, each with a waiver file written once."""
+    ws = scaffold(project)
+    tasks = generated_tasks(ws)
+    name = "acme_drone_drone_fpga_0.1.0"
+    assert tasks.SYNTH_BUILD["target"] == "synth"
+    assert tasks.SYNTH_BUILD["runs"] == f"{name}/synth-vivado/{name}.runs"
+    assert tasks.SYNTH_BUILD["bitstream"] == "impl_1/drone_fpga.bit"
+    assert tasks.SYNTH_BUILD["waivers"] == (TOP / "waivers").as_posix()
+    for log in ("vivado_synth", "vivado_impl", "ha_check"):
+        assert "suppress:" in (ws / TOP / "waivers" / f"{log}.yaml").read_text()
+    assert tasks.CHECK_WAIVERS == (TOP / "waivers" / "ha_check.yaml").as_posix()
+
+
+def test_check_turns_each_finding_into_a_warning_line(project):  # noqa: F811
+    tasks = generated_tasks(scaffold(project))
+    finding = {"element": "Sample", "detail": "no description yet"}
+    rule = {"id": "scenario_001", "findings": [finding]}
+    root = {"rules": [], "activities": [{"rules": [rule], "activities": []}]}
+    lines = tasks.finding_lines(root)
+    assert lines == ["warning: scenario_001: Sample: no description yet"]
+
+
+def test_regen_sees_a_changed_a_new_and_a_deleted_file(project):  # noqa: F811
+    tasks = generated_tasks(scaffold(project))
+    before = {"a": "1", "b": "2", "gone": "3"}
+    after = {"a": "1", "b": "changed", "new": "4"}
+    assert tasks.changed_files(before, after) == ["b", "gone", "new"]
+
+
+def test_the_stacv_task_has_one_subtask_per_interface(project):  # noqa: F811
+    pytest.importorskip("doit")
+    ws = scaffold(project)
+    folder = ws / TOP / "stacv" / "adc0_spi"
+    folder.mkdir(parents=True)
+    (folder / "interface.toml").write_text("# an interface\n")
+    assert "stacv:adc0_spi" in doit_list(ws, "--all")
+
+
+def test_build_takes_one_waiver_file_per_block_as_well(
+    project, monkeypatch  # noqa: F811
+):
+    ws = scaffold(project)
+    (ws / TOP / "waivers" / "vivado_synth_sys_ctrl.yaml").write_text("suppress:\n")
+    tasks = generated_tasks(ws)
+    monkeypatch.chdir(ws)
+    waivers = (TOP / "waivers").as_posix()
+    assert tasks.step_waivers("synth") == [
+        f"{waivers}/vivado_synth.yaml",
+        f"{waivers}/vivado_synth_sys_ctrl.yaml",
+    ]
+    assert tasks.step_waivers("impl") == [f"{waivers}/vivado_impl.yaml"]
