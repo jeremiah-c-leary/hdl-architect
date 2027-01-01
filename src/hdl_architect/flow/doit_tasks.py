@@ -118,8 +118,7 @@ def synth_build(ws: Path, top: Path, core: dict) -> dict | None:
         "target": SYNTH,
         "runs": runs.as_posix(),
         "bitstream": f"impl_1/{target['toplevel']}.bit",
-        "synth_waivers": relative(waivers / "vivado_synth.yaml", ws),
-        "impl_waivers": relative(waivers / "vivado_impl.yaml", ws),
+        "waivers": relative(waivers, ws),
     }
 
 
@@ -436,17 +435,26 @@ def vivado_checks(runs):
 
 
 def vivado_check(runs, step):
-    """ELFWS on one of Vivado's logs (<step>_1/runme.log), with its waivers."""
+    """ELFWS on one of Vivado's logs (<step>_1/runme.log), with its waivers.
+    A rule no warning matches fails it too: delete a rule once its warning
+    has gone."""
     name = f"vivado_{step}"
     command = ["elfws", "report", "--parser", VIVADO_PARSER]
     log = runs / f"{step}_1" / "runme.log"
     command += ["--junit", f"{REPORTS / name}.xml", str(log)]
-    command += [SYNTH_BUILD[step + "_waivers"], f"{REPORTS / name}.elfws.txt"]
+    command += [*step_waivers(step), f"{REPORTS / name}.elfws.txt"]
     return subprocess.run(command).returncode == 0
 
 
 def vivado_waivers():
-    return [SYNTH_BUILD["synth_waivers"], SYNTH_BUILD["impl_waivers"]]
+    return step_waivers("synth") + step_waivers("impl")
+
+
+def step_waivers(step):
+    """vivado_<step>.yaml and any vivado_<step>_*.yaml beside it (one per
+    block, say, so a block's RTL merge request deletes its own file)."""
+    folder = SYNTH_BUILD["waivers"]
+    return files([folder], [f"vivado_{step}.yaml", f"vivado_{step}_*.yaml"])
 
 
 def task_regen():

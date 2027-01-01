@@ -162,6 +162,7 @@ def test_build_knows_where_vivado_leaves_its_logs(project):  # noqa: F811
     assert tasks.SYNTH_BUILD["target"] == "synth"
     assert tasks.SYNTH_BUILD["runs"] == f"{name}/synth-vivado/{name}.runs"
     assert tasks.SYNTH_BUILD["bitstream"] == "impl_1/drone_fpga.bit"
+    assert tasks.SYNTH_BUILD["waivers"] == (TOP / "waivers").as_posix()
     for log in ("vivado_synth", "vivado_impl", "ha_check"):
         assert "suppress:" in (ws / TOP / "waivers" / f"{log}.yaml").read_text()
     assert tasks.CHECK_WAIVERS == (TOP / "waivers" / "ha_check.yaml").as_posix()
@@ -190,3 +191,18 @@ def test_the_stacv_task_has_one_subtask_per_interface(project):  # noqa: F811
     folder.mkdir(parents=True)
     (folder / "interface.toml").write_text("# an interface\n")
     assert "stacv:adc0_spi" in doit_list(ws, "--all")
+
+
+def test_build_takes_one_waiver_file_per_block_as_well(
+    project, monkeypatch  # noqa: F811
+):
+    ws = scaffold(project)
+    (ws / TOP / "waivers" / "vivado_synth_sys_ctrl.yaml").write_text("suppress:\n")
+    tasks = generated_tasks(ws)
+    monkeypatch.chdir(ws)
+    waivers = (TOP / "waivers").as_posix()
+    assert tasks.step_waivers("synth") == [
+        f"{waivers}/vivado_synth.yaml",
+        f"{waivers}/vivado_synth_sys_ctrl.yaml",
+    ]
+    assert tasks.step_waivers("impl") == [f"{waivers}/vivado_impl.yaml"]
