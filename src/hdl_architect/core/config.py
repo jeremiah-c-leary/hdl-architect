@@ -24,6 +24,12 @@
     id = "External ID"               # the attribute holding a requirement's ID
     text = "Requirement Text"        # the attribute holding its text
 
+    [board]                          # ha scaffold
+    traces = ["../board_traces/sensor_hub.toml"]  # the board's trace files
+                                     # (stacv's traces format), copied into
+                                     # the top's gen/board_traces/ (the user,
+                                     # 2026-12-31)
+
 Paths are relative to the file. The [ip] paths are part of the model, so
 every command reads them with [model] paths (each IP is a model file). The
 [vip] paths are not: verification IP has no model file; `ha scaffold` adds
@@ -54,6 +60,7 @@ KEYS = {
     "ip": {"paths": (list, True)},
     "vip": {"paths": (list, True)},
     "requirements": {"file": (str, True), "id": (str, False), "text": (str, False)},
+    "board": {"traces": (list, True)},
 }
 
 
