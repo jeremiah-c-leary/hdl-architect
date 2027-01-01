@@ -43,6 +43,8 @@ carried over from the spike10 trial.
 - The FPGA's pins: constraints/<top>_pins.xdc and its core, written once
   (flow/pins_file.py; every pin TBD, the designer fills them in). Later runs
   warn about pins added or removed since.
+- The board's trace files ([board] traces): copied into the top's
+  gen/board_traces/ every run, for stacv (flow/board_traces.py).
 
 The top's core has four targets: `sim` (GHDL, Edalize's flow API), `questa`
 (Questa, through Edalize's tool API: its flow API has no Questa tool; the
@@ -67,6 +69,7 @@ from hdl_architect.core.model import Instance, ModelError, _JsonModel, load_ir
 from hdl_architect.core.design_facts import part_number_problem, vendor_part
 from hdl_architect.core.resources import part_def
 from hdl_architect.flow import (
+    board_traces,
     component_subsystem,
     crossbar_generics,
     doit_tasks,
@@ -245,6 +248,7 @@ class Settings:
     ip_paths: list
     file: Path | None  # the ha.toml they came from
     vip_paths: list = field(default_factory=list)  # [vip] paths
+    board_traces: list | None = None  # [board] traces; None: left out
 
 
 def parse_args(argv) -> argparse.Namespace:
@@ -320,6 +324,7 @@ def load_settings(args) -> Settings | int:
         ip_paths=cfg.get("ip", {}).get("paths", []),
         file=cfg_file,
         vip_paths=cfg.get("vip", {}).get("paths", []),
+        board_traces=cfg.get("board", {}).get("traces"),
     )
 
 
@@ -892,6 +897,28 @@ def add_pins(run: Run, core: dict) -> None:
     core["targets"]["synth"]["filesets"].append("pins")
 
 
+# ---------------------------------------------------------------- the board
+
+
+def board_trace_problems(settings: Settings) -> list[str]:
+    """What stops the scaffold before it writes anything ([board] traces)."""
+    if settings.board_traces is None:
+        return []
+    return board_traces.problems(settings.board_traces)
+
+
+def scaffold_board_traces(run: Run) -> None:
+    """The board's trace files, copied into the top's gen/board_traces/."""
+    if run.settings.board_traces is None:
+        return
+    top_folder, _ = container_folder(run, run.top)
+    changes = board_traces.copy(run.settings.board_traces, top_folder)
+    count = len(run.settings.board_traces)
+    what = "; ".join(changes) if changes else f"ok ({count} file(s))"
+    folder = top_folder / board_traces.FOLDER
+    run.status.append((run.top.definition, "board traces", folder, what))
+
+
 # ---------------------------------------------------------------- the report
 
 
@@ -911,11 +938,17 @@ def main(argv=None) -> int:
         return settings
     if settings.file:
         print(f"settings: {settings.file}")
+    stopped = board_trace_problems(settings)
+    for problem in stopped:
+        print(f"error: {problem}", file=sys.stderr)
+    if stopped:
+        return 1
     run = start_run(settings)
     if isinstance(run, int):
         return run
     scaffold_blocks(run)
     scaffold_pins(run)
+    scaffold_board_traces(run)
     print_report(run)
     return 1 if run.problems else 0
 

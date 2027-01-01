@@ -198,6 +198,7 @@ import hashlib
 import json
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -382,7 +383,8 @@ STACV_OUTPUTS = ("interface.xdc", "report.tcl")
 
 def stacv_folders():
     """Each interface stacv times: a stacv/<interface>/ folder with an
-    interface.toml (its part.toml and traces.toml beside it)."""
+    interface.toml (its part.toml beside it, and its traces.toml or the
+    board's traces file it names)."""
     found = files(["."], ["**/stacv/*/interface.toml"])
     return [Path(path).parent for path in found]
 
@@ -404,9 +406,29 @@ def stacv_task(folder):
             f"{generate} xdc interface.toml --output gen/interface.xdc",
             f"{generate} report_tcl interface.toml --output gen/report.tcl",
         ],
-        "file_dep": sorted(str(path) for path in folder.glob("*.toml")),
+        "file_dep": stacv_inputs(folder),
         "targets": [str(folder / "gen" / name) for name in STACV_OUTPUTS],
     }
+
+
+def stacv_inputs(folder):
+    """The interface's TOML files, and the traces file its interface.toml
+    names when that is elsewhere (the board's, in the top's
+    gen/board_traces/)."""
+    inputs = {str(path) for path in folder.glob("*.toml")}
+    traces = named_traces(folder)
+    if traces is not None and traces.is_file():
+        inputs.add(os.path.normpath(traces))
+    return sorted(inputs)
+
+
+def named_traces(folder):
+    try:
+        text = (folder / "interface.toml").read_text()
+        name = tomllib.loads(text).get("traces")
+    except (OSError, tomllib.TOMLDecodeError):
+        return None
+    return folder / name if isinstance(name, str) else None
 
 
 def task_build():
